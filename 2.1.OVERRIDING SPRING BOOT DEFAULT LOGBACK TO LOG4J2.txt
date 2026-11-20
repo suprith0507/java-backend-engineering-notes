@@ -1,0 +1,178 @@
+╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+                  🚀 OVERRIDING SPRING BOOT DEFAULT LOGBACK TO LOG4J2 🚀                                                         
+                     (COMPLETE SENIOR DEVELOPER NOTES + ARCHITECTURE DIAGRAM)                                                    
+═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🎯 SPRING BOOT DEFAULT LOGGING ARCHITECTURE                                                                                       
+ When spring-boot-starter-web is added, Spring Boot automatically brings spring-boot-starter-logging.                            
+ Architecture:                                                                                                                    
+ ┌──────────────────┐ → ┌──────────────────┐ → ┌──────────────────┐ → ┌──────────────────┐                                     
+ │ Application Code │   │ SLF4J API        │   │ Logback          │   │ Console/File     │                                     
+ │ log.info()       │   │ (Facade)         │   │ (Default Engine) │   │ Output           │                                     
+ └──────────────────┘   └──────────────────┘   └──────────────────┘   └──────────────────┘                                     
+ Spring Boot Default = SLF4J + Logback                                                                                             
+═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🔥 WHY REPLACE LOGBACK?                                                                                                           
+ Logback Advantages    → Simple ✅ Stable ✅ Spring Default ✅ Easy Configuration ✅                                                
+ Log4j2 Advantages     → Faster ✅ Better Async Logging ✅ LMAX Disruptor ✅ High Throughput ✅                                     
+ Typical Use Cases For Log4j2: Banking Systems ✅ Trading Platforms ✅ High TPS APIs ✅ Heavy Logging Systems ✅                   
+ Typical Use Cases For Logback: Most Enterprise Normal Spring Boot Applications ✅                                                 
+═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🏗️ CURRENT SPRING BOOT DEPENDENCY FLOW                                                                                             
+ spring-boot-starter-web                                                                                                           
+            │                                                                                                                     
+            ▼                                                                                                                     
+ spring-boot-starter                                                                                                               
+            │                                                                                                                     
+            ▼                                                                                                                     
+ spring-boot-starter-logging                                                                                                       
+            │                                                                                                                     
+            ▼                                                                                                                     
+ SLF4J + Logback + jul-to-slf4j + log4j-to-slf4j                                                                                  
+ Therefore Spring Boot Detects Logback First And Uses It.                                                                         
+═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🚫 STEP 1 : REMOVE LOGBACK                                                                                                        
+ We must remove spring-boot-starter-logging because Logback resides there.                                                        
+ Maven Configuration:                                                                                                              
+ <dependency>                                                                                                                      
+     <groupId>org.springframework.boot</groupId>                                                                                   
+     <artifactId>spring-boot-starter-web</artifactId>                                                                             
+     <exclusions>                                                                                                                  
+         <exclusion>                                                                                                               
+             <groupId>org.springframework.boot</groupId>                                                                           
+             <artifactId>spring-boot-starter-logging</artifactId>                                                                 
+         </exclusion>                                                                                                              
+     </exclusions>                                                                                                                 
+ </dependency>                                                                                                                     
+ Result: Logback Removed ❌                                                                                                         
+═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ ✅ STEP 2 : ADD LOG4J2 STARTER                                                                                                     
+ Maven Configuration:                                                                                                              
+ <dependency>                                                                                                                      
+     <groupId>org.springframework.boot</groupId>                                                                                   
+     <artifactId>spring-boot-starter-log4j2</artifactId>                                                                          
+ </dependency>                                                                                                                     
+ Result:                                                                                                                           
+ SLF4J API ✅                                                                                                                      
+ Log4j2 Engine ✅                                                                                                                  
+ Logback ❌                                                                                                                        
+═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🎯 NEW ARCHITECTURE AFTER MIGRATION                                                                                                
+ ┌──────────────────┐ → ┌──────────────────┐ → ┌──────────────────┐ → ┌──────────────────┐                                     
+ │ Application Code │   │ SLF4J API        │   │ Log4j2           │   │ Console/File     │                                     
+ │ log.info()       │   │ (Facade)         │   │ (Engine)         │   │ Output           │                                     
+ └──────────────────┘   └──────────────────┘   └──────────────────┘   └──────────────────┘                                     
+ Notice:                                                                                                                           
+ Application Code DOES NOT CHANGE.                                                                                                 
+ Only Logging Engine Changes.                                                                                                      
+═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🔍 HOW SPRING BOOT CHOOSES LOG4J2 NOW?                                                                                             
+ Startup Discovery Logic (Conceptually):                                                                                            
+ Check Logback Class Present? → NO                                                                                                 
+ Check Log4j2 Class Present? → YES                                                                                                 
+ Use Log4j2LoggingSystem                                                                                                           
+ Therefore Spring Boot Automatically Picks Log4j2 After Logback Removal.                                                          
+═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 📂 CONFIGURATION FILE CHANGES                                                                                                      
+ BEFORE (LOGBACK)                                                                                                                  
+ src/main/resources/logback-spring.xml                                                                                             
+ AFTER (LOG4J2)                                                                                                                    
+ src/main/resources/log4j2-spring.xml                                                                                              
+ OR                                                                                                                                
+ src/main/resources/log4j2.xml                                                                                                     
+ Recommended: log4j2-spring.xml                                                                                                    
+═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🏗️ SAMPLE PRODUCTION log4j2-spring.xml                                                                                             
+ <Configuration status="WARN">                                                                                                     
+   <Properties>                                                                                                                    
+     <Property name="LOG_PATTERN">                                                                                                 
+       %d{yyyy-MM-dd HH:mm:ss.SSS} [%t] [%X{correlationId}] %-5level %logger - %msg%n                                             
+     </Property>                                                                                                                   
+   </Properties>                                                                                                                   
+   <Appenders>                                                                                                                     
+     <Console name="Console">                                                                                                      
+       <PatternLayout pattern="${LOG_PATTERN}"/>                                                                                   
+     </Console>                                                                                                                    
+     <RollingFile name="File" fileName="logs/application.log">                                                                     
+       <PatternLayout pattern="${LOG_PATTERN}"/>                                                                                   
+     </RollingFile>                                                                                                                
+   </Appenders>                                                                                                                    
+   <Loggers>                                                                                                                       
+     <Logger name="com.company" level="DEBUG"/>                                                                                    
+     <Logger name="org.hibernate" level="WARN"/>                                                                                   
+     <Root level="INFO">                                                                                                           
+       <AppenderRef ref="Console"/>                                                                                                
+       <AppenderRef ref="File"/>                                                                                                   
+     </Root>                                                                                                                       
+   </Loggers>                                                                                                                      
+ </Configuration>                                                                                                                  
+═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ ⚡ WHY LOG4J2 IS FAMOUS?                                                                                                           
+ Main Reason = Async Logging Performance                                                                                            
+ Logback Async Logging Uses Queue                                                                                                  
+ Log4j2 Async Logging Uses LMAX Disruptor (Ring Buffer)                                                                            
+ Much Lower Locking ✅                                                                                                              
+ Better Throughput ✅                                                                                                               
+ Lower Latency ✅                                                                                                                   
+ Better Under Heavy Load ✅                                                                                                         
+═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🔄 LOGBACK ASYNC ARCHITECTURE                                                                                                      
+ ┌────────┐ → ┌────────────┐ → ┌──────────┐ → ┌────────────┐                                                                      
+ │ Request│   │ AsyncQueue │   │ Worker   │   │ Write Log  │                                                                      
+ └────────┘   └────────────┘   └──────────┘   └────────────┘                                                                      
+ Uses Traditional Queue Based Async Processing.                                                                                    
+═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🚀 LOG4J2 ASYNC ARCHITECTURE                                                                                                       
+ ┌────────┐ → ┌─────────────────┐ → ┌──────────┐ → ┌────────────┐                                                                 
+ │ Request│   │ Ring Buffer     │   │ Worker   │   │ Write Log  │                                                                 
+ └────────┘   └─────────────────┘   └──────────┘   └────────────┘                                                                 
+ Uses LMAX Disruptor Instead Of Traditional Blocking Queues.                                                                       
+ Better For Very High Log Volume Applications.                                                                                     
+═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ ⚡ ENABLE GLOBAL ASYNC LOGGING IN LOG4J2                                                                                           
+ Create File:                                                                                                                      
+ src/main/resources/log4j2.component.properties                                                                                    
+ Content:                                                                                                                          
+ Log4jContextSelector=org.apache.logging.log4j.core.async.AsyncLoggerContextSelector                                               
+ Result: Entire Application Uses Async Loggers.                                                                                    
+═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🔍 VERIFY LOGBACK IS COMPLETELY REMOVED                                                                                            
+ Run:                                                                                                                              
+ mvn dependency:tree                                                                                                               
+ Should NOT See:                                                                                                                   
+ logback-classic ❌                                                                                                                 
+ logback-core ❌                                                                                                                    
+ Should See:                                                                                                                       
+ log4j-api ✅                                                                                                                      
+ log4j-core ✅                                                                                                                     
+ log4j-slf4j2-impl ✅                                                                                                               
+ This Confirms Spring Boot Is Running With Log4j2.                                                                                 
+═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🏆 WHEN TO CHOOSE LOGBACK vs LOG4J2                                                                                                
+ Logback                                                                                                                           
+ ✅ Spring Boot Default                                                                                                             
+ ✅ Simpler Configuration                                                                                                           
+ ✅ Stable & Mature                                                                                                                 
+ ✅ Suitable For 90% Applications                                                                                                   
+ Log4j2                                                                                                                            
+ ✅ Very High Throughput Systems                                                                                                    
+ ✅ Heavy Async Logging Workloads                                                                                                   
+ ✅ Banking / Trading Platforms                                                                                                     
+ ✅ Performance Critical Applications                                                                                               
+═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🧠 SENIOR DEVELOPER MEMORY MODEL                                                                                                   
+ SPRING BOOT DEFAULT                                                                                                               
+ ┌────────────┐ → ┌────────────┐ → ┌────────────┐                                                                                  
+ │ App Code   │   │ SLF4J API  │   │ Logback    │                                                                                  
+ └────────────┘   └────────────┘   └────────────┘                                                                                  
+ MIGRATION TO LOG4J2                                                                                                               
+ 1. Exclude spring-boot-starter-logging                                                                                            
+ 2. Add spring-boot-starter-log4j2                                                                                                 
+ 3. Replace logback-spring.xml → log4j2-spring.xml                                                                                 
+ 4. Verify logback-classic Removed                                                                                                 
+ 5. Optionally Enable Global Async Logging                                                                                         
+ FINAL RESULT                                                                                                                      
+ ┌────────────┐ → ┌────────────┐ → ┌────────────┐ → ┌────────────┐                                                                
+ │ App Code   │   │ SLF4J API  │   │ Log4j2     │   │ Console/File│                                                               
+ └────────────┘   └────────────┘   └────────────┘   └────────────┘                                                                
+ ⭐ IMPORTANT: SLF4J REMAINS THE API. ONLY THE BACKEND ENGINE CHANGES FROM LOGBACK → LOG4J2.                                      
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝

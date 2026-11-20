@@ -1,0 +1,432 @@
+╔════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║         🚀 EXTERNAL CONFIG FILE DRIVEN LOG LEVEL MANAGEMENT IN SPRING BOOT + LOGBACK 🚀                                        ║
+║                         (NO ENV VARIABLES • NO REBUILD • NO CODE CHANGE)                                                        ║
+╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+🎯 OBJECTIVE
+
+We do NOT want:
+
+application.properties (inside JAR)
+
+logging.level.com.company=DEBUG
+
+because changing it requires:
+
+Modify File
+    ↓
+Build
+    ↓
+Deploy
+    ↓
+Restart
+
+❌ Operations Team Cannot Change Easily
+
+Instead we want:
+
+external-config.properties
+       ↓
+Spring Loads File
+       ↓
+logback-spring.xml Reads Property
+       ↓
+Logback Configures Logger Level
+       ↓
+Restart Application Only
+
+✅ No Rebuild
+✅ No Redeploy
+✅ Externalized Configuration
+✅ Operations Team Friendly
+✅ Enterprise Standard
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+🏗️ COMPLETE ARCHITECTURE
+
+┌──────────────────────────────┐
+│ external-config.properties   │
+└──────────────┬───────────────┘
+               │
+               ▼
+┌──────────────────────────────┐
+│ Spring Boot                  │
+│ Loads External File          │
+└──────────────┬───────────────┘
+               │
+               ▼
+┌──────────────────────────────┐
+│ logback-spring.xml           │
+│ Uses springProperty          │
+└──────────────┬───────────────┘
+               │
+               ▼
+┌──────────────────────────────┐
+│ Logger Configured            │
+│ DEBUG / INFO / TRACE         │
+└──────────────┬───────────────┘
+               │
+               ▼
+┌──────────────────────────────┐
+│ Application Logging          │
+└──────────────────────────────┘
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+📂 STEP 1 : CREATE EXTERNAL CONFIG FILE
+
+Location:
+
+/opt/config/external-config.properties
+
+Content:
+
+####################################################
+# BUSINESS CONFIGS
+####################################################
+
+payment.timeout=30
+
+order.retry.count=5
+
+api.url=https://my-api.com
+
+####################################################
+# LOGGING CONFIGS
+####################################################
+
+app.logging.level=DEBUG
+
+hibernate.logging.level=WARN
+
+spring.logging.level=INFO
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+📂 STEP 2 : TELL SPRING TO LOAD EXTERNAL FILE
+
+application.properties
+
+spring.config.import=optional:file:/opt/config/external-config.properties
+
+OR
+
+Start Application:
+
+java -jar myapp.jar \
+--spring.config.additional-location=/opt/config/
+
+Now Spring Boot loads:
+
+/opt/config/external-config.properties
+
+during startup.
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+📂 STEP 3 : READ EXTERNAL PROPERTY INSIDE LOGBACK
+
+logback-spring.xml
+
+<configuration>
+
+    <springProperty
+            name="APP_LOG_LEVEL"
+            source="app.logging.level"
+            defaultValue="INFO"/>
+
+    <springProperty
+            name="HIBERNATE_LOG_LEVEL"
+            source="hibernate.logging.level"
+            defaultValue="WARN"/>
+
+    <springProperty
+            name="SPRING_LOG_LEVEL"
+            source="spring.logging.level"
+            defaultValue="INFO"/>
+
+</configuration>
+
+Meaning:
+
+app.logging.level=DEBUG
+         ↓
+APP_LOG_LEVEL
+         ↓
+Used By Logback
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+📂 STEP 4 : USE PROPERTY INSIDE LOGGER CONFIGURATION
+
+logback-spring.xml
+
+<configuration>
+
+    <springProperty
+            name="APP_LOG_LEVEL"
+            source="app.logging.level"
+            defaultValue="INFO"/>
+
+    <springProperty
+            name="HIBERNATE_LOG_LEVEL"
+            source="hibernate.logging.level"
+            defaultValue="WARN"/>
+
+    <springProperty
+            name="SPRING_LOG_LEVEL"
+            source="spring.logging.level"
+            defaultValue="INFO"/>
+
+    <logger
+            name="com.company"
+            level="${APP_LOG_LEVEL}"/>
+
+    <logger
+            name="org.hibernate"
+            level="${HIBERNATE_LOG_LEVEL}"/>
+
+    <logger
+            name="org.springframework"
+            level="${SPRING_LOG_LEVEL}"/>
+
+</configuration>
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+📂 STEP 5 : COMPLETE SAMPLE PRODUCTION CONFIGURATION
+
+<?xml version="1.0" encoding="UTF-8"?>
+
+<configuration>
+
+    <springProperty
+            name="APP_LOG_LEVEL"
+            source="app.logging.level"
+            defaultValue="INFO"/>
+
+    <property
+            name="PATTERN"
+            value="%d{yyyy-MM-dd HH:mm:ss.SSS}
+                   [%thread]
+                   [%X{correlationId}]
+                   %-5level
+                   %logger
+                   - %msg%n"/>
+
+    <appender name="FILE"
+              class="ch.qos.logback.core.rolling.RollingFileAppender">
+
+        logs/application.log
+
+        <encoder>
+            <pattern>${PATTERN}</pattern>
+        </encoder>
+
+    </appender>
+
+    <logger name="com.company"
+            level="${APP_LOG_LEVEL}"/>
+
+    <root level="INFO">
+
+        <appender-ref ref="FILE"/>
+
+    </root>
+
+</configuration>
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+🎯 RUNTIME BEHAVIOUR
+
+external-config.properties
+
+app.logging.level=INFO
+
+Output:
+
+TRACE ❌
+DEBUG ❌
+INFO ✅
+WARN ✅
+ERROR ✅
+
+────────────────────────────────────
+
+Change File:
+
+app.logging.level=DEBUG
+
+Restart Application
+
+Output:
+
+TRACE ❌
+DEBUG ✅
+INFO ✅
+WARN ✅
+ERROR ✅
+
+────────────────────────────────────
+
+Change File:
+
+app.logging.level=TRACE
+
+Restart Application
+
+Output:
+
+TRACE ✅
+DEBUG ✅
+INFO ✅
+WARN ✅
+ERROR ✅
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+🏗️ ACTUAL STARTUP SEQUENCE
+
+Spring Boot Start
+        │
+        ▼
+
+Load external-config.properties
+
+        │
+        ▼
+
+Create Environment
+
+        │
+        ▼
+
+Load logback-spring.xml
+
+        │
+        ▼
+
+Resolve:
+
+app.logging.level
+
+        │
+        ▼
+
+Substitute:
+
+${APP_LOG_LEVEL}
+
+        │
+        ▼
+
+Configure Logback Logger
+
+        │
+        ▼
+
+Application Starts
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+🔥 EXAMPLE
+
+Controller:
+
+@Slf4j
+@RestController
+public class PaymentController {
+
+    @GetMapping("/pay")
+    public String pay() {
+
+        log.trace("TRACE LOG");
+
+        log.debug("DEBUG LOG");
+
+        log.info("INFO LOG");
+
+        return "success";
+    }
+}
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+CASE 1
+
+external-config.properties
+
+app.logging.level=INFO
+
+Output:
+
+INFO LOG
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+CASE 2
+
+external-config.properties
+
+app.logging.level=DEBUG
+
+Output:
+
+DEBUG LOG
+INFO LOG
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+CASE 3
+
+external-config.properties
+
+app.logging.level=TRACE
+
+Output:
+
+TRACE LOG
+DEBUG LOG
+INFO LOG
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+🏆 SENIOR INTERVIEW ANSWER
+
+Requirement:
+"Operations team should control log levels without modifying code or rebuilding the application."
+
+Solution:
+
+1. Store logging levels in an external properties file.
+2. Configure Spring Boot to load that file.
+3. Use <springProperty> in logback-spring.xml.
+4. Inject external values into Logback logger definitions.
+5. Restart the application after modifying the external file.
+
+Flow:
+
+external-config.properties
+        ↓
+Spring Environment
+        ↓
+springProperty
+        ↓
+logback-spring.xml
+        ↓
+Logger Level Resolved
+        ↓
+SLF4J
+        ↓
+Logback
+        ↓
+Application Logs
+
+✅ Externalized
+✅ Production Friendly
+✅ No Code Changes
+✅ No Rebuild
+✅ No Redeploy
+✅ Enterprise Recommended
