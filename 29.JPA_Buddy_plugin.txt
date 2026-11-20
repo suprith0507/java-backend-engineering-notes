@@ -1,0 +1,5 @@
+JPA Buddy is an IntelliJ IDEA plugin that simplifies
+Hibernate and Spring Data JPA development by generating
+entities, relationships, DTOs, repositories, migrations,
+and other JPA artifacts while enforcing best practices
+and providing smart inspections.

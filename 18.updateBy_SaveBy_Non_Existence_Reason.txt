@@ -1,0 +1,485 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║           WHY SPRING DATA JPA HAS findBy/deleteBy BUT NOT updateBy/saveBy          ║
+║                     COMPLETE INTERVIEW + INTERNAL FLOW                             ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+QUESTION:
+
+Spring Data JPA Supports:
+
+✅ findByName()
+✅ deleteByName()
+✅ countByName()
+✅ existsByName()
+
+But Why Not:
+
+❌ saveByName()
+❌ updatePriceById()
+❌ updateNameAndPriceById()
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 CORE REASON
+
+Dynamic Query Methods were designed primarily to generate:
+
+✅ WHERE Clauses
+
+Examples:
+
+findByName()
+findByPrice()
+findByNameAndPrice()
+deleteByName()
+
+Spring only has to generate:
+
+WHERE ...
+
+clause.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 WHY DYNAMIC SELECT IS EASY
+
+Method:
+
+findByName(String name)
+
+Spring Generates:
+
+SELECT *
+FROM product_table
+WHERE product_name=?
+
+══════════════════════
+
+Method:
+
+findByNameAndPrice(
+    String name,
+    Double price)
+
+Spring Generates:
+
+SELECT *
+FROM product_table
+WHERE product_name=?
+AND product_price=?
+
+Spring only needs to build:
+
+WHERE condition
+
+Very easy.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 WHY DYNAMIC DELETE IS EASY
+
+Method:
+
+deleteByName(String name)
+
+Spring Generates:
+
+DELETE
+FROM product_table
+WHERE product_name=?
+
+Again:
+
+Only WHERE clause is required.
+
+Simple.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟥 WHY DYNAMIC UPDATE IS HARD
+
+Suppose Spring allowed:
+
+updateById()
+
+Question:
+
+Update WHAT?
+
+Name?
+Price?
+Category?
+Description?
+
+Spring Cannot Know.
+
+══════════════════════
+
+Suppose Method Is
+
+updatePriceById(
+    Double price,
+    Long id)
+
+Spring Must Generate:
+
+UPDATE product_table
+SET product_price=?
+WHERE id=?
+
+Possible.
+
+══════════════════════
+
+Now Suppose
+
+updateNameAndPriceAndCategoryAndDescriptionAndStatusById()
+
+Spring Must Generate:
+
+UPDATE ...
+SET ...
+SET ...
+SET ...
+SET ...
+WHERE ...
+
+Method Names Become Huge.
+
+Thus Spring does NOT derive updates from method names.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 JPA PHILOSOPHY
+
+JPA Is Built Around:
+
+ENTITY STATE CHANGES
+
+Not SQL Updates.
+
+Spring Wants You To Think:
+
+Object
+    ↓
+Entity
+    ↓
+Hibernate Tracks Changes
+    ↓
+Automatic Update
+
+Instead Of:
+
+Manual UPDATE SQL
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 HOW INSERT WORKS
+
+Code
+
+Product p = new Product();
+
+repository.save(p);
+
+Flow
+
+save()
+    │
+    ▼
+entityManager.persist()
+    │
+    ▼
+Persistence Context
+    │
+    ▼
+Flush
+    │
+    ▼
+INSERT SQL
+    │
+    ▼
+Commit
+
+Generated SQL
+
+INSERT INTO product_table
+(...)
+
+Spring Does Not Need:
+
+saveByName()
+saveByPrice()
+
+Because Hibernate Already Knows Everything From The Entity.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 HOW UPDATE WORKS IN JPA
+
+Code
+
+@Transactional
+public void updatePrice() {
+
+    ProductEntity p =
+        repository.findById(1L)
+                  .get();
+
+    p.setPrice(50000.0);
+
+}
+
+Developer Writes:
+
+❌ No save()
+❌ No update SQL
+
+══════════════════════
+
+Hibernate Flow
+
+Load Entity
+      │
+      ▼
+Persistence Context
+      │
+      ▼
+Entity Modified
+      │
+      ▼
+Dirty Checking Detects Change
+      │
+      ▼
+Flush
+      │
+      ▼
+UPDATE product_table
+SET product_price=50000
+WHERE id=1
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟨 DIRTY CHECKING
+
+Dirty Checking = Hibernate's Super Power
+
+Before Change
+
+Product
+│
+└── Price=1000
+
+══════════════════════
+
+After Change
+
+Product
+│
+└── Price=5000
+
+══════════════════════
+
+Hibernate Compares:
+
+Old State
+      VS
+New State
+
+Detects Difference
+
+Generates:
+
+UPDATE SQL
+
+Automatically.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 WHY save() IS ENOUGH FOR BOTH INSERT AND UPDATE
+
+Case 1
+
+ID = NULL
+
+Product p =
+new Product();
+
+repository.save(p);
+
+Hibernate Executes
+
+INSERT
+
+══════════════════════
+
+Case 2
+
+ID EXISTS
+
+Product p =
+repository.findById(1L)
+          .get();
+
+p.setPrice(5000.0);
+
+repository.save(p);
+
+Hibernate Executes
+
+UPDATE
+
+══════════════════════
+
+Thus
+
+save()
+
+Already Handles
+
+✅ Insert
+✅ Update
+
+No Need For
+
+updateBy...
+saveBy...
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟪 HOW TO WRITE CUSTOM UPDATE QUERY
+
+When Needed:
+
+@Modifying
+@Transactional
+@Query("""
+    UPDATE ProductEntity p
+    SET p.price=:price
+    WHERE p.id=:id
+""")
+int updatePrice(
+        Long id,
+        Double price);
+
+Generated SQL
+
+UPDATE product_table
+SET product_price=?
+WHERE id=?
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 CRUD OPERATIONS MAPPING
+
+CREATE
+
+repository.save(entity)
+
+══════════════════════
+
+READ
+
+findBy...
+findAll()
+findById()
+
+══════════════════════
+
+UPDATE
+
+Modify Entity
++
+Dirty Checking
+
+OR
+
+@Modifying + @Query
+
+══════════════════════
+
+DELETE
+
+delete()
+deleteBy...
+removeBy...
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 INTERNAL ARCHITECTURE
+
+SELECT FLOW
+
+findByName()
+      │
+      ▼
+Spring Derives Query
+      │
+      ▼
+JPQL
+      │
+      ▼
+SQL
+      │
+      ▼
+Database
+
+══════════════════════
+
+UPDATE FLOW
+
+findById()
+      │
+      ▼
+Managed Entity
+      │
+      ▼
+Change Field
+      │
+      ▼
+Dirty Checking
+      │
+      ▼
+Hibernate Generates UPDATE
+
+══════════════════════
+
+INSERT FLOW
+
+save()
+      │
+      ▼
+persist()
+      │
+      ▼
+Flush
+      │
+      ▼
+INSERT SQL
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🎯 INTERVIEW ANSWER
+
+Q. Why does Spring Data JPA support dynamic findBy/countBy/existsBy/deleteBy methods but not dynamic saveBy/updateBy methods?
+
+A. Spring Data query derivation is primarily designed to generate query predicates and WHERE clauses. SELECT, COUNT, EXISTS, and DELETE operations can be derived easily from method names. INSERT and UPDATE operations are handled differently in JPA through entity state management. save() already handles both inserts and updates using persist() and merge(), while Hibernate Dirty Checking automatically generates UPDATE statements by tracking changes in managed entities. For custom updates, @Modifying and @Query should be used instead of method-name derivation.
+
+🎯 MEMORY TRICK
+
+findBy      → Dynamic SELECT
+countBy     → Dynamic COUNT
+existsBy    → Dynamic EXISTS
+deleteBy    → Dynamic DELETE
+
+save()      → INSERT or UPDATE
+persist()   → INSERT
+merge()     → UPDATE/ATTACH
+Dirty Checking → Automatic UPDATE
+@Modifying + @Query → Custom UPDATE
+
+GOLDEN RULE:
+
+Spring Data Derives WHERE Clauses.
+Hibernate Manages Entity State.
+Dirty Checking Generates UPDATE Statements Automatically.

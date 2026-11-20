@@ -1,0 +1,788 @@
+🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦
+🔵 HIBERNATE ENVERS - COMPLETE MASTER NOTES
+🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦
+
+🟢 WHAT IS HIBERNATE ENVERS?
+
+Hibernate Envers is a Hibernate module that automatically tracks and stores every INSERT, UPDATE and DELETE performed on an entity. It acts like a complete history manager for your database entities.
+
+Without Envers:
+Current State Only
+
+With Envers:
+Current State
++
+Previous States
++
+Revision Numbers
++
+History Tracking
++
+Time Travel Queries
++
+Audit Trail
+
+Think of Envers as:
+
+           ENTITY TABLE
+                 +
+         HISTORY TABLE
+                 +
+         REVISION TABLE
+                 +
+         AUDIT API
+
+This allows us to see:
+
+✅ What was changed
+✅ Who changed it (when integrated with JPA Auditing)
+✅ When it was changed
+✅ How many times it was changed
+✅ What the old values were
+✅ What the new values became
+✅ Even deleted records
+
+═══════════════════════════════════════════════
+
+🟩 EVOLUTION OF AUDITING
+
+Level 1
+────────────────────────
+
+Manual Auditing
+
+createdDate
+updatedDate
+
+Developer writes code manually.
+
+Problems:
+❌ Duplicate code
+❌ Easy to forget
+❌ Error-prone
+
+               ▼
+
+Level 2
+────────────────────────
+
+Hibernate Auditing
+
+@CreationTimestamp
+@UpdateTimestamp
+
+Automatically manages timestamps.
+
+Tracks:
+✅ Created Time
+✅ Updated Time
+
+Cannot Track:
+❌ User
+❌ History
+❌ Previous Values
+
+               ▼
+
+Level 3
+────────────────────────
+
+Spring Data JPA Auditing
+
+@CreatedDate
+@LastModifiedDate
+@CreatedBy
+@LastModifiedBy
+
+Tracks:
+✅ Created Time
+✅ Updated Time
+✅ Created User
+✅ Updated User
+
+Cannot Track:
+❌ History
+❌ Entity Versions
+❌ Previous Values
+
+               ▼
+
+Level 4
+────────────────────────
+
+Hibernate Envers
+
+@Audited
+
+Tracks:
+✅ Created Time
+✅ Updated Time
+✅ Created User
+✅ Updated User
+✅ Complete History
+✅ Every Revision
+✅ Insert History
+✅ Update History
+✅ Delete History
+✅ Entity Snapshots
+✅ Time Travel Queries
+
+═══════════════════════════════════════════════
+
+🟨 COMPARISON TABLE
+
+Hibernate Auditing
+
+Uses:
+
+@CreationTimestamp
+@UpdateTimestamp
+
+Tracks:
+
+✅ Created Time
+✅ Updated Time
+
+Cannot:
+
+❌ Track User
+❌ Track History
+❌ Restore Data
+❌ See Previous Versions
+
+────────────────────────
+
+Spring Data JPA Auditing
+
+Uses:
+
+@CreatedDate
+@LastModifiedDate
+@CreatedBy
+@LastModifiedBy
+
+Tracks:
+
+✅ Created Time
+✅ Updated Time
+✅ Created User
+✅ Updated User
+
+Cannot:
+
+❌ Track History
+❌ Track Previous Versions
+❌ Restore Old Data
+
+────────────────────────
+
+Hibernate Envers
+
+Uses:
+
+@Audited
+
+Tracks:
+
+✅ Created Time
+✅ Updated Time
+✅ Created User (with JPA Auditing)
+✅ Updated User (with JPA Auditing)
+✅ Insert History
+✅ Update History
+✅ Delete History
+✅ Revision Numbers
+✅ Historical Records
+✅ Entity Snapshots
+✅ Full Audit Trail
+
+═══════════════════════════════════════════════
+
+🟥 HOW ENVERS WORKS INTERNALLY
+
+Suppose we have:
+
+@Entity
+@Audited
+public class Product {
+
+    @Id
+    private Long productId;
+
+    private String name;
+
+    private String category;
+}
+
+When application starts:
+
+Hibernate creates:
+
+1. PRODUCT table
+2. PRODUCT_AUD table
+3. REVINFO table
+
+Automatically
+
+No extra coding required.
+
+═══════════════════════════════════════════════
+
+🟦 DATABASE STRUCTURE
+
+PRODUCT TABLE
+
+Stores current data only.
+
+PRODUCT
+
+ID | NAME | CATEGORY
+
+1 | Laptop | Electronics
+
+═══════════════════════════════════════════════
+
+REVINFO TABLE
+
+Stores revision metadata.
+
+REV | TIMESTAMP
+
+1 | 170000001
+2 | 170000050
+3 | 170000100
+
+Each change gets a revision.
+
+Think:
+
+Revision = Version Number
+
+═══════════════════════════════════════════════
+
+PRODUCT_AUD TABLE
+
+Stores history.
+
+ID | REV | REVTYPE | NAME | CATEGORY
+
+1 | 1 | 0 | Laptop | Electronics
+
+1 | 2 | 1 | Gaming Laptop | Electronics
+
+1 | 3 | 1 | Gaming Laptop | Computers
+
+1 | 4 | 2 | Gaming Laptop | Computers
+
+═══════════════════════════════════════════════
+
+🟪 REVTYPE EXPLANATION
+
+0 = INSERT
+
+1 = UPDATE
+
+2 = DELETE
+
+Example:
+
+0
+↓
+
+New Row Created
+
+1
+↓
+
+Existing Row Updated
+
+2
+↓
+
+Row Deleted
+
+═══════════════════════════════════════════════
+
+🟧 COMPLETE ENVERS FLOW
+
+Insert Product
+
+Product:
+
+Laptop
+Electronics
+
+Repository Save
+
+               ▼
+
+PRODUCT
+
+1 Laptop Electronics
+
+               ▼
+
+PRODUCT_AUD
+
+1 1 0 Laptop Electronics
+
+               ▼
+
+REVINFO
+
+Revision = 1
+
+═══════════════════════════════════════════════
+
+Update Product Name
+
+Laptop
+↓
+
+Gaming Laptop
+
+               ▼
+
+PRODUCT
+
+1 Gaming Laptop Electronics
+
+               ▼
+
+PRODUCT_AUD
+
+1 1 0 Laptop Electronics
+
+1 2 1 Gaming Laptop Electronics
+
+               ▼
+
+REVINFO
+
+Revision = 2
+
+═══════════════════════════════════════════════
+
+Update Category
+
+Electronics
+↓
+
+Computers
+
+               ▼
+
+PRODUCT
+
+1 Gaming Laptop Computers
+
+               ▼
+
+PRODUCT_AUD
+
+1 1 0 Laptop Electronics
+
+1 2 1 Gaming Laptop Electronics
+
+1 3 1 Gaming Laptop Computers
+
+               ▼
+
+REVINFO
+
+Revision = 3
+
+═══════════════════════════════════════════════
+
+Delete Product
+
+repository.delete()
+
+               ▼
+
+PRODUCT
+
+Row Removed
+
+               ▼
+
+PRODUCT_AUD
+
+1 1 0 Laptop Electronics
+
+1 2 1 Gaming Laptop Electronics
+
+1 3 1 Gaming Laptop Computers
+
+1 4 2 Gaming Laptop Computers
+
+               ▼
+
+REVINFO
+
+Revision = 4
+
+History Still Exists ✅
+
+═══════════════════════════════════════════════
+
+🟫 WHY ENVERS IS CALLED TIME TRAVEL?
+
+Suppose Current Product:
+
+ID = 1
+
+Name = Gaming Laptop
+
+Category = Computers
+
+But business asks:
+
+"What was the product data 3 months ago?"
+
+Normal JPA:
+
+❌ Impossible
+
+Spring Data Auditing:
+
+❌ Impossible
+
+Envers:
+
+✅ Possible
+
+We simply ask:
+
+"Give me Revision 1"
+
+Result:
+
+Name = Laptop
+
+Category = Electronics
+
+Time Travel Achieved ✅
+
+═══════════════════════════════════════════════
+
+🟪 ENVERS DEPENDENCY
+
+<dependency>
+    <groupId>org.hibernate.orm</groupId>
+    <artifactId>hibernate-envers</artifactId>
+</dependency>
+
+═══════════════════════════════════════════════
+
+🟦 ENTITY CONFIGURATION
+
+@Entity
+@Audited
+@Table(name="Product_JPAAuditing")
+public class ProductJPAAuditing {
+
+    @Id
+    @GeneratedValue
+    private Long productId;
+
+    private String name;
+
+    private String category;
+}
+
+Just adding:
+
+@Audited
+
+enables Envers.
+
+═══════════════════════════════════════════════
+
+🟩 AUDITREADER
+
+AuditReader is the Envers API.
+
+Normal Repository:
+
+Current Entity
+
+AuditReader:
+
+Past Entity
+
+Think:
+
+Repository
+↓
+
+Current Version
+
+AuditReader
+↓
+
+Historical Version
+
+═══════════════════════════════════════════════
+
+🟨 CREATE AUDITREADER
+
+@Autowired
+private EntityManager entityManager;
+
+AuditReader auditReader =
+        AuditReaderFactory
+        .get(entityManager);
+
+═══════════════════════════════════════════════
+
+🟧 GET ALL REVISIONS
+
+List<Number> revisions =
+        auditReader.getRevisions(
+                ProductJPAAuditing.class,
+                1L
+        );
+
+Output:
+
+[1,2,3,4]
+
+Meaning:
+
+Revision 1 Exists
+
+Revision 2 Exists
+
+Revision 3 Exists
+
+Revision 4 Exists
+
+═══════════════════════════════════════════════
+
+🟪 GET ENTITY FROM OLD REVISION
+
+ProductJPAAuditing product =
+       auditReader.find(
+            ProductJPAAuditing.class,
+            1L,
+            2
+       );
+
+Meaning:
+
+Give me Product
+
+ID = 1
+
+at Revision = 2
+
+Result:
+
+Gaming Laptop
+Electronics
+
+═══════════════════════════════════════════════
+
+🟦 COMPLETE AUDIT HISTORY PROGRAM
+
+@Service
+@RequiredArgsConstructor
+public class ProductAuditService {
+
+    private final EntityManager entityManager;
+
+    public void printHistory(Long productId) {
+
+        AuditReader auditReader =
+                AuditReaderFactory
+                .get(entityManager);
+
+        List<Object[]> revisions =
+                auditReader.createQuery()
+                        .forRevisionsOfEntity(
+                                ProductJPAAuditing.class,
+                                false,
+                                true)
+                        .add(
+                            AuditEntity.id()
+                            .eq(productId))
+                        .getResultList();
+
+        for(Object[] row : revisions){
+
+            ProductJPAAuditing product =
+                    (ProductJPAAuditing) row[0];
+
+            DefaultRevisionEntity revision =
+                    (DefaultRevisionEntity) row[1];
+
+            RevisionType revisionType =
+                    (RevisionType) row[2];
+
+            System.out.println(
+                    "Revision = "
+                    + revision.getId());
+
+            System.out.println(
+                    "Timestamp = "
+                    + new Date(
+                        revision.getTimestamp()));
+
+            System.out.println(
+                    "Revision Type = "
+                    + revisionType);
+
+            System.out.println(
+                    "Name = "
+                    + product.getName());
+
+            System.out.println(
+                    "Category = "
+                    + product.getCategory());
+        }
+    }
+}
+
+═══════════════════════════════════════════════
+
+🟫 SAMPLE OUTPUT
+
+Revision = 1
+Type = ADD
+Name = Laptop
+Category = Electronics
+
+Revision = 2
+Type = MOD
+Name = Gaming Laptop
+Category = Electronics
+
+Revision = 3
+Type = MOD
+Name = Gaming Laptop
+Category = Computers
+
+Revision = 4
+Type = DEL
+Name = Gaming Laptop
+Category = Computers
+
+═══════════════════════════════════════════════
+
+🟩 ENTERPRISE APPROACH
+
+Most Enterprise Projects Use:
+
+Spring Data JPA Auditing
++
+Hibernate Envers
+
+Example:
+
+@Entity
+@Audited
+@EntityListeners(
+    AuditingEntityListener.class
+)
+public class Product
+      extends AuditableBaseEntity {
+}
+
+AuditableBaseEntity:
+
+@CreatedDate
+private LocalDateTime createdTime;
+
+@LastModifiedDate
+private LocalDateTime modifiedTime;
+
+@CreatedBy
+private String createdBy;
+
+@LastModifiedBy
+private String modifiedBy;
+
+Result:
+
+✅ Created Time
+✅ Modified Time
+✅ Created User
+✅ Modified User
+✅ Full Revision History
+✅ Revision Numbers
+✅ Old Data Retrieval
+✅ Delete Tracking
+✅ Audit Trail Compliance
+
+═══════════════════════════════════════════════
+
+🎯 INTERVIEW SUMMARY
+
+Hibernate Auditing
+────────────────────
+Tracks:
+Created Time
+Updated Time
+
+Annotations:
+@CreationTimestamp
+@UpdateTimestamp
+
+No History Tracking
+
+Spring Data JPA Auditing
+────────────────────
+Tracks:
+Created Time
+Updated Time
+Created User
+Updated User
+
+Annotations:
+@CreatedDate
+@LastModifiedDate
+@CreatedBy
+@LastModifiedBy
+
+No History Tracking
+
+Hibernate Envers
+────────────────────
+Tracks:
+INSERT History
+UPDATE History
+DELETE History
+Revision Numbers
+Historical Snapshots
+Audit Trail
+
+Annotations:
+@Audited
+
+Tables Created:
+ENTITY
+ENTITY_AUD
+REVINFO
+
+API Used:
+AuditReader
+
+Superpower:
+Retrieve an entity exactly as it existed at any revision in the past.
+
+FINAL FORMULA USED IN ENTERPRISE PROJECTS
+
+Spring Data JPA Auditing
+           +
+Hibernate Envers
+           =
+Who Changed?
+When Changed?
+What Changed?
+Previous Value?
+Current Value?
+Delete History?
+Complete Audit Trail?
+
+✅ ALL AVAILABLE

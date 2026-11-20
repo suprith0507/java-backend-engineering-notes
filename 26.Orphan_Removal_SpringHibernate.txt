@@ -1,0 +1,670 @@
+🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥
+█              ORPHAN REMOVAL MASTER NOTES                      █
+█           Hibernate / Spring Data JPA Complete Guide          █
+🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥🟥
+
+══════════════════════════════════════════════════════════════════════
+🎯 WHAT IS AN ORPHAN?
+══════════════════════════════════════════════════════════════════════
+
+Parent
+
+Customer
+   │
+   ├── Order1
+   ├── Order2
+   └── Order3
+
+Suppose:
+
+customer.getOrders().remove(Order2);
+
+Now
+
+Customer
+   │
+   ├── Order1
+   └── Order3
+
+Order2
+  │
+  └── No Parent
+
+Order2 becomes:
+
+ORPHAN
+
+Definition
+
+An Orphan Entity is a Child Entity that no longer has
+any association with its Parent Entity.
+
+══════════════════════════════════════════════════════════════════════
+🟦 WHAT IS orphanRemoval=true ?
+══════════════════════════════════════════════════════════════════════
+
+Mapping
+
+@OneToMany(
+    mappedBy = "customer",
+    orphanRemoval = true
+)
+private List<Order> orders;
+
+Meaning
+
+Hibernate,
+
+Whenever a child entity is removed from
+the parent's relationship,
+
+automatically delete that child
+from the database.
+
+Visual
+
+Remove Child From Collection
+             │
+             ▼
+Child Becomes Orphan
+             │
+             ▼
+Hibernate Executes DELETE
+             │
+             ▼
+Child Removed From Database
+
+══════════════════════════════════════════════════════════════════════
+🟩 WITHOUT orphanRemoval
+══════════════════════════════════════════════════════════════════════
+
+Mapping
+
+@OneToMany(
+   mappedBy="customer"
+)
+private List<Order> orders;
+
+Database
+
+CUSTOMER
+-------------
+1 | Suprith
+
+ORDERS
+-------------
+101 | Laptop
+102 | Mobile
+103 | Watch
+
+Code
+
+customer.getOrders().remove(order102);
+
+customerRepository.save(customer);
+
+Result
+
+Customer
+   │
+   ├── Order101
+   └── Order103
+
+But Database May Still Have
+
+ORDERS
+-------------
+101 | Laptop
+102 | Mobile
+103 | Watch
+
+Meaning
+
+Relationship Removed ✅
+
+Record Not Deleted ❌
+
+Hibernate Does Not Automatically Delete Child.
+
+══════════════════════════════════════════════════════════════════════
+🟨 WITH orphanRemoval=true
+══════════════════════════════════════════════════════════════════════
+
+Mapping
+
+@OneToMany(
+   mappedBy="customer",
+   orphanRemoval=true
+)
+private List<Order> orders;
+
+Code
+
+customer.getOrders().remove(order102);
+
+customerRepository.save(customer);
+
+Hibernate Sees
+
+Order102 Removed From Parent Collection
+
+Therefore
+
+Order102 Is Orphan
+
+Hibernate Executes
+
+delete from orders
+where id=102;
+
+Database After Save
+
+ORDERS
+-------------
+101 | Laptop
+103 | Watch
+
+Order102 Removed Completely ✅
+
+══════════════════════════════════════════════════════════════════════
+🟦 INTERNAL HIBERNATE WORKFLOW
+══════════════════════════════════════════════════════════════════════
+
+Initial State
+
+Customer
+   │
+   ├── Order101
+   ├── Order102
+   └── Order103
+
+Code
+
+customer.getOrders().remove(order102);
+
+Hibernate Flush Phase
+
+Step-1
+Detect Collection Changed
+
+        ↓
+
+Step-2
+Identify Missing Child
+
+        ↓
+
+Step-3
+Check orphanRemoval=true
+
+        ↓
+
+Step-4
+Mark Child For Deletion
+
+        ↓
+
+Step-5
+Generate DELETE Query
+
+        ↓
+
+Step-6
+Remove Record From Table
+
+══════════════════════════════════════════════════════════════════════
+🟩 REAL WORLD EXAMPLE #1
+══════════════════════════════════════════════════════════════════════
+
+Patient
+   │
+   ├── Appointment1
+   ├── Appointment2
+   └── Appointment3
+
+Patient Cancels Appointment2
+
+Code
+
+patient.getAppointments()
+       .remove(appointment2);
+
+If
+
+orphanRemoval=true
+
+Hibernate Deletes
+
+Appointment2
+
+Reason
+
+Appointment Without Patient
+Has No Business Meaning.
+
+Good Use Case ✅
+
+══════════════════════════════════════════════════════════════════════
+🟨 REAL WORLD EXAMPLE #2
+══════════════════════════════════════════════════════════════════════
+
+Invoice
+   │
+   ├── Item1
+   ├── Item2
+   └── Item3
+
+Code
+
+invoice.getItems().remove(item2);
+
+Result
+
+Item2 Deleted Automatically.
+
+Reason
+
+Invoice Item Exists Only Because
+Invoice Exists.
+
+Excellent Use Case ✅
+
+══════════════════════════════════════════════════════════════════════
+🟥 ORPHAN REMOVAL vs CASCADE REMOVE
+══════════════════════════════════════════════════════════════════════
+
+THE BIGGEST INTERVIEW QUESTION
+
+Many Developers Think
+
+CascadeType.REMOVE
+
+and
+
+orphanRemoval=true
+
+are same.
+
+WRONG ❌
+
+They Trigger On Different Events.
+
+══════════════════════════════════════════════════════════════════════
+🟦 CASCADE REMOVE
+══════════════════════════════════════════════════════════════════════
+
+Mapping
+
+@OneToMany(
+   cascade = CascadeType.REMOVE
+)
+
+Trigger Event
+
+DELETE PARENT
+
+Example
+
+customerRepository.delete(customer);
+
+Flow
+
+Delete Customer
+       │
+       ▼
+Delete Orders
+       │
+       ▼
+Delete Relationship
+
+Parent Deleted ✅
+Children Deleted ✅
+
+══════════════════════════════════════════════════════════════════════
+🟩 ORPHAN REMOVAL
+══════════════════════════════════════════════════════════════════════
+
+Mapping
+
+@OneToMany(
+   orphanRemoval = true
+)
+
+Trigger Event
+
+REMOVE CHILD ASSOCIATION
+
+Example
+
+customer.getOrders().remove(order);
+
+Flow
+
+Customer Still Exists
+        │
+        ▼
+Order Removed From Collection
+        │
+        ▼
+Order Becomes Orphan
+        │
+        ▼
+Order Deleted
+
+Parent Exists ✅
+Child Deleted ✅
+
+══════════════════════════════════════════════════════════════════════
+🟨 SIDE-BY-SIDE COMPARISON
+══════════════════════════════════════════════════════════════════════
+
+┌─────────────────────┬─────────────────────────────┐
+│ CASCADE REMOVE      │ ORPHAN REMOVAL             │
+├─────────────────────┼─────────────────────────────┤
+│ Delete Parent       │ Remove Child Link          │
+│ Parent Removed      │ Parent Remains             │
+│ Children Removed    │ Only Child Removed         │
+│ Child Cascade       │ Child Becomes Orphan       │
+│ Triggered By Delete │ Triggered By Disassociation│
+└─────────────────────┴─────────────────────────────┘
+
+Memory Rule
+
+Cascade REMOVE
+--------------
+Delete Parent
+      ↓
+Delete Children
+
+Orphan Removal
+--------------
+Detach Child
+      ↓
+Delete Child
+
+══════════════════════════════════════════════════════════════════════
+🟦 VISUAL DIFFERENCE
+══════════════════════════════════════════════════════════════════════
+
+CASE-1 : CASCADE REMOVE
+
+Before
+
+Customer
+   │
+   ├── Order1
+   ├── Order2
+   └── Order3
+
+Delete Customer
+
+customerRepository.delete(customer);
+
+Result
+
+Customer Deleted
+Order1 Deleted
+Order2 Deleted
+Order3 Deleted
+
+────────────────────────────────────────────────────
+
+CASE-2 : ORPHAN REMOVAL
+
+Before
+
+Customer
+   │
+   ├── Order1
+   ├── Order2
+   └── Order3
+
+Code
+
+customer.getOrders().remove(order2);
+
+Result
+
+Customer Exists ✅
+
+Order1 Exists ✅
+Order3 Exists ✅
+
+Order2 Deleted ✅
+
+══════════════════════════════════════════════════════════════════════
+🟩 MOST COMMON PRODUCTION CONFIGURATION
+══════════════════════════════════════════════════════════════════════
+
+@OneToMany(
+    mappedBy = "customer",
+    cascade = CascadeType.ALL,
+    orphanRemoval = true
+)
+private List<Order> orders;
+
+Meaning
+
+Save Customer
+      ↓
+Save Orders
+
+Update Customer
+      ↓
+Update Orders
+
+Delete Customer
+      ↓
+Delete Orders
+
+Remove Child From Collection
+      ↓
+Delete Child
+
+Complete Parent-Child Lifecycle Management ✅
+
+══════════════════════════════════════════════════════════════════════
+🟨 OneToOne ORPHAN REMOVAL
+══════════════════════════════════════════════════════════════════════
+
+Example
+
+Patient
+   │
+   └── AadharCard
+
+Mapping
+
+@OneToOne(
+    cascade = CascadeType.ALL,
+    orphanRemoval = true
+)
+@JoinColumn(name="aadhar_id")
+private AadharCard aadharCard;
+
+Code
+
+patient.setAadharCard(null);
+
+Hibernate Detects
+
+AadharCard No Longer Referenced
+
+AadharCard Becomes Orphan
+
+Hibernate Executes
+
+delete from aadhar_card
+where id=?;
+
+Aadhar Card Deleted ✅
+
+══════════════════════════════════════════════════════════════════════
+🟥 WHEN SHOULD YOU USE ORPHAN REMOVAL?
+══════════════════════════════════════════════════════════════════════
+
+USE WHEN CHILD CANNOT EXIST WITHOUT PARENT
+
+Examples
+
+✅ Customer → Orders
+✅ Patient → Appointments
+✅ Invoice → InvoiceItems
+✅ Blog → Comments
+✅ ShoppingCart → CartItems
+✅ Question → Answers
+✅ Department → Rooms
+
+Reason
+
+Child Has No Independent Meaning.
+
+══════════════════════════════════════════════════════════════════════
+🟦 WHEN SHOULD YOU AVOID ORPHAN REMOVAL?
+══════════════════════════════════════════════════════════════════════
+
+Example
+
+Department → Employees
+
+Employee Removed From Department
+
+Does Employee Need Deletion?
+
+NO ❌
+
+Employee May Move To Another Department.
+
+Another Example
+
+Company → Employees
+
+Employee Leaving Team
+
+Does Employee Need To Be Deleted
+From Company Database?
+
+NO ❌
+
+Therefore
+
+orphanRemoval=false
+
+Better Choice.
+
+══════════════════════════════════════════════════════════════════════
+🟩 HIBERNATE LIFECYCLE VIEW
+══════════════════════════════════════════════════════════════════════
+
+Parent
+  │
+  ├── Child1
+  ├── Child2
+  └── Child3
+
+Remove Child2
+
+parent.getChildren().remove(child2);
+
+Hibernate Flush
+
+Detect Collection Change
+          │
+          ▼
+Find Removed Child
+          │
+          ▼
+Check orphanRemoval
+          │
+          ▼
+Mark Child For Delete
+          │
+          ▼
+Generate DELETE SQL
+          │
+          ▼
+Remove Database Row
+
+══════════════════════════════════════════════════════════════════════
+🏆 ULTIMATE INTERVIEW REVISION BOX
+══════════════════════════════════════════════════════════════════════
+
+ORPHAN
+======
+Child Entity Without Parent.
+
+orphanRemoval=true
+==================
+Remove Child From Parent
+          ↓
+Delete Child From Database
+
+WITHOUT ORPHAN REMOVAL
+======================
+Collection Updated
+        ↓
+Child Still Exists In DB
+
+WITH ORPHAN REMOVAL
+===================
+Collection Updated
+        ↓
+DELETE SQL Generated
+        ↓
+Child Removed From DB
+
+CASCADE REMOVE
+==============
+Delete Parent
+       ↓
+Delete Children
+
+ORPHAN REMOVAL
+==============
+Parent Exists
+       ↓
+Child Removed From Association
+       ↓
+Delete Child
+
+CASCADE REMOVE ≠ ORPHAN REMOVAL
+
+COMMON MAPPING
+==============
+@OneToMany(
+cascade = CascadeType.ALL,
+orphanRemoval = true
+)
+
+GOOD CANDIDATES
+===============
+Customer → Orders
+Patient → Appointments
+Invoice → InvoiceItems
+Blog → Comments
+Cart → CartItems
+
+BAD CANDIDATES
+==============
+Department → Employees
+Company → Employees
+
+MEMORY RULE
+===========
+Cascade REMOVE:
+"Delete Parent → Delete Children"
+
+Orphan Removal:
+"Detach Child From Parent → Delete Child"
+
+GOLDEN INTERVIEW STATEMENT
+==========================
+CascadeType.REMOVE is triggered when a Parent Entity
+is deleted.
+
+orphanRemoval=true is triggered when a Child Entity
+loses association with its Parent Entity.
+
+Both may delete child records,
+but they are triggered by completely different events.
+══════════════════════════════════════════════════════════════════════

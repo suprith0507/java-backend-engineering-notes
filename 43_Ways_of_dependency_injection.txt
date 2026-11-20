@@ -1,0 +1,395 @@
+🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦 SPRING DEPENDENCY INJECTION (DI) - ULTIMATE ONE-PAGE MASTER SHEET 🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦
+
+🔵 DEPENDENCY INJECTION (DI) = Spring creates, manages and injects dependent objects (Beans) instead of classes creating them using "new" keyword. DI is the practical implementation of IOC (Inversion Of Control). IOC means control of object creation is transferred from application classes to Spring Container.
+
+❌ WITHOUT DI
+ProductController → ProductService → new ProductRepository() → new DatabaseConnection()
+Problems: ❌ Tight Coupling ❌ Hard Unit Testing ❌ Hard Maintenance ❌ Hard Dependency Replacement ❌ Multiple Object Creation ❌ Violates IOC
+
+✅ WITH DI
+Spring Container → Creates Beans → Resolves Dependencies → Injects Dependencies → Manages Life Cycle
+Benefits: ✅ Loose Coupling ✅ Easy Testing ✅ Reusable Components ✅ Centralized Object Management ✅ Better Maintainability ✅ Easy Bean Replacement ✅ Enterprise Architecture
+
+══════════════════════════════════════════════════════════════════════════════
+
+🟢 COMPLETE DEPENDENCY INJECTION HIERARCHY
+
+Dependency Injection
+        │
+        ├── 🥇 Constructor Injection (Best Practice)
+        ├── 🟡 Setter Injection
+        ├── 🔴 Field Injection
+        ├── 🟣 Method Injection
+        ├── 🔵 Collection Injection
+        ├── 🟢 Map Injection
+        ├── 🟠 Qualifier Injection
+        ├── 🟤 Primary Injection
+        ├── 🔷 Lazy Injection
+        └── ⭐ ObjectProvider Injection
+
+══════════════════════════════════════════════════════════════════════════════
+
+🥇 CONSTRUCTOR INJECTION (MOST IMPORTANT & ENTERPRISE STANDARD)
+
+```java
+@Service
+public class ProductService {
+
+    private final ProductRepository repository;
+
+    public ProductService(ProductRepository repository) {
+        this.repository = repository;
+    }
+}
+
+
+Using Lombok:
+
+@Service
+@RequiredArgsConstructor
+public class ProductService {
+
+    private final ProductRepository repository;
+}
+
+
+Flow: Spring Starts ↓ ProductRepository Bean Created ↓ Constructor Called ↓ Repository Injected ↓ ProductService Created
+
+Advantages: ✅ Spring Recommended ✅ Dependency Mandatory ✅ Immutable Objects ✅ Thread Safe ✅ Easy Unit Testing ✅ Compile-Time Safety ✅ Best Design ✅ final Supported ✅ Enterprise Standard ✅ Dependency Visible Immediately
+
+Why final?
+
+private final ProductRepository repository;
+
+
+Means: ✅ Must Be Injected ✅ Cannot Become Null ✅ Cannot Be Reassigned
+
+Constructor Injection = 95%+ of modern Spring Boot enterprise applications.
+
+══════════════════════════════════════════════════════════════════════════════
+
+🟡 SETTER INJECTION
+
+@Service
+public class ProductService {
+
+    private ProductRepository repository;
+
+    @Autowired
+    public void setRepository(ProductRepository repository) {
+        this.repository = repository;
+    }
+}
+
+
+Flow: Create Service Object ↓ Call Setter Method ↓ Inject Dependency
+
+Advantages: ✅ Optional Dependencies ✅ Dependency Can Change Later
+
+Disadvantages: ❌ Mutable ❌ May Stay Null ❌ Less Safe
+
+Common Usage:
+
+@Autowired(required = false)
+private CacheService cacheService;
+
+
+Use Setter Injection mainly for OPTIONAL dependencies.
+
+══════════════════════════════════════════════════════════════════════════════
+
+🔴 FIELD INJECTION
+
+@Service
+public class ProductService {
+
+    @Autowired
+    private ProductRepository repository;
+}
+
+
+Flow: Create Object ↓ Reflection ↓ Inject Field
+
+Advantages: ✅ Small Code ✅ Easy To Learn
+
+Disadvantages: ❌ Hidden Dependencies ❌ Reflection-Based ❌ Hard Unit Testing ❌ Cannot Use final ❌ Not Immutable ❌ Spring Team Discourages It
+
+Enterprise Verdict: ❌ Avoid Field Injection
+
+══════════════════════════════════════════════════════════════════════════════
+
+🟣 METHOD INJECTION
+
+Dependencies injected through method parameters.
+
+@Bean
+public ProductService productService(
+        ProductRepository repository) {
+
+    return new ProductService(repository);
+}
+
+
+Flow: Spring Calls Method ↓ Injects Parameters ↓ Returns Bean
+
+Advantages: ✅ Useful In @Configuration ✅ Explicit Wiring ✅ Easy Bean Customization
+
+══════════════════════════════════════════════════════════════════════════════
+
+🔵 COLLECTION INJECTION
+
+Inject all implementations of same interface automatically.
+
+Interface:
+
+public interface PaymentService {
+}
+
+
+Implementations:
+
+@Service
+class UPIPayment implements PaymentService {}
+
+@Service
+class CardPayment implements PaymentService {}
+
+@Service
+class NetBankingPayment implements PaymentService {}
+
+
+Injection:
+
+@Autowired
+private List<PaymentService> services;
+
+
+Spring Injects:
+
+✅ UPIPayment ✅ CardPayment ✅ NetBankingPayment
+
+Use Cases: ✅ Strategy Pattern ✅ Plugin System ✅ Dynamic Processing
+
+══════════════════════════════════════════════════════════════════════════════
+
+🟢 MAP INJECTION
+
+Inject beans as key-value pairs.
+
+@Autowired
+private Map<String, PaymentService> services;
+
+
+Result:
+
+upiPayment        -> UPIPayment
+cardPayment       -> CardPayment
+netBankingPayment -> NetBankingPayment
+
+
+Usage:
+
+services.get("upiPayment");
+
+
+Advantages: ✅ Runtime Bean Selection ✅ Dynamic Routing ✅ Enterprise Strategy Implementations
+
+══════════════════════════════════════════════════════════════════════════════
+
+🟠 QUALIFIER INJECTION
+
+Problem:
+
+public interface NotificationService {}
+
+@Service
+public class EmailService
+implements NotificationService {}
+
+@Service
+public class SMSService
+implements NotificationService {}
+
+
+Now:
+
+@Autowired
+private NotificationService service;
+
+
+Error:
+
+NoUniqueBeanDefinitionException
+
+
+Reason: Spring Found: ✅ EmailService ✅ SMSService
+
+Cannot Decide.
+
+Solution:
+
+@Autowired
+@Qualifier("emailService")
+private NotificationService service;
+
+
+Result: ✅ EmailService Injected
+
+Purpose: Choose Specific Bean
+
+══════════════════════════════════════════════════════════════════════════════
+
+🟤 PRIMARY INJECTION
+
+Choose Default Bean.
+
+@Service
+@Primary
+public class EmailService
+implements NotificationService {}
+
+
+Now:
+
+@Autowired
+private NotificationService service;
+
+
+Spring Automatically Injects:
+
+✅ EmailService
+
+Difference:
+
+@Primary → Default Choice
+
+@Qualifier → Explicit Choice
+
+══════════════════════════════════════════════════════════════════════════════
+
+🔷 LAZY INJECTION
+
+Bean created only when needed.
+
+@Autowired
+@Lazy
+private ProductRepository repository;
+
+
+Flow:
+
+Application Start ↓ Repository NOT Created ↓ First Usage ↓ Repository Created
+
+Advantages: ✅ Faster Startup ✅ Reduced Memory ✅ Circular Dependency Handling
+
+══════════════════════════════════════════════════════════════════════════════
+
+⭐ OBJECTPROVIDER INJECTION
+
+Advanced Lazy Loading.
+
+@Autowired
+private ObjectProvider<ProductRepository>
+        repositoryProvider;
+
+
+Usage:
+
+ProductRepository repository =
+        repositoryProvider.getObject();
+
+
+Advantages: ✅ On-Demand Bean Creation ✅ Optional Dependency Handling ✅ Runtime Bean Lookup
+
+══════════════════════════════════════════════════════════════════════════════
+
+🏢 REAL SPRING BOOT PROJECT EXAMPLE
+
+@Service
+@RequiredArgsConstructor
+public class ProductService {
+
+    private final ProductRepository repository;
+
+    private final ModelMapper modelMapper;
+
+    private final MapStructUtility mapStructUtility;
+
+    private final EntityManager entityManager;
+
+    private final ProductJPAAuditingRepository
+            productJPAAuditingRepository;
+}
+
+
+Spring Container Creates:
+
+ProductRepository Bean ModelMapper Bean MapStructUtility Bean EntityManager Bean ProductJPAAuditingRepository Bean │ ▼ Constructor Injection │ ▼ ProductService Bean
+
+Flow:
+
+Controller ↓ Service ↓ Repository ↓ Database
+
+All Dependencies Injected Through Constructor.
+
+══════════════════════════════════════════════════════════════════════════════
+
+🎯 IOC (INVERSION OF CONTROL) + DI RELATIONSHIP
+
+IOC = Principle
+
+Control transferred from class
+to Spring Container
+
+
+DI = Mechanism
+
+Spring injects dependencies
+into classes
+
+
+Relationship:
+
+IOC │ ▼ Dependency Injection
+
+Without IOC: Class Creates Objects
+
+With IOC: Spring Creates Objects
+
+══════════════════════════════════════════════════════════════════════════════
+
+🎯 INTERVIEW QUESTIONS
+
+Q. What is Dependency Injection? ✅ Spring provides dependent objects instead of classes creating them.
+
+Q. What is IOC? ✅ Transfer of object creation control from application to Spring Container.
+
+Q. Best Injection Type? ✅ Constructor Injection
+
+Q. Why Constructor Injection? ✅ Immutable ✅ Thread Safe ✅ Testable ✅ Spring Recommended
+
+Q. Why Avoid Field Injection? ✅ Reflection ✅ Hidden Dependencies ✅ Difficult Testing
+
+Q. Difference Between @Primary and @Qualifier?
+
+@Primary ✅ Default Bean
+
+@Qualifier ✅ Specific Bean
+
+Q. When To Use Setter Injection?
+
+✅ Optional Dependencies
+
+══════════════════════════════════════════════════════════════════════════════
+
+🏆 FINAL ENTERPRISE SUMMARY
+
+Constructor Injection ✅ BEST ✅ RECOMMENDED ✅ MOST USED Setter Injection ✅ OPTIONAL DEPENDENCIES Field Injection ❌ AVOID Method Injection ✅ @Bean METHODS Collection Injection ✅ LIST OF IMPLEMENTATIONS Map Injection ✅ STRATEGY PATTERN Qualifier ✅ SPECIFIC IMPLEMENTATION Primary ✅ DEFAULT IMPLEMENTATION Lazy ✅ CREATE WHEN NEEDED ObjectProvider ✅ ADVANCED LAZY LOOKUP
+
+🌟 GOLDEN RULE USED IN ENTERPRISE APPLICATIONS:
+
+@Repository ↓ @Service @RequiredArgsConstructor private final Dependencies ↓ @Controller @RequiredArgsConstructor private final Services ↓ REST API
+
+✅ Constructor Injection Everywhere ✅ final Dependencies Everywhere ✅ @Qualifier Only When Needed ✅ @Primary For Default Bean ✅ Avoid Field Injection
+
+THIS IS THE SPRING DEPENDENCY INJECTION MODEL USED IN MOST REAL-WORLD ENTERPRISE PROJECTS.

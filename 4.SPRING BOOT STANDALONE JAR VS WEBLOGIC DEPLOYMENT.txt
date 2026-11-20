@@ -1,0 +1,737 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║         SPRING BOOT STANDALONE JAR VS WEBLOGIC DEPLOYMENT                  ║
+║                    COMPLETE ARCHITECTURE NOTES                             ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+
+==============================================================================
+CASE 1 : NORMAL SPRING BOOT APPLICATION (STANDALONE JAR)
+==============================================================================
+
+Developer Builds:
+
+employee-app.jar
+
+┌────────────────────────────────────────────┐
+│ employee-app.jar                           │
+├────────────────────────────────────────────┤
+│ Spring Boot                                │
+│ Embedded Tomcat                            │
+│ Spring MVC                                 │
+│ Spring Data JPA                            │
+│ Hibernate                                  │
+│ HikariCP                                   │
+│ Application Code                           │
+└────────────────────────────────────────────┘
+
+
+Startup Flow
+
+main()
+  │
+  ▼
+SpringApplication.run()
+  │
+  ▼
+Spring Boot Starts
+  │
+  ▼
+Embedded Tomcat Starts
+  │
+  ▼
+Port 8080 Opened
+  │
+  ▼
+Application Ready
+
+
+Who Owns What?
+
+┌────────────────────────────┐
+│ Thread Pool                │
+├────────────────────────────┤
+│ Embedded Tomcat            │
+└────────────────────────────┘
+
+┌────────────────────────────┐
+│ HTTP Server                │
+├────────────────────────────┤
+│ Embedded Tomcat            │
+└────────────────────────────┘
+
+┌────────────────────────────┐
+│ Connection Pool            │
+├────────────────────────────┤
+│ HikariCP                   │
+└────────────────────────────┘
+
+┌────────────────────────────┐
+│ Transactions               │
+├────────────────────────────┤
+│ Spring Transaction Manager │
+└────────────────────────────┘
+
+┌────────────────────────────┐
+│ JPA Provider               │
+├────────────────────────────┤
+│ Hibernate                  │
+└────────────────────────────┘
+
+
+Complete Runtime Flow
+
+HTTP Request
+      │
+      ▼
+Embedded Tomcat Thread
+      │
+      ▼
+Controller
+      │
+      ▼
+Service
+      │
+      ▼
+Repository
+      │
+      ▼
+Hibernate
+      │
+      ▼
+Hikari Connection Pool
+      │
+      ▼
+Database
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+==============================================================================
+PROBLEM IF WE DEPLOY THE SAME JAR INTO WEBLOGIC
+==============================================================================
+
+WebLogic Already Contains:
+
+┌────────────────────────────┐
+│ Servlet Container          │
+└────────────────────────────┘
+
+┌────────────────────────────┐
+│ HTTP Server                │
+└────────────────────────────┘
+
+┌────────────────────────────┐
+│ Thread Pool                │
+└────────────────────────────┘
+
+┌────────────────────────────┐
+│ JDBC Pool                  │
+└────────────────────────────┘
+
+┌────────────────────────────┐
+│ JTA Transaction Manager    │
+└────────────────────────────┘
+
+┌────────────────────────────┐
+│ JNDI Resources             │
+└────────────────────────────┘
+
+
+If Embedded Tomcat Is Also Packaged:
+
+┌────────────┐
+│ WebLogic   │
+└─────┬──────┘
+      │
+      ▼
+Servlet Container
+
+AND
+
+┌────────────┐
+│ Tomcat     │
+└─────┬──────┘
+      │
+      ▼
+Servlet Container
+
+
+Result:
+
+❌ Duplicate Infrastructure
+
+❌ Larger Deployment
+
+❌ Possible Conflicts
+
+❌ Waste Of Memory
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+==============================================================================
+SOLUTION 1 : REMOVE EMBEDDED TOMCAT FROM FINAL WAR
+==============================================================================
+
+Maven Dependency
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>
+        spring-boot-starter-tomcat
+    </artifactId>
+    <scope>provided</scope>
+</dependency>
+
+
+Meaning Of "provided"
+
+✅ Available During Compilation
+
+✅ Not Packaged Inside WAR
+
+✅ Application Server Will Provide It
+
+
+Think:
+
+Compile Time
+      │
+      ▼
+Tomcat Available
+
+Runtime
+      │
+      ▼
+WebLogic Provides Servlet Container
+
+
+Without "provided"
+
+employee.war
+
+┌─────────────────────┐
+│ Spring              │
+│ Hibernate           │
+│ Tomcat              │
+│ Application Code    │
+└─────────────────────┘
+
+
+With "provided"
+
+employee.war
+
+┌─────────────────────┐
+│ Spring              │
+│ Hibernate           │
+│ Application Code    │
+└─────────────────────┘
+
+
+Tomcat Removed From WAR
+
+WebLogic Provides It
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+==============================================================================
+SOLUTION 2 : BUILD WAR INSTEAD OF JAR
+==============================================================================
+
+Instead Of:
+
+employee.jar
+
+Use:
+
+employee.war
+
+
+Maven
+
+<packaging>war</packaging>
+
+
+Why?
+
+Because:
+
+JAR
+  │
+  ▼
+Self Executable
+
+WAR
+  │
+  ▼
+Deployable Into Application Server
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+==============================================================================
+WHY "main()" NO LONGER WORKS IN WEBLOGIC
+==============================================================================
+
+Standalone Spring Boot
+
+java -jar employee.jar
+
+       │
+       ▼
+
+main()
+
+       │
+       ▼
+
+SpringApplication.run()
+
+       │
+       ▼
+
+Application Starts
+
+
+Easy.
+
+
+Now Think About WebLogic
+
+employee.war
+
+       │
+       ▼
+
+Deployed Into WebLogic
+
+       │
+       ▼
+
+WebLogic Launches Application
+
+Question:
+
+Who Calls main() ?
+
+Answer:
+
+❌ Nobody
+
+
+WebLogic Does Not Execute
+
+java -jar
+
+Therefore main() Is Not Used For Startup.
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+==============================================================================
+WHY SpringBootServletInitializer EXISTS
+==============================================================================
+
+Code
+
+@SpringBootApplication
+public class EmployeeApplication
+extends SpringBootServletInitializer
+{
+}
+
+
+Think:
+
+SpringBootServletInitializer
+
+=
+
+Bridge Between
+
+WebLogic
+
+AND
+
+Spring Boot
+
+
+Diagram
+
+┌────────────┐
+│ WebLogic   │
+└─────┬──────┘
+      │
+      ▼
+SpringBootServletInitializer
+      │
+      ▼
+Spring Boot Startup
+      │
+      ▼
+ApplicationContext Created
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+==============================================================================
+WHY configure() METHOD EXISTS
+==============================================================================
+
+Usually:
+
+@Override
+protected SpringApplicationBuilder configure(
+       SpringApplicationBuilder builder)
+{
+      return builder.sources(
+             EmployeeApplication.class);
+}
+
+
+Most Developers Copy This Without Understanding.
+
+
+Purpose:
+
+Tell WebLogic
+
+👇
+
+"This Is My Main Spring Boot Class"
+
+
+Equivalent Of:
+
+SpringApplication.run(
+EmployeeApplication.class,
+args);
+
+
+For External Servers.
+
+
+Think
+
+Standalone JAR
+
+main()
+   │
+   ▼
+SpringApplication.run()
+   │
+   ▼
+Application Started
+
+
+WAR Deployment
+
+WebLogic Startup
+       │
+       ▼
+SpringBootServletInitializer
+       │
+       ▼
+configure()
+       │
+       ▼
+EmployeeApplication.class
+       │
+       ▼
+Application Started
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+==============================================================================
+USING WEBLOGIC JDBC POOL INSTEAD OF HIKARI
+==============================================================================
+
+Default Spring Boot
+
+Hibernate
+     │
+     ▼
+HikariCP
+     │
+     ▼
+Database
+
+
+Enterprise Deployment
+
+Hibernate
+     │
+     ▼
+WebLogic DataSource
+     │
+     ▼
+WebLogic JDBC Pool
+     │
+     ▼
+Database
+
+
+Important
+
+Hibernate DOES NOT CARE
+
+Whether Connection Comes From:
+
+✅ Hikari
+
+✅ WebLogic Pool
+
+✅ JBoss Pool
+
+✅ DBCP
+
+✅ C3P0
+
+
+Hibernate Simply Calls
+
+dataSource.getConnection()
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+==============================================================================
+USING JNDI DATASOURCE
+==============================================================================
+
+Instead Of:
+
+spring.datasource.url=
+spring.datasource.username=
+spring.datasource.password=
+
+
+Use:
+
+spring.datasource.jndi-name=jdbc/EmployeeDS
+
+
+WebLogic Side
+
+Services
+   │
+   ▼
+Data Sources
+   │
+   ▼
+jdbc/EmployeeDS
+
+
+Spring Boot
+
+       │
+       ▼
+
+JNDI Lookup
+
+       │
+       ▼
+
+WebLogic DataSource
+
+       │
+       ▼
+
+WebLogic Connection Pool
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+==============================================================================
+THREAD MANAGEMENT COMPARISON
+==============================================================================
+
+NORMAL SPRING BOOT
+
+┌──────────────────────────┐
+│ Embedded Tomcat          │
+├──────────────────────────┤
+│ Thread-1                 │
+│ Thread-2                 │
+│ Thread-3                 │
+└──────────────────────────┘
+
+
+
+WEBLOGIC
+
+┌──────────────────────────┐
+│ WebLogic Thread Pool     │
+├──────────────────────────┤
+│ ExecuteThread-1          │
+│ ExecuteThread-2          │
+│ ExecuteThread-3          │
+└──────────────────────────┘
+
+
+Important
+
+❌ Spring Does Not Manage Request Threads
+
+❌ Hibernate Does Not Manage Request Threads
+
+✅ WebLogic Manages Request Threads
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+==============================================================================
+TRANSACTION MANAGEMENT COMPARISON
+==============================================================================
+
+NORMAL SPRING BOOT
+
+@Transactional
+       │
+       ▼
+Spring Transaction Manager
+       │
+       ▼
+Database
+
+
+WEBLOGIC
+
+@Transactional
+       │
+       ▼
+WebLogic JTA Transaction Manager
+       │
+       ▼
+Database + JMS + Multiple Resources
+
+
+Enterprise Advantage
+
+Single Transaction Across
+
+Database-1
+
+Database-2
+
+JMS
+
+Other Managed Resources
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+==============================================================================
+COMPLETE WEBLOGIC DEPLOYMENT STARTUP FLOW
+==============================================================================
+
+WebLogic Starts
+      │
+      ▼
+
+Creates Thread Pools
+      │
+      ▼
+
+Creates JDBC Pools
+      │
+      ▼
+
+Creates JNDI Resources
+      │
+      ▼
+
+WAR Deployment Starts
+      │
+      ▼
+
+SpringBootServletInitializer Loaded
+      │
+      ▼
+
+configure() Invoked
+      │
+      ▼
+
+EmployeeApplication.class Registered
+      │
+      ▼
+
+Spring Context Created
+      │
+      ▼
+
+EntityManagerFactory Created
+      │
+      ▼
+
+Repositories Initialized
+      │
+      ▼
+
+Application Ready
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+==============================================================================
+ULTIMATE COMPARISON
+==============================================================================
+
+┌──────────────────────────┬───────────────────────────┐
+│ NORMAL SPRING BOOT       │ WEBLOGIC DEPLOYMENT       │
+├──────────────────────────┼───────────────────────────┤
+│ Packaging = JAR          │ Packaging = WAR           │
+│ Startup = main()         │ Startup = WebLogic        │
+│ Tomcat = Embedded        │ Tomcat = Not Used         │
+│ Threads = Tomcat         │ Threads = WebLogic        │
+│ Pool = Hikari            │ Pool = WebLogic JDBC Pool │
+│ Tx Manager = Spring      │ Tx Manager = JTA/WebLogic │
+│ Datasource = URL Config  │ Datasource = JNDI         │
+│ App Starts Itself        │ Server Starts App         │
+└──────────────────────────┴───────────────────────────┘
+
+
+
+🔥 INTERVIEW ONE-LINER
+
+A standalone Spring Boot application runs as an executable JAR where main() invokes SpringApplication.run(), embedded Tomcat handles HTTP requests, and HikariCP manages database connections. In a WebLogic deployment, the application is packaged as a WAR, embedded Tomcat is excluded using <scope>provided</scope>, SpringBootServletInitializer acts as the bridge between WebLogic and Spring Boot, WebLogic manages request threads and connection pools, and Spring obtains database connections through a JNDI DataSource backed by WebLogic’s JDBC pool. 

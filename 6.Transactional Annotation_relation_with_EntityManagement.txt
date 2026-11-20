@@ -1,0 +1,746 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                    @Transactional COMPLETE FLOW                            ║
+║      (WHO OWNS WHAT + WHO CREATES WHAT + WHO USES WHAT)                    ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+
+
+==============================================================================
+APPLICATION STARTUP PHASE
+==============================================================================
+
+
+┌────────────────────────────────────────────────────────────┐
+│                     SPRING CONTAINER                       │
+└────────────────────────────────────────────────────────────┘
+
+Owns:
+
+✅ Bean Creation
+
+✅ Dependency Injection
+
+✅ AOP Proxy Creation
+
+✅ Transaction Infrastructure
+
+✅ Repository Infrastructure
+
+
+During Startup
+
+       │
+       ▼
+
+Scans @Service Classes
+
+       │
+       ▼
+
+Finds @Transactional
+
+       │
+       ▼
+
+Creates AOP Proxy
+
+       │
+       ▼
+
+EmployeeServiceProxy
+
+Instead Of
+
+EmployeeService
+
+
+Visual
+
+┌──────────────────────┐
+│ EmployeeServiceProxy │
+└──────────┬───────────┘
+           │ delegates
+           ▼
+┌──────────────────────┐
+│ EmployeeService      │
+└──────────────────────┘
+
+
+
+==============================================================================
+ENTITYMANAGERFACTORY INITIALIZATION
+==============================================================================
+
+
+┌────────────────────────────────────────────────────────────┐
+│                  ENTITYMANAGERFACTORY                      │
+└────────────────────────────────────────────────────────────┘
+
+Created Once During Startup
+
+Owns:
+
+✅ Entity Metadata
+
+✅ Mapping Information
+
+✅ SQL Dialect Information
+
+✅ EntityManager Creation Logic
+
+✅ Hibernate Configuration
+
+Contains:
+
+Employee → EMPLOYEE
+
+Department → DEPARTMENT
+
+Address → ADDRESS
+
+@OneToMany
+
+@ManyToOne
+
+Primary Keys
+
+Foreign Keys
+
+Oracle Dialect
+
+MySQL Dialect
+
+
+Visual
+
+┌──────────────────────────┐
+│ EntityManagerFactory     │
+└──────────┬───────────────┘
+           │ creates
+           ▼
+┌──────────────────────────┐
+│ EntityManager            │
+└──────────────────────────┘
+
+
+
+==============================================================================
+REQUEST ARRIVES
+==============================================================================
+
+
+┌────────────────────────────────────────────────────────────┐
+│                 TOMCAT / WEBLOGIC THREAD                   │
+└────────────────────────────────────────────────────────────┘
+
+Owns:
+
+✅ Thread Pool
+
+✅ Request Execution Thread
+
+Example:
+
+Thread-25
+
+
+Visual
+
+HTTP Request
+      │
+      ▼
+Thread-25
+
+
+
+==============================================================================
+CONTROLLER CALLS SERVICE
+==============================================================================
+
+
+Thread-25
+
+      │
+      ▼
+
+Controller
+
+      │
+      ▼
+
+EmployeeServiceProxy
+
+      │
+      ▼
+
+@Transactional Found
+
+
+
+==============================================================================
+SPRING AOP INTERCEPTS METHOD
+==============================================================================
+
+
+┌────────────────────────────────────────────────────────────┐
+│                    AOP PROXY LAYER                         │
+└────────────────────────────────────────────────────────────┘
+
+Owns:
+
+✅ Before Method Logic
+
+✅ After Method Logic
+
+✅ Exception Handling
+
+✅ Transaction Boundaries
+
+
+Proxy Flow
+
+┌───────────────────────────────┐
+│ Start Transaction             │
+├───────────────────────────────┤
+│ Execute Service Method        │
+├───────────────────────────────┤
+│ Commit On Success             │
+├───────────────────────────────┤
+│ Rollback On Failure           │
+└───────────────────────────────┘
+
+
+
+==============================================================================
+TRANSACTION MANAGER
+==============================================================================
+
+
+┌────────────────────────────────────────────────────────────┐
+│                 JPATRANSACTIONMANAGER                      │
+└────────────────────────────────────────────────────────────┘
+
+Owns:
+
+✅ Transaction Creation
+
+✅ Transaction Commit
+
+✅ Transaction Rollback
+
+✅ EntityManager Binding
+
+✅ Session Binding
+
+
+Proxy Invokes
+
+EmployeeServiceProxy
+        │
+        ▼
+JpaTransactionManager
+
+
+
+==============================================================================
+TRANSACTION CONTEXT CREATION
+==============================================================================
+
+
+┌────────────────────────────────────────────────────────────┐
+│                  TRANSACTION CONTEXT                       │
+└────────────────────────────────────────────────────────────┘
+
+Think:
+
+📦 Bag Holding Everything Needed For Transaction
+
+
+Contains
+
+┌──────────────────────────────┐
+│ Transaction Status           │
+├──────────────────────────────┤
+│ Rollback Information         │
+├──────────────────────────────┤
+│ EntityManager                │
+├──────────────────────────────┤
+│ Hibernate Session            │
+├──────────────────────────────┤
+│ JDBC Connection              │
+├──────────────────────────────┤
+│ Synchronizations             │
+└──────────────────────────────┘
+
+
+
+==============================================================================
+THREADLOCAL STORAGE
+==============================================================================
+
+
+Problem:
+
+100 Threads
+
+100 Transactions
+
+How To Match Them?
+
+
+Answer:
+
+ThreadLocal
+
+
+Visual
+
+Thread-1
+   │
+   ▼
+Locker-1
+
+Thread-2
+   │
+   ▼
+Locker-2
+
+Thread-3
+   │
+   ▼
+Locker-3
+
+
+Each Thread Gets Private Storage
+
+No Sharing
+
+
+Actual Structure
+
+Thread-25
+
+      │
+
+      ▼
+
+┌────────────────────────────┐
+│ ThreadLocal                │
+├────────────────────────────┤
+│ Transaction Context        │
+└────────────────────────────┘
+
+
+
+==============================================================================
+TRANSACTIONSYNCHRONIZATIONMANAGER
+==============================================================================
+
+
+┌────────────────────────────────────────────────────────────┐
+│          TransactionSynchronizationManager                │
+└────────────────────────────────────────────────────────────┘
+
+Think:
+
+🧠 Spring Transaction Registry
+
+
+Owns:
+
+✅ ThreadLocal Data
+
+✅ Transaction Resources
+
+✅ Transaction Synchronization
+
+
+Stores:
+
+┌─────────────────────────────┐
+│ Transaction Context         │
+├─────────────────────────────┤
+│ EntityManager               │
+├─────────────────────────────┤
+│ Hibernate Session           │
+├─────────────────────────────┤
+│ JDBC Connection             │
+├─────────────────────────────┤
+│ Transaction Status          │
+└─────────────────────────────┘
+
+
+Visual
+
+Thread-25
+      │
+      ▼
+
+TransactionSynchronizationManager
+
+      │
+
+      ├── Transaction Context
+
+      ├── EntityManager
+
+      ├── Session
+
+      ├── Connection
+
+      └── Transaction Status
+
+
+
+==============================================================================
+ENTITYMANAGER BINDING
+==============================================================================
+
+
+JpaTransactionManager
+
+      │
+      ▼
+
+EntityManagerFactory
+
+      │ creates
+      ▼
+
+EntityManager
+
+
+EntityManager Is Bound To Current Thread
+
+
+Thread-25
+
+      │
+
+      ▼
+
+TransactionSynchronizationManager
+
+      │
+
+      ▼
+
+EntityManager
+
+
+
+==============================================================================
+SESSION BINDING
+==============================================================================
+
+
+Remember
+
+EntityManager
+
+      │ wraps
+
+      ▼
+
+Hibernate Session
+
+
+Visual
+
+┌──────────────────────────┐
+│ EntityManager            │
+└──────────┬───────────────┘
+           │ wraps
+           ▼
+┌──────────────────────────┐
+│ Hibernate Session        │
+└──────────────────────────┘
+
+
+Session Bound To Thread
+
+Thread-25
+      │
+      ▼
+TransactionSynchronizationManager
+      │
+      ▼
+Session
+
+
+
+==============================================================================
+HIBERNATE INTERNALS
+==============================================================================
+
+
+┌────────────────────────────────────────────────────────────┐
+│                   HIBERNATE SESSION                        │
+└────────────────────────────────────────────────────────────┘
+
+Owns:
+
+✅ Persistence Context
+
+✅ First Level Cache
+
+✅ Dirty Checking
+
+✅ Entity Tracking
+
+✅ Flush Engine
+
+
+Visual
+
+┌────────────────────────────┐
+│ EntityManager             │
+└──────────┬────────────────┘
+           │
+           ▼
+┌────────────────────────────┐
+│ Session                    │
+└──────────┬────────────────┘
+           │ owns
+           ▼
+┌────────────────────────────┐
+│ Persistence Context        │
+└──────────┬────────────────┘
+           │ acts as
+           ▼
+┌────────────────────────────┐
+│ First Level Cache          │
+└────────────────────────────┘
+
+
+
+==============================================================================
+BUSINESS LOGIC EXECUTION
+==============================================================================
+
+
+Service Method Executes
+
+Employee employee =
+repository.findById(1L).get();
+
+
+Repository Needs EntityManager
+
+Repository
+
+      │
+      ▼
+
+EntityManager
+
+      │
+      ▼
+
+Session
+
+      │
+      ▼
+
+Persistence Context
+
+      │
+      ▼
+
+Database
+
+
+
+==============================================================================
+SUCCESS FLOW
+==============================================================================
+
+
+Employee Updated
+
+      │
+      ▼
+
+Dirty Checking
+
+      │
+      ▼
+
+Detect Changes
+
+      │
+      ▼
+
+Flush
+
+      │
+      ▼
+
+Generate SQL
+
+      │
+      ▼
+
+JDBC
+
+      │
+      ▼
+
+Database
+
+      │
+      ▼
+
+Commit
+
+
+Visual
+
+┌─────────────────┐
+│ Dirty Checking  │
+└────────┬────────┘
+         ▼
+┌─────────────────┐
+│ Flush           │
+└────────┬────────┘
+         ▼
+┌─────────────────┐
+│ JDBC            │
+└────────┬────────┘
+         ▼
+┌─────────────────┐
+│ Database        │
+└────────┬────────┘
+         ▼
+┌─────────────────┐
+│ Commit          │
+└─────────────────┘
+
+
+
+==============================================================================
+FAILURE FLOW
+==============================================================================
+
+
+Exception Happens
+
+      │
+      ▼
+
+Proxy Detects Exception
+
+      │
+      ▼
+
+JpaTransactionManager
+
+      │
+      ▼
+
+Rollback
+
+
+Visual
+
+┌─────────────────┐
+│ Exception       │
+└────────┬────────┘
+         ▼
+┌─────────────────┐
+│ Rollback        │
+└─────────────────┘
+
+
+
+==============================================================================
+CLEANUP PHASE
+==============================================================================
+
+
+After Commit/Rollback
+
+
+TransactionSynchronizationManager
+
+      │
+
+      ├── Remove EntityManager
+
+      ├── Remove Session
+
+      ├── Remove Connection
+
+      ├── Remove Transaction Context
+
+      └── Clear ThreadLocal
+
+
+Thread Becomes Reusable
+
+
+
+==============================================================================
+ULTIMATE OWNERSHIP CHAIN
+==============================================================================
+
+
+Tomcat/WebLogic
+      │ owns
+      ▼
+Thread
+
+Spring AOP Proxy
+      │ owns
+      ▼
+Transaction Boundary
+
+JpaTransactionManager
+      │ owns
+      ▼
+Transaction Context
+
+TransactionSynchronizationManager
+      │ owns
+      ▼
+ThreadLocal Storage
+
+EntityManagerFactory
+      │ creates
+      ▼
+EntityManager
+
+EntityManager
+      │ wraps
+      ▼
+Hibernate Session
+
+Session
+      │ owns
+      ▼
+Persistence Context
+
+Persistence Context
+      │ acts as
+      ▼
+First Level Cache
+
+Hibernate
+      │ owns
+      ▼
+Dirty Checking + Flush
+
+Hikari/WebLogic Pool
+      │ owns
+      ▼
+Database Connections
+
+JDBC
+      │ owns
+      ▼
+SQL Execution
+
+Database
+      │ owns
+      ▼
+Persistent Data Storage

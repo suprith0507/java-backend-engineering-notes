@@ -1,0 +1,660 @@
+🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦
+█           PATIENT MANAGEMENT SYSTEM MASTER DESIGN            █
+█      Complete Relationship Mapping + Ownership Notes        █
+🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦
+
+══════════════════════════════════════════════════════════════════════
+🏥 PROJECT ENTITY HIERARCHY
+══════════════════════════════════════════════════════════════════════
+
+Patient
+   │
+   ├──────────────► AadharCard
+   │                (OneToOne)
+   │
+   └──────────────► Appointments
+                    (OneToMany)
+                          │
+                          ▼
+                    Appointment
+                          │
+                          ▼
+                        Patient
+                       (ManyToOne)
+
+Doctor
+   │
+   ▼
+
+Doctor_Department
+
+   ▲
+   │
+
+Department
+
+(ManyToMany)
+
+══════════════════════════════════════════════════════════════════════
+🟩 ENTITY DESIGN OVERVIEW
+══════════════════════════════════════════════════════════════════════
+
+PATIENT
+========
+patientId
+patientName
+age
+gender
+mobileNumber
+
+AADHARCARD
+==========
+aadharId
+aadharNumber
+address
+city
+state
+
+APPOINTMENT
+===========
+appointmentId
+appointmentDate
+appointmentTime
+status
+consultationFee
+
+DOCTOR
+======
+doctorId
+doctorName
+specialization
+experience
+mobileNumber
+
+DEPARTMENT
+==========
+departmentId
+departmentName
+location
+blockName
+departmentCode
+
+══════════════════════════════════════════════════════════════════════
+🟨 PATIENT ↔ AADHARCARD
+══════════════════════════════════════════════════════════════════════
+
+Relationship
+
+Patient
+    │
+    ▼
+AadharCard
+
+@OneToOne
+
+Database
+
+PATIENT
+--------------------------
+patient_id
+aadhar_id FK
+
+AADHAR_CARD
+--------------------------
+aadhar_id
+
+Ownership
+
+PATIENT contains FK
+
+Therefore
+
+Patient = OWNER ✅
+AadharCard = INVERSE ✅
+
+Mapping
+
+Patient
+
+@OneToOne(
+cascade = CascadeType.ALL,
+orphanRemoval = true,
+fetch = FetchType.LAZY
+)
+@JoinColumn(name="aadhar_id")
+private AadharCard aadharCard;
+
+AadharCard
+
+@OneToOne(mappedBy="aadharCard")
+private Patient patient;
+
+Visual
+
+Patient
+   │
+   │ @JoinColumn(aadhar_id)
+   ▼
+
+OWNER
+
+   ▲
+   │ mappedBy
+   │
+
+AadharCard
+
+══════════════════════════════════════════════════════════════════════
+🟦 PATIENT ↔ APPOINTMENT
+══════════════════════════════════════════════════════════════════════
+
+Relationship
+
+One Patient
+      │
+      ├── Appointment1
+      ├── Appointment2
+      └── Appointment3
+
+@OneToMany
+
+Database
+
+PATIENT
+-------------------------
+patient_id
+
+APPOINTMENT
+-------------------------
+appointment_id
+patient_id FK
+
+Ownership
+
+patient_id exists in APPOINTMENT
+
+Therefore
+
+Appointment = OWNER ✅
+
+Patient = INVERSE ✅
+
+Mapping
+
+Patient
+
+@OneToMany(
+mappedBy="patient",
+cascade = CascadeType.ALL,
+orphanRemoval = true,
+fetch = FetchType.LAZY
+)
+private List<Appointment> appointments;
+
+Appointment
+
+@ManyToOne(fetch = FetchType.LAZY)
+@JoinColumn(name="patient_id")
+private Patient patient;
+
+Visual
+
+Patient
+     │
+     │ mappedBy
+     ▼
+
+Appointment
+     │
+     │ @JoinColumn(patient_id)
+     ▼
+
+OWNER
+
+══════════════════════════════════════════════════════════════════════
+🟥 WHY CASCADE.ALL ON PATIENT?
+══════════════════════════════════════════════════════════════════════
+
+Business Rule
+
+Patient Controls Appointments.
+
+Example
+
+Save Patient
+      │
+      ▼
+Save All Appointments
+
+Delete Patient
+      │
+      ▼
+Delete All Appointments
+
+Therefore
+
+cascade = CascadeType.ALL
+
+belongs on:
+
+Patient Side ✅
+
+NOT because Patient is owner.
+
+BUT because Patient controls lifecycle.
+
+══════════════════════════════════════════════════════════════════════
+🟩 WHY orphanRemoval=true ON PATIENT?
+══════════════════════════════════════════════════════════════════════
+
+Example
+
+patient.getAppointments()
+       .remove(appointment);
+
+Result
+
+Appointment becomes orphan.
+
+Hibernate executes
+
+DELETE FROM APPOINTMENT
+
+Reason
+
+Appointment has no meaning
+without Patient.
+
+Therefore
+
+orphanRemoval = true ✅
+
+belongs on:
+
+Patient Side ✅
+
+══════════════════════════════════════════════════════════════════════
+🟨 DOCTOR ↔ DEPARTMENT
+══════════════════════════════════════════════════════════════════════
+
+Relationship
+
+Doctor
+    ↔
+Department
+
+@ManyToMany
+
+Business Example
+
+Doctor1
+   ├── Cardiology
+   ├── Emergency
+   └── Neurology
+
+Department(Cardiology)
+   ├── Doctor1
+   ├── Doctor2
+   └── Doctor3
+
+══════════════════════════════════════════════════════════════════════
+🟦 DATABASE MODEL
+══════════════════════════════════════════════════════════════════════
+
+DOCTOR
+-----------------------
+doctor_id
+
+DEPARTMENT
+-----------------------
+department_id
+
+DOCTOR_DEPARTMENT
+------------------------------------
+doctor_id | department_id
+------------------------------------
+1         | 1
+1         | 2
+2         | 1
+3         | 1
+
+Relationship Stored Here ✅
+
+══════════════════════════════════════════════════════════════════════
+🟩 OWNERSHIP FOR MANYTOMANY
+══════════════════════════════════════════════════════════════════════
+
+Important
+
+No FK Exists In Doctor Table.
+
+No FK Exists In Department Table.
+
+Relationship Stored In Join Table.
+
+Therefore
+
+Database Cannot Decide Owner.
+
+Developer Decides Owner.
+
+Chosen Design
+
+Doctor = OWNER ✅
+
+Department = INVERSE ✅
+
+══════════════════════════════════════════════════════════════════════
+🟨 DOCTOR ENTITY
+══════════════════════════════════════════════════════════════════════
+
+@ManyToMany(
+cascade = {
+CascadeType.PERSIST,
+CascadeType.MERGE
+},
+fetch = FetchType.LAZY
+)
+
+@JoinTable(
+name="DOCTOR_DEPARTMENT",
+
+joinColumns =
+@JoinColumn(name="doctor_id"),
+
+inverseJoinColumns =
+@JoinColumn(name="department_id")
+)
+
+private Set<Department> departments;
+
+Why Owner?
+
+Because
+
+@JoinTable Exists Here.
+
+Rule
+
+@JoinTable Side = OWNER
+
+══════════════════════════════════════════════════════════════════════
+🟦 DEPARTMENT ENTITY
+══════════════════════════════════════════════════════════════════════
+
+@ManyToMany(
+mappedBy="departments"
+)
+
+private Set<Doctor> doctors;
+
+Meaning
+
+Department says:
+
+"I DO NOT OWN RELATIONSHIP."
+
+"Doctor.departments already owns it."
+
+Therefore
+
+Department = INVERSE
+
+══════════════════════════════════════════════════════════════════════
+🟥 WHY ONLY PERSIST + MERGE?
+══════════════════════════════════════════════════════════════════════
+
+Doctor ↔ Department
+
+Department Is Shared.
+
+Example
+
+Doctor1
+   └── Cardiology
+
+Doctor2
+   └── Cardiology
+
+If
+
+CascadeType.REMOVE
+
+exists
+
+Deleting Doctor1
+
+might delete
+
+Cardiology Department
+
+which Doctor2 still needs.
+
+Dangerous ❌
+
+Recommended
+
+@ManyToMany(
+cascade = {
+CascadeType.PERSIST,
+CascadeType.MERGE
+}
+)
+
+Avoid
+
+CascadeType.REMOVE ❌
+CascadeType.ALL ❌
+
+══════════════════════════════════════════════════════════════════════
+🟩 HELPER METHODS USED
+══════════════════════════════════════════════════════════════════════
+
+PATIENT
+
+addAppointment()
+
+Purpose
+
+Keep Both Sides Synced
+
+Before
+
+patient.getAppointments().add(a);
+
+After
+
+patient.addAppointment(a);
+
+Automatically
+
+appointments.add(a);
+a.setPatient(this);
+
+══════════════════════════════════════════════════════════════════════
+
+DOCTOR
+
+addDepartment()
+
+Purpose
+
+Keep Both Sides Synced
+
+Automatically
+
+departments.add(department);
+
+department.getDoctors()
+          .add(this);
+
+Prevents Bidirectional Sync Issues.
+
+══════════════════════════════════════════════════════════════════════
+🟦 FETCH TYPE STRATEGY USED
+══════════════════════════════════════════════════════════════════════
+
+Patient → AadharCard
+
+FetchType.LAZY ✅
+
+Patient → Appointments
+
+FetchType.LAZY ✅
+
+Appointment → Patient
+
+FetchType.LAZY ✅
+
+Doctor → Departments
+
+FetchType.LAZY ✅
+
+Reason
+
+Avoid Unnecessary Loading.
+
+Improve Performance.
+
+Reduce Memory Consumption.
+
+Prevent Large Graph Loading.
+
+══════════════════════════════════════════════════════════════════════
+🟪 COMPLETE OWNERSHIP TABLE
+══════════════════════════════════════════════════════════════════════
+
+┌─────────────┬─────────────┬─────────────┬─────────────┐
+│ Relation    │ Owner       │ Inverse     │ FK/Table    │
+├─────────────┼─────────────┼─────────────┼─────────────┤
+│ Patient↔    │ Patient     │ AadharCard  │ aadhar_id   │
+│ AadharCard  │             │             │             │
+├─────────────┼─────────────┼─────────────┼─────────────┤
+│ Patient↔    │ Appointment │ Patient     │ patient_id  │
+│ Appointment │             │             │             │
+├─────────────┼─────────────┼─────────────┼─────────────┤
+│ Doctor↔     │ Doctor      │ Department  │ Join Table  │
+│ Department  │             │             │             │
+└─────────────┴─────────────┴─────────────┴─────────────┘
+
+══════════════════════════════════════════════════════════════════════
+🏆 FINAL INTERVIEW REVISION BOX
+══════════════════════════════════════════════════════════════════════
+
+Patient ↔ AadharCard
+--------------------
+@OneToOne
+
+Owner:
+Patient
+
+Inverse:
+AadharCard
+
+@JoinColumn:
+Patient
+
+mappedBy:
+AadharCard
+
+Cascade:
+ALL
+
+orphanRemoval:
+true
+
+══════════════════════════════
+
+Patient ↔ Appointment
+---------------------
+
+@OneToMany
+@ManyToOne
+
+Owner:
+Appointment
+
+Inverse:
+Patient
+
+@JoinColumn:
+Appointment(patient_id)
+
+mappedBy:
+Patient
+
+Cascade:
+ALL
+
+orphanRemoval:
+true
+
+══════════════════════════════
+
+Doctor ↔ Department
+-------------------
+
+@ManyToMany
+
+Owner:
+Doctor
+
+Inverse:
+Department
+
+@JoinTable:
+Doctor
+
+mappedBy:
+Department
+
+Cascade:
+PERSIST + MERGE
+
+Avoid:
+REMOVE
+ALL
+
+══════════════════════════════
+
+MEMORY RULES
+============
+
+@JoinColumn
+-----------
+Stores Foreign Key
+Owner Side
+
+mappedBy
+--------
+Points To Owner
+Inverse Side
+
+@JoinTable
+----------
+Stores ManyToMany Relationship
+Owner Side
+
+Cascade
+--------
+Controls Lifecycle Propagation
+
+FetchType
+---------
+Controls Data Loading
+
+orphanRemoval
+-------------
+Removes Child When Parent
+Stops Referencing Child
+
+Golden Formula
+==============
+Ownership → Database Relationship Management
+
+Cascade → Lifecycle Management
+
+FetchType → Loading Strategy
+
+orphanRemoval → Automatic Child Deletion
+══════════════════════════════════════════════════════════════════════

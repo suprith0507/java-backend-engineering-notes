@@ -1,0 +1,1961 @@
+╔══════════════════════════════════════════════════════════════════════════════════════════════╗
+║ 🏆 JPA RELATIONSHIPS COMPLETE MASTER NOTES                                                 ║
+║ 🎯 Cascade • FetchType • Lazy Loading • Orphan Removal • Dirty Checking                   ║
+║ 🎯 Entity Lifecycle States • Persistence Context • EntityEntry                            ║
+║ 🎯 Patient-AadharCard • Patient-Appointment • Appointment-Patient                         ║
+║ 🎯 Doctor-Department                                                                       ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════╝
+
+🌈 DOMAIN MODEL
+
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 🟦 Patient ↔ AadharCard       = OneToOne                                    │
+│ 🟩 Patient → Appointments     = OneToMany                                   │
+│ 🟨 Appointment → Patient      = ManyToOne                                   │
+│ 🟪 Doctor ↔ Department        = ManyToMany                                  │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🛠 ENTITY STATE UTILITY USED IN ALL EXAMPLES
+
+public String getEntityState(Object entity) {
+
+    Session session =
+            entityManager.unwrap(Session.class);
+
+    EntityEntry entry =
+            session.getPersistenceContext()
+                   .getEntry(entity);
+
+    if (entry != null) {
+        return entry.getStatus().name();
+    }
+
+    Object id =
+            entityManager.getEntityManagerFactory()
+                         .getPersistenceUnitUtil()
+                         .getIdentifier(entity);
+
+    if (id == null) {
+        return "TRANSIENT";
+    }
+
+    return "DETACHED";
+}
+
+private void printState(String name,
+                        Object entity) {
+
+    System.out.println(
+            name + " -> "
+            + getEntityState(entity));
+}
+
+
+Hibernate 5 
+Session session =
+        entityManager.unwrap(Session.class);
+
+EntityEntry entry =
+        session.getPersistenceContext()
+               .getEntry(entity);
+			   
+			   
+Hibernate 6			   
+SharedSessionContractImplementor session =
+        entityManager.unwrap(
+                SharedSessionContractImplementor.class);
+
+EntityEntry entry =
+        session.getPersistenceContextInternal()
+               .getEntry(entity);			   
+			   
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🎯 HOW THIS UTILITY WORKS
+
+┌──────────────────────────────────────────────────────┐
+│ Step 1 : Check EntityEntry                           │
+├──────────────────────────────────────────────────────┤
+│ Exists     → Return Hibernate Status                │
+│ Missing    → Check Primary Key                      │
+└──────────────────────────────────────────────────────┘
+
+┌──────────────────────────────────────────────────────┐
+│ Step 2 : Check Primary Key                           │
+├──────────────────────────────────────────────────────┤
+│ ID = null   → TRANSIENT                             │
+│ ID exists   → DETACHED                              │
+└──────────────────────────────────────────────────────┘
+
+Decision Tree:
+
+                Entity
+                    │
+                    ▼
+
+              EntityEntry
+
+         ┌─────────┴─────────┐
+         │                   │
+
+   entry exists        entry missing
+
+         │                   │
+         ▼                   ▼
+
+   MANAGED /          Check Primary Key
+   REMOVED                  │
+                             ▼
+                   ┌─────────┴─────────┐
+                   │                   │
+
+               ID null           ID exists
+
+                   │                   │
+                   ▼                   ▼
+
+             TRANSIENT          DETACHED
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🟦 ONE TO ONE : Patient ↔ AadharCard
+
+@Entity
+public class Patient {
+
+    @OneToOne(
+        cascade = CascadeType.ALL,
+        fetch = FetchType.LAZY,
+        orphanRemoval = true
+    )
+    @JoinColumn(name="aadhar_id")
+    private AadharCard aadharCard;
+}
+
+🌟 MEANING
+
+✅ Persist Patient → Card auto persists
+✅ Delete Patient → Card auto deletes
+✅ Remove relationship → Card auto deletes
+✅ Card loaded only when accessed
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🟢 CASCADE PERSIST + STATE TRANSITION
+
+@Transactional
+public void oneToOneCascadeDemo() {
+
+    Patient patient = new Patient();
+
+    AadharCard card = new AadharCard();
+
+    patient.setAadharCard(card);
+
+    printState("Patient",patient);
+    printState("Card",card);
+
+    entityManager.persist(patient);  or Patientrepository.save(patient)
+
+    printState("Patient",patient);
+    printState("Card",card);
+}
+
+OUTPUT
+
+Patient -> TRANSIENT
+Card -> TRANSIENT
+
+Patient -> MANAGED
+Card -> MANAGED
+
+FLOW
+
+Patient(TRANSIENT)
+      │
+persist()
+      │
+      ▼
+Patient(MANAGED)
+
+Cascade.ALL
+      │
+      ▼
+Card(MANAGED)
+
+
+Issue  faced:
+							=================================
+								   ╔══════════════════════════════════════════════════════════════════════════════════════════════╗
+							║ 🏆 WHY DID save() SHOW DETACHED INSTEAD OF MANAGED ?                                       ║
+							║ 🎯 MOST IMPORTANT JPA LIFECYCLE LEARNING CONCEPT                                           ║
+							║ 🎯 Persistence Context • Transaction • Managed • Detached • Repository Save               ║
+							╚══════════════════════════════════════════════════════════════════════════════════════════════╝
+
+							🚨 ACTUAL OUTPUT
+
+							Patient ID Before Save = null
+							Aadhar ID Before Save = null
+
+							Patient before setting aadhar card -> TRANSIENT
+							aadharCard when created -> TRANSIENT
+
+							Patient after setting aadhar card -> TRANSIENT
+							aadharCard -> TRANSIENT
+
+							Hibernate: insert into aadhar_card_entity...
+							Hibernate: insert into patient_entity...
+
+							Patient after invoking save -> DETACHED
+							aadharCard after invoking save on only patient -> DETACHED
+
+							══════════════════════════════════════════════════════════════════════════════════════════════
+
+							🤔 EXPECTATION
+
+							I expected:
+
+							Patient after invoking save -> MANAGED
+							aadharCard after invoking save -> MANAGED
+
+							But got:
+
+							Patient after invoking save -> DETACHED
+							aadharCard after invoking save -> DETACHED
+
+							Question:
+
+							❓ Did save() fail to make entities MANAGED?
+
+							Answer:
+
+							❌ NO
+
+							save() DID make them MANAGED
+
+							BUT
+
+							They became DETACHED before printState() executed.
+
+							══════════════════════════════════════════════════════════════════════════════════════════════
+
+							🟢 STEP 1 : OBJECT CREATION
+
+							PatientEntity patient =
+									PatientEntity.builder()
+												 .build();
+
+							AadharCardEntity card =
+									AadharCardEntity.builder()
+													.build();
+
+							Current Situation:
+
+							Heap Memory
+
+							Patient
+							Aadhar
+
+							Persistence Context
+
+							(empty)
+
+							State:
+
+							Patient -> TRANSIENT
+							Aadhar  -> TRANSIENT
+
+							Why?
+
+							✅ Hibernate has never seen these objects.
+
+							══════════════════════════════════════════════════════════════════════════════════════════════
+
+							🟡 STEP 2 : SET RELATIONSHIP
+
+							patient.setAadharCardEntityfromPatient(card);
+
+							Current Situation:
+
+							Patient
+							   │
+							   ▼
+							Aadhar
+
+							Persistence Context
+
+							(empty)
+
+							State:
+
+							Patient -> TRANSIENT
+							Aadhar  -> TRANSIENT
+
+							Why?
+
+							setAadharCardEntityfromPatient()
+
+							ONLY links Java objects.
+
+							Hibernate still doesn't know about them.
+
+							══════════════════════════════════════════════════════════════════════════════════════════════
+
+							🔵 STEP 3 : SAVE
+
+							patientRepository.save(patient);
+
+							NOW SOMETHING IMPORTANT HAPPENS
+
+							Most Beginners Think:
+
+							save()
+							   │
+							   ▼
+							MANAGED forever
+
+							❌ WRONG
+
+							Actual Flow:
+
+							save()
+							   │
+							   ▼
+							Spring Opens Transaction
+							   │
+							   ▼
+							persist(patient)
+							   │
+							   ▼
+							Patient = MANAGED
+							Aadhar  = MANAGED
+							   │
+							   ▼
+							INSERT SQL
+							   │
+							   ▼
+							Commit Transaction
+							   │
+							   ▼
+							Destroy Persistence Context
+							   │
+							   ▼
+							Patient = DETACHED
+							Aadhar  = DETACHED
+
+							══════════════════════════════════════════════════════════════════════════════════════════════
+
+							🟣 WHAT HAPPENED INSIDE save() ?
+
+							PATIENT REPOSITORY SAVE
+
+							┌──────────────────────────────┐
+							│ Open Transaction             │
+							└──────────────┬───────────────┘
+										   │
+										   ▼
+
+							Patient -> MANAGED
+							Aadhar  -> MANAGED
+
+										   │
+										   ▼
+
+							Cascade Persist
+
+										   │
+										   ▼
+
+							insert into aadhar_card
+
+							insert into patient
+
+										   │
+										   ▼
+
+							Commit Transaction
+
+										   │
+										   ▼
+
+							Persistence Context Closed
+
+										   │
+										   ▼
+
+							Patient -> DETACHED
+							Aadhar  -> DETACHED
+
+							══════════════════════════════════════════════════════════════════════════════════════════════
+
+							🔴 MOST IMPORTANT DISCOVERY
+
+							These entities WERE MANAGED.
+
+							You simply never saw that state.
+
+							Why?
+
+							Because:
+
+							MANAGED state existed
+
+							ONLY INSIDE
+
+							patientRepository.save()
+
+							Call Stack:
+
+							save()
+							   │
+							   ▼
+
+							Patient MANAGED
+							Aadhar MANAGED
+
+							Commit
+
+							Context Closed
+
+							Return Control
+
+							Your printState()
+
+							By the time printState() runs:
+
+							Entities already DETACHED.
+
+							══════════════════════════════════════════════════════════════════════════════════════════════
+
+							🟡 WHAT DOES THE UTILITY SEE ?
+
+							Utility:
+
+							EntityEntry entry =
+								  session
+									.getPersistenceContextInternal()
+									.getEntry(entity);
+
+							After save() returns:
+
+							Persistence Context = gone
+
+							Therefore:
+
+							entry == null
+
+							══════════════════════════════════════════════════════════════════════════════════════════════
+
+							🟢 NEXT CHECK
+
+							Object id =
+								  entityManager
+									.getEntityManagerFactory()
+									.getPersistenceUnitUtil()
+									.getIdentifier(entity);
+
+							Result:
+
+							Patient ID = 1
+
+							or
+
+							Patient ID = 11
+
+							or
+
+							generated value
+
+							Therefore:
+
+							entry == null
+							id != null
+
+							Utility returns:
+
+							DETACHED
+
+							══════════════════════════════════════════════════════════════════════════════════════════════
+
+							🎯 UTILITY DECISION TREE
+
+							EntityEntry Exists ?
+									│
+							   ┌────┴────┐
+							   │         │
+
+							 YES        NO
+
+							   │         │
+							   ▼         ▼
+
+							Status      Check ID
+
+											│
+									┌───────┴────────┐
+									│                │
+
+								 NULL             Exists
+
+									│                │
+									▼                ▼
+
+							 TRANSIENT         DETACHED
+
+							══════════════════════════════════════════════════════════════════════════════════════════════
+
+							🏆 WHY TRANSIENT WORKED CORRECTLY ?
+
+							Before save()
+
+							Patient -> TRANSIENT
+
+							because:
+
+							entry == null
+
+							and
+
+							id == null
+
+							Therefore:
+
+							TRANSIENT
+
+							Correct ✅
+
+							══════════════════════════════════════════════════════════════════════════════════════════════
+
+							🏆 WHY DETACHED WORKED CORRECTLY ?
+
+							After save()
+
+							entry == null
+
+							because Persistence Context destroyed
+
+							id != null
+
+							because Hibernate generated ID
+
+							Therefore:
+
+							DETACHED
+
+							Correct ✅
+
+							══════════════════════════════════════════════════════════════════════════════════════════════
+
+							🚨 COMMON MISCONCEPTION
+
+							Many developers imagine:
+
+							save()
+							   │
+							   ▼
+							MANAGED forever
+
+							Reality:
+
+							save()
+							   │
+							   ▼
+							MANAGED
+							   │
+							commit
+							   ▼
+							DETACHED
+
+							MANAGED state is tied to:
+
+							✅ Persistence Context
+
+							When Persistence Context dies:
+
+							❌ Managed State dies
+
+							══════════════════════════════════════════════════════════════════════════════════════════════
+
+							🟢 HOW TO SEE MANAGED STATE ?
+
+							Make Test Transactional
+
+							@Test
+							@Transactional
+							public void savePatient() {
+
+								patientRepository.save(patient);
+
+								entityServiceUtility.printState(
+										"Patient",
+										patient);
+
+								entityServiceUtility.printState(
+										"Aadhar",
+										card);
+							}
+
+							Now:
+
+							Transaction still active
+
+							Persistence Context still active
+
+							Output:
+
+							Patient -> MANAGED
+							Aadhar  -> MANAGED
+
+							══════════════════════════════════════════════════════════════════════════════════════════════
+
+							🟦 VISUAL COMPARISON
+
+							CASE 1 : WITHOUT @Transactional
+
+							save()
+							   │
+							   ▼
+
+							MANAGED
+
+							   │
+							commit
+							   ▼
+
+							DETACHED
+
+							   │
+							printState()
+							   ▼
+
+							DETACHED printed
+
+							═══════════════════════════════
+
+							CASE 2 : WITH @Transactional
+
+							save()
+							   │
+							   ▼
+
+							MANAGED
+
+							   │
+							printState()
+							   ▼
+
+							MANAGED printed
+
+							   │
+							method ends
+							   ▼
+
+							DETACHED
+
+							══════════════════════════════════════════════════════════════════════════════════════════════
+
+							🎯 SECURITY GUARD ANALOGY
+
+							Hibernate = Security Guard
+
+							Persistence Context = Watch List
+
+							new Patient()
+
+							Guard does not know Patient
+
+							Patient = TRANSIENT
+
+							────────────────────────────
+
+							persist(patient)
+
+							Guard starts watching Patient
+
+							Patient = MANAGED
+
+							────────────────────────────
+
+							Transaction Commit
+
+							Guard goes home
+
+							Watch List destroyed
+
+							Patient still exists
+
+							But nobody watches him
+
+							Patient = DETACHED
+
+							══════════════════════════════════════════════════════════════════════════════════════════════
+
+							🏆 COMPLETE LIFECYCLE OF YOUR EXAMPLE
+
+							new Patient()
+								   │
+								   ▼
+
+							🟢 TRANSIENT
+
+								   │
+								   │ save()
+								   ▼
+
+							🔵 MANAGED
+							(inside repository transaction)
+
+								   │
+								   │ commit()
+								   ▼
+
+							🟡 DETACHED
+
+								   │
+								   │ merge()
+								   ▼
+
+							🔵 MANAGED
+
+								   │
+								   │ remove()
+								   ▼
+
+							🔴 REMOVED
+
+								   │
+								   │ commit()
+								   ▼
+
+							DELETE SQL
+
+							══════════════════════════════════════════════════════════════════════════════════════════════
+
+							🎖 GOLDEN INTERVIEW NOTES
+
+							✅ save() DOES make entity MANAGED
+
+							✅ MANAGED exists 
+
+							══════════════════════════════════════════════════════════════════════════════════════════════
+
+
+
+
+
+
+
+
+
+
+=============================================================================================================
+
+🔴 ORPHAN REMOVAL
+
+patient.setAadharCard(null);
+
+entityManager.flush();  
+// with this delete is execute immediately . without this delete will happen after transaction and you will not be able to see the delete statements 
+
+FLOW
+
+Patient
+   │
+AadharCard
+
+Relationship Removed
+       │
+       ▼
+
+Orphan Created
+       │
+       ▼
+
+DELETE AadharCard
+
+SQL
+
+delete from aadhar_card
+where id=?
+
+IMPORTANT
+
+┌─────────────────────────────────┐
+│ Cascade Remove ≠ Orphan Removal │
+└─────────────────────────────────┘
+
+Cascade Remove:
+Parent Deleted
+      ↓
+Child Deleted
+
+Orphan Removal:
+Relationship Removed
+      ↓
+Child Deleted
+
+
+
+Patient before setting aadhar card -> TRANSIENT
+aadharCard when created -> TRANSIENT
+Patient after setting aadhar card -> TRANSIENT
+aadharCard -> TRANSIENT
+Hibernate: select next_val as id_val from patient_entity_seq for update
+Hibernate: update patient_entity_seq set next_val= ? where next_val=?
+Hibernate: select next_val as id_val from aadhar_card_entity_seq for update
+Hibernate: update aadhar_card_entity_seq set next_val= ? where next_val=?
+Patient after invoking save -> MANAGED
+aadharCard after invoking save on only patient -> MANAGED
+Patient after invoking delink aadhar -> MANAGED
+aadharCard after invoking delink aadhar from patient -> MANAGED
+Hibernate: insert into aadhar_card_entity (aadhar_number,address,city,state,aadhar_id) values (?,?,?,?,?)
+Hibernate: insert into patient_entity (aadhar_id,age,gender,mobile_number,patient_name,patient_id) values (?,?,?,?,?,?)
+Hibernate: update patient_entity set aadhar_id=?,age=?,gender=?,mobile_number=?,patient_name=? where patient_id=?
+Hibernate: delete from aadhar_card_entity where aadhar_id=?
+Patient after invoking flush() post delink aadhar -> MANAGED
+aadharCard after invoking flush() post delink aadhar from patient -> DETACHED
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🟣 DIRTY CHECKING
+
+card.setAadharNumber("9999");
+
+No save() call.
+
+flush is mandaroty to see the changes
+
+OUTPUT
+
+Patient -> MANAGED
+Card -> MANAGED
+
+COMMIT SQL
+
+update aadhar_card
+set aadhar_number='9999'
+
+RULE
+
+✅ Managed Entity Changed
+✅ Hibernate Detects Change
+✅ UPDATE Generated Automatically
+
+
+output from the code:
+Patient before setting aadhar card -> TRANSIENT
+aadharCard when created -> TRANSIENT
+Patient after setting aadhar card -> TRANSIENT
+aadharCard -> TRANSIENT
+Hibernate: select next_val as id_val from patient_entity_seq for update
+Hibernate: update patient_entity_seq set next_val= ? where next_val=?
+Hibernate: select next_val as id_val from aadhar_card_entity_seq for update
+Hibernate: update aadhar_card_entity_seq set next_val= ? where next_val=?
+Patient after invoking save -> MANAGED
+aadharCard after invoking save on only patient -> MANAGED
+Patient after invoking delink aadhar -> MANAGED
+aadharCard after invoking delink aadhar from patient -> MANAGED
+Hibernate: insert into aadhar_card_entity (aadhar_number,address,city,state,aadhar_id) values (?,?,?,?,?)
+Hibernate: insert into patient_entity (aadhar_id,age,gender,mobile_number,patient_name,patient_id) values (?,?,?,?,?,?)
+Hibernate: update patient_entity set aadhar_id=?,age=?,gender=?,mobile_number=?,patient_name=? where patient_id=?
+Hibernate: delete from aadhar_card_entity where aadhar_id=?
+Patient after invoking  flush post delink aadhar -> MANAGED
+aadharCard after invoking flush post delink aadhar from patient -> DETACHED
+Patient before invoking link new aadhar -> MANAGED
+aadharCardEntityold before invoking link new aadhar to patient -> DETACHED
+aadharCardEntitynew before invoking link new aadhar to patient -> TRANSIENT
+Patient after invoking link new aadhar -> MANAGED
+aadharCardEntityold after invoking link new aadhar to patient -> DETACHED
+aadharCardEntitynew after invoking link new aadhar to patient -> TRANSIENT
+
+
+
+post flush after adding new aadhar card:
+
+Patient before setting aadhar card -> TRANSIENT
+aadharCard when created -> TRANSIENT
+Patient after setting aadhar card -> TRANSIENT
+aadharCard -> TRANSIENT
+Hibernate: select next_val as id_val from patient_entity_seq for update
+Hibernate: update patient_entity_seq set next_val= ? where next_val=?
+Hibernate: select next_val as id_val from aadhar_card_entity_seq for update
+Hibernate: update aadhar_card_entity_seq set next_val= ? where next_val=?
+Patient after invoking save -> MANAGED
+aadharCard after invoking save on only patient -> MANAGED
+Patient after invoking delink aadhar -> MANAGED
+aadharCard after invoking delink aadhar from patient -> MANAGED
+Hibernate: insert into aadhar_card_entity (aadhar_number,address,city,state,aadhar_id) values (?,?,?,?,?)
+Hibernate: insert into patient_entity (aadhar_id,age,gender,mobile_number,patient_name,patient_id) values (?,?,?,?,?,?)
+Hibernate: update patient_entity set aadhar_id=?,age=?,gender=?,mobile_number=?,patient_name=? where patient_id=?
+Hibernate: delete from aadhar_card_entity where aadhar_id=?
+Patient after invoking  flush post delink aadhar -> MANAGED
+aadharCard after invoking flush post delink aadhar from patient -> DETACHED
+Patient before invoking link new aadhar -> MANAGED
+aadharCardEntityold before invoking link new aadhar to patient -> DETACHED
+aadharCardEntitynew before invoking link new aadhar to patient -> TRANSIENT
+Patient after invoking link new aadhar -> MANAGED
+aadharCardEntityold after invoking link new aadhar to patient -> DETACHED
+aadharCardEntitynew after invoking link new aadhar to patient -> TRANSIENT
+Hibernate: select next_val as id_val from aadhar_card_entity_seq for update
+Hibernate: update aadhar_card_entity_seq set next_val= ? where next_val=?
+Hibernate: insert into aadhar_card_entity (aadhar_number,address,city,state,aadhar_id) values (?,?,?,?,?)
+Hibernate: update patient_entity set aadhar_id=?,age=?,gender=?,mobile_number=?,patient_name=? where patient_id=?
+Patient after invoking flush post link new aadhar -> MANAGED
+aadharCardEntityold after invoking flush post link new aadhar to patient -> DETACHED
+aadharCardEntitynew after invoking flush post link new aadhar to patient -> MANAGED
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🟩 ONE TO MANY : Patient → Appointments
+
+@OneToMany(
+    mappedBy="patient",
+    cascade=CascadeType.ALL,
+    orphanRemoval=true,
+    fetch=FetchType.LAZY
+)
+private List<Appointment> appointments;
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🟢 CASCADE PERSIST
+
+Patient patient = new Patient();
+
+Appointment a1 = new Appointment();
+Appointment a2 = new Appointment();
+
+patient.getAppointments().add(a1);
+patient.getAppointments().add(a2);
+
+a1.setPatient(patient);
+a2.setPatient(patient);
+
+printState("Patient",patient);
+printState("A1",a1);
+printState("A2",a2);
+
+entityManager.persist(patient);
+
+printState("Patient",patient);
+printState("A1",a1);
+printState("A2",a2);
+
+OUTPUT
+
+Patient -> TRANSIENT
+A1 -> TRANSIENT
+A2 -> TRANSIENT
+
+Patient -> MANAGED
+A1 -> MANAGED
+A2 -> MANAGED
+
+FLOW
+
+Patient Persist
+      │
+Cascade.ALL
+      │
+      ▼
+
+Appointment1 Persisted
+
+Appointment2 Persisted
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🔴 ORPHAN REMOVAL
+
+patient.getAppointments()
+       .remove(appointment);
+
+entityManager.flush();
+
+FLOW
+
+Patient
+  │
+ Appointment
+
+Removed From Collection
+           │
+           ▼
+
+Orphan
+           │
+           ▼
+
+DELETE SQL
+
+SQL
+
+delete from appointment
+where id=?
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🟨 MANY TO ONE : Appointment → Patient
+
+@ManyToOne(
+    fetch = FetchType.LAZY
+)
+@JoinColumn(name="patient_id")
+private Patient patient;
+
+🌟 BEST PRACTICE
+
+✅ LAZY
+❌ Usually avoid Cascade.ALL
+
+Reason:
+
+Deleting Appointment should not delete Patient.
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🔵 LAZY LOADING
+
+Appointment appointment =
+        appointmentRepository
+                .findById(1L)
+                .get();
+
+OUTPUT
+
+Appointment -> MANAGED
+
+SQL
+
+select * from appointment;
+
+At this point:
+
+❌ Patient not loaded
+
+When:
+
+appointment.getPatient();
+
+SQL Fires
+
+select * from patient;
+
+FLOW
+
+Load Appointment
+        │
+        ▼
+
+Patient Not Loaded
+
+getPatient()
+        │
+        ▼
+
+Patient Loaded
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🟪 FETCH TYPES
+
+┌───────────────────────────────────────────────────────┐
+│ EAGER                                                 │
+├───────────────────────────────────────────────────────┤
+│ Load Parent                                           │
+│ Load Child Immediately                                │
+└───────────────────────────────────────────────────────┘
+
+FLOW
+
+findById()
+    │
+    ▼
+
+Parent Loaded
+
+Child Loaded
+
+═══════════════════════════════════════════════════════════
+
+┌───────────────────────────────────────────────────────┐
+│ LAZY                                                  │
+├───────────────────────────────────────────────────────┤
+│ Load Parent Only                                      │
+│ Child Loaded When Accessed                            │
+└───────────────────────────────────────────────────────┘
+
+FLOW
+
+findById()
+    │
+    ▼
+
+Parent Loaded
+
+Child NOT Loaded
+
+Access Child
+    │
+    ▼
+
+Child Loaded
+
+
+@ManyToOne(fetch = LAZY)
+✅ Always reliable
+
+@OneToMany(fetch = LAZY)
+✅ Always reliable
+
+@ManyToMany(fetch = LAZY)
+✅ Always reliable
+
+@OneToOne(fetch = LAZY)
+⚠️ Sometimes works
+⚠️ Sometimes requires proxies
+⚠️ Sometimes requires bytecode enhancement
+⚠️ Sometimes behaves eagerly despite LAZY
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🟧 LAZY COLLECTION LOADING
+
+Patient patient =
+       patientRepository
+             .findById(1L)
+             .get();
+
+SQL
+
+Hibernate: select pe1_0.patient_id,pe1_0.aadhar_id,pe1_0.age,pe1_0.gender,pe1_0.mobile_number,pe1_0.patient_name from patient_entity pe1_0 where pe1_0.patient_id=?
+
+Appointments Still Not Loaded
+
+When:
+
+patient.getAppointments().size();
+
+SQL
+
+select * from appointment
+where patient_id=1;
+
+FLOW
+
+Patient Loaded
+      │
+      ▼
+
+Appointments Not Loaded
+
+Access Collection
+      │
+      ▼
+
+Appointments Loaded
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🟤 DIRTY CHECKING EXAMPLE
+
+Patient patient =
+        patientRepository
+                .findById(1L)
+                .get();
+
+Appointment appointment =
+        patient.getAppointments()
+               .get(0);
+
+patient.setName("Updated");
+
+appointment.setReason("Brain Scan");
+
+No save()
+
+STATE
+
+Patient -> MANAGED
+Appointment -> MANAGED
+
+COMMIT SQL
+
+update patient
+set name='Updated';
+
+update appointment
+set reason='Brain Scan';
+
+RULE
+
+┌─────────────────────────────┐
+│ Dirty Checking Works Only   │
+│ For MANAGED Entities        │
+└─────────────────────────────┘
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🟪 MANY TO MANY : Doctor ↔ Department
+
+@ManyToMany(
+    cascade = {
+       CascadeType.PERSIST,
+       CascadeType.MERGE
+    },
+    fetch = FetchType.LAZY
+)
+@JoinTable(
+    name="doctor_department"
+)
+private Set<Department> departments;
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🟢 CASCADE PERSIST
+
+Doctor doctor = new Doctor();
+
+Department cardio = new Department();
+
+Department neuro = new Department();
+
+doctor.getDepartments().add(cardio);
+doctor.getDepartments().add(neuro);
+
+printState("Doctor",doctor);
+printState("Cardio",cardio);
+printState("Neuro",neuro);
+
+entityManager.persist(doctor);
+
+printState("Doctor",doctor);
+printState("Cardio",cardio);
+printState("Neuro",neuro);
+
+OUTPUT
+
+Doctor -> TRANSIENT
+Cardio -> TRANSIENT
+Neuro -> TRANSIENT
+
+Doctor -> MANAGED
+Cardio -> MANAGED
+Neuro -> MANAGED
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🟥 MANY TO MANY LINK REMOVAL
+
+doctor.getDepartments()
+      .remove(department);
+
+SQL
+
+delete from doctor_department
+where doctor_id=?
+and department_id=?;
+
+IMPORTANT
+
+✅ Join Table Row Deleted
+❌ Department NOT Deleted
+
+WHY?
+
+Department may belong to multiple doctors.
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🚨 WHY ORPHAN REMOVAL NOT ALLOWED IN MANY TO MANY
+
+Doctor1 ─────► Cardiology
+Doctor2 ─────► Cardiology
+
+If Doctor1 removes Cardiology:
+
+Should Hibernate delete Department?
+
+❌ No
+
+Doctor2 still uses it.
+
+Therefore:
+
+❌ orphanRemoval not supported
+✅ only join-table row removed
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🏆 MASTER ENTITY LIFECYCLE DIAGRAM
+
+                new Entity()
+                      │
+                      ▼
+
+              🟢 TRANSIENT
+         (No Tracking / No PC)
+
+                      │
+                  persist()
+                      │
+                      ▼
+
+               🔵 MANAGED
+      (Tracked By Persistence Context)
+
+      ┌──────────┬──────────┬──────────┐
+      │          │          │
+      ▼          ▼          ▼
+
+ Dirty Check   detach()   remove()
+      │          │          │
+      ▼          ▼          ▼
+
+ UPDATE SQL  🟡 DETACHED 🔴 REMOVED
+                │          │
+                │          ▼
+                │      DELETE SQL
+                │
+                ▼
+
+      No Dirty Checking
+      No Tracking
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🎯 RELATIONSHIP INTERVIEW CHEAT SHEET
+
+🟦 OneToOne (Patient-AadharCard)
+✅ Cascade.ALL
+✅ OrphanRemoval
+✅ Prefer LAZY
+✅ Dirty Checking Works
+
+🟩 OneToMany (Patient-Appointments)
+✅ Cascade.ALL
+✅ OrphanRemoval
+✅ LAZY Default
+✅ Collection Lazy Loading
+
+🟨 ManyToOne (Appointment-Patient)
+✅ Prefer LAZY
+✅ Usually No Cascade.ALL
+
+🟪 ManyToMany (Doctor-Department)
+✅ PERSIST + MERGE
+✅ LAZY
+❌ No OrphanRemoval
+❌ Avoid Cascade.REMOVE
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🎖 GOLDEN MEMORY TRICKS
+
+🟢 Cascade
+Parent Operation
+        ↓
+Child Operation
+
+🔴 Orphan Removal
+Relationship Removed
+        ↓
+Child Deleted
+
+🔵 Lazy Loading
+Load Later When Needed
+
+🟣 Eager Loading
+Load Immediately
+
+🟡 Dirty Checking
+Managed Entity Changed
+        ↓
+Automatic UPDATE
+
+🟤 Entity States
+
+EntityEntry Exists
+      ↓
+MANAGED / REMOVED
+
+EntityEntry Missing + ID Exists
+      ↓
+DETACHED
+
+EntityEntry Missing + ID Null
+      ↓
+TRANSIENT
+
+🏆 ONE-LINE INTERVIEW ANSWER
+
+"Cascade propagates operations, OrphanRemoval deletes orphaned children, FetchType controls when data is loaded, Lazy Loading loads on demand, Dirty Checking automatically persists changes to managed entities, and EntityEntry inside Persistence Context determines whether an entity is Managed or Removed."
+
+
+
+===================
+
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟫 DETACHED STATE DEMO
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🎯 Goal
+
+Learn:
+
+✅ Managed → Detached
+✅ Dirty Checking Stops
+✅ Persistence Context Stops Tracking
+
+Example:
+
+@Transactional
+public void detachDemo() {
+
+    Patient patient =
+            patientRepository
+                    .findById(1L)
+                    .get();
+
+    System.out.println("Before Detach");
+
+    printState("Patient", patient);
+
+    patient.setName("Updated While Managed");
+
+    //---------------------------------
+
+    entityManager.detach(patient);
+
+    System.out.println("After Detach");
+
+    printState("Patient", patient);
+
+    //---------------------------------
+
+    patient.setName("Updated While Detached");
+}
+
+OUTPUT
+
+Before Detach
+
+Patient -> MANAGED
+
+After Detach
+
+Patient -> DETACHED
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🟣 INTERNAL VIEW
+
+Before detach()
+
+Persistence Context
+
+Patient
+  │
+  ▼
+EntityEntry(MANAGED)
+
+After detach()
+
+Persistence Context
+
+(empty)
+
+Patient(id=1)
+Still Exists In Memory
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🟡 SQL GENERATED
+
+update patient
+set name='Updated While Managed'
+
+NO SQL FOR
+
+Updated While Detached
+
+WHY ?
+
+Dirty Checking Works Only For:
+
+✅ MANAGED
+
+Not For:
+
+❌ DETACHED
+
+
+patientEntity.setAadharCardEntityfromPatient(aadharCardEntitynew2);
+        entityManager.flush();
+
+aadharCardEntityold after detach patient -> DETACHED
+aadharCardEntitynew after invoking detach patient -> DETACHED
+Patient after invoking flush post link new aadhar -> DETACHED
+aadharCardEntityold after invoking flush post link new aadhar to detached patient  -> DETACHED
+aadharCardEntitynew after invoking flush post link new aadhar to detached patient -> DETACHED
+aadharCardEntitynew2 after invoking flush post link new aadhar to detached patient -> TRANSIENT
+
+NO SQL GENERATED to link new aadharcard to patient though we added flush()
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🎯 FLOW
+
+Patient -> MANAGED
+        │
+        │ detach()
+        ▼
+Patient -> DETACHED
+        │
+Modify Entity
+        │
+        ▼
+No Dirty Checking
+No Update SQL
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟪 MERGE DETACHED ENTITY
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+@Transactional
+public void mergeDemo() {
+
+    Patient patient =
+            patientRepository
+                    .findById(1L)
+                    .get();
+
+    entityManager.detach(patient);
+
+    printState("Patient", patient);
+
+    patient.setName("Changed While Detached");
+
+    //--------------------------------
+
+    Patient merged =
+            entityManager.merge(patient);
+
+    printState("Original", patient);
+
+    printState("Merged", merged);
+}
+
+OUTPUT
+
+Patient -> DETACHED
+
+Original -> DETACHED
+
+Merged -> MANAGED
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🎯 FLOW
+
+MANAGED
+   │
+detach()
+   ▼
+
+DETACHED
+   │
+merge()
+   ▼
+
+MANAGED
+
+===========================================================
+Detached does NOT mean Deleted.
+
+Detached means:
+
+✓ Object exists in JVM memory
+✓ Has Primary Key
+✓ Not tracked by Hibernate
+✓ No dirty checking
+✓ Can be merged back
+✓ Can become GC eligible if no references exist
+
+To delete a detached entity:
+
+DETACHED
+   ↓
+MERGE
+   ↓
+MANAGED
+   ↓
+REMOVE
+   ↓
+REMOVED
+   ↓
+COMMIT
+   ↓
+DELETE SQL
+
+                    DETACHED
+                        │
+     ┌──────────────────┼─────────────────┐
+     │                  │                 │
+     ▼                  ▼                 ▼
+
+   merge()         remove()          No References
+
+     │                │                  │
+     ▼                ▼                  ▼
+
+  MANAGED       Exception          Eligible For GC
+
+     │
+     ▼
+
+  remove()
+
+     │
+     ▼
+
+  REMOVED
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟥 REMOVE STATE DEMO
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+VVVVIMP: remove()requires MANAGED entity.It doesnt work on a detached entity. 
+you need to merge it first bring it back to managed and then delete.
+
+findById()
+    │
+    ▼
+
+MANAGED
+
+    │
+detach()
+    ▼
+
+DETACHED
+
+    │
+remove()
+    ▼
+
+❌ DetachedObjectException
+
+=========================================
+
+@Transactional
+public void removeDemo() {
+
+    Patient patient =
+            patientRepository
+                    .findById(1L)
+                    .get();
+
+    printState("Patient", patient);
+
+    //--------------------------------
+
+    entityManager.remove(patient);
+
+    //--------------------------------
+
+    printState("Patient", patient);
+}
+
+OUTPUT
+
+Patient -> MANAGED
+
+Patient -> REMOVED
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🎯 IMPORTANT
+
+Many Developers Think:
+
+remove()
+   ↓
+DELETE SQL
+
+❌ WRONG
+
+Actual Flow:
+
+remove()
+   ↓
+REMOVED STATE
+   ↓
+flush()/commit()
+   ↓
+DELETE SQL
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🟣 INTERNAL VIEW
+
+Before remove()
+
+Persistence Context
+
+Patient
+  │
+  ▼
+EntityEntry(MANAGED)
+
+After remove()
+
+Persistence Context
+
+Patient
+  │
+  ▼
+EntityEntry(REMOVED)
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🟥 SQL
+
+delete from patient
+where id=1
+
+Executed During:
+
+✅ flush()
+✅ commit()
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟦 REMOVE + CASCADE ALL
+(Patient → Appointment)
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Patient
+   │
+   ├── Appointment1
+   └── Appointment2
+
+cascade = CascadeType.ALL
+
+@Transactional
+public void removePatientDemo() {
+
+    Patient patient =
+            patientRepository
+                    .findById(1L)
+                    .get();
+
+    Appointment a1 =
+            patient.getAppointments().get(0);
+
+    Appointment a2 =
+            patient.getAppointments().get(1);
+
+    //--------------------------------
+
+    printState("Patient", patient);
+    printState("A1", a1);
+    printState("A2", a2);
+
+    //--------------------------------
+
+    entityManager.remove(patient);
+
+    //--------------------------------
+
+    printState("Patient", patient);
+    printState("A1", a1);
+    printState("A2", a2);
+}
+
+OUTPUT
+
+Patient -> MANAGED
+A1 -> MANAGED
+A2 -> MANAGED
+
+Patient -> REMOVED
+A1 -> REMOVED
+A2 -> REMOVED
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🎯 FLOW
+
+Patient(MANAGED)
+     │
+remove()
+     ▼
+
+Patient(REMOVED)
+
+Cascade REMOVE
+     │
+     ▼
+
+Appointment1(REMOVED)
+
+Appointment2(REMOVED)
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟩 REMOVE + OneToOne
+(Patient ↔ AadharCard)
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Cascade.ALL
+
+Patient -> MANAGED
+Card    -> MANAGED
+
+remove(patient)
+
+Patient -> REMOVED
+Card    -> REMOVED
+
+SQL
+
+delete from patient
+delete from aadhar_card
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟨 REMOVE + ManyToMany
+(Doctor ↔ Department)
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+DO NOT USE
+
+CascadeType.REMOVE
+
+Example:
+
+Doctor
+   ├── Cardiology
+   └── Neurology
+
+Doctor2
+   └── Cardiology
+
+If Doctor1 deleted:
+
+❌ Cardiology must NOT be deleted
+
+Reason:
+
+Department is shared.
+
+Correct Behaviour:
+
+delete from doctor_department
+
+ONLY
+
+Department remains.
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🏆 COMPLETE LIFECYCLE MASTER DIAGRAM
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+new Patient()
+      │
+      ▼
+
+🟢 TRANSIENT
+(No EntityEntry)
+
+      │
+persist()
+      ▼
+
+🔵 MANAGED
+(EntityEntry=MANAGED)
+
+      ├─────────────────────┐
+      │                     │
+      │                     │
+      ▼                     ▼
+
+detach()               remove()
+
+      │                     │
+
+      ▼                     ▼
+
+🟡 DETACHED           🔴 REMOVED
+(No EntityEntry)      (EntityEntry=REMOVED)
+
+      │                     │
+
+      │ merge()             │ commit()
+
+      ▼                     ▼
+
+🔵 MANAGED          DELETE SQL
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🎖 STATE IDENTIFICATION USING getEntityState()
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+EntityEntry Exists
+      +
+Status=MANAGED
+      ↓
+MANAGED
+
+EntityEntry Exists
+      +
+Status=REMOVED
+      ↓
+REMOVED
+
+EntityEntry Missing
+      +
+ID Exists
+      ↓
+DETACHED
+
+EntityEntry Missing
+      +
+ID Null
+      ↓
+TRANSIENT
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🏆 FINAL MEMORY TRICK
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🟢 TRANSIENT
+= Hibernate Never Knew Me
+
+🔵 MANAGED
+= Hibernate Is Tracking Me
+
+🟡 DETACHED
+= Hibernate Knew Me Earlier But Stopped Tracking Me
+
+🔴 REMOVED
+= Hibernate Is Tracking Me And Has Scheduled My Deletion
+
+⚡ Dirty Checking
+= Only MANAGED Entities
+
+⚡ Cascade
+= Parent Operation Propagates To Children
+
+⚡ Orphan Removal
+= Child Removed From Relationship → Child Deleted
+
+⚡ Lazy Loading
+= Load Data Only When Accessed
+
+⚡ FetchType.EAGER
+= Load Immediately
+
+⚡ EntityEntry
+= Hibernate's Internal Tracking Card For Every Managed Entity

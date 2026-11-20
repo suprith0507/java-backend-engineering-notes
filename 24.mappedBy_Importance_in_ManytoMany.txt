@@ -1,0 +1,786 @@
+🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦
+█           JPA OWNERSHIP MASTER NOTES                        █
+█     @JoinColumn + mappedBy + @JoinTable + Ownership        █
+█      (OneToOne + OneToMany + ManyToOne + ManyToMany)       █
+🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦
+
+══════════════════════════════════════════════════════════════════════
+🎯 THE ONE RULE THAT SOLVES EVERYTHING
+══════════════════════════════════════════════════════════════════════
+
+STOP LOOKING AT JAVA FIRST.
+
+ALWAYS LOOK AT DATABASE FIRST.
+
+STEP-1
+-------
+Find Foreign Key.
+
+STEP-2
+-------
+Find Table Containing Foreign Key.
+
+STEP-3
+-------
+Entity Representing That Table
+Becomes OWNER.
+
+STEP-4
+-------
+Owner Uses:
+
+@JoinColumn
+OR
+@JoinTable
+
+STEP-5
+-------
+Other Side Uses:
+
+mappedBy
+
+SUPER MEMORY RULE
+
+@JoinColumn = I OWN FK
+
+@JoinTable = I OWN JOIN TABLE
+
+mappedBy = I DON'T OWN IT,
+           SOMEBODY ELSE OWNS IT
+
+══════════════════════════════════════════════════════════════════════
+🟩 WHAT EXACTLY IS @JoinColumn?
+══════════════════════════════════════════════════════════════════════
+
+Syntax
+
+@JoinColumn(name="customer_id")
+
+Breakdown
+
+@JoinColumn
+------------
+Annotation telling Hibernate:
+
+"This column stores relationship."
+
+name
+----
+Database column name.
+
+customer_id
+-----------
+Actual foreign key column in DB.
+
+Meaning
+
+@JoinColumn(name="customer_id")
+
+can be read as:
+
+"Hibernate, use customer_id column
+to store and manage Customer relationship."
+
+Visual
+
+JAVA
+
+Order
+  │
+  └── Customer customer
+
+          ↓
+
+DATABASE
+
+ORDERS
+-------------------
+id
+product
+customer_id
+
+CUSTOMER
+-------------------
+id
+name
+
+customer_id stores CUSTOMER.id
+
+Therefore:
+
+customer_id = Join Column
+
+══════════════════════════════════════════════════════════════════════
+🟨 WHAT EXACTLY IS mappedBy?
+══════════════════════════════════════════════════════════════════════
+
+Example
+
+@OneToMany(mappedBy="customer")
+
+Meaning
+
+Customer says:
+
+"I don't own relationship."
+
+"Go look at field named customer"
+
+inside Order entity.
+
+Visual
+
+Customer
+     │
+     │ mappedBy="customer"
+     ▼
+
+Order.customer
+     │
+     ▼
+
+@JoinColumn
+     │
+     ▼
+
+OWNER
+
+Meaning Of mappedBy
+
+✅ Not Owner
+✅ No FK Storage
+✅ References Owner Side
+✅ Avoids Duplicate Relationship Definitions
+
+Memory Trick
+
+mappedBy = He Owns It
+
+══════════════════════════════════════════════════════════════════════
+🟦 ONE TO ONE MAPPING
+══════════════════════════════════════════════════════════════════════
+
+Scenario
+
+Person ↔ Passport
+
+Database
+
+PERSON
+---------------------
+id
+name
+passport_id FK
+
+PASSPORT
+---------------------
+id
+passport_number
+
+Visual
+
+PERSON
+   │
+passport_id
+   │
+   ▼
+PASSPORT
+
+Question
+
+Who contains FK?
+
+Answer
+
+PERSON
+
+Therefore
+
+PERSON = OWNER ✅
+
+PASSPORT = INVERSE ✅
+
+Owner
+
+@Entity
+class Person {
+
+   @OneToOne
+   @JoinColumn(name="passport_id")
+   private Passport passport;
+}
+
+Inverse
+
+@Entity
+class Passport {
+
+   @OneToOne(mappedBy="passport")
+   private Person person;
+}
+
+Memory Rule
+
+passport_id exists in PERSON
+
+Therefore
+
+Person owns relationship.
+
+══════════════════════════════════════════════════════════════════════
+🟩 MANY TO ONE MAPPING
+══════════════════════════════════════════════════════════════════════
+
+Scenario
+
+Many Orders
+      ↓
+One Customer
+
+Database
+
+CUSTOMER
+---------------------
+id
+
+ORDERS
+---------------------
+id
+product
+customer_id FK
+
+Visual
+
+ORDER
+   │
+customer_id
+   │
+   ▼
+CUSTOMER
+
+Question
+
+Who contains FK?
+
+Answer
+
+ORDERS
+
+Therefore
+
+ORDER = OWNER ✅
+
+CUSTOMER = INVERSE ✅
+
+Owner
+
+@Entity
+class Order {
+
+   @ManyToOne
+   @JoinColumn(name="customer_id")
+   private Customer customer;
+}
+
+Key Fact
+
+@ManyToOne side is almost always owner because
+foreign key generally lives on Many side.
+
+══════════════════════════════════════════════════════════════════════
+🟨 ONE TO MANY MAPPING
+══════════════════════════════════════════════════════════════════════
+
+Scenario
+
+Customer
+   │
+   ├── Order1
+   ├── Order2
+   └── Order3
+
+Most Beginners Think
+
+Customer owns Orders.
+
+WRONG ❌
+
+Look At Database
+
+CUSTOMER
+-------------------
+id
+
+ORDERS
+-------------------
+id
+customer_id FK
+
+Who contains customer_id?
+
+ORDERS
+
+Therefore
+
+ORDER = OWNER ✅
+
+CUSTOMER = INVERSE ✅
+
+Owner Entity
+
+@Entity
+class Order {
+
+   @ManyToOne
+   @JoinColumn(name="customer_id")
+   private Customer customer;
+}
+
+Inverse Entity
+
+@Entity
+class Customer {
+
+   @OneToMany(mappedBy="customer")
+   private List<Order> orders;
+}
+
+Visual
+
+Customer
+   │
+   │ mappedBy
+   ▼
+
+Order
+   │
+   │ @JoinColumn
+   ▼
+
+OWNER
+
+IMPORTANT INTERVIEW FACT
+
+In Most Real Projects
+
+@ManyToOne = Owner
+
+@OneToMany = Inverse
+
+══════════════════════════════════════════════════════════════════════
+🟥 WHY DOES mappedBy EXIST IN OneToMany?
+══════════════════════════════════════════════════════════════════════
+
+Without mappedBy
+
+@OneToMany
+private List<Order> orders;
+
+Hibernate Sees
+
+Customer → Orders
+
+But Ownership Unknown.
+
+Result
+
+CUSTOMER
+
+ORDERS
+
+CUSTOMER_ORDERS
+
+Extra Join Table Created ❌
+
+Because Hibernate Needs Somewhere To Store
+Relationship Information.
+
+With mappedBy
+
+@OneToMany(mappedBy="customer")
+
+Hibernate Understands
+
+Order.customer owns relationship.
+
+No Join Table Created ✅
+
+══════════════════════════════════════════════════════════════════════
+🟪 MANY TO MANY MAPPING
+══════════════════════════════════════════════════════════════════════
+
+Scenario
+
+Student ↔ Course
+
+Student1 → Java
+Student1 → Spring
+
+Student2 → Java
+Student2 → Hibernate
+
+Question
+
+Can STUDENT store all Course IDs?
+
+STUDENT
+-----------------
+id
+course_ids ????
+
+NO ❌
+
+Question
+
+Can COURSE store all Student IDs?
+
+COURSE
+-----------------
+id
+student_ids ????
+
+NO ❌
+
+Need Third Table ✅
+
+══════════════════════════════════════════════════════════════════════
+🟦 MANY TO MANY DATABASE DESIGN
+══════════════════════════════════════════════════════════════════════
+
+STUDENT
+-------------------
+id
+
+COURSE
+-------------------
+id
+
+STUDENT_COURSE
+--------------------------------
+student_id | course_id
+--------------------------------
+1          | 101
+1          | 102
+2          | 101
+2          | 103
+
+Visual
+
+STUDENT
+    │
+    ▼
+
+STUDENT_COURSE
+
+    ▲
+    │
+
+COURSE
+
+Relationship Stored Inside Join Table.
+
+══════════════════════════════════════════════════════════════════════
+🟩 WHAT EXACTLY IS @JoinTable?
+══════════════════════════════════════════════════════════════════════
+
+Syntax
+
+@ManyToMany
+@JoinTable(
+    name="student_course",
+    joinColumns=
+       @JoinColumn(name="student_id"),
+    inverseJoinColumns=
+       @JoinColumn(name="course_id")
+)
+
+Breakdown
+
+name
+----
+Join table name.
+
+student_course
+
+joinColumns
+-----------
+FK pointing to owner entity.
+
+student_id
+
+inverseJoinColumns
+------------------
+FK pointing to other entity.
+
+course_id
+
+Visual
+
+STUDENT
+    │
+student_id
+    │
+
+STUDENT_COURSE
+
+    │
+course_id
+    │
+
+COURSE
+
+══════════════════════════════════════════════════════════════════════
+🟨 MANY TO MANY OWNER SIDE
+══════════════════════════════════════════════════════════════════════
+
+Owner
+
+@Entity
+class Student {
+
+    @ManyToMany
+    @JoinTable(
+      name="student_course",
+      joinColumns=
+      @JoinColumn(name="student_id"),
+      inverseJoinColumns=
+      @JoinColumn(name="course_id")
+    )
+    private List<Course> courses;
+}
+
+Inverse
+
+@Entity
+class Course {
+
+    @ManyToMany(mappedBy="courses")
+    private List<Student> students;
+}
+
+Visual
+
+Student
+   │
+   │ @JoinTable
+   ▼
+
+OWNER
+
+   │
+   ▼
+
+Course
+   │
+   │ mappedBy
+   ▼
+
+INVERSE
+
+══════════════════════════════════════════════════════════════════════
+🟥 WHY DOES mappedBy EXIST IN ManyToMany?
+══════════════════════════════════════════════════════════════════════
+
+MOST IMPORTANT QUESTION.
+
+Suppose mappedBy is removed on both sides.
+
+Student
+
+@ManyToMany
+@JoinTable(...)
+
+Course
+
+@ManyToMany
+@JoinTable(...)
+
+Now Hibernate Sees
+
+Student says:
+"I own relationship."
+
+Course says:
+"I also own relationship."
+
+Problem
+
+Who Is Owner?
+
+Student?
+Course?
+Both?
+
+Hibernate resolves this by creating:
+
+STUDENT_COURSE
+
+COURSE_STUDENT
+
+Two Join Tables ❌
+
+Duplicate Relationship Metadata ❌
+
+Unnecessary Complexity ❌
+
+══════════════════════════════════════════════════════════════════════
+🟦 WHAT DOES mappedBy DO IN ManyToMany?
+══════════════════════════════════════════════════════════════════════
+
+Course Side
+
+@ManyToMany(mappedBy="courses")
+
+Meaning
+
+Dear Hibernate,
+
+I do not own relationship.
+
+Student.courses already owns it.
+
+Use that mapping.
+
+Don't create another join table.
+
+Benefits
+
+✅ One Owner
+✅ One Join Table
+✅ No Duplicate Metadata
+✅ No Extra Join Tables
+✅ One Source Of Truth
+
+══════════════════════════════════════════════════════════════════════
+🟩 @JoinColumn vs @JoinTable
+══════════════════════════════════════════════════════════════════════
+
+@JoinColumn
+============
+Stores Single Foreign Key
+
+Example
+
+customer_id
+
+Visual
+
+ORDER
+   │
+customer_id
+   │
+CUSTOMER
+
+Used In
+
+✅ OneToOne
+✅ ManyToOne
+✅ OneToMany (Owner Side)
+
+------------------------------------------------
+
+@JoinTable
+==========
+Stores Relationship In Third Table
+
+Visual
+
+STUDENT
+   │
+   ▼
+
+STUDENT_COURSE
+
+   ▲
+   │
+
+COURSE
+
+Used In
+
+✅ ManyToMany
+
+══════════════════════════════════════════════════════════════════════
+🟨 COMPLETE OWNERSHIP TABLE
+══════════════════════════════════════════════════════════════════════
+
+┌──────────────┬──────────────┬──────────────┬──────────────┐
+│ MAPPING      │ FK LOCATION  │ OWNER        │ INVERSE      │
+├──────────────┼──────────────┼──────────────┼──────────────┤
+│ OneToOne     │ PERSON       │ Person       │ Passport     │
+│              │ passport_id  │              │              │
+├──────────────┼──────────────┼──────────────┼──────────────┤
+│ ManyToOne    │ ORDER        │ Order        │ Customer     │
+│              │ customer_id  │              │              │
+├──────────────┼──────────────┼──────────────┼──────────────┤
+│ OneToMany    │ ORDER        │ Order        │ Customer     │
+│              │ customer_id  │              │              │
+├──────────────┼──────────────┼──────────────┼──────────────┤
+│ ManyToMany   │ Join Table   │ Side Having  │ Side Having  │
+│              │              │ @JoinTable   │ mappedBy     │
+└──────────────┴──────────────┴──────────────┴──────────────┘
+
+══════════════════════════════════════════════════════════════════════
+🏆 FINAL GOLDEN RULES
+══════════════════════════════════════════════════════════════════════
+
+RULE-1
+-------
+Find Foreign Key First.
+
+RULE-2
+-------
+FK Holder = Owner.
+
+RULE-3
+-------
+@JoinColumn Side = Owner.
+
+RULE-4
+-------
+@JoinTable Side = Owner.
+
+RULE-5
+-------
+mappedBy Side = Inverse.
+
+RULE-6
+-------
+@OneToOne → FK Enough → No Join Table.
+
+RULE-7
+-------
+@ManyToOne → FK Enough → No Join Table.
+
+RULE-8
+-------
+@OneToMany → FK Enough → No Join Table.
+
+RULE-9
+-------
+@ManyToMany → FK Not Enough → Join Table Mandatory.
+
+RULE-10
+--------
+@JoinColumn = "I Store Foreign Key"
+
+RULE-11
+--------
+@JoinTable = "I Store Relationship"
+
+RULE-12
+--------
+mappedBy = "I Don't Own Relationship"
+
+ULTIMATE MEMORY SENTENCE
+------------------------
+FIND THE FOREIGN KEY →
+FIND THE TABLE HOLDING IT →
+THAT ENTITY IS OWNER →
+OWNER USES @JoinColumn OR @JoinTable →
+OTHER SIDE USES mappedBy →
+IF MANY↔MANY CANNOT BE REPRESENTED BY A SINGLE FK,
+CREATE A JOIN TABLE →
+ONLY ONE SIDE OWNS THAT JOIN TABLE →
+OTHER SIDE USES mappedBy.
+══════════════════════════════════════════════════════════════════════

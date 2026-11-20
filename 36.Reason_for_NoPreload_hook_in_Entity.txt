@@ -1,0 +1,110 @@
+╔════════════════════════════════════════════════════════════════════════════════════════════╗
+                      🎯 WHY THERE IS NO @PreLoad IN JPA ? 🎯                             
+╠════════════════════════════════════════════════════════════════════════════════════════════	
+ 🟢 SHORT ANSWER                                                                           
+ @PreLoad does NOT exist because before a LOAD operation, the Entity object itself does    
+ not exist in memory. Hibernate cannot invoke a callback method on an object that has not  
+ yet been created. Therefore JPA provides only @PostLoad and NOT @PreLoad.                 
+╠════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 INSERT LIFECYCLE                                                                        
+ Java Object Already Exists ✅                                                              
+ ProductEntity product = new ProductEntity();                                               
+          ↓                                                                                
+      @PrePersist ✅                                                                         
+          ↓                                                                                
+        INSERT                                                                              
+          ↓                                                                                
+      @PostPersist ✅                                                                        
+                                                                                           
+ Since the object already exists before INSERT, Hibernate can call both                    
+ @PrePersist and @PostPersist.                                                              
+╠════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 UPDATE LIFECYCLE                                                                        
+ Entity Already Exists ✅                                                                   
+          ↓                                                                                
+      @PreUpdate ✅                                                                          
+          ↓                                                                                
+        UPDATE                                                                              
+          ↓                                                                                
+      @PostUpdate ✅                                                                         
+                                                                                           
+ Hibernate already has the object in memory, therefore Pre and Post callbacks              
+ are both possible.                                                                         
+╠════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 DELETE LIFECYCLE                                                                        
+ Entity Already Exists ✅                                                                   
+          ↓                                                                                
+      @PreRemove ✅                                                                          
+          ↓                                                                                
+        DELETE                                                                              
+          ↓                                                                                
+      @PostRemove ✅                                                                         
+                                                                                           
+ Hibernate can execute both callbacks because entity is already loaded.                     
+╠════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 LOAD LIFECYCLE                                                                          
+ Database Row Exists ✅                                                                     
+ Java Entity Object Exists ❌                                                               
+                                                                                           
+ SELECT                                                                                     
+   ↓                                                                                        
+ Database Returns Row                                                                       
+   ↓                                                                                        
+ Hibernate Creates Entity Object                                                            
+   ↓                                                                                        
+ Hibernate Populates Fields                                                                 
+   ↓                                                                                        
+ @PostLoad ✅                                                                                
+                                                                                           
+ Before SELECT completes there is NO Java Object.                                           
+ Therefore @PreLoad is impossible.                                                          
+╠════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 INTERNAL VISUALIZATION                                                                   
+                                                                                           
+ BEFORE INSERT                                                                              
+ Object Exists → @PrePersist → INSERT → @PostPersist                                        
+                                                                                           
+ BEFORE UPDATE                                                                              
+ Object Exists → @PreUpdate → UPDATE → @PostUpdate                                          
+                                                                                           
+ BEFORE DELETE                                                                              
+ Object Exists → @PreRemove → DELETE → @PostRemove                                          
+                                                                                           
+ BEFORE LOAD                                                                                
+ Database Row Only                                                                          
+      ↓                                                                                    
+ No Java Object Exists                                                                      
+      ↓                                                                                    
+ @PreLoad ❌ Impossible                                                                     
+      ↓                                                                                    
+ Entity Created                                                                             
+      ↓                                                                                    
+ Fields Populated                                                                           
+      ↓                                                                                    
+ @PostLoad ✅                                                                               
+╠════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 WHY IS @PostLoad USEFUL?                                                                
+ After Hibernate populates the entity, we can perform additional logic.                     
+                                                                                           
+ Example                                                                                    
+                                                                                           
+ private String firstName;                                                                  
+ private String lastName;                                                                   
+                                                                                           
+ @Transient                                                                                 
+ private String fullName;                                                                   
+                                                                                           
+ @PostLoad                                                                                  
+ public void init() {                                                                       
+     fullName = firstName + " " + lastName;                                                 
+ }                                                                                          
+                                                                                           
+ Flow                                                                                       
+ SELECT → Entity Created → Fields Populated → @PostLoad → fullName Generated ✅             
+╠════════════════════════════════════════════════════════════════════════════════════════════
+ 🎯 INTERVIEW ONE-LINER                                                                     
+ There is no @PreLoad because before a load operation the entity object does not yet exist  
+ in memory. Hibernate must first execute the SELECT, create the entity object, populate     
+ its fields, and only then can invoke a lifecycle callback. Therefore JPA provides          
+ @PostLoad but not @PreLoad.                                                                
+╚════════════════════════════════════════════════════════════════════════════════════════════╝

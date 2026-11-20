@@ -1,0 +1,544 @@
+🌟🌟🌟 @MAPPEDSUPERCLASS - COMPLETE MASTER NOTES 🌟🌟🌟
+
+🎯 WHAT IS @MappedSuperclass?
+
+@MappedSuperclass is a JPA inheritance annotation that tells Hibernate:
+
+"This class itself is NOT an Entity and should NOT get its own table, but all mapped fields present inside this class must be inherited and persisted in every child entity."
+
+Think of it as:
+
+Java Inheritance
+       +
+Hibernate Column Inheritance
+
+Normal Java inheritance allows child classes to inherit fields and methods.
+
+@MappedSuperclass additionally allows child entities to inherit database columns.
+
+════════════════════════════════════════════════════════════
+
+🟢 SIMPLE DEFINITION
+
+@MappedSuperclass
+=
+"Parent class should not get a table, but its fields should become database columns in child entities."
+
+════════════════════════════════════════════════════════════
+
+🟢 WHY WAS @MappedSuperclass INTRODUCED?
+
+Imagine we have 100 entities:
+
+Product
+Customer
+Employee
+Doctor
+Patient
+Invoice
+Order
+Payment
+Department
+Appointment
+
+Suppose every entity requires:
+
+createdDate
+createdBy
+modifiedDate
+modifiedBy
+version
+
+Without @MappedSuperclass:
+
+Every entity will contain:
+
+@CreatedDate
+private LocalDateTime createdDate;
+
+@CreatedBy
+private String createdBy;
+
+@LastModifiedDate
+private LocalDateTime modifiedDate;
+
+@LastModifiedBy
+private String modifiedBy;
+
+@Version
+private Long version;
+
+Repeated 100 times ❌
+
+Result:
+
+❌ Duplicate Code
+❌ Maintenance Nightmare
+❌ Hard To Change
+❌ Bad Design
+
+════════════════════════════════════════════════════════════
+
+🟢 SOLUTION USING @MappedSuperclass
+
+Create One Parent:
+
+@MappedSuperclass
+public abstract class AuditableBaseEntity {
+
+    @CreatedDate
+    private LocalDateTime createdDate;
+
+    @CreatedBy
+    private String createdBy;
+
+    @LastModifiedDate
+    private LocalDateTime modifiedDate;
+
+    @LastModifiedBy
+    private String modifiedBy;
+
+    @Version
+    private Long version;
+}
+
+Child Entity:
+
+@Entity
+public class ProductEntity
+        extends AuditableBaseEntity {
+
+    @Id
+    private Long productId;
+
+    private String name;
+}
+
+Now ProductEntity automatically gets:
+
+createdDate
+createdBy
+modifiedDate
+modifiedBy
+version
+
+No duplication ✅
+
+════════════════════════════════════════════════════════════
+
+🟢 WITHOUT @MappedSuperclass
+
+Parent:
+
+public class AuditableBaseEntity {
+
+    private LocalDateTime createdDate;
+
+    private LocalDateTime modifiedDate;
+}
+
+Child:
+
+@Entity
+public class ProductEntity
+        extends AuditableBaseEntity {
+
+    @Id
+    private Long productId;
+
+    private String name;
+}
+
+Java Perspective:
+
+product.getCreatedDate();
+
+Works ✅
+
+Hibernate Perspective:
+
+"I don't know this parent class."
+
+Generated Table:
+
+PRODUCT_ENTITY
+
+PRODUCT_ID
+NAME
+
+Missing:
+
+CREATED_DATE ❌
+MODIFIED_DATE ❌
+
+Because Hibernate ignores parent fields.
+
+════════════════════════════════════════════════════════════
+
+🟢 WITH @MappedSuperclass
+
+Parent:
+
+@MappedSuperclass
+public class AuditableBaseEntity {
+
+    private LocalDateTime createdDate;
+
+    private LocalDateTime modifiedDate;
+}
+
+Child:
+
+@Entity
+public class ProductEntity
+        extends AuditableBaseEntity {
+
+    @Id
+    private Long productId;
+
+    private String name;
+}
+
+Generated Table:
+
+PRODUCT_ENTITY
+
+PRODUCT_ID
+NAME
+CREATED_DATE
+MODIFIED_DATE
+
+Audit Fields Included ✅
+
+Hibernate now copies parent fields into child table.
+
+════════════════════════════════════════════════════════════
+
+🟢 INTERNAL HIBERNATE THINKING
+
+When Hibernate sees:
+
+@MappedSuperclass
+
+it interprets it as:
+
+Parent Table Creation      ❌ NO
+Parent Persistence         ❌ NO
+Parent Querying            ❌ NO
+
+Parent Column Inheritance  ✅ YES
+
+Think:
+
+"Use fields from parent but do not create a table for parent."
+
+════════════════════════════════════════════════════════════
+
+🟢 REAL ENTERPRISE EXAMPLE
+
+Base Class:
+
+@MappedSuperclass
+@EntityListeners(AuditingEntityListener.class)
+public abstract class AuditableBaseEntity {
+
+    @CreatedDate
+    private LocalDateTime createdDate;
+
+    @CreatedBy
+    private String createdBy;
+
+    @LastModifiedDate
+    private LocalDateTime modifiedDate;
+
+    @LastModifiedBy
+    private String modifiedBy;
+
+    @Version
+    private Long version;
+}
+
+Product Entity:
+
+@Entity
+public class ProductEntity
+        extends AuditableBaseEntity {
+
+    @Id
+    private Long productId;
+
+    private String name;
+}
+
+Customer Entity:
+
+@Entity
+public class CustomerEntity
+        extends AuditableBaseEntity {
+
+    @Id
+    private Long customerId;
+
+    private String customerName;
+}
+
+Order Entity:
+
+@Entity
+public class OrderEntity
+        extends AuditableBaseEntity {
+
+    @Id
+    private Long orderId;
+}
+
+All child entities automatically inherit:
+
+✅ createdDate
+✅ createdBy
+✅ modifiedDate
+✅ modifiedBy
+✅ version
+
+════════════════════════════════════════════════════════════
+
+🟢 WHAT TABLES ARE CREATED?
+
+Given:
+
+@MappedSuperclass
+public class AuditableBaseEntity
+
+@Entity
+public class ProductEntity
+
+@Entity
+public class CustomerEntity
+
+Hibernate Creates:
+
+PRODUCT_ENTITY ✅
+
+CUSTOMER_ENTITY ✅
+
+AUDITABLE_BASE_ENTITY ❌
+
+No table created for parent.
+
+This is the most important point.
+
+════════════════════════════════════════════════════════════
+
+🟢 WHY YOUR AUDITING TABLE DID NOT CONTAIN TIMESTAMP COLUMNS?
+
+Your Entity:
+
+@Entity
+public class ProductJPAAuditing
+       extends AuditableBaseEntity
+
+Hibernate created:
+
+product_id
+product_name
+category_name
+secret_barcode
+
+Only.
+
+This usually means:
+
+AuditableBaseEntity exists as Java parent ✅
+
+But Hibernate does not know it should inherit columns ❌
+
+Most common reason:
+
+@MappedSuperclass missing.
+
+Without it:
+
+Java inheritance works ✅
+
+Hibernate inheritance does not work ❌
+
+════════════════════════════════════════════════════════════
+
+🟢 @MappedSuperclass + Auditing Relationship
+
+Standard Enterprise Setup:
+
+@MappedSuperclass
+@EntityListeners(AuditingEntityListener.class)
+public abstract class AuditableBaseEntity {
+
+    @CreatedDate
+    private LocalDateTime createdDate;
+
+    @CreatedBy
+    private String createdBy;
+
+    @LastModifiedDate
+    private LocalDateTime modifiedDate;
+
+    @LastModifiedBy
+    private String modifiedBy;
+}
+
+Purpose:
+
+@One Place To Define Auditing
+            ↓
+All Entities Inherit Automatically
+            ↓
+No Repeated Code
+            ↓
+Centralized Management
+
+════════════════════════════════════════════════════════════
+
+🟢 DIFFERENCE BETWEEN @Entity AND @MappedSuperclass
+
+@Entity
+
+Meaning:
+
+✅ Has Table
+✅ Can Be Persisted
+✅ Can Be Queried
+✅ Can Be Saved
+✅ Can Be Loaded
+
+Example:
+
+@Entity
+public class Product {}
+
+Creates:
+
+PRODUCT table ✅
+
+────────────────────────────────────────
+
+@MappedSuperclass
+
+Meaning:
+
+❌ No Table
+❌ Cannot Be Queried Directly
+❌ Cannot Be Persisted Directly
+❌ Cannot Be Loaded Directly
+✅ Can Provide Fields To Child Entities
+
+Example:
+
+@MappedSuperclass
+public class BaseEntity {}
+
+Creates:
+
+No Table ❌
+
+Only contributes fields to child tables ✅
+
+════════════════════════════════════════════════════════════
+
+🟢 INTERNAL VISUALIZATION
+
+AuditableBaseEntity
+(@MappedSuperclass)
+
+createdDate
+createdBy
+modifiedDate
+modifiedBy
+version
+
+          │
+          │ extends
+          ▼
+
+ProductEntity
+          │
+          ▼
+
+Hibernate Creates:
+
+PRODUCT_ENTITY
+
+product_id
+name
+created_date
+created_by
+modified_date
+modified_by
+version
+
+Parent Table Created? ❌
+Parent Fields Inherited? ✅
+
+════════════════════════════════════════════════════════════
+
+🟢 ADVANTAGES
+
+✅ Avoids Duplicate Code
+✅ Centralized Auditing Logic
+✅ Cleaner Entity Design
+✅ Easier Maintenance
+✅ Enterprise Standard Pattern
+✅ Reusable Base Entity
+✅ Easy Future Enhancements
+✅ Perfect For Auditing Fields
+✅ Perfect For Common Metadata Fields
+✅ Perfect For Version Columns
+
+════════════════════════════════════════════════════════════
+
+🟢 MOST COMMON USAGE OF @MappedSuperclass
+
+1. Auditing Fields
+
+createdDate
+createdBy
+modifiedDate
+modifiedBy
+
+2. Version Field
+
+@Version
+private Long version;
+
+3. Soft Delete Fields
+
+private Boolean deleted;
+
+4. Common Metadata
+
+createdDate
+updatedDate
+status
+remarks
+
+════════════════════════════════════════════════════════════
+
+🎯 INTERVIEW QUESTIONS
+
+Q. What is @MappedSuperclass?
+
+Ans:
+A JPA inheritance annotation that allows child entities to inherit mapped fields from a parent class while preventing creation of a separate parent table.
+
+Q. Does @MappedSuperclass create a table?
+
+Ans:
+❌ No.
+
+Q. Can @MappedSuperclass be queried directly?
+
+Ans:
+❌ No.
+
+Q. Why use @MappedSuperclass?
+
+Ans:
+To share common columns among multiple entities without duplicating

@@ -1,0 +1,1282 @@
+🟦🟦🟦 POM.XML COMPLETE MASTER ARCHITECTURE GUIDE (YOUR PROJECT) 🟦🟦🟦
+
+Think of pom.xml as the "BLUEPRINT + SHOPPING LIST + BUILD INSTRUCTIONS + PROJECT METADATA" of a Maven project.
+
+Spring Boot Project
+        │
+        ▼
+     pom.xml
+        │
+        ├── Project Information
+        ├── Spring Boot Version
+        ├── Java Version
+        ├── Dependencies
+        ├── Build Plugins
+        ├── Compiler Configuration
+        ├── Annotation Processors
+        └── Packaging Instructions
+
+════════════════════════════════════════════════════════════════════
+
+🔵 XML DECLARATION
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+```
+
+Purpose:
+
+```text
+version="1.0"
+```
+
+Tells Maven which XML specification is used.
+
+```text
+encoding="UTF-8"
+```
+
+Tells Maven how text is encoded.
+
+Without it:
+
+❌ Maven may interpret special characters incorrectly.
+
+════════════════════════════════════════════════════════════════════
+
+🟢 PROJECT ROOT TAG
+
+```xml
+<project
+xmlns="http://maven.apache.org/POM/4.0.0"
+xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+xsi:schemaLocation=
+"http://maven.apache.org/POM/4.0.0
+https://maven.apache.org/xsd/maven-4.0.0.xsd">
+```
+
+Purpose:
+
+```text
+This file follows Maven POM 4.0 specification.
+```
+
+Think:
+
+```text
+project
+   │
+   ▼
+Root Container
+```
+
+Everything inside pom.xml lives inside this root element.
+
+════════════════════════════════════════════════════════════════════
+
+🟣 MODEL VERSION
+
+```xml
+<modelVersion>4.0.0</modelVersion>
+```
+
+Purpose:
+
+Specifies which Maven POM model structure is used.
+
+Current Standard:
+
+```text
+4.0.0
+```
+
+Almost every modern Maven project uses:
+
+```xml
+<modelVersion>4.0.0</modelVersion>
+```
+
+════════════════════════════════════════════════════════════════════
+
+🟨 PARENT SECTION
+
+```xml
+<parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>4.1.2</version>
+</parent>
+```
+
+Most Important Block.
+
+Purpose:
+
+```text
+Inherit Spring Boot's configuration.
+```
+
+Without Parent:
+
+You must manually specify:
+
+```text
+Plugin Versions
+Dependency Versions
+Build Settings
+Compiler Versions
+JUnit Versions
+Hibernate Versions
+Tomcat Versions
+```
+
+With Parent:
+
+```text
+Spring Boot manages everything.
+```
+
+Internally:
+
+```text
+spring-boot-starter-parent
+            │
+            ▼
+spring-boot-dependencies
+            │
+            ▼
+1000+ Managed Dependency Versions
+```
+
+Benefits:
+
+✅ Auto Dependency Management
+
+✅ Auto Plugin Management
+
+✅ Compatible Versions
+
+✅ Less Configuration
+
+════════════════════════════════════════════════════════════════════
+
+🟦 PROJECT IDENTITY
+
+```xml
+<groupId>com.example</groupId>
+
+<artifactId>SpringFeatures</artifactId>
+
+<version>0.0.1-SNAPSHOT</version>
+```
+
+These three uniquely identify your project.
+
+Think:
+
+```text
+groupId     = Company
+
+artifactId  = Project Name
+
+version     = Project Version
+```
+
+Result:
+
+```text
+com.example:SpringFeatures:0.0.1-SNAPSHOT
+```
+
+Possible Example:
+
+```text
+com.infosys.payment:payment-service:1.0
+```
+
+════════════════════════════════════════════════════════════════════
+
+🟩 PACKAGING
+
+```xml
+<packaging>war</packaging>
+```
+
+Purpose:
+
+Tells Maven what final artifact to create.
+
+Possible Values:
+
+```text
+jar
+war
+ear
+pom
+```
+
+Your Project:
+
+```text
+WAR FILE
+```
+
+Output:
+
+```text
+SpringFeatures.war
+```
+
+WAR Means:
+
+```text
+Deployable To External Tomcat
+```
+
+If:
+
+```xml
+<packaging>jar</packaging>
+```
+
+Output:
+
+```text
+SpringFeatures.jar
+```
+
+Executable directly.
+
+════════════════════════════════════════════════════════════════════
+
+🟥 PROJECT METADATA
+
+```xml
+<name/>
+<description/>
+<licenses/>
+<developers/>
+<scm/>
+```
+
+Mostly informational.
+
+Purpose:
+
+```text
+Documentation
+Maven Central Publishing
+Open Source Publishing
+```
+
+Can safely remain empty for learning projects.
+
+════════════════════════════════════════════════════════════════════
+
+🟪 PROPERTIES SECTION
+
+```xml
+<properties>
+    <java.version>25</java.version>
+</properties>
+```
+
+Purpose:
+
+Defines reusable project properties.
+
+Used by:
+
+```text
+Compiler
+Spring Boot
+Maven Plugins
+```
+
+Result:
+
+```text
+Compile Everything Using Java 25
+```
+
+Equivalent:
+
+```text
+javac --release 25
+```
+
+════════════════════════════════════════════════════════════════════
+
+🟦 DEPENDENCIES SECTION
+
+This is Maven's shopping cart.
+
+General Flow:
+
+```text
+Dependency
+      │
+Download From Maven Central
+      │
+Store In .m2 Repository
+      │
+Add To Classpath
+      │
+Available In Project
+```
+
+════════════════════════════════════════════════════════════════════
+
+🟩 spring-boot-starter-data-jpa
+
+```xml
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>
+      spring-boot-starter-data-jpa
+    </artifactId>
+</dependency>
+```
+
+Provides:
+
+✅ JPA
+
+✅ Hibernate
+
+✅ EntityManager
+
+✅ Persistence Context
+
+✅ Spring Data Repository
+
+✅ Transactions
+
+Provides Internally:
+
+```text
+Hibernate ORM
+JPA APIs
+Spring ORM
+Spring Data JPA
+```
+
+Required For:
+
+```java
+@Entity
+@Repository
+JpaRepository
+@Transactional
+EntityManager
+```
+
+════════════════════════════════════════════════════════════════════
+
+🟨 spring-boot-starter-webmvc
+
+```xml
+spring-boot-starter-webmvc
+```
+
+Provides:
+
+✅ REST APIs
+
+✅ DispatcherServlet
+
+✅ Embedded Tomcat
+
+✅ JSON Processing
+
+✅ MVC Framework
+
+Required For:
+
+```java
+@RestController
+@GetMapping
+@PostMapping
+@PutMapping
+@RequestBody
+@PathVariable
+```
+
+════════════════════════════════════════════════════════════════════
+
+🟪 MODELMAPPER
+
+```xml
+org.modelmapper:modelmapper
+```
+
+Purpose:
+
+DTO ↔ Entity Mapping.
+
+Example:
+
+```java
+ProductDTO dto =
+      modelMapper.map(
+      entity,
+      ProductDTO.class);
+```
+
+Uses Reflection.
+
+Runtime Mapping.
+
+════════════════════════════════════════════════════════════════════
+
+🟦 MAPSTRUCT
+
+```xml
+org.mapstruct:mapstruct
+```
+
+Purpose:
+
+Provides:
+
+```java
+@Mapper
+@Mapping
+```
+
+annotations.
+
+Contains MAPSTRUCT API.
+
+Does NOT generate code.
+
+════════════════════════════════════════════════════════════════════
+
+🟩 MAPSTRUCT PROCESSOR
+
+```xml
+org.mapstruct:mapstruct-processor
+```
+
+MOST IMPORTANT PART.
+
+Purpose:
+
+```text
+Code Generator
+```
+
+Reads:
+
+```java
+@Mapper
+```
+
+Generates:
+
+```java
+ProductMapperImpl
+```
+
+Without It:
+
+```text
+No Generated Mapper
+No Spring Bean
+No Injection
+```
+
+Your Earlier Error:
+
+```text
+No qualifying bean of type
+MapStructUtility
+```
+
+was because this processor was missing/not executing.
+
+════════════════════════════════════════════════════════════════════
+
+🟨 HIBERNATE ENVERS
+
+```xml
+org.hibernate.orm:hibernate-envers
+```
+
+Purpose:
+
+Provides auditing history.
+
+Without Envers:
+
+```text
+Only Current Data
+```
+
+With Envers:
+
+```text
+Current Data
++
+Previous Versions
++
+Revision Tracking
+```
+
+Creates:
+
+```text
+PRODUCT_AUD
+REVINFO
+```
+
+tables automatically.
+
+Provides:
+
+```java
+@Audited
+AuditReader
+```
+
+════════════════════════════════════════════════════════════════════
+
+🟩 VALIDATION
+
+```xml
+spring-boot-starter-validation
+```
+
+Provides:
+
+```java
+@NotNull
+@NotBlank
+@Email
+@Size
+@Valid
+```
+
+Example:
+
+```java
+@NotBlank
+private String productName;
+```
+
+Without Dependency:
+
+Validation annotations won't work.
+
+════════════════════════════════════════════════════════════════════
+
+🟦 DEVTOOLS
+
+```xml
+spring-boot-devtools
+```
+
+Purpose:
+
+Developer Productivity.
+
+Provides:
+
+✅ Automatic Restart
+
+✅ Live Reload
+
+Change Code
+      │
+      ▼
+Save File
+      │
+      ▼
+App Restarts Automatically
+
+Used Only During Development.
+
+════════════════════════════════════════════════════════════════════
+
+🟪 MYSQL CONNECTOR
+
+```xml
+mysql-connector-j
+```
+
+Purpose:
+
+Acts as JDBC Driver.
+
+Flow:
+
+Spring Boot
+      │
+      ▼
+JDBC
+      │
+      ▼
+MySQL Driver
+      │
+      ▼
+MySQL Database
+
+Without Driver:
+
+```text
+Cannot Connect To MySQL
+```
+
+════════════════════════════════════════════════════════════════════
+
+🟨 LOMBOK
+
+```xml
+org.projectlombok:lombok
+```
+
+Generates:
+
+✅ Getter
+
+✅ Setter
+
+✅ Constructor
+
+✅ Builder
+
+✅ equals()
+
+✅ hashCode()
+
+Example:
+
+```java
+@Getter
+@Setter
+@RequiredArgsConstructor
+@Builder
+```
+
+No Boilerplate Code Required.
+
+════════════════════════════════════════════════════════════════════
+
+🟩 TOMCAT PROVIDED
+
+```xml
+spring-boot-starter-tomcat
+```
+
+scope:
+
+```xml
+provided
+```
+
+Meaning:
+
+```text
+Available During Compile
+
+Not Packaged Inside WAR
+```
+
+Used When External Tomcat Provides It.
+
+Perfect For:
+
+```text
+WAR Deployments
+```
+
+════════════════════════════════════════════════════════════════════
+
+🟦 TEST DEPENDENCIES
+
+```xml
+spring-boot-starter-data-jpa-test
+spring-boot-starter-webmvc-test
+```
+
+Purpose:
+
+Testing Support.
+
+Provides:
+
+✅ JUnit
+
+✅ Mockito
+
+✅ MockMvc
+
+✅ Assertions
+
+✅ TestContext
+
+Used For:
+
+```java
+@SpringBootTest
+@WebMvcTest
+@DataJpaTest
+```
+
+════════════════════════════════════════════════════════════════════
+
+🟪 BUILD SECTION
+
+```xml
+<build>
+```
+
+Contains build instructions.
+
+Think:
+
+```text
+How Should Maven Build This Project?
+```
+
+Inside:
+
+```text
+Plugins
+Compiler
+Packaging
+Processors
+```
+
+════════════════════════════════════════════════════════════════════
+
+🟨 SPRING BOOT MAVEN PLUGIN
+
+```xml
+spring-boot-maven-plugin
+```
+
+Purpose:
+
+Creates executable Spring Boot package.
+
+Provides:
+
+```bash
+mvn spring-boot:run
+```
+
+and
+
+```bash
+mvn package
+```
+
+Creates:
+
+```text
+Executable WAR/JAR
+```
+
+════════════════════════════════════════════════════════════════════
+
+🟩 MAVEN COMPILER PLUGIN
+
+```xml
+maven-compiler-plugin
+```
+
+Purpose:
+
+Compiles Java Source Code.
+
+Flow:
+
+```text
+Java Source
+      │
+      ▼
+Compiler Plugin
+      │
+      ▼
+.class Files
+```
+
+Without It:
+
+```text
+No Java Compilation
+```
+
+════════════════════════════════════════════════════════════════════
+
+🟦 EXECUTIONS
+
+```xml
+<execution>
+```
+
+Represents:
+
+```text
+"When should this plugin execute?"
+```
+
+Compile Phase:
+
+```xml
+<phase>compile</phase>
+```
+
+Means:
+
+```text
+Execute During Compilation.
+```
+
+Test:
+
+```xml
+<phase>test-compile</phase>
+```
+
+Means:
+
+```text
+Execute During Test Compilation.
+```
+
+════════════════════════════════════════════════════════════════════
+
+🟨 ANNOTATION PROCESSOR PATHS
+
+MOST IMPORTANT BLOCK FOR YOUR PROJECT.
+
+```xml
+<annotationProcessorPaths>
+```
+
+Purpose:
+
+Tell Maven:
+
+```text
+Which Annotation Processors To Run
+```
+
+Lombok Processor:
+
+```xml
+lombok
+```
+
+Generates:
+
+```java
+Getter
+Setter
+Builder
+```
+
+MapStruct Processor:
+
+```xml
+mapstruct-processor
+```
+
+Generates:
+
+```java
+MapStructUtilityImpl
+ProductMapperImpl
+```
+
+Flow:
+
+```text
+Java Source
+     │
+     ▼
+Lombok Processor Runs
+     │
+     ▼
+MapStruct Processor Runs
+     │
+     ▼
+Generated Source Created
+     │
+     ▼
+Java Compiler Compiles Everything
+```
+
+Output Folder:
+
+```text
+target/generated-sources/annotations
+```
+
+════════════════════════════════════════════════════════════════════
+
+🏆 FINAL PROJECT ARCHITECTURE
+
+Spring Boot Parent
+        │
+        ▼
+Dependency Management
+        │
+        ▼
+JPA + Hibernate + EntityManager
+        │
+        ▼
+WebMVC + REST APIs
+        │
+        ▼
+MySQL Driver
+        │
+        ▼
+Validation
+        │
+        ▼
+Lombok
+        │
+        ▼
+MapStruct
+        │
+        ▼
+Hibernate Envers
+        │
+        ▼
+Compiler Plugin
+        │
+        ▼
+Annotation Processors
+        │
+        ▼
+Generated Code
+        │
+        ▼
+Spring Boot WAR Package
+
+INTERVIEW SUMMARY:
+groupId/artifactId/version = Project Identity
+parent = Spring Boot Configuration Inheritance
+packaging=war = External Tomcat Deployment
+dependencies = Project Libraries
+build = Build Instructions
+plugins = Build Tools
+maven-compiler-plugin = Java Compilation
+annotationProcessorPaths = Lombok + MapStruct Code Generation
+mapstruct = API
+mapstruct-processor = Code Generator
+hibernate-envers = Audit History
+spring-data-jpa = Hibernate/JPA Layer
+webmvc = REST Layer
+mysql-driver = DB Connectivity
+lombok = Boilerplate Code Generation
+spring-boot-maven-plugin = Executable WAR/JAR Creation
+
+
+=================================================================================
+
+
+🟦 ANNOTATION PROCESSORS - THE COMPLETE CONCEPT 🟦
+
+Most developers use Lombok and MapStruct but don't actually understand what's happening behind the scenes. Annotation Processors are special Java programs that run DURING COMPILATION and can READ your source code, ANALYZE annotations, VALIDATE code and GENERATE new Java source files before the compiler creates .class files.
+
+Normal Compilation:
+
+.java
+   │
+   ▼
+javac
+   │
+   ▼
+.class
+
+Compilation With Annotation Processors:
+
+.java
+   │
+   ▼
+Annotation Processors Run First
+   │
+   ├── Lombok Generates Getters/Setters
+   ├── MapStruct Generates MapperImpl
+   ├── JPA Metamodel Generates Meta Classes
+   └── Other Processors Generate Code
+   │
+   ▼
+Generated Sources
+   │
+   ▼
+javac Compiles Original + Generated Code
+   │
+   ▼
+.class Files
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🔵 WHAT ANNOTATION PROCESSORS ACTUALLY DO?
+
+Suppose you write:
+
+```java
+@Getter
+@Setter
+public class Product {
+
+    private Long id;
+
+    private String name;
+}
+
+
+You never wrote:
+
+getId()
+setId()
+getName()
+setName()
+
+
+Yet your code compiles.
+
+Why?
+
+Because Lombok Processor sees:
+
+@Getter
+@Setter
+
+
+and generates:
+
+public Long getId(){}
+
+public void setId(Long id){}
+
+public String getName(){}
+
+public void setName(String name){}
+
+
+during compilation.
+
+Then compiler compiles that generated code.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟢 MAPSTRUCT PROCESSOR EXAMPLE
+
+You write:
+
+@Mapper
+public interface ProductMapper {
+
+    ProductDTO entityToDto(
+            ProductEntity entity);
+}
+
+
+MapStruct Processor sees:
+
+@Mapper
+
+
+and generates:
+
+public class ProductMapperImpl
+        implements ProductMapper {
+
+    @Override
+    public ProductDTO entityToDto(
+            ProductEntity entity){
+
+        ProductDTO dto =
+                new ProductDTO();
+
+        dto.setId(entity.getId());
+
+        dto.setName(entity.getName());
+
+        return dto;
+    }
+}
+
+
+Then compiler compiles:
+
+ProductMapper.java
+
+
+AND
+
+ProductMapperImpl.java
+
+
+together.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟣 WHY ARE THEY CALLED "ANNOTATION" PROCESSORS?
+
+Because they process annotations.
+
+Examples:
+
+@Getter
+
+
+processed by Lombok.
+
+@Mapper
+
+
+processed by MapStruct.
+
+@Entity
+
+
+processed by Hibernate.
+
+@Builder
+
+
+processed by Lombok.
+
+@Value
+
+
+processed by Lombok.
+
+The processor scans source code looking for specific annotations and performs work when it finds them.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟡 WHERE DO THEY RUN?
+
+Not at Runtime.
+
+Not when Spring starts.
+
+Not when application executes.
+
+They run during:
+
+mvn compile
+
+
+or
+
+mvn package
+
+
+or IntelliJ Build.
+
+Flow:
+
+Code Written │ ▼ Compile Button Clicked │ ▼ Annotation Processors Execute │ ▼ Generated Source Created │ ▼ Compiler Creates .class Files │ ▼ Application Ready
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟤 WHY maven-compiler-plugin NEEDS annotationProcessorPaths?
+
+Example:
+
+<annotationProcessorPaths>
+
+    <path>
+        <groupId>org.projectlombok</groupId>
+        <artifactId>lombok</artifactId>
+    </path>
+
+    <path>
+        <groupId>org.mapstruct</groupId>
+        <artifactId>mapstruct-processor</artifactId>
+    </path>
+
+</annotationProcessorPaths>
+
+
+This tells Maven:
+
+During compilation run:
+1. Lombok Processor
+2. MapStruct Processor
+
+
+Without this block Maven may not know which processors to execute.
+
+Think:
+
+annotationProcessorPaths
+=
+List Of Code Generators
+To Execute During Build
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟢 WHAT HAPPENS IN YOUR PROJECT DURING COMPILE?
+
+Source Code │ ▼ ProductEntity.java ProductDTO.java MapStructUtility.java │ ▼ Lombok Processor Runs │ ├── Generates Getters ├── Generates Setters ├── Generates Constructors └── Generates Builders │ ▼ MapStruct Processor Runs │ ├── Reads @Mapper └── Generates MapStructUtilityImpl.java │ ▼ Generated Sources Folder │ ▼ target/generated-sources/annotations │ ▼ Java Compiler Compiles Everything │ ▼ .class Files Created
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🔴 WHY DID YOUR MAPSTRUCT FAIL EARLIER?
+
+Because:
+
+mapstruct
+
+
+was present.
+
+But:
+
+mapstruct-processor
+
+
+was removed.
+
+Result:
+
+@Mapper Found
+     │
+     ▼
+No Processor Available
+     │
+     ▼
+No MapStructUtilityImpl Generated
+     │
+     ▼
+No Spring Bean
+     │
+     ▼
+No qualifying bean of type
+MapStructUtility
+
+
+The processor is the actual code generator.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 WHERE CAN GENERATED FILES BE FOUND?
+
+After compilation:
+
+target
+ └── generated-sources
+      └── annotations
+            ├── ProductMapperImpl.java
+            ├── MapStructUtilityImpl.java
+            └── other generated files
+
+
+MapStruct generated files appear here.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🏆 INTERVIEW ANSWER
+
+"Annotation Processors are compile-time tools that scan source code for annotations and generate additional source code, metadata, validations, or configuration before Java compilation finishes. They run during the build process, not at runtime. In my project Lombok Processor generates getters, setters, builders and constructors, while MapStruct Processor generates mapper implementation classes such as ProductMapperImpl or MapStructUtilityImpl. Maven executes them through the annotationProcessorPaths configuration of maven-compiler-plugin, and the generated code is placed under target/generated-sources/annotations before being compiled into class files."

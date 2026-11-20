@@ -1,0 +1,691 @@
+🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦
+█       UNIDIRECTIONAL vs BIDIRECTIONAL MAPPINGS MASTER NOTES      █
+█       (Navigation Concept + Ownership Concept + Examples)        █
+🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦
+
+══════════════════════════════════════════════════════════════════════
+🎯 FIRST IMPORTANT FACT
+══════════════════════════════════════════════════════════════════════
+
+MOST DEVELOPERS CONFUSE:
+
+1. UNIDIRECTIONAL vs BIDIRECTIONAL
+2. OWNING SIDE vs INVERSE SIDE
+
+THESE ARE COMPLETELY DIFFERENT CONCEPTS.
+
+UNIDIRECTIONAL / BIDIRECTIONAL
+==============================
+Navigation Concept
+
+Question:
+
+"WHO CAN ACCESS WHOM?"
+
+OWNER / INVERSE
+===============
+Database Management Concept
+
+Question:
+
+"WHO MANAGES THE FOREIGN KEY?"
+
+MEMORY RULE
+
+Bidirectional
+      ↓
+Navigation
+
+Ownership
+      ↓
+Database Updates
+
+══════════════════════════════════════════════════════════════════════
+🟩 WHAT IS UNIDIRECTIONAL MAPPING?
+══════════════════════════════════════════════════════════════════════
+
+Definition
+
+Only One Entity Knows About The Other Entity.
+
+Navigation Allowed In Only One Direction.
+
+Visual
+
+Order ───────────► Customer
+
+Meaning
+
+Order Knows Customer.
+
+Customer Does Not Know Order.
+
+══════════════════════════════════════════════════════════════════════
+🟨 UNIDIRECTIONAL MANY TO ONE EXAMPLE
+══════════════════════════════════════════════════════════════════════
+
+@Entity
+class Order {
+
+   @ManyToOne
+   @JoinColumn(name="customer_id")
+   private Customer customer;
+}
+
+@Entity
+class Customer {
+
+}
+
+Navigation
+
+order.getCustomer();
+✅ Possible
+
+customer.getOrders();
+❌ Not Possible
+
+Reason
+
+Customer Has No orders Field.
+
+Visual
+
+Order -----> Customer
+
+Only One Way Navigation
+
+UNIDIRECTIONAL
+
+══════════════════════════════════════════════════════════════════════
+🟦 REAL DATABASE FOR UNIDIRECTIONAL MAPPING
+══════════════════════════════════════════════════════════════════════
+
+CUSTOMER
+-------------------
+id
+name
+
+ORDERS
+-------------------
+id
+product
+customer_id
+
+Relationship Exists In Database.
+
+However Navigation Exists Only Here:
+
+Order
+   │
+   ▼
+Customer
+
+Not Reverse.
+
+══════════════════════════════════════════════════════════════════════
+🟩 WHAT IS BIDIRECTIONAL MAPPING?
+══════════════════════════════════════════════════════════════════════
+
+Definition
+
+Both Entities Know About Each Other.
+
+Navigation Allowed In Both Directions.
+
+Visual
+
+Customer ◄────────► Order
+
+Meaning
+
+Customer Knows Orders
+
+AND
+
+Order Knows Customer
+
+══════════════════════════════════════════════════════════════════════
+🟨 BIDIRECTIONAL MANY TO ONE / ONE TO MANY
+══════════════════════════════════════════════════════════════════════
+
+Customer Entity
+
+@Entity
+class Customer {
+
+   @OneToMany(mappedBy="customer")
+   private List<Order> orders;
+}
+
+Order Entity
+
+@Entity
+class Order {
+
+   @ManyToOne
+   @JoinColumn(name="customer_id")
+   private Customer customer;
+}
+
+Navigation
+
+customer.getOrders();
+✅ Possible
+
+order.getCustomer();
+✅ Possible
+
+Visual
+
+Customer
+    ▲
+    │
+    │
+    ▼
+Orders
+
+Two Way Navigation
+
+BIDIRECTIONAL
+
+══════════════════════════════════════════════════════════════════════
+🟥 WHY DO WE NEED BIDIRECTIONAL MAPPING?
+══════════════════════════════════════════════════════════════════════
+
+Suppose
+
+Customer
+   │
+   ├── Laptop
+   ├── Mobile
+   └── Watch
+
+Without Bidirectional Mapping
+
+You Can Do:
+
+order.getCustomer();
+
+But Cannot Do:
+
+customer.getOrders();
+
+Because Customer Doesn't Know Orders.
+
+With Bidirectional Mapping
+
+You Can Do Both:
+
+customer.getOrders();
+✅
+
+order.getCustomer();
+✅
+
+Much Easier Navigation.
+
+══════════════════════════════════════════════════════════════════════
+🟦 BIGGEST MISUNDERSTANDING
+══════════════════════════════════════════════════════════════════════
+
+Many Developers Think:
+
+Customer Has Orders Field
+
+AND
+
+Order Has Customer Field
+
+Therefore
+
+TWO RELATIONSHIPS EXIST
+
+WRONG ❌
+
+Actual Situation
+
+ONE DATABASE RELATIONSHIP
+
+TWO JAVA REFERENCES
+
+Visual
+
+DATABASE
+
+CUSTOMER
+    ▲
+    │ customer_id
+    │
+ORDERS
+
+Only One Relationship
+
+JAVA
+
+Customer ◄────► Order
+
+Two References
+
+Still Same Relationship
+
+══════════════════════════════════════════════════════════════════════
+🟩 BIDIRECTIONAL DOES NOT CHANGE DATABASE
+══════════════════════════════════════════════════════════════════════
+
+UNIDIRECTIONAL
+
+CUSTOMER
+-----------------
+id
+
+ORDERS
+-----------------
+id
+customer_id
+
+BIDIRECTIONAL
+
+CUSTOMER
+-----------------
+id
+
+ORDERS
+-----------------
+id
+customer_id
+
+Database Remains Same ✅
+
+Only Java Navigation Changes ✅
+
+══════════════════════════════════════════════════════════════════════
+🟨 BIDIRECTIONAL OneToOne
+══════════════════════════════════════════════════════════════════════
+
+Scenario
+
+Person ↔ Passport
+
+Owner
+
+@Entity
+class Person {
+
+   @OneToOne
+   @JoinColumn(name="passport_id")
+   private Passport passport;
+}
+
+Inverse
+
+@Entity
+class Passport {
+
+   @OneToOne(mappedBy="passport")
+   private Person person;
+}
+
+Navigation
+
+person.getPassport();
+✅
+
+passport.getPerson();
+✅
+
+Visual
+
+Person ◄────► Passport
+
+══════════════════════════════════════════════════════════════════════
+🟦 BIDIRECTIONAL OneToMany / ManyToOne
+══════════════════════════════════════════════════════════════════════
+
+Scenario
+
+Customer ↔ Orders
+
+Owner
+
+@Entity
+class Order {
+
+   @ManyToOne
+   @JoinColumn(name="customer_id")
+   private Customer customer;
+}
+
+Inverse
+
+@Entity
+class Customer {
+
+   @OneToMany(mappedBy="customer")
+   private List<Order> orders;
+}
+
+Navigation
+
+customer.getOrders();
+✅
+
+order.getCustomer();
+✅
+
+Visual
+
+Customer ◄────► Orders
+
+══════════════════════════════════════════════════════════════════════
+🟩 BIDIRECTIONAL ManyToMany
+══════════════════════════════════════════════════════════════════════
+
+Scenario
+
+Student ↔ Course
+
+Owner
+
+@Entity
+class Student {
+
+@ManyToMany
+@JoinTable(
+name="student_course",
+joinColumns=
+@JoinColumn(name="student_id"),
+inverseJoinColumns=
+@JoinColumn(name="course_id")
+)
+private List<Course> courses;
+}
+
+Inverse
+
+@Entity
+class Course {
+
+@ManyToMany(mappedBy="courses")
+private List<Student> students;
+}
+
+Navigation
+
+student.getCourses();
+✅
+
+course.getStudents();
+✅
+
+Visual
+
+Student ◄────► Course
+
+══════════════════════════════════════════════════════════════════════
+🟥 WHY IS mappedBy REQUIRED IN BIDIRECTIONAL MAPPING?
+══════════════════════════════════════════════════════════════════════
+
+Suppose
+
+Customer
+
+@OneToMany
+private List<Order> orders;
+
+Order
+
+@ManyToOne
+@JoinColumn(name="customer_id")
+private Customer customer;
+
+Hibernate Sees
+
+Customer → Orders
+
+AND
+
+Order → Customer
+
+Hibernate Thinks
+
+Maybe Two Different Relationships?
+
+Confusion Begins.
+
+To Remove Confusion
+
+Customer Says:
+
+@OneToMany(mappedBy="customer")
+
+Meaning
+
+"I DO NOT OWN RELATIONSHIP."
+
+"USE Order.customer"
+
+"THAT SIDE OWNS IT."
+
+Problem Solved ✅
+
+══════════════════════════════════════════════════════════════════════
+🟨 MOST IMPORTANT BIDIRECTIONAL RULE
+══════════════════════════════════════════════════════════════════════
+
+Bidirectional Mapping Does NOT Mean
+
+Both Sides Are Owners.
+
+Only One Side Owns Relationship.
+
+Example
+
+Customer Entity
+
+@OneToMany(mappedBy="customer")
+
+Inverse Side
+
+Order Entity
+
+@ManyToOne
+@JoinColumn(name="customer_id")
+
+Owner Side
+
+Visual
+
+Customer
+     │
+     │ mappedBy
+     ▼
+
+Order
+     │
+     │ @JoinColumn
+     ▼
+
+OWNER
+
+══════════════════════════════════════════════════════════════════════
+🟦 COMMON PROBLEM IN BIDIRECTIONAL MAPPINGS
+══════════════════════════════════════════════════════════════════════
+
+Wrong
+
+Customer customer = new Customer();
+Order order = new Order();
+
+customer.getOrders().add(order);
+
+Result
+
+Customer Knows Order ✅
+
+Order Knows Customer ❌
+
+Relationship Inconsistent
+
+══════════════════════════════════════════════════════════════════════
+🟩 CORRECT APPROACH
+══════════════════════════════════════════════════════════════════════
+
+Customer customer = new Customer();
+Order order = new Order();
+
+customer.getOrders().add(order);
+order.setCustomer(customer);
+
+Result
+
+Customer Knows Order ✅
+
+Order Knows Customer ✅
+
+Relationship Consistent ✅
+
+══════════════════════════════════════════════════════════════════════
+🟨 PROFESSIONAL APPROACH (HELPER METHOD)
+══════════════════════════════════════════════════════════════════════
+
+public void addOrder(Order order){
+
+   orders.add(order);
+   order.setCustomer(this);
+}
+
+Usage
+
+customer.addOrder(order);
+
+Benefits
+
+✅ Both Sides Always Sync
+✅ Cleaner Code
+✅ Less Bugs
+✅ Industry Standard
+
+══════════════════════════════════════════════════════════════════════
+🟥 UNIDIRECTIONAL vs BIDIRECTIONAL COMPARISON
+══════════════════════════════════════════════════════════════════════
+
+┌────────────────────┬─────────────────────────────┐
+│ UNIDIRECTIONAL     │ BIDIRECTIONAL               │
+├────────────────────┼─────────────────────────────┤
+│ One Way Access     │ Two Way Access              │
+│ Simpler            │ More Flexible               │
+│ Less Memory        │ Slightly More Memory        │
+│ Easier To Manage   │ Need Sync Both Sides        │
+│ order→customer     │ customer↔order             │
+└────────────────────┴─────────────────────────────┘
+
+══════════════════════════════════════════════════════════════════════
+🟪 OWNERSHIP vs DIRECTION CHEAT SHEET
+══════════════════════════════════════════════════════════════════════
+
+UNIDIRECTIONAL
+==============
+Who Can Navigate?
+
+BIDIRECTIONAL
+=============
+Who Can Navigate?
+
+OWNER
+======
+Who Updates Relationship?
+
+INVERSE
+========
+Who References Relationship?
+
+These Concepts Are Independent.
+
+Examples
+
+Bidirectional + Owner Exists ✅
+
+Bidirectional + Inverse Exists ✅
+
+Unidirectional + Owner Exists ✅
+
+══════════════════════════════════════════════════════════════════════
+🏆 ULTIMATE INTERVIEW REVISION BOX
+══════════════════════════════════════════════════════════════════════
+
+UNIDIRECTIONAL
+--------------
+One Direction Navigation
+
+Order ─────► Customer
+
+order.getCustomer() ✅
+
+customer.getOrders() ❌
+
+BIDIRECTIONAL
+-------------
+Two Direction Navigation
+
+Customer ◄────► Order
+
+customer.getOrders() ✅
+
+order.getCustomer() ✅
+
+IMPORTANT
+---------
+Bidirectional ≠ Two Relationships
+
+Reality:
+
+1 Database Relationship
+2 Java References
+
+DATABASE
+---------
+CUSTOMER
+    ▲
+    │ customer_id
+    │
+ORDERS
+
+Only One Relationship Exists
+
+OWNER SIDE
+----------
+@JoinColumn Side
+
+INVERSE SIDE
+------------
+mappedBy Side
+
+OneToOne
+--------
+Person ◄────► Passport
+
+OneToMany/ManyToOne
+-------------------
+Customer ◄────► Order
+
+ManyToMany
+----------
+Student ◄────► Course
+
+BEST PRACTICE
+-------------
+Always Synchronize Both Sides.
+
+customer.addOrder(order);
+
+Helper Methods Recommended.
+
+GOLDEN RULE
+-----------
+Direction Determines Navigation.
+
+Ownership Determines Database Updates.
+
+NEVER CONFUSE THE TWO.
+══════════════════════════════════════════════════════════════════════

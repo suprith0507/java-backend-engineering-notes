@@ -1,0 +1,294 @@
+╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+                           🎯 @TRANSIENT + @ENUMERATED - COMPLETE MASTER NOTES 🎯                                        
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 @TRANSIENT                                                                                                           
+ @Transient tells JPA/Hibernate:                                                                                         
+ "This field exists inside the Java Entity object, but should NOT be stored in the database."                            
+                                                                                                                        
+ Java Object ✅                                                                                                          
+ Hibernate Mapping ❌                                                                                                    
+ Database Column ❌                                                                                                      
+                                                                                                                        
+ Example                                                                                                                
+ @Entity                                                                                                                
+ public class Employee {                                                                                                 
+     @Id                                                                                                                
+     private Long id;                                                                                                    
+     private String firstName;                                                                                            
+     private String lastName;                                                                                             
+     @Transient                                                                                                          
+     private String fullName;                                                                                             
+ }                                                                                                                       
+                                                                                                                        
+ Database Table Generated                                                                                                
+ EMPLOYEE                                                                                                               
+ ─────────────────────────────────────                                                                                  
+ ID       FIRST_NAME       LAST_NAME                                                                                     
+                                                                                                                        
+ FULL_NAME COLUMN NOT CREATED ❌                                                                                         
+                                                                                                                        
+ Why? Because @Transient explicitly tells Hibernate to ignore it.                                                        
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 WHY DO WE NEED @TRANSIENT?                                                                                            
+                                                                                                                        
+ Scenario 1 : Derived Fields                                                                                             
+ firstName = "John"                                                                                                      
+ lastName  = "Smith"                                                                                                     
+ fullName  = "John Smith"                                                                                                
+                                                                                                                        
+ No need to store fullName separately because it can always be derived from existing columns.                            
+                                                                                                                        
+ Example                                                                                                                
+ @Transient                                                                                                              
+ private String fullName;                                                                                                 
+                                                                                                                        
+ @PostLoad                                                                                                               
+ public void generateFullName() {                                                                                         
+     fullName = firstName + " " + lastName;                                                                              
+ }                                                                                                                       
+                                                                                                                        
+ Scenario 2 : Calculated Values                                                                                          
+ @Transient                                                                                                              
+ private Double totalAmount;                                                                                              
+                                                                                                                        
+ totalAmount = price * quantity                                                                                           
+                                                                                                                        
+ Scenario 3 : UI Display Fields                                                                                          
+ @Transient                                                                                                              
+ private String displayStatus;                                                                                            
+                                                                                                                        
+ Scenario 4 : Runtime Temporary Data                                                                                     
+ @Transient                                                                                                              
+ private boolean editable;                                                                                                
+                                                                                                                        
+ Scenario 5 : Response-only Field                                                                                         
+ @Transient                                                                                                              
+ private String message;                                                                                                  
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 @TRANSIENT vs transient (JAVA KEYWORD)                                                                               
+                                                                                                                        
+ @Transient                                                                                                              
+ ──────────                                                                                                              
+ Hibernate/JPA Feature                                                                                                   
+ Purpose → Prevent Database Persistence                                                                                  
+                                                                                                                        
+ Example                                                                                                                
+ @Transient                                                                                                              
+ private String fullName;                                                                                                 
+                                                                                                                        
+ transient                                                                                                               
+ ─────────                                                                                                               
+ Java Feature                                                                                                            
+ Purpose → Prevent Java Serialization                                                                                    
+                                                                                                                        
+ Example                                                                                                                
+ private transient String password;                                                                                      
+                                                                                                                        
+ Interview Rule                                                                                                          
+ @Transient = Database Ignore                                                                                            
+ transient  = Serialization Ignore                                                                                        
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 @ENUMERATED                                                                                                          
+ @Enumerated tells Hibernate how to store Enum values inside the database.                                               
+                                                                                                                        
+ Example Enum                                                                                                            
+ public enum Status {                                                                                                     
+     ACTIVE,                                                                                                              
+     INACTIVE,                                                                                                            
+     BLOCKED                                                                                                              
+ }                                                                                                                       
+                                                                                                                        
+ Entity Field                                                                                                             
+ private Status status;                                                                                                   
+                                                                                                                        
+ Question: How should Hibernate store this enum?                                                                         
+                                                                                                                        
+ That's exactly what @Enumerated solves.                                                                                 
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 OPTION 1 : EnumType.ORDINAL ❌                                                                                       
+                                                                                                                        
+ @Enumerated(EnumType.ORDINAL)                                                                                            
+ private Status status;                                                                                                   
+                                                                                                                        
+ Enum Values                                                                                                             
+ ACTIVE      → 0                                                                                                          
+ INACTIVE    → 1                                                                                                          
+ BLOCKED     → 2                                                                                                          
+                                                                                                                        
+ Database                                                                                                                
+ ID      STATUS                                                                                                           
+ 1       0                                                                                                                
+ 2       1                                                                                                                
+ 3       2                                                                                                                
+                                                                                                                        
+ Hibernate stores position numbers instead of names.                                                                     
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🚨 BIG DANGER OF ORDINAL                                                                                                 
+                                                                                                                        
+ Original Enum                                                                                                           
+ ACTIVE       → 0                                                                                                         
+ INACTIVE     → 1                                                                                                         
+ BLOCKED      → 2                                                                                                         
+                                                                                                                        
+ Database Contains                                                                                                       
+ STATUS = 1                                                                                                               
+ Meaning = INACTIVE                                                                                                       
+                                                                                                                        
+ Later Developer Changes Enum                                                                                             
+ ACTIVE                                                                                                                   
+ SUSPENDED                                                                                                                
+ INACTIVE                                                                                                                 
+ BLOCKED                                                                                                                  
+                                                                                                                        
+ New Mapping                                                                                                              
+ ACTIVE      → 0                                                                                                          
+ SUSPENDED   → 1                                                                                                          
+ INACTIVE    → 2                                                                                                          
+ BLOCKED     → 3                                                                                                          
+                                                                                                                        
+ Existing Database Value                                                                                                  
+ STATUS = 1                                                                                                               
+                                                                                                                        
+ Earlier Meaning = INACTIVE                                                                                                
+ Current Meaning = SUSPENDED                                                                                               
+                                                                                                                        
+ 🚨 DATA CORRUPTION OCCURS                                                                                                 
+ 🚨 WRONG BUSINESS MEANING                                                                                                
+ 🚨 VERY DANGEROUS IN PRODUCTION                                                                                           
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 OPTION 2 : EnumType.STRING ✅ RECOMMENDED                                                                            
+                                                                                                                        
+ @Enumerated(EnumType.STRING)                                                                                             
+ private Status status;                                                                                                   
+                                                                                                                        
+ Database                                                                                                                
+ ID      STATUS                                                                                                           
+ 1       ACTIVE                                                                                                           
+ 2       INACTIVE                                                                                                         
+ 3       BLOCKED                                                                                                          
+                                                                                                                        
+ Hibernate stores actual enum names.                                                                                     
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 WHY STRING IS SAFER?                                                                                                  
+                                                                                                                        
+ Original Enum                                                                                                           
+ ACTIVE                                                                                                                   
+ INACTIVE                                                                                                                 
+ BLOCKED                                                                                                                  
+                                                                                                                        
+ Database                                                                                                                
+ ACTIVE                                                                                                                   
+ INACTIVE                                                                                                                 
+ BLOCKED                                                                                                                  
+                                                                                                                        
+ Later Developer Changes Enum                                                                                             
+ ACTIVE                                                                                                                   
+ SUSPENDED                                                                                                                
+ INACTIVE                                                                                                                 
+ BLOCKED                                                                                                                  
+                                                                                                                        
+ Database Still Contains                                                                                                  
+ ACTIVE                                                                                                                   
+ INACTIVE                                                                                                                 
+ BLOCKED                                                                                                                  
+                                                                                                                        
+ Meaning Never Changes ✅                                                                                                  
+ No Corruption ✅                                                                                                          
+ Safe For Future Changes ✅                                                                                                
+ Enterprise Friendly ✅                                                                                                    
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 REAL ENTERPRISE EXAMPLE                                                                                               
+                                                                                                                        
+ public enum OrderStatus {                                                                                                 
+     CREATED,                                                                                                              
+     PAYMENT_PENDING,                                                                                                      
+     PAYMENT_SUCCESS,                                                                                                      
+     SHIPPED,                                                                                                              
+     DELIVERED,                                                                                                            
+     CANCELLED                                                                                                             
+ }                                                                                                                         
+                                                                                                                        
+ @Enumerated(EnumType.STRING)                                                                                             
+ private OrderStatus status;                                                                                                
+                                                                                                                        
+ Database                                                                                                                
+ ORDER_ID       STATUS                                                                                                    
+ 101            CREATED                                                                                                   
+ 102            SHIPPED                                                                                                   
+ 103            DELIVERED                                                                                                 
+                                                                                                                        
+ Human Readable ✅                                                                                                         
+ Easy To Debug ✅                                                                                                          
+ Safe During Refactoring ✅                                                                                                 
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 COMPARISON                                                                                                            
+                                                                                                                        
+ @Transient                                                                                                               
+ ──────────────────────────────────────                                                                                   
+ Purpose → Ignore Field During Persistence                                                                                
+ Database Column → Not Created                                                                                            
+ Stored In DB → No                                                                                                        
+ Common Use → Derived Data, Runtime Values, UI Fields                                                                    
+                                                                                                                        
+ @Enumerated                                                                                                              
+ ──────────────────────────────────────                                                                                   
+ Purpose → Store Enum Values                                                                                               
+ Database Column → Created                                                                                                 
+ Stored In DB → Yes                                                                                                        
+ Common Use → Status, Type, Category, State, Role                                                                         
+                                                                                                                        
+ Example                                                                                                                   
+ Status.ACTIVE → ACTIVE (STRING)                                                                                           
+ Status.ACTIVE → 0 (ORDINAL)                                                                                               
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 INTERVIEW QUESTIONS                                                                                                   
+ Q1. What does @Transient do?                                                                                              
+ A. Field exists in Entity but is not persisted to Database.                                                              
+                                                                                                                        
+ Q2. Is a database column created for @Transient field?                                                                   
+ A. ❌ No.                                                                                                                
+                                                                                                                        
+ Q3. Common uses of @Transient?                                                                                            
+ A. Derived values, Calculated fields, UI fields, Runtime temporary data.                                                 
+                                                                                                                        
+ Q4. What does @Enumerated do?                                                                                             
+ A. Controls how Enum values are stored in Database.                                                                       
+                                                                                                                        
+ Q5. Available enum types?                                                                                                 
+ A. EnumType.ORDINAL and EnumType.STRING.                                                                                  
+                                                                                                                        
+ Q6. Which enum type should be used in real projects?                                                                      
+ A. ✅ EnumType.STRING.                                                                                                    
+                                                                                                                        
+ Q7. Why avoid ORDINAL?                                                                                                    
+ A. Enum order changes can corrupt existing database data.                                                                 
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🎯 ULTIMATE MEMORY TRICK                                                                                                  
+ @Transient                                                                                                                
+ Java Field ✅                                                                                                             
+ Database Column ❌                                                                                                        
+                                                                                                                        
+ Examples                                                                                                                  
+ fullName                                                                                                                  
+ totalAmount                                                                                                               
+ displayStatus                                                                                                             
+ editable                                                                                                                  
+                                                                                                                        
+ @Enumerated                                                                                                               
+ Java Enum ✅                                                                                                              
+ Database Storage ✅                                                                                                       
+                                                                                                                        
+ EnumType.ORDINAL                                                                                                          
+ ACTIVE   → 0                                                                                                              
+ INACTIVE → 1                                                                                                              
+ Dangerous ❌                                                                                                              
+                                                                                                                        
+ EnumType.STRING                                                                                                           
+ ACTIVE   → ACTIVE                                                                                                         
+ INACTIVE → INACTIVE                                                                                                       
+ Recommended ✅                                                                                                            
+                                                                                                                        
+ INTERVIEW ONE-LINERS                                                                                                      
+ @Transient  → Field exists in Entity but is ignored by Hibernate during persistence.                                     
+ @Enumerated → Controls how Enum values are stored in database, with STRING being the enterprise standard.               
+╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝

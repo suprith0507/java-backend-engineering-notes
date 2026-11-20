@@ -1,0 +1,333 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                    SPRING BOOT data.sql COMPLETE MODEL                     ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+📁 DEFAULT FILE LOCATIONS
+
+src/
+└── main/
+    └── resources/
+        ├── application.properties
+        ├── data.sql
+        └── schema.sql (optional)
+
+✅ If the file name is exactly "data.sql" and it is under:
+src/main/resources/data.sql
+
+Spring Boot automatically discovers it.
+NO PROPERTY IS REQUIRED TO POINT TO IT.
+
+═══════════════════════════════════════════════════════════════════════════════
+
+🔵 APPLICATION.PROPERTIES
+
+spring.datasource.url=jdbc:mysql://localhost:3306/springdb
+spring.datasource.username=root
+spring.datasource.password=password
+
+spring.jpa.hibernate.ddl-auto=update
+
+spring.jpa.defer-datasource-initialization=true
+spring.sql.init.mode=always
+
+═══════════════════════════════════════════════════════════════════════════════
+
+🟢 WHAT EACH PROPERTY DOES
+
+┌────────────────────────────────────────────┐
+│ spring.jpa.hibernate.ddl-auto=update       │
+└────────────────────────────────────────────┘
+
+Purpose:
+• Creates missing tables
+• Creates missing columns
+• Updates schema if needed
+• Does NOT delete existing data
+
+Flow:
+
+Entity Class
+      │
+      ▼
+Hibernate
+      │
+      ▼
+MySQL Table Created/Updated
+
+Example:
+
+@Entity
+public class WatchEntity {}
+
+      │
+      ▼
+
+Hibernate creates:
+
+CREATE TABLE watches (...);
+
+═══════════════════════════════════════════════════════════════════════════════
+
+┌──────────────────────────────────────────────────────────┐
+│ spring.jpa.defer-datasource-initialization=true          │
+└──────────────────────────────────────────────────────────┘
+
+Purpose:
+Makes Spring wait until Hibernate finishes creating tables.
+
+Without this:
+
+Spring executes data.sql
+        │
+        ▼
+watches table not created yet
+        │
+        ▼
+ERROR:
+Table 'watches' doesn't exist
+
+With this:
+
+Hibernate creates table first
+        │
+        ▼
+Spring executes data.sql
+
+No errors.
+
+═══════════════════════════════════════════════════════════════════════════════
+
+┌────────────────────────────────────────────┐
+│ spring.sql.init.mode=always                │
+└────────────────────────────────────────────┘
+
+Purpose:
+Execute data.sql every application startup.
+
+Application Start
+       │
+       ▼
+Spring finds data.sql
+       │
+       ▼
+Executes all INSERT statements
+
+Without this property:
+
+data.sql may not execute in some database setups.
+
+═══════════════════════════════════════════════════════════════════════════════
+
+🟣 COMPLETE STARTUP FLOW
+
+┌─────────────────────┐
+│ Application Start   │
+└──────────┬──────────┘
+           │
+           ▼
+┌─────────────────────┐
+│ Hibernate Starts    │
+└──────────┬──────────┘
+           │
+           ▼
+┌─────────────────────┐
+│ Reads @Entity       │
+│ Classes             │
+└──────────┬──────────┘
+           │
+           ▼
+┌─────────────────────┐
+│ Creates/Updates     │
+│ watches table       │
+└──────────┬──────────┘
+           │
+           ▼
+┌─────────────────────┐
+│ defer-datasource    │
+│ waits here          │
+└──────────┬──────────┘
+           │
+           ▼
+┌─────────────────────┐
+│ Spring Locates      │
+│ data.sql            │
+└──────────┬──────────┘
+           │
+           ▼
+┌─────────────────────┐
+│ Executes INSERTS    │
+└──────────┬──────────┘
+           │
+           ▼
+┌─────────────────────┐
+│ Application Ready   │
+└─────────────────────┘
+
+═══════════════════════════════════════════════════════════════════════════════
+
+🟠 HOW SPRING FINDS data.sql
+
+Case 1 (Automatic)
+
+File:
+
+src/main/resources/data.sql
+
+Properties:
+
+spring.sql.init.mode=always
+
+Result:
+
+✅ Spring automatically loads data.sql
+
+No additional config needed.
+
+═══════════════════════════════════════════════════════════════════════════════
+
+Case 2 (Custom File Name)
+
+File:
+
+src/main/resources/watch-data.sql
+
+Properties:
+
+spring.sql.init.mode=always
+spring.sql.init.data-locations=classpath:watch-data.sql   
+// it has to be classpath: only and not the actual classpath. sping will find it on the runtime
+ 
+
+Result:
+
+✅ Spring loads watch-data.sql
+
+═══════════════════════════════════════════════════════════════════════════════
+
+Case 3 (Custom Folder)
+
+File:
+
+src/main/resources/sql/watch-data.sql
+
+Properties:
+
+spring.sql.init.mode=always
+spring.sql.init.data-locations=classpath:sql/watch-data.sql
+
+Result:
+
+✅ Spring loads file from custom folder
+
+═══════════════════════════════════════════════════════════════════════════════
+
+🔴 COMMON PROBLEM #1
+
+Error:
+
+Table 'watches' doesn't exist
+
+Reason:
+
+data.sql ran before Hibernate created the table.
+
+Solution:
+
+spring.jpa.defer-datasource-initialization=true
+
+═══════════════════════════════════════════════════════════════════════════════
+
+🔴 COMMON PROBLEM #2
+
+Error:
+
+Duplicate entry 'RLX001'
+
+Reason:
+
+data.sql runs on every startup.
+
+Existing row:
+
+reference_number='RLX001'
+
+data.sql tries inserting again.
+
+Solution Options:
+
+Option 1:
+Use WHERE NOT EXISTS
+
+Option 2:
+Use Repository.existsByReferenceNumber()
+
+Option 3:
+Drop and recreate tables every startup
+
+spring.jpa.hibernate.ddl-auto=create
+
+═══════════════════════════════════════════════════════════════════════════════
+
+🟡 DEVELOPMENT VS PRODUCTION
+
+Development:
+
+spring.jpa.hibernate.ddl-auto=create
+spring.sql.init.mode=always
+
+Startup:
+Create Tables
+      │
+Insert Sample Data
+      │
+Done
+
+Good for learning.
+
+────────────────────────────────────────
+
+Production:
+
+spring.jpa.hibernate.ddl-auto=update
+
+Use:
+• Repository.save()
+• Flyway
+• Liquibase
+
+Avoid large data.sql files.
+
+═══════════════════════════════════════════════════════════════════════════════
+
+🎯 FINAL MEMORY CHEAT SHEET
+
+data.sql Location:
+-----------------
+src/main/resources/data.sql
+
+Required Properties:
+--------------------
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.defer-datasource-initialization=true
+spring.sql.init.mode=always
+
+Execution Flow:
+---------------
+Application Start
+      →
+Hibernate Creates Tables
+      →
+Spring Finds data.sql
+      →
+Spring Executes INSERT Statements
+      →
+Application Ready
+
+Important:
+----------
+✅ data.sql is auto-discovered
+✅ No property required if filename is data.sql
+✅ Place it under src/main/resources
+✅ defer-datasource-initialization=true ensures tables exist before inserts
+✅ mode=always ensures script runs every startup
+✅ Unique constraints can cause duplicate-key errors on subsequent startups

@@ -1,0 +1,417 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║                WHAT REALLY HAPPENS WHEN repository.save() IS CALLED                ║
+║                         SPRING DATA JPA + HIBERNATE                                ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+QUESTION:
+I only wrote:
+
+repository.save(product);
+
+I did not write:
+✅ flush()
+✅ commit()
+✅ @Transactional
+
+Yet the row got inserted into DB.
+How?
+
+ANSWER:
+Because repository save methods are already transactional and Spring automatically manages Transaction → Flush → Commit.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 HIGH LEVEL FLOW
+
+Your Code
+     │
+     ▼
+repository.save(product)
+     │
+     ▼
+Spring Data JPA
+(SimpleJpaRepository)
+     │
+     ▼
+EntityManager.persist()
+OR
+EntityManager.merge()
+     │
+     ▼
+Persistence Context
+(First Level Cache)
+     │
+     ▼
+Repository Transaction Ends
+     │
+     ▼
+Hibernate Flush
+     │
+     ▼
+SQL Executed
+     │
+     ▼
+Transaction Commit
+     │
+     ▼
+Row Saved In Database
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 WHAT save() ACTUALLY DOES
+
+Conceptually Spring Data JPA contains:
+
+@Transactional
+public <S extends T> S save(S entity) {
+
+    if(entity is new) {
+
+        entityManager.persist(entity);
+
+    } else {
+
+        entityManager.merge(entity);
+    }
+
+    return entity;
+}
+
+Important:
+
+save() does:
+
+✅ persist()
+OR
+✅ merge()
+
+save() does NOT directly do:
+
+❌ commit()
+❌ rollback()
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟨 WHAT HAPPENS WHEN ENTITY IS NEW?
+
+Code
+
+Product product = new Product();
+
+repository.save(product);
+
+Flow
+
+save()
+   │
+   ▼
+entityManager.persist(product)
+   │
+   ▼
+Entity becomes MANAGED
+   │
+   ▼
+Stored in Persistence Context
+   │
+   ▼
+Method Ends
+   │
+   ▼
+Flush
+   │
+   ▼
+INSERT SQL
+   │
+   ▼
+Commit
+   │
+   ▼
+Row Appears In DB
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟨 PERSISTENCE CONTEXT VIEW
+
+After save():
+
+Persistence Context
+│
+├── Product #1
+│
+└── Managed Entity
+
+Database
+│
+└── Not necessarily inserted yet
+
+Hibernate first stores entity in memory.
+
+Later:
+
+Flush
+     │
+     ▼
+
+INSERT INTO PRODUCT_TABLE...
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟪 DOES save() IMMEDIATELY EXECUTE INSERT?
+
+NOT ALWAYS.
+
+save()
+    │
+    ▼
+Persistence Context
+
+Hibernate may delay SQL generation until:
+
+✅ Flush
+✅ Commit
+✅ Before Query Execution
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 WHAT IS FLUSH?
+
+Flush Means:
+
+Persistence Context
+           │
+           ▼
+Database
+
+Hibernate synchronizes in-memory entities with the database.
+
+Example:
+
+Product p = new Product();
+
+repository.save(p);
+
+Flush Generates:
+
+INSERT INTO PRODUCT_TABLE(...)
+
+IMPORTANT:
+
+Flush ≠ Commit
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟥 WHAT IS COMMIT?
+
+Commit Means:
+
+Transaction
+       │
+       ▼
+Permanent Save
+
+Before Commit:
+
+Rollback Possible
+
+After Commit:
+
+Rollback Not Possible
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 FLUSH vs COMMIT
+
+FLUSH
+
+Persistence Context
+         │
+         ▼
+Database
+
+SQL Executed
+
+Rollback Still Possible
+
+══════════════════════
+
+COMMIT
+
+Database
+     │
+     ▼
+Permanent Save
+
+Rollback No Longer Possible
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟨 VERY IMPORTANT EXAMPLE
+
+@Transactional
+public void test() {
+
+    repository.save(product);
+
+    throw new RuntimeException();
+}
+
+Flow
+
+Transaction Start
+      │
+      ▼
+save()
+      │
+      ▼
+persist()
+      │
+      ▼
+flush()
+      │
+      ▼
+INSERT Executed
+      │
+      ▼
+Exception
+      │
+      ▼
+Rollback
+      │
+      ▼
+No Record In DB
+
+Why?
+
+Because:
+
+Flush Happened
+
+BUT
+
+Commit Never Happened
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 WHAT IS saveAndFlush()?
+
+repository.saveAndFlush(product);
+
+Flow
+
+save()
+     │
+persist()
+     │
+flush()
+     │
+SQL Execute Immediately
+
+Still:
+
+❌ No Commit Yet
+
+Commit happens later when transaction ends.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 save() vs saveAndFlush()
+
+save()
+
+Entity → Persistence Context
+SQL Later
+Commit Later
+
+══════════════════════
+
+saveAndFlush()
+
+Entity → Persistence Context
+Flush Immediately
+SQL Immediately
+
+Commit Still Later
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟨 WHY DID MY ROW GET INSERTED WITH ONLY save()?
+
+You wrote:
+
+repository.save(product);
+
+Internally:
+
+Start Repository Transaction
+            │
+            ▼
+persist(product)
+            │
+            ▼
+Entity Stored In Persistence Context
+            │
+            ▼
+save() Returns
+            │
+            ▼
+Transaction Finishes
+            │
+            ▼
+Flush
+            │
+            ▼
+INSERT INTO product_table(...)
+            │
+            ▼
+Commit
+            │
+            ▼
+Row Saved
+
+Therefore:
+
+Even though you never wrote:
+
+@Transactional
+flush()
+commit()
+
+Spring Data Repository already handled them.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟪 SPECIAL CASE : EXISTING ID
+
+If entity has NULL id
+
+save()
+   │
+   ▼
+persist()
+
+══════════════════════
+
+If entity already has ID
+
+save()
+   │
+   ▼
+merge()
+
+Hibernate assumes update operation.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🎯 INTERVIEW ANSWER
+
+Q. I only called repository.save(entity). Why did the record get inserted?
+
+A. Spring Data JPA repository methods are transactional by default. The save() method internally calls EntityManager.persist() for new entities or EntityManager.merge() for existing entities. The entity is first stored in the Persistence Context. When the repository transaction completes, Hibernate performs a flush, generating the SQL INSERT statement, and then Spring commits the transaction. Therefore the row is inserted even though the developer explicitly wrote only save().
+
+🎯 MEMORY TRICK
+
+save()        → persist() / merge()
+flush()       → Send SQL To Database
+commit()      → Permanently Save Transaction
+saveAndFlush()→ save() + immediate flush()
+Repository save() methods already run inside a Spring-managed transaction.

@@ -1,0 +1,532 @@
+╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+                          🛡️ JPA / HIBERNATE @VERSION ANNOTATION - COMPLETE MASTER NOTES 🛡️                             
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 WHAT IS @VERSION ?                                                                                                   
+ @Version is a JPA annotation used for Optimistic Locking. It prevents multiple users from accidentally overwriting       
+ each other's changes when updating the same database row simultaneously. It acts as a concurrency protection mechanism.  
+                                                                                                                          
+ Example                                                                                                                  
+ @Version                                                                                                                 
+ private Long version;                                                                                                    
+                                                                                                                          
+ Hibernate automatically manages this field. Developers never increment it manually.                                     
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 WHY DO WE NEED @VERSION ?                                                                                             
+                                                                                                                          
+ Consider a Bank Account:                                                                                                 
+                                                                                                                          
+ ACCOUNT TABLE                                                                                                            
+ ─────────────────────────────                                                                                           
+ ID          BALANCE                                                                                                      
+ 1           10000                                                                                                        
+                                                                                                                          
+ Two users load the same row simultaneously.                                                                              
+                                                                                                                          
+ User A reads BALANCE = 10000                                                                                             
+ User B reads BALANCE = 10000                                                                                             
+                                                                                                                          
+ User A adds 5000                                                                                                         
+ New Balance = 15000                                                                                                      
+                                                                                                                          
+ Database                                                                                                                 
+ BALANCE = 15000                                                                                                          
+                                                                                                                          
+ User B still has old data (10000)                                                                                        
+ User B subtracts 2000                                                                                                    
+ New Balance = 8000                                                                                                       
+                                                                                                                          
+ Database becomes                                                                                                         
+ BALANCE = 8000                                                                                                           
+                                                                                                                          
+ User A's update (+5000) is LOST.                                                                                         
+                                                                                                                          
+ 🚨 This is called LOST UPDATE PROBLEM or OVERWRITE PROBLEM.                                                              
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 HOW @VERSION SOLVES THIS PROBLEM                                                                                      
+                                                                                                                          
+ Entity                                                                                                                   
+                                                                                                                          
+ @Entity                                                                                                                  
+ public class BankAccount {                                                                                                
+     @Id                                                                                                                  
+     private Long id;                                                                                                     
+                                                                                                                          
+     private Double balance;                                                                                              
+                                                                                                                          
+     @Version                                                                                                             
+     private Long version;                                                                                                 
+ }                                                                                                                        
+                                                                                                                          
+ Database                                                                                                                 
+ ─────────────────────────────────────                                                                                   
+ ID      BALANCE      VERSION                                                                                             
+ 1       10000        1                                                                                                   
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 COMPLETE EXECUTION FLOW                                                                                                
+                                                                                                                          
+ STEP 1                                                                                                                   
+ User A loads row                                                                                                         
+ Balance = 10000                                                                                                          
+ Version = 1                                                                                                              
+                                                                                                                          
+ STEP 2                                                                                                                   
+ User B loads same row                                                                                                    
+ Balance = 10000                                                                                                          
+ Version = 1                                                                                                              
+                                                                                                                          
+ STEP 3                                                                                                                   
+ User A updates balance to 15000                                                                                          
+                                                                                                                          
+ Hibernate generates                                                                                                      
+ UPDATE account                                                                                                           
+ SET balance=15000, version=2                                                                                             
+ WHERE id=1 AND version=1;                                                                                                 
+                                                                                                                          
+ Row Updated ✅                                                                                                           
+                                                                                                                          
+ Database                                                                                                                 
+ ID      BALANCE      VERSION                                                                                             
+ 1       15000        2                                                                                                   
+                                                                                                                          
+ STEP 4                                                                                                                   
+ User B tries updating old data                                                                                            
+                                                                                                                          
+ Hibernate generates                                                                                                      
+ UPDATE account                                                                                                           
+ SET balance=8000, version=2                                                                                              
+ WHERE id=1 AND version=1;                                                                                                 
+                                                                                                                          
+ Database Version = 2                                                                                                     
+ Query Expects Version = 1                                                                                                 
+                                                                                                                          
+ No Rows Updated                                                                                                          
+                                                                                                                          
+ Hibernate Throws                                                                                                         
+ OptimisticLockException ❌                                                                                               
+                                                                                                                          
+ User A Wins ✅                                                                                                           
+ User B Fails ✅                                                                                                          
+ Data Corruption Prevented ✅                                                                                             
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 SQL GENERATED BY HIBERNATE                                                                                             
+                                                                                                                          
+ WITHOUT @VERSION                                                                                                         
+ UPDATE product                                                                                                           
+ SET name='Laptop'                                                                                                        
+ WHERE id=1;                                                                                                              
+                                                                                                                          
+ Dangerous ⚠                                                                                                              
+                                                                                                                          
+ WITH @VERSION                                                                                                            
+ UPDATE product                                                                                                           
+ SET name='Laptop', version=4                                                                                             
+ WHERE id=1 AND version=3;                                                                                                 
+                                                                                                                          
+ Safe ✅                                                                                                                  
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 WHY IS IT CALLED OPTIMISTIC LOCKING ?                                                                                 
+                                                                                                                          
+ Hibernate assumes conflicts are rare.                                                                                   
+                                                                                                                          
+ Multiple users are allowed to:                                                                                           
+ Read Same Row ✅                                                                                                         
+ Modify Same Row ✅                                                                                                       
+ Work Simultaneously ✅                                                                                                   
+                                                                                                                          
+ Conflict Detection Happens ONLY During Save Operation.                                                                   
+                                                                                                                          
+ Hence the name:                                                                                                          
+ "OPTIMISTIC LOCKING"                                                                                                     
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 OPTIMISTIC LOCKING VS PESSIMISTIC LOCKING                                                                              
+                                                                                                                          
+ OPTIMISTIC LOCKING (@Version)                                                                                            
+ ───────────────────────────────                                                                                          
+ User A Reads                                                                                                             
+ User B Reads                                                                                                             
+ Both Work Simultaneously                                                                                                 
+ Check Conflict During Update                                                                                             
+ No Database Lock                                                                                                         
+ High Performance                                                                                                         
+                                                                                                                          
+ PESSIMISTIC LOCKING (@Lock(PESSIMISTIC_WRITE))                                                                           
+ ───────────────────────────────────────────────                                                                          
+ User A Reads                                                                                                             
+ Database Row Locked                                                                                                      
+ User B Must Wait                                                                                                         
+ Physical Database Lock Used                                                                                              
+ Lower Performance                                                                                                        
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 VERSION LIFECYCLE                                                                                                     
+                                                                                                                          
+ INSERT                                                                                                                   
+ Version = null                                                                                                           
+     ↓                                                                                                                    
+ Hibernate Saves                                                                                                          
+     ↓                                                                                                                    
+ Version = 0 or 1                                                                                                         
+                                                                                                                          
+ FIRST UPDATE                                                                                                             
+ Version 1 → Version 2                                                                                                    
+                                                                                                                          
+ SECOND UPDATE                                                                                                            
+ Version 2 → Version 3                                                                                                    
+                                                                                                                          
+ THIRD UPDATE                                                                                                             
+ Version 3 → Version 4                                                                                                    
+                                                                                                                          
+ Hibernate automatically increments version on every successful update.                                                   
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 SUPPORTED DATA TYPES                                                                                                  
+                                                                                                                          
+ @Version private Long version;            ✅ Most Common                                                                 
+ @Version private Integer version;         ✅ Supported                                                                   
+ @Version private Short version;           ✅ Supported                                                                   
+ @Version private Timestamp version;       ✅ Supported                                                                   
+ @Version private LocalDateTime version;   ✅ Supported                                                                   
+                                                                                                                          
+ Enterprise Standard                                                                                                
+ @Version                                                                                                                 
+ private Long version;                                                                                                    
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 INTERACTION WITH ENTITY STATES                                                                                        
+                                                                                                                          
+ TRANSIENT STATE                                                                                                          
+ Version = null                                                                                                           
+                                                                                                                          
+ MANAGED STATE (AFTER PERSIST)                                                                                            
+ Version = 0 / 1                                                                                                          
+                                                                                                                          
+ MANAGED STATE (AFTER UPDATE)                                                                                             
+ Version Automatically Incremented                                                                                        
+                                                                                                                          
+ REMOVE OPERATION                                                                                                         
+ Hibernate Checks Version Before Delete                                                                                   
+                                                                                                                          
+ Prevents deleting stale/outdated data.                                                                                   
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 REAL ENTERPRISE ENTITY TEMPLATE                                                                                       
+                                                                                                                          
+ @Entity                                                                                                                  
+ public class ProductEntity {                                                                                             
+                                                                                                                          
+     @Id                                                                                                                  
+     private Long productId;                                                                                              
+                                                                                                                          
+     private String productName;                                                                                          
+                                                                                                                          
+     private Double price;                                                                                                
+                                                                                                                          
+     @CreationTimestamp                                                                                                   
+     private LocalDateTime createdAt;                                                                                     
+                                                                                                                          
+     @UpdateTimestamp                                                                                                     
+     private LocalDateTime updatedAt;                                                                                     
+                                                                                                                          
+     @Version                                                                                                             
+     private Long version;                                                                                                 
+ }                                                                                                                        
+                                                                                                                          
+ Example Database Row                                                                                                     
+ ID     NAME       PRICE       VERSION                                                                                     
+ 1      Laptop     50000       7                                                                                          
+                                                                                                                          
+ Meaning → This row has gone through 7 successful updates.                                                                
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 WHERE IS @VERSION CRITICALLY IMPORTANT?                                                                               
+                                                                                                                          
+ ✅ Banking Systems                                                                                                       
+ ✅ Trading Systems                                                                                                       
+ ✅ E-Commerce Orders                                                                                                     
+ ✅ Inventory Management                                                                                                  
+ ✅ Hotel Booking Systems                                                                                                 
+ ✅ Flight Reservation Systems                                                                                             
+ ✅ Payment Processing Systems                                                                                             
+ ✅ Financial Applications                                                                                                 
+ ✅ Ticket Booking Systems                                                                                                 
+ ✅ Any Application With Concurrent Updates                                                                               
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 INTERVIEW QUESTIONS                                                                                                   
+ Q1. Why use @Version?                                                                                                    
+ A. To implement Optimistic Locking and prevent Lost Updates.                                                             
+                                                                                                                          
+ Q2. Does @Version place a DB lock?                                                                                       
+ A. ❌ No. It checks version during update/delete operations.                                                             
+                                                                                                                          
+ Q3. Who updates version value?                                                                                           
+ A. Hibernate automatically.                                                                                              
+                                                                                                                          
+ Q4. What exception occurs during conflict?                                                                               
+ A. OptimisticLockException (or Spring's ObjectOptimisticLockingFailureException).                                        
+                                                                                                                          
+ Q5. First User Saves, Second User Saves Same Row. What Happens?                                                          
+ A. First User ✅ Success, Second User ❌ Exception.                                                                       
+                                                                                                                          
+ Q6. Which locking mechanism uses @Version?                                                                               
+ A. Optimistic Locking.                                                                                                   
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🎯 ULTIMATE MEMORY TRICK                                                                                                 
+ WITHOUT @Version                                                                                                         
+ User A Update ✅ → User B Update ✅ → Data Corruption ✅                                                                  
+                                                                                                                          
+ WITH @Version                                                                                                            
+ User A Update ✅ → User B Update ❌ → OptimisticLockException ✅ → Data Safe ✅                                          
+                                                                                                                          
+ ONE-LINE INTERVIEW ANSWER:                                                                                                
+ "@Version implements Optimistic Locking. Hibernate automatically maintains a version column and includes it in          
+ UPDATE/DELETE statements to detect concurrent modifications and prevent lost updates or accidental overwriting of data."
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+                 🚨 OPTIMISTICLOCKEXCEPTION + @VERSION CONFLICT HANDLING - COMPLETE MASTER NOTES 🚨                     
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 BIGGEST QUESTION                                                                                                     
+ What happens when two users update the same row and @Version is present?                                                 
+                                                                                                                          
+ Answer:                                                                                                                  
+ First User Update  ✅ Success                                                                                             
+ Second User Update ❌ Fails                                                                                                
+ Exception Thrown  ✅ OptimisticLockException                                                                              
+ Data Corruption  ❌ Prevented                                                                                             
+                                                                                                                          
+ This is the ENTIRE PURPOSE of @Version.                                                                                  
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 SCENARIO WITHOUT @VERSION                                                                                             
+                                                                                                                          
+ DATABASE                                                                                                                 
+ ID = 1                                                                                                                   
+ BALANCE = 10000                                                                                                          
+                                                                                                                          
+ User A Reads → Balance = 10000                                                                                            
+ User B Reads → Balance = 10000                                                                                            
+                                                                                                                          
+ User A Adds 5000                                                                                                          
+ New Balance = 15000                                                                                                       
+ Save ✅                                                                                                                   
+                                                                                                                          
+ Database = 15000                                                                                                          
+                                                                                                                          
+ User B Still Has Old Copy                                                                                                 
+ Balance = 10000                                                                                                           
+                                                                                                                          
+ User B Deducts 2000                                                                                                       
+ New Balance = 8000                                                                                                        
+ Save ✅                                                                                                                   
+                                                                                                                          
+ Database = 8000 ❌                                                                                                        
+                                                                                                                          
+ User A's Update Lost ❌                                                                                                   
+ Data Corruption Happened ❌                                                                                                
+                                                                                                                          
+ This is called LOST UPDATE PROBLEM.                                                                                       
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 SCENARIO WITH @VERSION                                                                                                 
+                                                                                                                          
+ DATABASE                                                                                                                 
+ ID = 1                                                                                                                   
+ BALANCE = 10000                                                                                                          
+ VERSION = 1                                                                                                              
+                                                                                                                          
+ User A Reads → Balance=10000 Version=1                                                                                    
+ User B Reads → Balance=10000 Version=1                                                                                    
+                                                                                                                          
+ User A Updates Balance = 15000                                                                                           
+                                                                                                                          
+ Hibernate Generates                                                                                                      
+ UPDATE account                                                                                                           
+ SET balance=15000, version=2                                                                                             
+ WHERE id=1 AND version=1;                                                                                                 
+                                                                                                                          
+ Success ✅                                                                                                                
+                                                                                                                          
+ Database Now                                                                                                             
+ Balance = 15000                                                                                                          
+ Version = 2                                                                                                              
+                                                                                                                          
+ User B Tries To Save Old Copy                                                                                             
+                                                                                                                          
+ Hibernate Generates                                                                                                      
+ UPDATE account                                                                                                           
+ SET balance=8000, version=2                                                                                              
+ WHERE id=1 AND version=1;                                                                                                 
+                                                                                                                          
+ Database Version = 2                                                                                                     
+ Query Expects Version = 1                                                                                                 
+                                                                                                                          
+ Updated Rows = 0                                                                                                          
+                                                                                                                          
+ Hibernate Throws                                                                                                          
+ OptimisticLockException ❌                                                                                                
+                                                                                                                          
+ Database Remains                                                                                                          
+ Balance = 15000 ✅                                                                                                        
+                                                                                                                          
+ No Data Corruption ✅                                                                                                     
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 WHY SECOND USER FAILING IS ACTUALLY GOOD                                                                               
+                                                                                                                          
+ Many beginners think:                                                                                                     
+ "Why not allow both updates?"                                                                                             
+                                                                                                                          
+ Because allowing both updates causes silent data loss.                                                                    
+                                                                                                                          
+ Hibernate chooses SAFETY over convenience.                                                                                
+                                                                                                                          
+ Better To Throw Exception ✅                                                                                              
+ Better To Reject Stale Data ✅                                                                                            
+ Better To Preserve Original Update ✅                                                                                     
+                                                                                                                          
+ Therefore:                                                                                                                
+ User A Update → Success ✅                                                                                                
+ User B Update → Exception ✅                                                                                              
+ Data Safety → Guaranteed ✅                                                                                                
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 WHAT EXCEPTION IS THROWN?                                                                                              
+                                                                                                                          
+ Pure JPA                                                                                                                  
+ ─────────                                                                                                                 
+ OptimisticLockException                                                                                                   
+                                                                                                                          
+ Spring Boot                                                                                                               
+ ───────────                                                                                                               
+ ObjectOptimisticLockingFailureException                                                                                   
+                                                                                                                          
+ Spring internally wraps JPA's OptimisticLockException.                                                                    
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 WHAT HAPPENS TO TRANSACTION?                                                                                            
+                                                                                                                          
+ @Transactional                                                                                                            
+ public void updateProduct()                                                                                               
+                                                                                                                          
+ Conflict Happens                                                                                                          
+         ↓                                                                                                                 
+ OptimisticLockException                                                                                                   
+         ↓                                                                                                                 
+ Transaction Marked Rollback                                                                                                
+         ↓                                                                                                                 
+ Commit Fails                                                                                                              
+         ↓                                                                                                                 
+ Entire Update Cancelled                                                                                                   
+                                                                                                                          
+ Nothing Gets Saved For Second User.                                                                                        
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 HOW DO ENTERPRISE APPLICATIONS HANDLE THIS?                                                                            
+                                                                                                                          
+ There are 3 Common Approaches.                                                                                           
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟦 APPROACH 1 : ASK USER TO REFRESH (MOST COMMON)                                                                         
+                                                                                                                          
+ User A → Update Success                                                                                                   
+ User B → OptimisticLockException                                                                                          
+                                                                                                                          
+ UI Message                                                                                                                
+ "This record was modified by another user.                                                                                
+ Please refresh and try again."                                                                                            
+                                                                                                                          
+ Used In                                                                                                                   
+ ✅ Product Management                                                                                                     
+ ✅ HR Systems                                                                                                             
+ ✅ Admin Portals                                                                                                          
+ ✅ ERP Applications                                                                                                       
+ ✅ Insurance Systems                                                                                                      
+                                                                                                                          
+ Example                                                                                                                   
+ try {                                                                                                                     
+     repository.save(product);                                                                                             
+ }                                                                                                                         
+ catch(ObjectOptimisticLockingFailureException ex) {                                                                       
+     throw new RuntimeException(                                                                                            
+        "Record modified by another user. Refresh page.");                                                                 
+ }                                                                                                                         
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟨 APPROACH 2 : AUTOMATIC RETRY                                                                                            
+                                                                                                                          
+ Exception Occurs                                                                                                          
+         ↓                                                                                                                 
+ Reload Latest Database Version                                                                                             
+         ↓                                                                                                                 
+ Reapply Changes                                                                                                           
+         ↓                                                                                                                 
+ Retry Save                                                                                                                
+                                                                                                                          
+ Used In                                                                                                                   
+ ✅ Inventory Systems                                                                                                      
+ ✅ Order Processing                                                                                                       
+ ✅ Payment Systems                                                                                                        
+ ✅ High Throughput Systems                                                                                                 
+                                                                                                                          
+ Example                                                                                                                   
+ for(int i=0;i<3;i++) {                                                                                                    
+   try {                                                                                                                   
+      repository.save(entity);                                                                                             
+      break;                                                                                                               
+   }                                                                                                                       
+   catch(ObjectOptimisticLockingFailureException ex) {                                                                     
+      entity = repository.findById(id).orElseThrow();                                                                      
+   }                                                                                                                       
+ }                                                                                                                         
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟪 APPROACH 3 : MERGE CONFLICT RESOLUTION                                                                                 
+                                                                                                                          
+ Similar To Git Merge.                                                                                                     
+                                                                                                                          
+ User Version                                                                                                              
+ Price       = 5000                                                                                                        
+ Description = Old                                                                                                         
+                                                                                                                          
+ Database Version                                                                                                          
+ Price       = 6000                                                                                                        
+ Description = New                                                                                                         
+                                                                                                                          
+ User Chooses Which Values To Keep.                                                                                        
+                                                                                                                          
+ Used In                                                                                                                   
+ ✅ CMS Systems                                                                                                            
+ ✅ Document Editors                                                                                                       
+ ✅ CRM Systems                                                                                                            
+ ✅ Collaborative Applications                                                                                             
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 MOST POPULAR REAL-WORLD APPROACH                                                                                       
+                                                                                                                          
+ 95% OF BUSINESS APPLICATIONS                                                                                              
+                                                                                                                          
+ OptimisticLockException                                                                                                   
+         ↓                                                                                                                 
+ Show Error Message                                                                                                        
+         ↓                                                                                                                 
+ User Refreshes Screen                                                                                                     
+         ↓                                                                                                                 
+ Latest Version Loaded                                                                                                     
+         ↓                                                                                                                 
+ User Tries Again                                                                                                          
+                                                                                                                          
+ This is by far the most common approach in enterprise systems.                                                            
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 INTERVIEW QUESTIONS                                                                                                    
+ Q1. What happens to second user update when @Version detects conflict?                                                    
+ A. Update fails and OptimisticLockException is thrown.                                                                    
+                                                                                                                          
+ Q2. Is second user's update executed?                                                                                     
+ A. ❌ No. Transaction is rolled back.                                                                                    
+                                                                                                                          
+ Q3. Why not allow both updates?                                                                                            
+ A. To prevent Lost Update Problem and Data Corruption.                                                                    
+                                                                                                                          
+ Q4. What are common handling strategies?                                                                                  
+ A. Refresh & Retry, Automatic Retry, Manual Merge.                                                                        
+                                                                                                                          
+ Q5. Which is most common in enterprise applications?                                                                      
+ A. Refresh and ask user to resubmit.                                                                                      
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🎯 ULTIMATE MEMORY TRICK                                                                                                  
+ WITHOUT @VERSION                                                                                                          
+ User A Save ✅ → User B Save ✅ → Data Corrupted ❌                                                                       
+                                                                                                                          
+ WITH @VERSION                                                                                                             
+ User A Save ✅ → User B Save ❌ → OptimisticLockException ✅ → Data Safe ✅                                               
+                                                                                                                          
+ KEY IDEA                                                                                                                  
+ "@Version protects the database from stale updates. The second user is intentionally                                     
+ rejected because Hibernate prefers throwing an exception over silently destroying                                        
+ another user's changes."                                                                                                  
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝

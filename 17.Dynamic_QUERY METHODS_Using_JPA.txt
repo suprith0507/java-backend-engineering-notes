@@ -1,0 +1,596 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║         SPRING DATA JPA DERIVED QUERY METHODS (DYNAMIC METHODS)                    ║
+║                  COMPLETE INTERVIEW + PRODUCTION NOTES                             ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+DEFINITION
+
+Spring Data JPA can automatically generate JPQL queries from repository method names without writing @Query. This feature is called Query Derivation or Derived Query Methods. 【1-28bc4c】【2-222eeb】
+
+Example:
+
+public interface ProductRepository
+        extends JpaRepository<ProductEntity, Long> {
+
+    List<ProductEntity> findByName(String name);
+}
+
+Spring Generates:
+
+SELECT p
+FROM ProductEntity p
+WHERE p.name = ?
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 GENERAL METHOD STRUCTURE
+
+<Action><Optional Keywords>By<Field><Operator>
+
+Examples:
+
+findByName()
+findByPriceGreaterThan()
+findDistinctByName()
+findTop5ByPriceOrderByPriceDesc()
+
+Formula:
+
+find + By + Field + Condition
+
+1.Action: find,search,get,stream,query,exists,count,delete
+2.Optional: Distinct,Top10 etc
+3.By
+4.Columnanme /columname1 and columname 2 /columnname1 or columnname 2
+5.Operator : greaterthan ,lessthan ,equals ,containing ,before, after,OrderByPriceDesc
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 SUBJECT KEYWORDS (METHOD PREFIXES)
+
+Spring Officially Supports: 【3-4c66a3】【4-572477】
+
+find...By
+read...By
+get...By
+query...By
+search...By
+stream...By
+
+Examples:
+
+findByName(String name)
+
+readByName(String name)
+
+getByName(String name)
+
+queryByName(String name)
+
+All generate similar queries. 【3-4c66a3】【4-572477】
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 EXISTS QUERIES
+
+Method:
+
+boolean existsByName(String name);
+
+Generated Query:
+
+SELECT COUNT(*) > 0
+
+Usage:
+
+if(repository.existsByName("Laptop"))
+
+Benefits:
+
+✅ Faster than loading entity
+✅ Used for validations
+
+Supported by Spring Data. 【3-4c66a3】【4-572477】
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 COUNT QUERIES
+
+Method:
+
+long countByName(String name);
+
+Generated Query:
+
+SELECT COUNT(*)
+
+Usage:
+
+long count =
+repository.countByPriceGreaterThan(1000.0);
+
+Supported by Spring Data. 【3-4c66a3】【4-572477】
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 DELETE QUERIES
+
+Method:
+
+deleteByName(String name)
+
+removeByName(String name)
+
+Examples:
+
+long deleteByName(String name);
+
+void removeByName(String name);
+
+Supported by Spring Data. 【3-4c66a3】【4-572477】
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 DISTINCT QUERIES
+
+Method:
+
+findDistinctByName(String name)
+
+Generated JPQL:
+
+SELECT DISTINCT ...
+
+Example:
+
+List<ProductEntity>
+findDistinctByName(String name);
+
+Supported by Spring Data. 【3-4c66a3】【1-28bc4c】
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 TOP / FIRST QUERIES
+
+Method:
+
+findTopByPriceOrderByPriceDesc()
+
+findTop5ByPriceOrderByPriceDesc()
+
+findFirstByPriceOrderByPriceDesc()
+
+Examples:
+
+ProductEntity
+findTopByOrderByPriceDesc();
+
+List<ProductEntity>
+findTop3ByOrderByPriceDesc();
+
+Supported by Spring Data. 【3-4c66a3】【4-572477】
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 EQUALITY KEYWORDS
+
+Method:
+
+findByName(String name)
+
+OR
+
+findByNameIs(String name)
+
+OR
+
+findByNameEquals(String name)
+
+Generated:
+
+WHERE name = ?
+
+Supported by Spring Data. 【1-28bc4c】【3-4c66a3】
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 COMPARISON OPERATORS
+
+GreaterThan
+
+findByPriceGreaterThan(Double price)
+
+WHERE price > ?
+
+══════════════════════
+
+GreaterThanEqual
+
+findByPriceGreaterThanEqual(Double price)
+
+WHERE price >= ?
+
+══════════════════════
+
+LessThan
+
+findByPriceLessThan(Double price)
+
+WHERE price < ?
+
+══════════════════════
+
+LessThanEqual
+
+findByPriceLessThanEqual(Double price)
+
+WHERE price <= ?
+
+Supported by Spring Data. 【1-28bc4c】【3-4c66a3】
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 BETWEEN
+
+Method:
+
+findByPriceBetween(
+        Double start,
+        Double end);
+
+Generated:
+
+WHERE price BETWEEN ? AND ?
+
+Supported by Spring Data. 【1-28bc4c】【3-4c66a3】
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 NULL CHECKS
+
+Method:
+
+findByNameIsNull()
+
+Generated:
+
+WHERE name IS NULL
+
+══════════════════════
+
+Method:
+
+findByNameIsNotNull()
+
+Generated:
+
+WHERE name IS NOT NULL
+
+Supported by Spring Data. 【1-28bc4c】【3-4c66a3】
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 BOOLEAN CHECKS
+
+Method:
+
+findByActiveTrue()
+
+Generated:
+
+WHERE active = true
+
+══════════════════════
+
+Method:
+
+findByActiveFalse()
+
+Generated:
+
+WHERE active = false
+
+Supported by Spring Data. 【3-4c66a3】
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 LIKE KEYWORDS
+
+Containing
+
+findByNameContaining(String name)
+
+WHERE name LIKE %value%
+
+══════════════════════
+
+StartingWith
+
+findByNameStartingWith(String name)
+
+WHERE name LIKE value%
+
+══════════════════════
+
+EndingWith
+
+findByNameEndingWith(String name)
+
+WHERE name LIKE %value
+
+══════════════════════
+
+Like
+
+findByNameLike(String name)
+
+Manual Like Pattern
+
+Supported by Spring Data. 【1-28bc4c】【3-4c66a3】
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 IN / NOT IN
+
+Method:
+
+findByNameIn(List<String> names)
+
+Generated:
+
+WHERE name IN (...)
+
+══════════════════════
+
+Method:
+
+findByNameNotIn(List<String> names)
+
+Generated:
+
+WHERE name NOT IN (...)
+
+Supported by Spring Data. 【3-4c66a3】
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 AND / OR
+
+Method:
+
+findByNameAndPrice(
+        String name,
+        Double price);
+
+Generated:
+
+WHERE name = ?
+AND price = ?
+
+══════════════════════
+
+Method:
+
+findByNameOrPrice(
+        String name,
+        Double price);
+
+Generated:
+
+WHERE name = ?
+OR price = ?
+
+Supported by Spring Data. 【1-28bc4c】【3-4c66a3】
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 IGNORE CASE
+
+Method:
+
+findByNameIgnoreCase(String name)
+
+Generated:
+
+WHERE LOWER(name)=LOWER(?)
+
+══════════════════════
+
+Method:
+
+findByNameAndCategoryAllIgnoreCase(
+        String name,
+        String category)
+
+All String fields ignore case. 【2-222eeb】【5-af3aca】
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 ORDER BY
+
+Method:
+
+findByCategoryOrderByPriceAsc(
+        String category)
+
+Generated:
+
+ORDER BY price ASC
+
+══════════════════════
+
+Method:
+
+findByCategoryOrderByPriceDesc(
+        String category)
+
+Generated:
+
+ORDER BY price DESC
+
+Supported by Spring Data. 【2-222eeb】【5-af3aca】
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 DATE OPERATORS
+
+Method:
+
+findByCreatedDateAfter(date)
+
+WHERE createdDate > ?
+
+══════════════════════
+
+Method:
+
+findByCreatedDateBefore(date)
+
+WHERE createdDate < ?
+
+══════════════════════
+
+Method:
+
+findByCreatedDateBetween(
+      startDate,
+      endDate)
+
+WHERE date BETWEEN ? AND ?
+
+Supported by Spring Data. 【3-4c66a3】【1-28bc4c】
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 NESTED PROPERTY NAVIGATION
+
+Entity:
+
+Product
+    │
+    ▼
+Category
+
+Method:
+
+findByCategoryName(
+        String categoryName)
+
+Spring Automatically Generates:
+
+product.category.name
+
+Examples:
+
+findByDepartmentManagerName()
+
+findByAddressCity()
+
+findByCategoryName()
+
+Supported by Spring Data property traversal. 【1-28bc4c】
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟪 COMPLETE EXAMPLE REPOSITORY
+
+@Repository
+public interface ProductRepository
+extends JpaRepository<ProductEntity, Long> {
+
+    ProductEntity findByName(String name);
+
+    List<ProductEntity>
+    findByPriceGreaterThan(Double price);
+
+    List<ProductEntity>
+    findByPriceBetween(
+        Double start,
+        Double end);
+
+    List<ProductEntity>
+    findByNameContaining(String name);
+
+    boolean existsByName(String name);
+
+    long countByName(String name);
+
+    List<ProductEntity>
+    findByNameIgnoreCase(String name);
+
+    List<ProductEntity>
+    findByNameAndPrice(
+        String name,
+        Double price);
+
+    List<ProductEntity>
+    findByNameOrPrice(
+        String name,
+        Double price);
+
+    List<ProductEntity>
+    findByNameIn(
+        List<String> names);
+
+    ProductEntity
+    findTopByOrderByPriceDesc();
+}
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟥 WHEN TO STOP USING DERIVED METHODS
+
+GOOD:
+
+findByName()
+
+findByPriceGreaterThan()
+
+findByNameAndPrice()
+
+══════════════════════
+
+BAD:
+
+findByNameAndPriceAndCategoryAndStatusAndCreatedDateBetweenAndPriceGreaterThanAndNameContaining()
+
+Too long.
+
+Use:
+
+@Query
+
+JPQL
+
+Native SQL
+
+Specifications
+
+Criteria API
+
+instead. Spring documentation notes that manually declared queries are preferable when method names become overly complex. 【1-28bc4c】【2-222eeb】
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🎯 INTERVIEW MEMORY TRICK
+
+findBy → Select
+existsBy → Exists Check
+countBy → Count Records
+deleteBy/removeBy → Delete Records
+Distinct → Unique Rows
+Top/First → Limit Results
+And/Or → Logical Conditions
+Containing → %value%
+StartingWith → value%
+EndingWith → %value
+Between → Range
+GreaterThan/LessThan → Comparisons
+In/NotIn → Collection Queries
+IgnoreCase → Case Insensitive
+OrderByAsc/Desc → Sorting
+IsNull/IsNotNull → Null Checks
+After/Before → Date Comparisons
+
+Golden Rule:
+Spring reads the repository method name, parses the keywords, derives JPQL automatically, then Hibernate converts the JPQL into SQL and executes it against the database. 【1-28bc4c】【2-222eeb】

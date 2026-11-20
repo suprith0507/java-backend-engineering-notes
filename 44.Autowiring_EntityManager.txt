@@ -1,0 +1,390 @@
+🟦🟦🟦🟦🟦🟦🟦🟦🟦 ENTITYMANAGER vs MODELMAPPER vs @PERSISTENCECONTEXT vs @AUTOWIRED - COMPLETE ENTERPRISE MASTER SHEET 🟦🟦🟦🟦🟦🟦🟦🟦🟦
+
+🔵 CORE INTERVIEW QUESTION: Why can we create ModelMapper using @Bean but usually do not create EntityManager using @Bean? Why use @PersistenceContext or @Autowired instead? ✅ ANSWER: Because ModelMapper is a simple stateless singleton utility object, whereas EntityManager is a transaction-scoped persistence context manager that must be managed dynamically by Spring, Hibernate and JPA.
+
+🟢 BIG PICTURE
+
+MODELMAPPER WORLD
+
+Application Startup
+        │
+        ▼
+@Bean Method
+        │
+        ▼
+new ModelMapper()
+        │
+        ▼
+Singleton Bean
+        │
+        ▼
+Shared Across Entire Application
+        │
+        ▼
+Safe Forever
+
+ENTITYMANAGER WORLD
+
+Database
+        │
+        ▼
+DataSource
+        │
+        ▼
+EntityManagerFactory
+        │
+        ▼
+EntityManager
+        │
+        ▼
+Persistence Context
+        │
+        ▼
+Managed Entities
+        │
+        ▼
+Transactions
+
+KEY IDEA:
+
+ModelMapper = Utility
+EntityManager = Transaction Manager
+
+════════════════════════════════════════════════════════════════════
+
+🟩 MODELMAPPER COMPLETE FLOW
+
+```java
+@Configuration
+public class AppConfig {
+
+    @Bean
+    public ModelMapper modelMapper() {
+        return new ModelMapper();
+    }
+}
+
+
+Flow:
+
+Spring Starts │ ▼ Calls @Bean Method │ ▼ Creates ModelMapper │ ▼ Stores In IOC Container │ ▼ Injects Everywhere
+
+Characteristics:
+
+✅ Stateless ✅ Thread Safe ✅ No Transaction Dependency ✅ No Database Dependency ✅ No Persistence Context ✅ Singleton Is Safe ✅ One Object Is Enough
+
+Think:
+
+1000 Requests
+      │
+      ▼
+Same ModelMapper Object
+      │
+      ▼
+No Issues
+
+
+Therefore:
+
+✅ Singleton Bean Safe ✅ @Bean Recommended
+
+════════════════════════════════════════════════════════════════════
+
+🟨 ENTITYMANAGER COMPLETE FLOW
+
+EntityManager is not a simple Java object.
+
+EntityManager Responsibilities:
+
+✅ Persist Entity ✅ Merge Entity ✅ Remove Entity ✅ Find Entity ✅ Dirty Checking ✅ First Level Cache ✅ Persistence Context ✅ Transaction Synchronization ✅ Flush Management ✅ Entity Lifecycle Tracking
+
+Architecture:
+
+Database │ ▼ DataSource │ ▼ EntityManagerFactory │ Creates ▼ EntityManager │ Manages ▼ Persistence Context │ Manages ▼ Entities
+
+Think:
+
+ProductEntity
+
+TRANSIENT
+   │
+persist()
+   ▼
+MANAGED
+   │
+detach()
+   ▼
+DETACHED
+   │
+remove()
+   ▼
+REMOVED
+
+
+EntityManager manages all these state transitions.
+
+════════════════════════════════════════════════════════════════════
+
+🟪 WHAT SPRING BOOT AUTOMATICALLY CREATES
+
+Spring Boot Startup │ ▼ DataSource Bean │ ▼ EntityManagerFactory Bean │ ▼ SharedEntityManager Proxy │ ▼ Injected Into Application
+
+You normally don't create any of this manually.
+
+Spring Boot Auto Configuration handles everything.
+
+════════════════════════════════════════════════════════════════════
+
+🟦 @PERSISTENCECONTEXT
+
+JPA Standard Approach
+
+@PersistenceContext
+private EntityManager entityManager;
+
+
+Meaning:
+
+Inject Current Persistence Context
+
+
+Source:
+
+Jakarta Persistence API
+
+
+What Actually Gets Injected?
+
+NOT:
+
+Actual EntityManager
+
+
+BUT:
+
+Shared EntityManager Proxy
+
+
+Flow:
+
+Application │ ▼ EntityManager Proxy │ ▼ Current Transaction EntityManager │ ▼ Hibernate Session │ ▼ Database
+
+════════════════════════════════════════════════════════════════════
+
+🟩 @AUTOWIRED ENTITYMANAGER
+
+Spring Specific Approach
+
+@Autowired
+private EntityManager entityManager;
+
+
+Many Developers Think:
+
+Autowired injects actual EntityManager
+
+
+Wrong.
+
+Spring Still Injects:
+
+EntityManager Proxy
+
+
+Flow:
+
+Spring Container │ ▼ SharedEntityManagerBean │ ▼ EntityManager Proxy │ ▼ Current Transaction EntityManager │ ▼ Hibernate Session │ ▼ Database
+
+Result:
+
+@Autowired EntityManager
+
+
+and
+
+@PersistenceContext EntityManager
+
+
+behave almost identically in modern Spring Boot.
+
+════════════════════════════════════════════════════════════════════
+
+🟥 WHAT IS ACTUALLY INJECTED?
+
+Developer Sees:
+
+private EntityManager entityManager;
+
+
+Reality:
+
+EntityManager Variable │ ▼ Shared Proxy Object │ ▼ Current Active Transaction │ ▼ Actual EntityManager │ ▼ Hibernate Session │ ▼ Database
+
+So your code talks to Proxy.
+
+Proxy talks to actual transactional EntityManager.
+
+════════════════════════════════════════════════════════════════════
+
+🟨 WHY ENTITYMANAGER CANNOT NORMALLY BE A SINGLETON BEAN?
+
+Suppose You Write:
+
+@Bean
+public EntityManager entityManager(
+        EntityManagerFactory emf) {
+
+    return emf.createEntityManager();
+}
+
+
+What Happens?
+
+Only One EntityManager Created.
+
+Example:
+
+User A Request │ User B Request │ User C Request
+
+All Share:
+
+Same EntityManager
+
+
+Problems:
+
+❌ Thread Safety Problems ❌ Shared Persistence Context ❌ Dirty Checking Conflicts ❌ Data Corruption Possibilities ❌ Transaction Mix-Up ❌ Memory Leaks ❌ Session Synchronization Issues
+
+Therefore:
+
+❌ Not Recommended
+
+════════════════════════════════════════════════════════════════════
+
+🟪 MOST IMPORTANT CONCEPT
+
+ModelMapper Lifecycle
+
+Application Start
+      │
+Create Once
+      │
+Reuse Forever
+
+
+EntityManager Lifecycle
+
+Transaction Start
+       │
+Create EntityManager
+       │
+Bind To Current Thread
+       │
+Execute Business Logic
+       │
+Flush Changes
+       │
+Commit/Rollback
+       │
+Close/Recycle EntityManager
+
+
+Therefore:
+
+ModelMapper │ ▼ Application Scoped
+
+EntityManager │ ▼ Transaction Scoped
+
+This is the BIGGEST difference.
+
+════════════════════════════════════════════════════════════════════
+
+🟦 WHAT HAPPENS INSIDE @TRANSACTIONAL?
+
+Example:
+
+@Transactional
+public void saveProduct() {
+
+}
+
+
+Spring Internals:
+
+Method Called │ ▼ Transaction Starts │ ▼ EntityManager Created │ ▼ Bound To Current Thread │ ▼ Hibernate Session Opened │ ▼ Business Logic Executes │ ▼ Dirty Checking Happens │ ▼ Flush To Database │ ▼ Commit/Rollback │ ▼ EntityManager Closed
+
+This lifecycle is why Spring must manage EntityManager dynamically.
+
+════════════════════════════════════════════════════════════════════
+
+🟩 COMPLETE ENTERPRISE ARCHITECTURE
+
+Application │ ▼ Controller │ ▼ Service │ ▼ @PersistenceContext EntityManager │ ▼ Shared Proxy │ ▼ Transaction Specific EntityManager │ ▼ Hibernate Session │ ▼ Database
+
+Meanwhile:
+
+Application │ ▼ Controller │ ▼ Service │ ▼ ModelMapper Bean │ ▼ Singleton Utility Object
+
+Both architectures are completely different.
+
+════════════════════════════════════════════════════════════════════
+
+🟨 CAN WE TECHNICALLY CREATE ENTITYMANAGER AS BEAN?
+
+@Bean
+public EntityManager entityManager(
+        EntityManagerFactory emf){
+
+    return emf.createEntityManager();
+}
+
+
+Possible?
+
+✅ Yes
+
+Recommended?
+
+❌ No
+
+Enterprise Practice?
+
+❌ No
+
+Reason?
+
+EntityManager Must Be:
+
+✅ Transaction Aware ✅ Thread Aware ✅ Managed By Spring ✅ Managed By Hibernate ✅ Linked To Transaction Lifecycle
+
+════════════════════════════════════════════════════════════════════
+
+🎯 INTERVIEW SUMMARY
+
+ModelMapper: ✅ Simple Java Object ✅ Stateless ✅ Thread Safe ✅ Utility Class ✅ One Instance Enough ✅ Singleton Bean Safe ✅ Created Using @Bean
+
+EntityManager: ✅ Persistence Context Manager ✅ Entity Lifecycle Manager ✅ Transaction Scoped ✅ Thread Bound ✅ Dirty Checking Manager ✅ Hibernate Session Controller ✅ Should Be Spring Managed
+
+@PersistenceContext: ✅ JPA Standard ✅ Official Persistence API ✅ Recommended In Pure JPA
+
+@Autowired: ✅ Spring Specific ✅ Modern Spring Boot Usage ✅ Injects Same Proxy Most Of The Time
+
+Most Important Point:
+
+ModelMapper is a stateless utility object,
+therefore Spring can safely create one singleton bean.
+
+EntityManager is a transaction-scoped persistence context manager.
+Spring injects a proxy which delegates calls to the correct
+transaction-specific EntityManager created by EntityManagerFactory.
+
+Creating EntityManager manually as a singleton bean would break
+transaction management, persistence-context lifecycle handling,
+thread safety and Hibernate session management.
+
+Therefore ModelMapper is usually created using @Bean,
+while EntityManager is usually injected using
+@PersistenceContext or @Autowired.
+
+
+🏆 GOLDEN RULE: ✅ Use @Bean for ModelMapper ✅ Use @PersistenceContext or @Autowired for EntityManager ✅ Let Spring + Hibernate manage EntityManager lifecycle ✅ Never treat EntityManager like a normal singleton utility bean

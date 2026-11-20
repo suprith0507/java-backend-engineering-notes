@@ -1,0 +1,539 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║                  SPRING DATA JPA @Query COMPLETE NOTES                             ║
+║               JPQL vs SQL vs STORED PROCEDURE CALLS                                ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+KEY QUESTION:
+Does @Query work only with JPQL?
+
+ANSWER:
+❌ No
+
+@Query supports BOTH:
+✅ JPQL (Default)
+✅ Native SQL (nativeQuery=true)
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 @Query ARCHITECTURE
+
+@Repository
+        │
+        ▼
+@Query
+        │
+        ├── JPQL (Default)
+        │
+        └── Native SQL (nativeQuery=true)
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 MODE 1 : JPQL (DEFAULT)
+
+Repository
+
+@Query("""
+    SELECT e
+    FROM Employee e
+    WHERE e.salary > :salary
+""")
+List<Employee> getEmployees(
+        @Param("salary")
+        Double salary);
+
+IMPORTANT:
+
+JPQL works on:
+
+✅ Entity Name
+✅ Entity Fields
+
+NOT on:
+
+❌ Table Names
+❌ Column Names
+
+Example:
+
+@Entity
+public class Employee {
+
+    private String name;
+
+    private Double salary;
+}
+
+JPQL:
+
+SELECT e
+FROM Employee e
+WHERE e.salary > :salary
+
+Here:
+
+Employee = Entity Name
+salary = Java Field
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟨 JPQL EXECUTION FLOW
+
+Repository
+     │
+     ▼
+JPQL Query
+     │
+     ▼
+Hibernate Parser
+     │
+     ▼
+Converted To SQL
+     │
+     ▼
+Database
+
+VISUAL
+
+JPQL
+ │
+ ▼
+SELECT e FROM Employee e
+ │
+ ▼
+Hibernate
+ │
+ ▼
+SELECT * FROM employee
+ │
+ ▼
+Database
+
+RESULT:
+
+✅ Database Independent
+✅ Object Oriented
+✅ Uses Entity Model
+✅ Portable Across Databases
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟥 JPQL EXAMPLE
+
+Entity
+
+@Entity
+public class Employee {
+
+    @Id
+    private Long id;
+
+    private String name;
+
+    private Double salary;
+}
+
+Repository
+
+@Query("""
+SELECT e
+FROM Employee e
+WHERE e.salary > :salary
+""")
+List<Employee> getHighSalaryEmployees(
+        @Param("salary")
+        Double salary);
+
+Generated SQL (roughly)
+
+SELECT *
+FROM employee
+WHERE salary > 50000;
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 MODE 2 : NATIVE SQL
+
+Repository
+
+@Query(
+ value = """
+ SELECT *
+ FROM employee
+ WHERE salary > :salary
+ """,
+ nativeQuery = true
+)
+List<Employee> getHighSalaryEmployees(
+        @Param("salary")
+        Double salary);
+
+IMPORTANT:
+
+Native SQL works on:
+
+✅ Actual Table Names
+✅ Actual Column Names
+✅ Actual Database Syntax
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟨 NATIVE SQL EXECUTION FLOW
+
+Repository
+     │
+     ▼
+Native SQL
+     │
+     ▼
+Database Directly
+
+No JPQL Parsing
+
+No Hibernate Conversion
+
+VISUAL
+
+Native SQL
+      │
+      ▼
+SELECT *
+FROM employee
+      │
+      ▼
+Database
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 MOST IMPORTANT DIFFERENCE
+
+Suppose Entity Is
+
+@Entity
+@Table(name="employee_master")
+public class Employee {
+
+    @Column(name="employee_name")
+    private String name;
+}
+
+Database
+
+Table:
+employee_master
+
+Column:
+employee_name
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 JPQL VERSION
+
+@Query("""
+SELECT e
+FROM Employee e
+WHERE e.name=:name
+""")
+
+Uses:
+
+Employee
+name
+
+Meaning:
+
+✅ Entity Name
+✅ Field Name
+
+
+
+
+	
+	
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟨 NATIVE SQL VERSION
+
+@Query(
+ value="""
+ SELECT *
+ FROM employee_master
+ WHERE employee_name=:name
+ """,
+ nativeQuery=true
+)
+
+Uses:
+
+employee_master
+employee_name
+
+Meaning:
+
+✅ Table Name
+✅ Column Name
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟪 JPQL vs SQL COMPARISON
+
+┌─────────────────────────────────────────────────────┐
+│ JPQL                                                │
+├─────────────────────────────────────────────────────┤
+│ Works On Entities                                   │
+│ Uses Entity Names                                   │
+│ Uses Field Names                                    │
+│ Hibernate Converts To SQL                           │
+│ Database Independent                                │
+│ Object-Oriented Querying                            │
+│ Vendor Neutral                                      │
+└─────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────┐
+│ NATIVE SQL                                          │
+├─────────────────────────────────────────────────────┤
+│ Works On Tables                                     │
+│ Uses Table Names                                    │
+│ Uses Column Names                                   │
+│ Sent Directly To DB                                 │
+│ Database Specific                                   │
+│ Full SQL Features                                   │
+│ Vendor Specific Functions Allowed                   │
+└─────────────────────────────────────────────────────┘
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 WHEN TO USE JPQL
+
+Use JPQL For:
+
+✅ CRUD Queries
+✅ Searching Data
+✅ Filtering
+✅ Standard Joins
+✅ Business Queries
+✅ Entity Relationships
+
+Example:
+
+Find Employees
+
+Find Employees By Salary
+
+Find Employees By Department
+
+Load Parent Child Relationships
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟨 WHEN TO USE NATIVE SQL
+
+Use Native SQL For:
+
+✅ Complex SQL
+✅ Vendor Specific Functions
+✅ Window Functions
+✅ CTEs
+✅ Optimized Queries
+✅ Reporting Queries
+✅ Complex Aggregations
+✅ Database Hints
+
+Example:
+
+Oracle Specific Queries
+
+PostgreSQL JSON Functions
+
+SQL Server Ranking Functions
+
+═══════════════════════════════════════════════════════════════════════════════════════
+Query update statements example
+
+
+@Query(value = "update product_table e set e.price=?1 where e.id=?2",nativeQuery = true)
+    public List<ProductEntity> updateProductpriceInlineUpdate( Double price, Integer Id);
+	
+	Caused by: org.hibernate.exception.GenericJDBCException: JDBC exception executing SQL [Statement.executeQuery() cannot issue statements that do not produce result sets.] [update product_table e set e.price=? where e.id=?]
+	
+Correct ones:
+
+ @Modifying
+    @Transactional
+    @Query(value = "update product_table e set e.product_price=?1 where e.id=?2",nativeQuery = true)
+    public void updateProductpriceInlineUpdate( Double price, Integer Id);	
+
+==============================
+
+🟩 CALLING STORED PROCEDURES USING @Query 
+
+Repository
+
+@Query(
+ value = "CALL GET_IT_EMPLOYEES()",
+ nativeQuery = true
+)
+List<Employee> getITEmployees();
+
+Flow:
+
+Repository
+      │
+      ▼
+@Query(nativeQuery=true)
+      │
+      ▼
+CALL GET_IT_EMPLOYEES()
+      │
+      ▼
+Database Stored Procedure
+      │
+      ▼
+Results Returned
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟨 STORED PROCEDURE UPDATE EXAMPLE
+
+Database
+
+CALL INCREASE_SALARY(10)
+
+Repository
+
+@Modifying
+@Transactional
+@Query(
+ value = "CALL INCREASE_SALARY(:percent)",
+ nativeQuery = true
+)
+void increaseSalary(
+        @Param("percent")
+        Integer percent);
+
+Usage
+
+repository.increaseSalary(10);
+
+
+
+
+
+observation:
+JPQL UPDATE/DELETE
+    ↓
+@Modifying Required
+    ↓
+@Transactional Usually Required
+
+Native Stored Procedure
+    ↓
+Database performs UPDATE
+    ↓
+@Modifying Often Not Needed
+
+Single Procedure Call
+    ↓
+Auto Commit May Be Enough
+
+Multiple Procedure Calls Required As One Unit
+    ↓
+@Transactional Required
+
+
+
+
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟪 BETTER WAY FOR STORED PROCEDURES
+
+Spring Provides:
+
+@Procedure
+
+Example
+
+@Procedure("GET_BONUS")
+Double calculateBonus(Long empId);
+
+Instead Of
+
+@Query(
+ value="CALL GET_BONUS(:empId)",
+ nativeQuery=true
+)
+
+WHY?
+
+✅ Cleaner
+✅ More Readable
+✅ Specifically Designed For Procedures
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 COMPLETE DECISION TREE
+
+Need Standard Query?
+        │
+        ▼
+Use JPQL
+        │
+        ▼
+@Query(...)
+        │
+        ▼
+Entity Based Querying
+
+══════════════════════
+
+Need Database Specific SQL?
+        │
+        ▼
+Use Native SQL
+        │
+        ▼
+@Query(nativeQuery=true)
+
+══════════════════════
+
+Need Stored Procedure?
+        │
+        ▼
+Use @Procedure
+        │
+        ▼
+OR
+        ▼
+@Query(nativeQuery=true)
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🎯 INTERVIEW ANSWERS
+
+Q. Does @Query only support JPQL?
+
+A. No. By default @Query executes JPQL. If nativeQuery=true is specified, it executes native SQL directly against the database.
+
+Q. What does JPQL use?
+
+A. JPQL uses Entity names and Entity field names, not table names and column names.
+
+Q. What does Native SQL use?
+
+A. Native SQL uses actual database table names and column names.
+
+Q. Can @Query call Stored Procedures?
+
+A. Yes. Using nativeQuery=true, @Query can execute CALL statements and invoke stored procedures.
+
+Q. What is the preferred way to invoke Stored Procedures?
+
+A. Spring Data JPA's @Procedure annotation is generally preferred because it is cleaner and specifically designed for stored procedure execution.
+
+🎯 MEMORY TRICK
+
+JPQL → Think JAVA OBJECTS (Entity Names & Fields)
+Native SQL → Think DATABASE OBJECTS (Tables & Columns)
+@Procedure → Think STORED PROCEDURES
+@Query → Can run BOTH JPQL and SQL depending on nativeQuery setting.

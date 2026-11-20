@@ -1,0 +1,63 @@
+ private final  EntityManager entityManager;
+ public ProductController(EntityManager entityManager)
+    {
+       
+        this.entityManager=entityManager;
+    }
+ 
+
+@GetMapping(path="getProductChanges/{productId}")
+    public List<ProductJPAAuditing> getProductHistory( @PathVariable Long productId){
+
+        AuditReader auditReader =
+                AuditReaderFactory.get(entityManager);
+        List<Number> revisions =
+                auditReader.getRevisions(
+                        ProductJPAAuditing.class,
+                        productId
+                );
+         return revisions.stream().map(revisionnumber ->auditReader.find(ProductJPAAuditing.class,productId,revisionnumber)).collect(Collectors.toList());
+
+    }
+	
+	
+	===============================
+	
+	
+	package com.example.SpringFeatures.entities;
+
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.hibernate.envers.Audited;
+import org.hibernate.envers.NotAudited;
+
+@Entity
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+@Audited
+@Table(name="Product_JPAAuditing")
+public class ProductJPAAuditing  extends AuditableBaseEntity{
+    @Id
+    @GeneratedValue(strategy = GenerationType.SEQUENCE)
+    private Long productId;
+
+    @Column(name="Product_Name",nullable = false)
+    private String name;
+
+    @Column(name="Category_Name",nullable = false)
+    @NotAudited=================================================================>category is not audited.
+    private String category;
+
+
+    private String secretBarcode;
+}
+
+==============================================================
+
+<dependency>
+			<groupId>org.hibernate.orm</groupId>
+			<artifactId>hibernate-envers</artifactId>
+		</dependency>
