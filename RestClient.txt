@@ -1,0 +1,677 @@
+╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║ 🌐 SPRING RESTCLIENT COMPLETE MASTER NOTES (INTERVIEW + PRODUCTION + INTERNAL FLOW + RESTTEMPLATE + WEBCLIENT) 🌐       ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+🟦 WHAT IS RESTCLIENT?
+RestClient is Spring Framework 6.1's modern synchronous/blocking HTTP Client introduced as the successor to RestTemplate. It is used whenever one application needs to communicate with another application over HTTP. It provides a fluent API similar to WebClient while remaining blocking like RestTemplate.
+
+APPLICATION A ──HTTP REQUEST──▶ APPLICATION B
+(Spring App)                   (Remote Service/API)
+
+Typical Operations:
+GET    → Fetch Data
+POST   → Create Data
+PUT    → Update Entire Resource
+PATCH  → Partial Update
+DELETE → Remove Resource
+
+🟨 EVOLUTION OF SPRING HTTP CLIENTS
+2009 ─────► RestTemplate (Blocking, Legacy)
+2020 ─────► WebClient (Non-Blocking, Reactive)
+2023+ ────► RestClient (Blocking, Modern Fluent API)
+
+🟩 WHY RESTCLIENT WAS INTRODUCED?
+RestTemplate APIs became verbose and hard to read:
+ResponseEntity<EmployeeDTO> response =
+restTemplate.exchange(url,HttpMethod.GET,entity,EmployeeDTO.class);
+
+WebClient was elegant:
+webClient.get().uri(...).retrieve().bodyToMono(EmployeeDTO.class);
+
+Spring wanted:
+✅ Modern Fluent API
+✅ Simpler Syntax
+✅ Blocking Support
+✅ Better Readability
+✅ Easier Maintenance
+✅ Smooth Transition from RestTemplate
+
+Result:
+restClient.get()
+          .uri(...)
+          .retrieve()
+          .body(EmployeeDTO.class);
+
+🟪 INTERNAL WORKFLOW OF RESTCLIENT
+Controller
+    ↓
+RestClient
+    ↓
+HTTP Request Creation
+    ↓
+Underlying HTTP Client (JDK HttpClient by default)
+    ↓
+Remote Server
+    ↓
+JSON Response
+    ↓
+Jackson Object Mapper
+    ↓
+Java Object
+
+Example:
+EmployeeDTO employee =
+restClient.get()
+          .uri("/employee/1")
+          .retrieve()
+          .body(EmployeeDTO.class);
+
+Flow:
+GET /employee/1
+      ↓
+{
+  "id":1,
+  "name":"Suprith"
+}
+      ↓
+Jackson
+      ↓
+EmployeeDTO Object
+
+🟦 CREATING RESTCLIENT BEAN
+@Bean
+public RestClient getRestClientBean() {
+    return RestClient.builder()
+            .baseUrl("http://localhost:8080")
+            .build();
+}
+
+Why create Bean?
+✅ Singleton
+✅ Spring Managed
+✅ Reusable
+✅ Centralized Configuration
+✅ Easy Dependency Injection
+
+@Autowired
+private RestClient restClient;
+
+🟩 RESTCLIENT BUILDER COMPLETE EXPLANATION
+
+RestClient.builder()
+Creates Builder Object.
+
+Example:
+RestClient.builder()
+          .baseUrl(...)
+          .defaultHeader(...)
+          .build();
+
+Similar To:
+new StringBuilder()
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+1️⃣ baseUrl()
+
+.baseUrl("http://localhost:8080")
+
+Purpose:
+Defines prefix for every request.
+
+Without baseUrl:
+.uri("http://localhost:8080/employees")
+
+With baseUrl:
+.baseUrl("http://localhost:8080")
+.uri("/employees")
+
+Final URL:
+http://localhost:8080/employees
+
+Your Example:
+employeeservice.base.url=http://localhost:8080/EmployeeController
+
+.uri("/getAllEmployees")
+
+Final URL:
+http://localhost:8080/EmployeeController/getAllEmployees
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+2️⃣ defaultHeader()
+
+.defaultHeader(
+      HttpHeaders.CONTENT_TYPE,
+      MediaType.APPLICATION_JSON_VALUE
+)
+
+Generated Header:
+Content-Type: application/json
+
+Used When:
+✅ Every request sends JSON
+✅ Common Authorization Token
+✅ Global Headers
+
+Example:
+.defaultHeader("Authorization","Bearer xyz")
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+3️⃣ defaultStatusHandler()
+
+.defaultStatusHandler(
+     HttpStatusCode::is5xxServerError,
+     (req,res)->{
+        throw new RuntimeException("Server Error");
+     })
+
+Purpose:
+Global Error Handling
+
+Handles:
+500
+501
+502
+503
+504
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+4️⃣ build()
+
+.build()
+
+Creates Final Immutable RestClient Instance.
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+🟨 GET REQUEST
+
+EmployeeDTO employee =
+restClient.get()
+          .uri("/employee/1")
+          .retrieve()
+          .body(EmployeeDTO.class);
+
+HTTP:
+GET /employee/1
+
+get()
+Purpose:
+Creates GET Request Specification.
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+🟨 POST REQUEST
+
+EmployeeDTO employee =
+restClient.post()
+          .uri("/saveEmployee")
+          .body(employeeDTO)
+          .retrieve()
+          .body(EmployeeDTO.class);
+
+HTTP:
+POST /saveEmployee
+
+body(employeeDTO)
+      ↓
+Jackson
+      ↓
+JSON Payload
+
+{
+  "id":1,
+  "name":"Suprith"
+}
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+🟨 PUT REQUEST
+
+EmployeeDTO employee =
+restClient.put()
+          .uri("/employee/1")
+          .body(updatedEmployee)
+          .retrieve()
+          .body(EmployeeDTO.class);
+
+Purpose:
+Replace Entire Resource
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+🟨 PATCH REQUEST
+
+EmployeeDTO employee =
+restClient.patch()
+          .uri("/employee/1")
+          .body(partialObject)
+          .retrieve()
+          .body(EmployeeDTO.class);
+
+Purpose:
+Partial Update
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+🟨 DELETE REQUEST
+
+restClient.delete()
+          .uri("/employee/1")
+          .retrieve()
+          .toBodilessEntity();
+
+Purpose:
+Delete Resource
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+🟥 uri() COMPLETE EXPLANATION
+
+Simple URI:
+.uri("/employee/1")
+
+Final:
+http://localhost:8080/employee/1
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+Path Variable:
+
+.uri("/employee/{id}",1)
+
+Result:
+.employee/1
+
+Multiple Variables:
+
+.uri("/employee/{id}/address/{addressId}",
+      1,
+      100)
+
+Result:
+/employee/1/address/100
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+Query Parameters:
+
+.uri(uriBuilder ->
+     uriBuilder
+         .path("/employees")
+         .queryParam("active",true)
+         .queryParam("age",25)
+         .build())
+
+Result:
+employees?active=true&age=25
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+🟧 retrieve()
+
+.retrieve()
+
+Most Important Method.
+
+Purpose:
+Executes HTTP Request.
+
+Without retrieve():
+
+restClient.get()
+          .uri("/employees")
+
+Nothing Happens.
+
+Request executes only after:
+.retrieve()
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 body() COMPLETE EXPLANATION
+
+CASE 1: Single Object
+
+.body(EmployeeDTO.class)
+
+JSON:
+{
+ "id":1,
+ "name":"Suprith"
+}
+
+Converted To:
+EmployeeDTO Object
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+CASE 2: List<EmployeeDTO>
+
+JSON:
+[
+  {...},
+  {...}
+]
+
+Wrong:
+.body(List.class)
+
+Reason:
+Java Generic Type Erasure
+
+Runtime Only Sees:
+List
+
+Not:
+List<EmployeeDTO>
+
+Correct:
+.body(new ParameterizedTypeReference<List<EmployeeDTO>>(){})
+
+Spring Now Knows:
+List<EmployeeDTO>
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+CASE 3: Generic Wrapper
+
+JSON:
+{
+ "data":{...}
+}
+
+Java:
+GenericAPIResponse<EmployeeDTO>
+
+.body(
+new ParameterizedTypeReference
+<GenericAPIResponse<EmployeeDTO>>() {}
+)
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+CASE 4: Generic Wrapper + List
+
+JSON:
+{
+  "data":[...],
+  "error":null,
+  "timeStamp":"..."
+}
+
+Java:
+GenericAPIResponse<List<EmployeeDTO>>
+
+.body(
+new ParameterizedTypeReference
+<GenericAPIResponse<List<EmployeeDTO>>>() {}
+)
+
+Your Current Employee Response Falls Into This Category.
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 RESPONSEENTITY SUPPORT
+
+Need Only Data?
+
+.body(EmployeeDTO.class)
+
+Need Data + Status + Headers?
+
+.toEntity(EmployeeDTO.class)
+
+Example:
+
+ResponseEntity<EmployeeDTO> response =
+restClient.get()
+          .uri("/employee/1")
+          .retrieve()
+          .toEntity(EmployeeDTO.class);
+
+Available:
+
+response.getBody()
+response.getStatusCode()
+response.getHeaders()
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 toEntity()
+
+Usage:
+.toEntity(EmployeeDTO.class)
+
+Returns:
+ResponseEntity<EmployeeDTO>
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 toBodilessEntity()
+
+.toBodilessEntity()
+
+Returns:
+ResponseEntity<Void>
+
+Useful For:
+DELETE APIs
+204 NO CONTENT Responses
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+🟨 HEADERS
+
+Single Header:
+
+.header("Authorization",
+       "Bearer token")
+
+HTTP:
+Authorization: Bearer token
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+Multiple Headers:
+
+.headers(headers -> {
+     headers.add("token","abc");
+     headers.add("user","suprith");
+})
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+🟥 ERROR HANDLING
+
+4xx Errors:
+
+.onStatus(
+   HttpStatusCode::is4xxClientError,
+   (req,res)->{
+      throw new RuntimeException();
+   })
+
+Covers:
+400 Bad Request
+401 Unauthorized
+403 Forbidden
+404 Not Found
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+5xx Errors:
+
+.onStatus(
+   HttpStatusCode::is5xxServerError,
+   (req,res)->{
+      throw new RuntimeException();
+   })
+
+Covers:
+500 Internal Server Error
+502 Bad Gateway
+503 Service Unavailable
+504 Gateway Timeout
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+🟪 WHY PARAMETERIZEDTYPEREFERENCE EXISTS?
+
+Problem:
+Java Generic Type Erasure
+
+List<EmployeeDTO>
+      ↓ Runtime
+List
+
+Spring loses Generic Type.
+
+Solution:
+
+new ParameterizedTypeReference<List<EmployeeDTO>>() {}
+
+This anonymous subclass captures Generic Type Information and preserves:
+List<EmployeeDTO>
+
+Interview Question:
+Why not List.class?
+
+Answer:
+List.class loses Generic Information due to Type Erasure.
+ParameterizedTypeReference preserves Generic Type Metadata.
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 RESTCLIENT vs RESTTEMPLATE
+
+RestTemplate GET:
+
+EmployeeDTO dto =
+restTemplate.getForObject(
+      url,
+      EmployeeDTO.class
+);
+
+RestTemplate POST:
+
+restTemplate.postForObject(...)
+
+RestTemplate Complex:
+
+restTemplate.exchange(
+      url,
+      HttpMethod.GET,
+      entity,
+      EmployeeDTO.class
+);
+
+Problems:
+❌ Verbose
+❌ Hard To Read
+❌ Legacy Style
+
+RestClient:
+
+EmployeeDTO dto =
+restClient.get()
+          .uri(...)
+          .retrieve()
+          .body(EmployeeDTO.class);
+
+Advantages:
+✅ Fluent API
+✅ Cleaner
+✅ Easier Maintenance
+✅ Spring Recommended
+✅ Better Readability
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 RESTCLIENT vs WEBCLIENT
+
+RestClient:
+Blocking Client
+
+Request Sent
+     ↓
+Thread Waits
+     ↓
+Response Arrives
+     ↓
+Continue Execution
+
+Example:
+
+EmployeeDTO dto =
+restClient.get()
+          .uri(...)
+          .retrieve()
+          .body(EmployeeDTO.class);
+
+Use In:
+✅ Spring MVC
+✅ Traditional Applications
+✅ CRUD Apps
+✅ Most Enterprise Apps
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+WebClient:
+Non-Blocking Reactive Client
+
+Request Sent
+     ↓
+Thread Released
+     ↓
+Other Work Executes
+     ↓
+Response Arrives
+     ↓
+Processing Continues
+
+Example:
+
+Mono<EmployeeDTO> dto =
+webClient.get()
+         .uri(...)
+         .retrieve()
+         .bodyToMono(EmployeeDTO.class);
+
+Use In:
+✅ WebFlux
+✅ Reactive Systems
+✅ Event Driven Applications
+✅ High Throughput Systems
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+🔥 FINAL INTERVIEW ANSWER
+
+Why did Spring introduce RestClient when WebClient already existed?
+
+✅ WebClient is primarily designed for reactive/non-blocking applications.
+✅ Most Spring Boot applications are still Spring MVC (blocking).
+✅ RestTemplate became old and verbose.
+✅ Spring wanted a modern fluent API.
+✅ RestClient provides:
+   • Blocking Programming Model
+   • Cleaner Syntax
+   • Better Readability
+   • Consistency With WebClient
+   • Easier Maintenance
+✅ Therefore RestClient became the recommended successor of RestTemplate for traditional Spring MVC applications.
+
+🏆 REAL WORLD RULE
+Spring MVC Project     ➜ Use RestClient
+Spring WebFlux Project ➜ Use WebClient
+Legacy Existing Code   ➜ RestTemplate
+New Development        ➜ Prefer RestClient (Blocking) or WebClient (Reactive)
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║ KEYWORDS: RestClient • Fluent API • Blocking • HTTP Client • Jackson • JSON       ║
+║ ParameterizedTypeReference • ResponseEntity • RestTemplate Successor • WebClient   ║
+║ Alternative • Generic Deserialization • Spring Framework 6.1 • Spring Boot 3+     ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
