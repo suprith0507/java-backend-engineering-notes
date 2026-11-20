@@ -1,0 +1,359 @@
+Jakarta Persistence API or Java Persistence API  (JPA)
+------------------------------------------------------
+
+Database is a server which stores Data.
+
+Databases provide drivers. Using these drivers, any programming language like Java/Python can connect to server.
+
+To connect to Oracle from our programming language,we need Oracle Driver. We need SQL Driver to connect to SQL DB.
+These Drivers are configured by API JDBC.
+
+JPA-->JPAProvider--->API JDBC---->Driver---->Database.
+
+
+API JDBC:
+----------
+This layer ,we provide URLs,username,password to connect to DB.we can also provide SQL queries in this layer.
+
+JPA Providers: 
+----------------
+JPA is a specification, which says what specifications we need to stick to , to connect to a database
+Hibernate,openJPA,eclipselink etc are JPA providers.
+Hibernate is widely used JPA provider.
+JPA performs ORM Mapping (Java object to relation Mapping)
+They provide JPA methods which we can use to query database.
+They provide optimised version of SQL queries.
+It performs so many DB operations on its own and makes life easy for us.
+Hibernate will take of the DB side of things where we can focus only on java object.
+
+
+JPA:
+we provide JPQLs in JPA layer. These JPQLs will be converted by the JPA provider(Hibernate) into SQL Queries.
+we will have repositories and some methods in this JPA layer. These will help us to do some CRUD operations on the DB via hibernate.
+
+WE USE SPRING DATA JPA dependency in our pom.xml to use Hibernate related syntax in our application.
+WE JUST add THIS ONE LINE IN POM.XML . spring boot will take care of adding all the libraries related to Hibernate and make the stage ready for us to start working on hibernate and database.
+we will also need to add the driver dependency of the Database that we want to work with
+
+<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-data-jpa</artifactId>
+</dependency>
+
+
+we use H2 Database( in memory light weight database) to emulate database for us instead of downloading the actual DB.
+so we need to add the driver related to H2 Database in our pom.xml
+H2 will try to emulate a postgreSQL Database .
+
+
+inmemory db file db
+
+spring-boot-starter-parent--->spring-boot-dependencies-->inside this path spring boot has already predefined what versions of the jars it can download
+
+<h2.version>2.4.240</h2.version> 
+This was there inside spring-boot-dependencies. so if you mention like 
+
+<dependency>
+    <groupId>com.h2database</groupId>
+    <artifactId>h2</artifactId>
+</dependency>
+
+Spring/Maven will by default download version 2.4.240 and add it to the class path
+
+
+Important Observation for Lombok(dependency needed for using auto getters and setters): 
+---------------------------------------------------------------------------------------
+         spring-boot-starter-parent --spring-boot-dependencies .
+		 When we first create the project with this, 
+		 spring-boot-starter-webmvc  ( not spring-boot-starter-parent)  will add all the essential jarfiles from the list mentioned in spring-boot-dependencies to the class path  by default 
+		 
+		 
+		
+		 
+		 
+		 Now, we added an explicit version of Lombok and run mvn clean install 
+		 
+		  <dependency>
+			<groupId>org.projectlombok</groupId>
+			<artifactId>lombok</artifactId>
+			<version>1.18.48</version>
+			<scope>provided</scope>
+		</dependency> 
+		
+		Maven downloaded this from central repo, added to local repo and then added to the class path.
+		
+		IMPORTANT:
+		----------
+		       A very common misconception is that spring-boot-starter-parent does not add any JARs to your classpath by itself.
+			   The parent POM mainly provides:
+
+				Dependency version management
+				Plugin version management
+				Maven build defaults
+				Properties (such as Java version)
+				Dependency management via Spring Boot BOM
+                IT does not automatically add libraries like Spring Core, Tomcat, Hibernate, Jackson, or Lombok to your project.
+				
+				
+				What actually added the  default JARs?
+                ---------------------------------------
+				      <dependency>
+						<groupId>org.springframework.boot</groupId>
+						<artifactId>spring-boot-starter-webmvc</artifactId>
+					</dependency>
+					
+					   spring-boot-starter-webmvc
+						│
+						├── spring-webmvc
+						├── spring-web
+						├── spring-context
+						├── spring-core
+						├── spring-beans
+						├── jackson-databind
+						├── jackson-core
+						├── tomcat-embed-core
+						├── tomcat-embed-websocket
+						└── ...
+						
+						spring-boot-starter-data-jpa
+						│
+						├── spring-data-jpa
+						├── hibernate-core
+						├── spring-jdbc
+						├── spring-tx
+						├── HikariCP
+						├── jakarta.persistence-api
+						└── ...
+
+
+
+If we want particular version then we can override it like this
+<!-- Source: https://mvnrepository.com/artifact/com.h2database/h2 -->
+<dependency>
+    <groupId>com.h2database</groupId>
+    <artifactId>h2</artifactId>
+    <version>2.5.252</version>
+    <scope>test</scope>
+</dependency>
+
+Maven will now download the version 2.5.252 and include it in the external libraries folder/class path.
+H2 is an in memory database. It means Database vanishes once the application is shutdown.
+Though we dont configure any username password URL in our config file, by default spring boot will set the default values to the DB connection details and connect to the H2 Database.
+
+         HikariPool-1 - Added connection conn0: url=jdbc:h2:mem:804f831c-c31a-46c6-91f4-5c9db72f9337 user=SA 
+		 Look for this below line in the output
+		 
+		 If we want to make h2 as a file database and store the data in a file instead of allowing it to be flashed out everytime we need to add the below lines in our application.properties.
+		 
+		 spring.datasource.url=jdbc:h2:file:/c:Users/suprithDB/DB
+		 spring.datasource.username=suppumama
+		 spring.datasource.password=suppumama123
+		 spring.jpa.hibernate.ddl-auto=create    // this will create a new DB everytime we run the app.
+		                                            If we want to use the exisiting file and not allow to create a new Db we need to put it as update after putting create once for the first time.
+		spring.h2.console.enabled=true //this will enable a h2 DB console where we can login and view our tables.It is similar to SQL developer UI.   this is not working in spring 4.1.1 due to spring security issue. we need to disable and bypass spring security.											
+
+    Observe the below ouput when the project is being run
+    -------------------------------------------------------
+				Starting FirstspringprojectApplicationTests using Java 26.0.2.1 with PID 1592 (started by buddh in C:\Users\buddh\Downloads\firstspringproject)
+				No active profile set, falling back to 1 default profile: "default"
+				Loading source class com.company.firstspringproject.FirstspringprojectApplication
+				Refreshing org.springframework.web.context.support.GenericWebApplicationContext@3bae64d0
+				
+				Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+				@EnableAutoConfiguration was declared on a class in the package 'com.company.firstspringproject'. Automatic @Repository and @Entity scanning is enabled.
+															   //@SpringBootApplication Annotation contains EnableAutoConfiguration
+
+				Finished Spring Data repository scanning in 39 ms. Found 1 JPA repository interface
+				HikariPool-1 - Starting..
+				HikariPool-1 - Added connection conn0: url=jdbc:h2:mem:804f831c-c31a-46c6-91f4-5c9db72f9337 user=SA
+				HikariPool-1 - Start completed.
+				HHH008540: Processing PersistenceUnitInfo [name: default]
+				HHH000001: Hibernate ORM core version 7.4.5.Final
+				No LoadTimeWeaver setup: ignoring JPA class transformer
+				HHH10001005: Database info
+				
+				Database JDBC URL [jdbc:h2:mem:804f831c-c31a-46c6-91f4-5c9db72f9337]
+				Database driver: H2 JDBC Driver
+				Database dialect: H2Dialect
+				Database version: 2.4.240
+				Default catalog/schema: 804F831C-C31A-46C6-91F4-5C9DB72F9337/PUBLIC
+				Autocommit mode: undefined/unknown
+				Isolation level: READ_COMMITTED [default READ_COMMITTED]
+				JDBC fetch size: 100
+				Pool: DataSourceConnectionProvider
+				Minimum pool size: undefined/unknown
+				Maximum pool size: undefined/unknown
+				
+				
+				create global temporary table HTE_employee(age integer, dateOfJoining date, isActive boolean, rn_ integer not null, id bigint, email varchar(255), name varchar(255), primary key (rn_)) transactional   
+																						  // this is because we created one entity class called employeeEntity
+				
+				HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+				
+				
+				drop table if exists employee cascade 
+				drop sequence if exists employee_seq
+				create sequence employee_seq start with 1 increment by 50
+				create table employee (age integer, date_of_joining date, is_active boolean, id bigint not null, email varchar(255), name varchar(255), primary key (id))
+				
+				
+				
+				Initialized JPA EntityManagerFactory for persistence unit 'default'
+				Hibernate is in classpath; If applicable, HQL parser will be used.
+				pring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
+				
+				
+				RequestMappingHandlerMapping : 5 mappings in 'requestMappingHandlerMapping'
+				SimpleUrlHandlerMapping  : Patterns [/webjars/**, /**] in 'resourceHandlerMapping'
+				RequestMappingHandlerAdapter : ControllerAdvice beans: 0 @ModelAttribute, 0 @InitBinder, 2 RequestBodyAdvice, 1 ResponseBodyAdvice
+				ExceptionHandlerExceptionResolver : ControllerAdvice beans: 0 @ExceptionHandler, 1 ResponseBodyAdvice
+				
+				
+				Started FirstspringprojectApplicationTests in 4.306 seconds (process running for 5.797)
+				Application availability state LivenessState changed to CORRECT
+				Application availability state ReadinessState changed to ACCEPTING_TRAFFIC
+				Closing org.springframework.web.context.support.GenericWebApplicationContext@3bae64d0, started on Wed Oct 28 22:50:13 GMT 2026
+				
+				
+				Closing JPA EntityManagerFactory for persistence unit 'default'
+				drop table if exists employee cascade
+				drop sequence if exists employee_seq
+				HikariPool-1 - Shutdown initiated...
+				HikariPool-1 - Shutdown completed.
+
+===================================================
+
+SPRING MVC ARCHITECTURE:
+
+client--->controller---->service--->repository--->Actual Database
+
+
+======================================================
+Entity POJO Class:
+---------------------
+
+package com.company.firstspringproject.entities;
+
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.Setter;
+
+import java.time.LocalDate;
+
+@Entity
+@Getter
+@Setter
+@AllArgsConstructor
+
+@Entity
+@Table(name="Employee")
+public class EmployeeEntity {
+    @Id  //primary key
+    @GeneratedValue(strategy = GenerationType.AUTO) //auto generate ID
+    private long id;
+    private String name;
+    private String email;
+    private Integer age;
+    private LocalDate dateOfJoining;
+    private Boolean isActive;
+}
+
+
+
+@Entity
+This will tell the spring boot data JPA or hibernate that this class you need to go and create a table in the database.
+This is not a component. So this is not Managed by Spring and not Auto wirable.
+
+
+@Table(name="Employee") 
+ if we remove this name then Hibernate will still go and create the table with name EmployeeEntity instead of Employee.
+ 
+Every Attribute in the class will be converted to the table column.
+@Id Annotation should be used to mark any particular attribute as a Primary Key
+
+
+If you just define the members of the entity class in private mode and leave it there, then you will not get data in front end when you try to use this entity object . to avoid that we need to have public getters and setters methods
+One way of doing it is, to write it or to auto generate it.
+
+But, there is one more dependency called LOMBOK. If you add this dependency in pom.xml, we can use certain annotations called @Getter @Setter @AllArgsConstructor @NoArgsConstructor @HashandEquals methods.  Then we dont have to define the getters and setters explicitly inside the entity class. They will be auto added during runtime.
+=====================================
+As discussed DTO and Entity we dont share over.
+
+DTO is exposed to outside world and Entity is the direct mapping to our Database table
+we keep these two POJOs seperate and they need not be exactly same in structure.
+DB may contain sensitive fields and those may not be added in our DTO.
+
+The POJO bean classes we call DTO data transfer objects between con
+
+Between Controller and Service layer, the POJO objects that we exchange are called DTO Data transfer Objects
+Between service and Database, the POJO objects we exchange are called Entity Classes.
+In Spring MVC, DTO never sent to Database layer and entity never sent directly to controller.
+
+
+Controller<--->DTO<--->Service<-->Entity<--->Database Layer
+
+===========================================
+Repository Class:
+---------------
+we need Entity POJO to create java object representation of our DB table
+we need Repository to write the methods to actually start working with the DB like insert update delete etc
+SpringDataJPA has got so many complex implementations already done and it is readily available for us to use it
+we dont have to sit and write method to save/update/delte/insert/some complex SQL operations 
+Earlier with conventional hibernate framework we use to write these methods on our own in our repository class
+The beauty of SpringDataJPA is that we have many builtin DB methods which we can readily use.
+This is available in JPARepository Interface.
+
+By convention, we dont create our repository as a class. 
+IF we do that we need to implement all the  abstract methods of JPARepository Interface.
+Otherwise we need to declare our class as Abstract.
+To avoid that we create our Repository class as an interface so it need not worry about implementing the abstracts of JPA interface.
+Instead we create it as in Interface and extend JPARepository so that we can 
+get benifited from the already exisitng DB related methods.
+
+JPARepository Interface is  implemented by a class called SimpleJpaRepository. This class has implemented all the useful and most complex methods which are needed to work with the DB.All these methods are transactional by default( @Transactional) means enclosed within a transaction block.
+
+eg:DeleteAll(),
+
+JPARepository Interface extends ListCrudRespository
+ListCrudRespository Interface extends CrudRepository
+CrudRepository Interface extends Repository
+CrudRepository holds abstract methods like save saveall count countbyId etc
+
+Note: we dont have any methods related to custom user table like findbyprice findbyemailID etc
+      It will still work if we define findbyPrice in our Repository class. It will automatically be defined by the JPArepository and it will findbyPrice and give you result.
+
+      
+
+
+
+@Repository   // this annotation will make spring understand that it is a repository class
+public interface EmployeeRepository  extends JpaRepository<EmployeeEntity,Long>\\\\
+{
+
+    findbyID()
+
+
+}
+
+	 //Here we mentioned  JpaRepository is going to work on our Entity EmployeeEntity and we are telling that the type of the primary key of this EmployeeEnity is long ( look above we defined Id as long in EmployeeEntity)
+	 
+	 
+	 Repository has @component inside it. so it will be managed by Spring IOC and eligible for Injection.
+	 
+	 findbyID() this method will return an OPTIONAL JavaEntity here called EmployeeEntity
+	 OPTIONAL is a class from Java.util which is used to deal with NULL objects gracefully without landing ourselves onto null pointer exception
+	 
+	 It is not a convention to call Repository directly from controller.It is not a good pratice to even have import statements related to our Repository class and our Entity class in our controller. Repository should always be called from service class and not directly from the controller.
+	 
+ 
+ 
+ 
+ 
+
+
+
+
+
+
+

@@ -1,0 +1,436 @@
+ANONYMOUS INNER CLASS
+
+An Anonymous Inner Class is a class that:
+1. Has no name (anonymous).
+2. Is declared and instantiated at the same time.
+3. Usually implements an interface or extends a class.
+4. Is used when you need an object only once.
+
+Think of it as:
+
+Normal Class
+    ↓
+Named Implementation Class
+    ↓
+Anonymous Inner Class
+    ↓
+Lambda Expression (Java 8)
+
+Normal Way
+
+Interface:
+
+interface Animal {
+    void makeSound();
+}
+
+Implementation:
+
+class Dog implements Animal {
+
+    @Override
+    public void makeSound() {
+        System.out.println("Bark");
+    }
+}
+
+Usage:
+
+Animal animal = new Dog();
+animal.makeSound();
+
+Output:
+
+Bark
+
+Problem:
+
+Need a separate class file.
+Too much code.
+
+Cat makesound
+dog makesound
+elephant makesound
+
+we need to implement Animal interface in 100 differetn animalbreed classes to implement makesoud method.
+
+Anonymous Inner Class
+
+Instead of creating:
+
+class Dog implements Animal
+
+we directly write:
+
+Animal animal = new Animal() {
+
+    @Override
+    public void makeSound() {
+        System.out.println("Bark");
+    }
+};
+
+Usage:
+
+animal.makeSound();
+
+Output:
+
+Bark
+
+Notice:
+
+new Animal() { ... }
+
+looks like we are creating an object of an interface.
+
+Normally impossible:
+
+new Animal(); // Compilation Error
+
+But with:
+
+new Animal() { ... }
+
+Java secretly creates a class for us.
+
+Conceptually Java generates something like:
+
+class Animal$1 implements Animal {
+
+    @Override
+    public void makeSound() {
+        System.out.println("Bark");
+    }
+}
+
+and then:
+
+Animal animal = new Animal$1();
+
+This generated class has no source-code name visible to us, so it is called an anonymous class.
+
+Why "Inner" Class?
+
+Because it is written inside another class/method.
+
+Example:
+
+public class Test {
+
+    public static void main(String[] args) {
+
+        Animal animal =
+                new Animal() {
+
+                    @Override
+                    public void makeSound() {
+                        System.out.println("Bark");
+                    }
+                };
+    }
+}
+
+The anonymous class exists inside:
+
+Test
+
+Therefore:
+
+Inner Class
+
+Since it has no name:
+
+Anonymous Inner Class
+
+Anonymous Class Extending a Class
+
+Not limited to interfaces.
+
+Base Class:
+
+class Person {
+
+    void display() {
+        System.out.println("Person");
+    }
+}
+
+Anonymous child class:
+
+Person p = new Person() {
+
+    @Override
+    void display() {
+        System.out.println("Employee");
+    }
+};
+
+p.display();
+
+Output:
+
+Employee
+
+Real Pre-Java 8 Example
+
+Functional Interface:
+
+interface Operation {
+
+    int perform(int a, int b);
+}
+
+Anonymous Inner Class:
+
+Operation operation =
+        new Operation() {
+
+            @Override
+            public int perform(
+                    int a,
+                    int b) {
+
+                return a + b;
+            }
+        };
+
+System.out.println(
+        operation.perform(10,20));
+
+Output:
+
+30
+
+Why Lambda Was Introduced
+
+Look at this:
+
+Operation operation =
+        new Operation() {
+
+            @Override
+            public int perform(
+                    int a,
+                    int b) {
+
+                return a + b;
+            }
+        };
+
+Most of the code is boilerplate.
+
+Only important part is:
+
+return a + b;
+
+Java 8 reduced it to:
+
+Operation operation =
+        (a,b) -> a + b;
+
+Same result:
+
+30
+
+Evolution
+
+Step 1: Separate Class
+
+class AddOperation
+        implements Operation {
+
+    @Override
+    public int perform(
+            int a,
+            int b) {
+
+        return a + b;
+    }
+}
+
+Usage:
+
+Operation op = new AddOperation();
+
+Step 2: Anonymous Inner Class
+
+Operation op =
+        new Operation() {
+
+            @Override
+            public int perform(
+                    int a,
+                    int b) {
+
+                return a + b;
+            }
+        };
+
+Step 3: Lambda Expression
+
+Operation op =
+        (a,b) -> a + b;
+
+Anonymous Inner Class vs Lambda
+
+Anonymous Inner Class:
+
+Runnable r =
+        new Runnable() {
+
+            @Override
+            public void run() {
+                System.out.println("Running");
+            }
+        };
+
+Lambda:
+
+Runnable r =
+        () -> System.out.println("Running");
+
+Both work.
+
+Lambda is simply a shorter and cleaner way of writing an anonymous inner class for a functional interface.
+
+Interview Definition
+
+An Anonymous Inner Class is a nameless class that is declared and instantiated in a single statement. It is commonly used to provide a one-time implementation of an interface or subclass without creating a separate class file. Before Java 8, Anonymous Inner Classes were heavily used for callbacks and event handling. Lambda Expressions were introduced in Java 8 as a concise replacement for Anonymous Inner Classes implementing Functional Interfaces.
+
+Quick Notes
+
+Anonymous Inner Class = Class without a name.
+Used for one-time implementations.
+Can implement interfaces or extend classes.
+Declared and instantiated together.
+Pre-Java 8 alternative to lambdas.
+Lambda expressions are a shorter form of anonymous inner classes for functional interfaces.
+
+Most important interview point:
+
+A lambda expression is not a replacement for every anonymous inner class. A lambda can only replace an anonymous inner class when the target type is a Functional Interface (exactly one abstract method).
+
+What is a Functional Interface?
+
+A Functional Interface is an interface containing exactly one abstract method.
+
+Functional Interface Rules:
+
+Only one abstract method.
+
+public interface Test {
+
+    void execute();
+
+    default void print() {  //default is not counted as a method and hence valid functional interface.
+    }
+	 static void print() {
+    }Static methods do not count for functional interface logic.
+}
+
+
+@FunctionalInterface
+public interface Operation {
+
+    int perform(int a, int b);
+}
+If someone adds void anotherMethod();Compiler error: Multiple non-overriding abstract methods found
+
+===============
+
+Lambda expression syntax
+
+(parameter) -> expression
+(parameter) -> {
+    statements
+}
+
+@FunctionalInterface
+interface Greeting {
+
+    void sayHello();
+}
+Greeting greeting =
+        () -> System.out.println("Hello");
+		
+Why Lambda Works Only with Functional Interfaces
+Java becomes confused:
+Which method should this lambda implement?
+
+method1?
+or
+method2?
+Impossible to determine.
+
+Therefore lambda requires exactly one abstract method.
+
+============================================================================
+
+Java provides many ready-made Functional Interfaces.
+
+Package:
+
+Java
+java.util.function
+
+
+Predicate
+===========
+@FunctionalInterface
+public interface Predicate<T> {
+
+    boolean test(T t);
+}
+
+
+Predicate<Integer> isEven = num -> num % 2 == 0;
+System.out.println(isEven.test(10)); //test is a method in the functional interface Predicate
+//this is later used by filter operation of streams
+
+
+Function
+=========
+
+@FunctionalInterface
+public interface Function<T,R> {
+
+    R apply(T t);
+
+}
+
+
+
+Function<Integer,Integer> f= n->n/2;
+f.apply(T t)
+//this is later used by map operation of streams
+
+
+Consumer:
+=========
+Input only.
+No return value.
+
+@FunctionalInterface
+public interface Consumer<T> {
+
+    void accept(T t);
+}
+
+Consumer<String> consumer = str -> System.out.println(str);
+		
+Usage:		consumer.accept("Hello");  //accept is a method in the functional interface Consumer
+//this is used by the forEach operation of Streams.
+
+Supplier
+No input.
+Returns value.
+Supplier<String> supplier = () -> "Spring Boot";
+
+Usage:  System.out.println(supplier.get());//get is a method in the functional interface Supplier
+
+Runnable
+
+Runnable r =()->system.out.println("i am running from the only method called run in runnable interface");
+
+r.run();

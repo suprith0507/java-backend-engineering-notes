@@ -1,0 +1,1059 @@
+Reflection in Spring Boot
+
+Definition:
+
+Reflection is a Java feature that allows a program to inspect, access, and manipulate classes, methods, constructors, fields, and annotations at runtime without knowing them at compile time.
+
+In simple words:
+
+Normally Java code knows everything at compile time.
+
+Example:
+
+Employee employee = new Employee();
+
+The compiler already knows:
+- Class name
+- Methods
+- Fields
+
+But using Reflection, Java can discover this information while the application is running.
+
+Example:
+
+Class<?> clazz = Class.forName("com.company.Employee");
+
+Object obj = clazz.getDeclaredConstructor().newInstance();
+
+Java creates an object even though the class was not directly referenced in the code.
+
+Why Reflection Exists
+
+Reflection allows Java programs to:
+- Discover classes at runtime
+- Create objects dynamically
+- Invoke methods dynamically
+- Read annotations
+- Access fields dynamically
+- Build frameworks such as Spring, Hibernate, JUnit, Mockito, Lombok, Jackson, etc.
+
+Example 1: Reading Class Information
+
+public class Employee {
+
+    private Long id;
+    private String name;
+}
+
+Class<?> clazz = Employee.class;
+
+System.out.println(clazz.getName());
+
+Output:
+
+Employee
+
+Example 2: Getting Fields
+
+Field[] fields =
+        Employee.class.getDeclaredFields();
+
+for(Field field : fields) {
+    System.out.println(field.getName());
+}
+
+Output:
+
+id
+name
+
+Example 3: Invoking Method Dynamically
+
+public class Employee {
+
+    public void display() {
+        System.out.println("Hello");
+    }
+}
+
+Employee employee = new Employee();
+
+Method method =
+        Employee.class.getMethod("display");
+
+method.invoke(employee);
+
+Output:
+
+Hello
+
+Method name is supplied as String and executed at runtime.
+
+How Spring Uses Reflection
+
+Spring heavily depends on Reflection.
+
+Whenever Spring starts, it scans classes looking for annotations such as:
+
+@Component
+@Service
+@Repository
+@Controller
+@RestController
+@Configuration
+@Bean
+@Autowired
+
+Spring discovers these annotations using Reflection.
+
+Example:
+
+@Service
+public class EmployeeService {
+
+}
+
+During startup Spring scans packages:
+
+@ComponentScan
+
+Spring finds:
+
+@Service
+
+using Reflection and creates the bean automatically.
+
+Internally it does something similar to:
+
+Class<?> clazz = EmployeeService.class;
+
+if(clazz.isAnnotationPresent(Service.class)) {
+
+    Object obj =
+        clazz.getDeclaredConstructor()
+             .newInstance();
+
+}
+
+A bean is created dynamically.
+
+Reflection in Dependency Injection
+
+Example:
+
+@Service
+public class EmployeeService {
+
+}
+
+@RestController
+public class EmployeeController {
+
+    @Autowired
+    EmployeeService employeeService;
+
+}
+
+Spring scans EmployeeController.
+
+Using Reflection Spring discovers:
+
+@Autowired
+
+Then Spring injects EmployeeService object into the field.
+
+Conceptually:
+
+Field field =
+    EmployeeController.class
+        .getDeclaredField("employeeService");
+
+field.set(controllerObject, serviceObject);
+
+The dependency gets injected dynamically.
+
+Reflection in @RequestMapping
+
+Example:
+
+@GetMapping("/employees")
+public List<EmployeeDTO> getEmployees() {
+
+}
+
+Spring scans the controller.
+
+Using Reflection Spring discovers:
+
+@GetMapping("/employees")
+
+and stores mapping information.
+
+When request comes:
+
+GET /employees
+
+Spring finds corresponding method and invokes it using Reflection.
+
+Conceptually:
+
+method.invoke(controllerObject);
+
+Reflection in Hibernate
+
+Entity:
+
+@Entity
+public class Employee {
+
+    @Id
+    private Long id;
+
+    private String name;
+}
+
+Hibernate uses Reflection to:
+
+- Create entity objects
+- Read field values
+- Set field values
+
+Example:
+
+Field field =
+        Employee.class.getDeclaredField("name");
+
+field.set(employee,"Suprith");
+
+Hibernate populates entity objects from database rows using Reflection.
+
+Reflection in Jackson
+
+DTO:
+
+public class EmployeeDTO {
+
+    private Long id;
+    private String name;
+}
+
+Incoming JSON:
+
+{
+   "id":1,
+   "name":"Suprith"
+}
+
+Jackson uses Reflection to call:
+
+dto.setId(1L);
+dto.setName("Suprith");
+
+even though it does not know the DTO structure beforehand.
+
+Reflection in Spring Bean Creation
+
+Example:
+
+@Service
+public class EmployeeService {
+
+}
+
+Spring scans package.
+
+Reflection discovers:
+
+@Service
+↓
+Class loaded
+↓
+Constructor located
+↓
+Object created dynamically
+↓
+Bean stored in ApplicationContext
+↓
+Autowired into other classes
+
+Advantages of Reflection
+
+- Dynamic object creation
+- Dynamic method invocation
+- Framework development
+- Annotation processing
+- Dependency Injection
+- Reduced boilerplate code
+- Supports generic reusable frameworks
+
+Disadvantages of Reflection
+
+- Slower than normal method calls
+- Less type safety
+- Harder debugging
+- Access restrictions may need to be bypassed
+- More runtime errors possible
+
+Spring Boot Startup Flow Using Reflection
+
+Application Starts
+↓
+@SpringBootApplication detected
+↓
+@ComponentScan starts
+↓
+Spring scans all packages
+↓
+Reflection reads annotations
+↓
+@Component, @Service, @Repository, @Controller found
+↓
+Objects created dynamically
+↓
+Beans stored in ApplicationContext
+↓
+@Autowired fields discovered
+↓
+Dependencies injected
+↓
+@RequestMapping and @GetMapping discovered
+↓
+URL mappings registered
+↓
+Application starts
+
+Interview Answer:
+
+Reflection is a Java mechanism that allows a program to inspect and manipulate classes, methods, constructors, fields, and annotations at runtime. Spring Boot uses Reflection extensively to scan annotations such as @Component, @Service, @Repository, @Controller, @Autowired, and @RequestMapping, create beans dynamically, perform dependency injection, invoke controller methods, and integrate with frameworks like Hibernate and Jackson. Reflection is one of the core technologies that makes Spring's Inversion of Control (IoC) and Dependency Injection (DI) possible.
+
+
+
+===========================================
+
+Reflection in ModelMapper
+
+ModelMapper is heavily dependent on Java Reflection. Reflection is the reason ModelMapper can automatically copy data from one object to another without you writing setter and getter mapping code manually.
+
+Without ModelMapper:
+
+EmployeeDTO dto = new EmployeeDTO();
+
+dto.setId(entity.getId());
+dto.setName(entity.getName());
+dto.setEmail(entity.getEmail());
+dto.setAge(entity.getAge());
+
+You are manually calling every getter and setter.
+
+With ModelMapper:
+
+EmployeeDTO dto =
+        modelMapper.map(entity,
+                        EmployeeDTO.class);
+
+Only one line is needed.
+
+Question:
+
+How does ModelMapper know that:
+
+entity.getName()  -> dto.setName()
+entity.getEmail() -> dto.setEmail()
+entity.getAge()   -> dto.setAge()
+
+Answer:
+Using Reflection.
+
+Example Classes:
+
+public class EmployeeEntity {
+
+    private Long id;
+    private String name;
+    private String email;
+
+    // getters/setters
+}
+
+public class EmployeeDTO {
+
+    private Long id;
+    private String name;
+    private String email;
+
+    // getters/setters
+}
+
+When ModelMapper executes:
+
+EmployeeDTO dto =
+        modelMapper.map(entity,
+                        EmployeeDTO.class);
+
+internally a process similar to the following happens.
+
+Step 1: Reflection Reads Source Class
+
+Class<?> sourceClass =
+        entity.getClass();
+
+ModelMapper discovers:
+
+EmployeeEntity
+
+Step 2: Reflection Gets All Fields/Methods
+
+Method[] methods =
+        sourceClass.getMethods();
+
+ModelMapper finds:
+
+getId()
+getName()
+getEmail()
+
+Step 3: Reflection Reads Values
+
+Long id =
+        (Long)getIdMethod.invoke(entity);
+
+String name =
+        (String)getNameMethod.invoke(entity);
+
+String email =
+        (String)getEmailMethod.invoke(entity);
+
+Reflection dynamically executes methods.
+
+Step 4: Reflection Creates Target Object
+
+Class<EmployeeDTO> targetClass =
+        EmployeeDTO.class;
+
+EmployeeDTO dto =
+        targetClass
+        .getDeclaredConstructor()
+        .newInstance();
+
+ModelMapper creates DTO object without you explicitly calling:
+
+new EmployeeDTO();
+
+Step 5: Reflection Finds Matching Setters
+
+ModelMapper scans:
+
+setId()
+setName()
+setEmail()
+
+inside EmployeeDTO.
+
+Step 6: Reflection Populates DTO
+
+setIdMethod.invoke(dto,id);
+setNameMethod.invoke(dto,name);
+setEmailMethod.invoke(dto,email);
+
+Result:
+
+dto.id = entity.id
+dto.name = entity.name
+dto.email = entity.email
+
+Mapping completed automatically.
+
+Full Internal Flow
+
+EmployeeEntity Object
+↓
+Reflection scans source class
+↓
+Finds getters
+↓
+Executes getters dynamically
+↓
+Reads values
+↓
+Creates DTO object dynamically
+↓
+Scans DTO setters
+↓
+Matches fields by name
+↓
+Invokes setters dynamically
+↓
+Returns populated DTO
+
+Example
+
+Source:
+
+EmployeeEntity entity =
+        new EmployeeEntity();
+
+entity.setId(1L);
+entity.setName("Suprith");
+entity.setEmail("suprith@gmail.com");
+
+Code:
+
+EmployeeDTO dto =
+        modelMapper.map(entity,
+                        EmployeeDTO.class);
+
+ModelMapper internally behaves almost like:
+
+EmployeeDTO dto =
+        new EmployeeDTO();
+
+dto.setId(entity.getId());
+dto.setName(entity.getName());
+dto.setEmail(entity.getEmail());
+
+Result:
+
+{
+   "id":1,
+   "name":"Suprith",
+   "email":"suprith@gmail.com"
+}
+
+Reflection with Different Field Names
+
+Entity:
+
+private String employeeName;
+
+DTO:
+
+private String name;
+
+Now Reflection alone cannot determine the mapping because the names differ.
+
+You provide mapping:
+
+modelMapper.typeMap(
+        EmployeeEntity.class,
+        EmployeeDTO.class)
+        .addMapping(
+          EmployeeEntity::getEmployeeName,
+          EmployeeDTO::setName);
+
+ModelMapper stores mapping rules.
+
+During runtime Reflection invokes:
+
+getEmployeeName()
+
+and sends its value to:
+
+setName()
+
+Reflection with Private Fields
+
+Even though fields are private:
+
+private String name;
+
+ModelMapper can still access them through getters/setters discovered using Reflection.
+
+ModelMapper does not need direct field access in normal situations.
+
+Why Reflection Makes ModelMapper Easy
+
+Without Reflection:
+
+dto.setId(entity.getId());
+dto.setName(entity.getName());
+dto.setEmail(entity.getEmail());
+dto.setAge(entity.getAge());
+
+must be written for every DTO.
+
+With Reflection:
+
+modelMapper.map(entity,
+                EmployeeDTO.class);
+
+One line performs all mappings automatically.
+
+Advantages
+
+- Very little code
+- Automatic field mapping
+- Reduced boilerplate
+- Faster development
+- Works with large DTOs
+- Supports nested objects
+
+Disadvantages
+
+- Reflection is slower than direct method calls
+- Mapping happens at runtime
+- Errors are detected later
+- Harder to debug
+- Less compile-time safety
+
+Why MapStruct Is Faster than ModelMapper
+
+ModelMapper:
+Entity → Reflection → Getter Discovery → Setter Discovery → Method Invocation → DTO
+
+MapStruct:
+Entity → Generated Java Code → DTO
+
+MapStruct generates code during compilation:
+
+dto.setId(entity.getId());
+dto.setName(entity.getName());
+
+No Reflection involved.
+
+Therefore:
+
+ModelMapper = Runtime Mapping + Reflection
+MapStruct = Compile-Time Mapping + Generated Java Code
+
+Interview Answer:
+
+ModelMapper uses Java Reflection to inspect source and destination classes at runtime. It dynamically discovers getters, setters, fields, constructors, and property names, reads values from the source object, creates the target object, and populates matching properties automatically. This eliminates manual mapping code but introduces some runtime overhead because Reflection is used. MapStruct avoids this overhead by generating mapping code at compile time instead of using Reflection.
+
+
+======================================
+
+Understanding Reflection Using Custom Java Code
+
+Most people hear:
+
+"Reflection allows Java to inspect classes at runtime"
+
+but don't understand what that really means.
+
+Let's start with normal Java code.
+
+Custom Class:
+
+public class Employee {
+
+    private Long id;
+    private String name;
+
+    public Employee() {
+    }
+
+    public Employee(Long id, String name) {
+        this.id = id;
+        this.name = name;
+    }
+
+    public void display() {
+        System.out.println("ID = " + id);
+        System.out.println("Name = " + name);
+    }
+}
+
+==================================================
+Without Reflection
+==================================================
+
+Employee employee =
+        new Employee(1L,"Suprith");
+
+employee.display();
+
+Compiler knows everything at compile time:
+
+- Employee class
+- display() method
+- constructors
+- fields
+
+Nothing is dynamic.
+
+==================================================
+With Reflection
+==================================================
+
+Class<?> clazz =
+        Class.forName("Employee");
+
+System.out.println(clazz.getName());
+
+Output:
+
+Employee
+
+Question:
+
+How did Java find Employee?
+
+Answer:
+
+Using Reflection.
+
+The class name was supplied as a String and Java discovered it dynamically while the application was running.
+
+==================================================
+Creating Object Using Reflection
+==================================================
+
+Class<?> clazz =
+        Class.forName("Employee");
+
+Object obj =
+        clazz.getDeclaredConstructor()
+             .newInstance();
+
+Normally:
+
+Employee employee =
+        new Employee();
+
+Using Reflection:
+
+Object obj =
+        clazz.getDeclaredConstructor()
+             .newInstance();
+
+The object is created even though we never wrote:
+
+new Employee();
+
+Java discovers the constructor and invokes it dynamically.
+
+==================================================
+Discovering Fields
+==================================================
+
+Field[] fields =
+        clazz.getDeclaredFields();
+
+for(Field field : fields) {
+
+    System.out.println(field.getName());
+
+}
+
+Output:
+
+id
+name
+
+Question:
+
+How did Java know the fields?
+
+Answer:
+
+Reflection inspects the class metadata stored inside the JVM.
+
+==================================================
+Discovering Methods
+==================================================
+
+Method[] methods =
+        clazz.getDeclaredMethods();
+
+for(Method method : methods) {
+
+    System.out.println(method.getName());
+
+}
+
+Output:
+
+display
+
+Java discovered methods without us specifying them.
+
+==================================================
+Invoking Method Dynamically
+==================================================
+
+Employee employee =
+        new Employee(1L,"Suprith");
+
+Method method =
+        Employee.class
+                .getMethod("display");
+
+method.invoke(employee);
+
+Output:
+
+ID = 1
+Name = Suprith
+
+Normally:
+
+employee.display();
+
+With Reflection:
+
+method.invoke(employee);
+
+Method name is supplied as String.
+
+==================================================
+Reading Private Fields
+==================================================
+
+Field field =
+        Employee.class
+                .getDeclaredField("name");
+
+field.setAccessible(true);
+
+Employee employee =
+        new Employee(1L,"Suprith");
+
+Object value =
+        field.get(employee);
+
+System.out.println(value);
+
+Output:
+
+Suprith
+
+Normally:
+
+employee.getName();
+
+Using Reflection:
+
+field.get(employee);
+
+Reflection reads the variable directly.
+
+==================================================
+Modifying Private Fields
+==================================================
+
+Field field =
+        Employee.class
+                .getDeclaredField("name");
+
+field.setAccessible(true);
+
+Employee employee =
+        new Employee(1L,"Suprith");
+
+field.set(employee,"Rahul");
+
+employee.display();
+
+Output:
+
+ID = 1
+Name = Rahul
+
+Reflection changed a private field dynamically.
+
+==================================================
+Real Meaning of Reflection
+==================================================
+
+Suppose I give you:
+
+Object obj;
+
+Question:
+
+How do you know what class it belongs to?
+
+Normal Java:
+
+You don't know.
+
+Reflection:
+
+Class<?> clazz =
+        obj.getClass();
+
+Now Java can discover:
+
+- Class Name
+- Fields
+- Methods
+- Constructors
+- Annotations
+
+while application is running.
+
+==================================================
+How Spring Uses Reflection
+==================================================
+
+@Service
+public class EmployeeService {
+
+}
+
+During startup Spring scans packages.
+
+Reflection asks:
+
+Does this class contain:
+
+@Service ?
+
+Example:
+
+Class<?> clazz =
+        EmployeeService.class;
+
+boolean result =
+        clazz.isAnnotationPresent(Service.class);
+
+If true:
+
+Spring creates object dynamically.
+
+Object service =
+        clazz.getDeclaredConstructor()
+             .newInstance();
+
+Bean created.
+
+==================================================
+How Spring Uses Reflection For Dependency Injection
+==================================================
+
+@RestController
+public class EmployeeController {
+
+    @Autowired
+
+    private EmployeeService employeeService;
+}
+
+Spring discovers:
+
+@Autowired
+
+using Reflection.
+
+Then finds the field:
+
+employeeService
+
+and injects the matching bean.
+
+Conceptually:
+
+Field field =
+    EmployeeController.class
+            .getDeclaredField(
+                    "employeeService");
+
+field.set(
+    controllerObject,
+    employeeServiceObject
+);
+
+Dependency injected.
+
+==================================================
+How Jackson Uses Reflection
+==================================================
+
+JSON:
+
+{
+   "id":1,
+   "name":"Suprith"
+}
+
+DTO:
+
+public class EmployeeDTO {
+
+    private Long id;
+    private String name;
+}
+
+Jackson discovers:
+
+setId()
+setName()
+
+using Reflection.
+
+Then internally executes:
+
+dto.setId(1L);
+
+dto.setName("Suprith");
+
+without knowing DTO structure beforehand.
+
+==================================================
+How ModelMapper Uses Reflection
+==================================================
+
+EmployeeDTO dto =
+      modelMapper.map(entity,
+                      EmployeeDTO.class);
+
+ModelMapper:
+
+1. Discovers source getters
+
+getId()
+getName()
+
+2. Executes getters
+
+entity.getId()
+entity.getName()
+
+3. Creates DTO dynamically
+
+new EmployeeDTO()
+
+4. Discovers setters
+
+setId()
+setName()
+
+5. Invokes setters dynamically
+
+dto.setId(...)
+dto.setName(...)
+
+All performed through Reflection.
+
+==================================================
+Simple Real-World Analogy
+==================================================
+
+Without Reflection:
+
+You know the person's name before meeting them.
+
+Example:
+
+Employee employee =
+        new Employee();
+
+Everything is known beforehand.
+
+With Reflection:
+
+You meet a stranger and ask:
+
+- What is your name?
+- What skills do you have?
+- What methods can you perform?
+
+Java does exactly this at runtime.
+
+It interrogates the class and discovers information dynamically.
+
+==================================================
+Interview Answer
+==================================================
+
+Reflection is a Java feature that allows a program to inspect and manipulate classes, fields, methods, constructors, and annotations at runtime. Using Reflection, Java can discover class metadata, create objects dynamically, invoke methods dynamically, read annotations, and access private fields. Frameworks such as Spring, Hibernate, Jackson, and ModelMapper use Reflection extensively to create beans, perform dependency injection, map JSON to objects, and automatically map entities to DTOs without requiring developers to write explicit object creation and method invocation code.

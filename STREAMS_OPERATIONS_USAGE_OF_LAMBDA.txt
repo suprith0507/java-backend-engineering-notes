@@ -1,0 +1,457 @@
+DO STREAMS USE FUNCTIONAL INTERFACES?
+
+Yes. This is actually the most important connection to understand.
+
+A lot of developers learn:
+
+Functional Interface
+↓
+Lambda
+↓
+Streams
+
+as separate topics.
+
+But in reality:
+
+Streams are built almost entirely on Functional Interfaces, and Lambdas are simply a convenient way to provide implementations of those Functional Interfaces.
+
+So the relationship is:
+
+Functional Interface
+        ↓
+Lambda implements Functional Interface
+        ↓
+Stream methods accept Functional Interfaces
+        ↓
+Therefore Lambdas can be passed to Stream methods
+
+The Big Picture
+
+Suppose Java only had Streams.
+
+Example:
+
+numbers.stream()
+       .filter(n -> n % 2 == 0)
+       .map(n -> n * 2)
+       .forEach(System.out::println);
+
+Question:
+
+Where is filter getting its logic from?
+
+How does Stream know:
+
+Keep only even numbers?
+
+How does Stream know:
+
+Multiply by 2?
+
+How does Stream know:
+
+Print the value?
+
+Answer:
+
+You provide the behavior.
+
+That behavior is supplied through:
+
+Functional Interfaces
+
+and implemented using:
+
+Lambda Expressions
+
+Let's Open filter()
+
+Most developers use:
+
+.filter(n -> n % 2 == 0)
+
+without knowing its signature.
+
+Internally:
+
+Stream<T> filter(Predicate<? super T> predicate)
+
+Notice:
+
+Predicate
+
+Predicate is a Functional Interface.
+
+Definition:
+
+@FunctionalInterface
+public interface Predicate<T> {
+
+    boolean test(T t);
+}
+
+Only one abstract method:
+
+boolean test(T t);
+
+Now look again:
+
+.filter(n -> n % 2 == 0)
+
+Java interprets this as:
+
+Predicate<Integer> predicate =
+        n -> n % 2 == 0;
+
+which becomes:
+
+Predicate<Integer> predicate =
+        new Predicate<Integer>() {
+
+            @Override
+            public boolean test(
+                    Integer n) {
+
+                return n % 2 == 0;
+            }
+        };
+
+Therefore:
+
+filter()
+
+receives:
+
+Predicate<Integer>
+
+and repeatedly calls:
+
+predicate.test(element)
+
+for each element.
+
+How filter() Works Internally
+
+List:
+
+1
+2
+3
+4
+
+Lambda:
+
+n -> n % 2 == 0
+
+Internally:
+
+test(1) -> false
+test(2) -> true
+test(3) -> false
+test(4) -> true
+
+Only accepted values continue.
+
+Output:
+
+2
+4
+
+So:
+
+filter() uses Predicate Functional Interface.
+
+map()
+
+Example:
+
+.map(n -> n * 2)
+
+Signature:
+
+<R> Stream<R> map(
+        Function<? super T,
+        ? extends R> mapper)
+
+Notice:
+
+Function
+
+Function is a Functional Interface.
+
+Definition:
+
+@FunctionalInterface
+public interface Function<T,R> {
+
+    R apply(T t);
+
+}
+
+Only one method:
+
+R apply(T t)
+
+Your lambda:
+
+n -> n * 2
+
+becomes:
+
+Function<Integer,Integer>
+
+Equivalent anonymous class:
+
+Function<Integer,Integer> function =
+        new Function<Integer,Integer>() {
+
+            @Override
+            public Integer apply(
+                    Integer n) {
+
+                return n * 2;
+            }
+        };
+
+Stream internally calls:
+
+apply(2)
+apply(4)
+apply(6)
+
+Output:
+
+4
+8
+12
+
+forEach()
+
+Example:
+
+.forEach(System.out::println)
+
+Signature:
+
+void forEach(
+        Consumer<? super T> action)
+
+Notice:
+
+Consumer
+
+Again a Functional Interface.
+
+Definition:
+
+@FunctionalInterface
+public interface Consumer<T> {
+
+    void accept(T t);
+}
+
+One abstract method:
+
+accept()
+
+Equivalent:
+
+Consumer<Integer> consumer =
+        n -> System.out.println(n);
+
+Anonymous class:
+
+Consumer<Integer> consumer =
+        new Consumer<Integer>() {
+
+            @Override
+            public void accept(
+                    Integer n) {
+
+                System.out.println(n);
+            }
+        };
+
+reduce()
+
+Example:
+
+.reduce(0,
+       (a,b) -> a+b)
+
+Signature:
+
+T reduce(
+        T identity,
+        BinaryOperator<T> accumulator)
+
+Notice:
+
+BinaryOperator
+
+Functional Interface.
+
+Definition:
+
+@FunctionalInterface
+public interface BinaryOperator<T>
+        extends BiFunction<T,T,T>
+{
+}
+
+Internally:
+
+(a,b) -> a+b
+
+becomes:
+
+BinaryOperator<Integer>
+
+Equivalent:
+
+new BinaryOperator<Integer>() {
+
+    @Override
+    public Integer apply(
+            Integer a,
+            Integer b) {
+
+        return a+b;
+    }
+}
+
+sorted()
+
+Example:
+
+.sorted(
+   (a,b) -> a.compareTo(b))
+
+Internally:
+
+Comparator
+
+Comparator is also a Functional Interface.
+
+@FunctionalInterface
+public interface Comparator<T> {
+
+    int compare(T o1,T o2);
+
+}
+
+Complete Mapping
+
+Stream Method        Functional Interface
+
+filter()             Predicate<T>
+
+map()                Function<T,R>
+
+forEach()            Consumer<T>
+
+reduce()             BinaryOperator<T>
+
+sorted()             Comparator<T>
+
+findAny()            Predicate<T> (when filtering used)
+
+allMatch()           Predicate<T>
+
+anyMatch()           Predicate<T>
+
+noneMatch()          Predicate<T>
+
+flatMap()            Function<T,Stream<R>>
+
+Why Streams Need Functional Interfaces
+
+Imagine if filter() looked like:
+
+filter()
+
+with no parameters.
+
+How would Java know:
+
+Which elements to keep?
+
+It wouldn't.
+
+That's why Stream asks you:
+
+Give me a Predicate.
+
+Meaning:
+
+Give me some logic that returns true or false.
+
+You provide:
+
+n -> n % 2 == 0
+
+The lambda becomes the implementation of the Functional Interface.
+
+The Evolution
+
+Step 1: Normal Class
+
+class EvenNumberPredicate
+        implements Predicate<Integer> {
+
+    @Override
+    public boolean test(
+            Integer n) {
+
+        return n % 2 == 0;
+    }
+}
+
+Usage:
+
+filter(new EvenNumberPredicate());
+
+Step 2: Anonymous Inner Class
+
+filter(
+    new Predicate<Integer>() {
+
+        @Override
+        public boolean test(
+                Integer n) {
+
+            return n % 2 == 0;
+        }
+    });
+
+Step 3: Lambda Expression
+
+filter(
+    n -> n % 2 == 0);
+
+Same thing.
+
+Much shorter.
+
+Most Important Interview Statement
+
+Streams themselves do not contain business logic.
+
+Streams only provide a processing pipeline.
+
+The actual processing logic is supplied through Functional Interfaces such as Predicate, Function, Consumer, Comparator, and BinaryOperator.
+
+Lambda Expressions are simply shorthand syntax for providing implementations of those Functional Interfaces.
+
+Without Functional Interfaces and Lambdas, the Stream API would be extremely verbose and difficult to use.
+
+So the answer to your question is:
+
+Yes, almost every Stream operation accepts one or more Functional Interfaces as parameters.
+
+When you write a Lambda inside a Stream operation, you are actually creating an implementation of a Functional Interface that the Stream method expects.
+
+This is why people often say:
+
+Streams + Lambda Expressions + Functional Interfaces are three pieces of the same Java 8 Functional Programming model.

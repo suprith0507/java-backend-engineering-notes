@@ -1,0 +1,249 @@
+DRY (Don't Repeat Yourself) in Spring Boot
+
+DRY = Don't Repeat Yourself
+
+Definition:
+Every piece of knowledge, business logic, validation rule, configuration, mapping logic, or exception handling code should exist in only one place. If the same code is copied into multiple places, maintenance becomes difficult, bugs increase, and future modifications require changing code in many locations.
+
+Example Without DRY:
+
+@GetMapping("/{id}")
+public EmployeeDTO getEmployee(@PathVariable Long id) {
+    EmployeeEntity employee =
+            employeeRepository.findById(id)
+                    .orElseThrow(() ->
+                            new RuntimeException("Employee Not Found"));
+    return empMapstruct.toDTO(employee);
+}
+
+@PutMapping("/{id}")
+public EmployeeDTO updateEmployee(
+        @PathVariable Long id,
+        @RequestBody EmployeeDTO dto) {
+    EmployeeEntity employee =
+            employeeRepository.findById(id)
+                    .orElseThrow(() ->
+                            new RuntimeException("Employee Not Found"));
+    employee.setName(dto.getName());
+    return empMapstruct.toDTO(
+            employeeRepository.save(employee));
+}
+
+@DeleteMapping("/{id}")
+public void deleteEmployee(@PathVariable Long id) {
+    EmployeeEntity employee =
+            employeeRepository.findById(id)
+                    .orElseThrow(() ->
+                            new RuntimeException("Employee Not Found"));
+    employeeRepository.delete(employee);
+}
+
+Problem:
+The following code is repeated in multiple places:
+
+employeeRepository.findById(id)
+        .orElseThrow(() ->
+                new RuntimeException("Employee Not Found"));
+
+This violates the DRY principle.
+
+DRY Version:
+
+private EmployeeEntity getEmployeeById(Long id) {
+    return employeeRepository.findById(id)
+            .orElseThrow(() ->
+                    new RuntimeException("Employee Not Found"));
+}
+
+@GetMapping("/{id}")
+public EmployeeDTO getEmployee(@PathVariable Long id) {
+    return empMapstruct.toDTO(
+            getEmployeeById(id));
+}
+
+@PutMapping("/{id}")
+public EmployeeDTO updateEmployee(
+        @PathVariable Long id,
+        @RequestBody EmployeeDTO dto) {
+    EmployeeEntity employee =
+            getEmployeeById(id);
+    employee.setName(dto.getName());
+    return empMapstruct.toDTO(
+            employeeRepository.save(employee));
+}
+
+@DeleteMapping("/{id}")
+public void deleteEmployee(@PathVariable Long id) {
+    employeeRepository.delete(
+            getEmployeeById(id));
+}
+
+Now the logic exists in one place only.
+
+Benefits:
+1. Easier maintenance
+2. Less code duplication
+3. Fewer bugs
+4. Faster future modifications
+5. Better readability
+
+DRY with MapStruct
+
+Without DRY:
+
+EmployeeDTO dto = new EmployeeDTO();
+dto.setId(entity.getId());
+dto.setName(entity.getName());
+dto.setEmail(entity.getEmail());
+dto.setAge(entity.getAge());
+
+This mapping code gets repeated everywhere.
+
+DRY Solution:
+
+@Mapper(componentModel = "spring")
+public interface EmployeeMapper {
+    EmployeeDTO toDTO(EmployeeEntity entity);
+    EmployeeEntity toEntity(EmployeeDTO dto);
+}
+
+Usage:
+
+employeeMapper.toDTO(entity);
+employeeMapper.toEntity(dto);
+
+MapStruct eliminates duplicate mapping code.
+
+DRY with Validation
+
+Without DRY:
+
+if(employee.getName()==null)
+    throw new RuntimeException();
+
+if(employee.getEmail()==null)
+    throw new RuntimeException();
+
+Repeated in every endpoint.
+
+DRY Solution:
+
+public class EmployeeDTO {
+
+    @NotBlank
+    private String name;
+
+    @Email
+    private String email;
+}
+
+@PostMapping
+public EmployeeDTO save(
+        @Valid @RequestBody EmployeeDTO dto)
+
+Validation rules are written only once.
+
+DRY with Exception Handling
+
+Without DRY:
+
+try {
+   ...
+}
+catch(Exception e){
+   return ResponseEntity.badRequest().build();
+}
+
+Repeated in every controller method.
+
+DRY Solution:
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(RuntimeException.class)
+    public ResponseEntity<String> handle(
+            RuntimeException ex) {
+
+        return ResponseEntity
+                .badRequest()
+                .body(ex.getMessage());
+    }
+}
+
+One place handles all exceptions.
+
+DRY with Bean Configuration
+
+Without DRY:
+
+ModelMapper mapper = new ModelMapper();
+
+created in many classes.
+
+DRY Solution:
+
+@Configuration
+public class AppConfig {
+
+    @Bean
+    public ModelMapper modelMapper() {
+        return new ModelMapper();
+    }
+}
+
+Usage:
+
+@Autowired
+private ModelMapper modelMapper;
+
+Single bean reused everywhere.
+
+How Spring Boot Encourages DRY
+
+Spring Boot promotes DRY through:
+@Component
+@Service
+@Repository
+@Controller
+@RestController
+@Configuration
+@Bean
+@Autowired
+Constructor Injection
+@RestControllerAdvice
+MapStruct
+Spring Data JPA Repositories
+Validation Annotations
+AOP (Aspect Oriented Programming)
+
+Why Spring Data JPA Repository is DRY
+
+Without Repository:
+
+EntityManager.persist(...)
+EntityManager.merge(...)
+EntityManager.remove(...)
+EntityManager.find(...)
+
+would be written repeatedly.
+
+Using JPA Repository:
+
+public interface EmployeeRepository
+       extends JpaRepository<EmployeeEntity, Long> {
+}
+
+Spring automatically provides:
+save()
+findById()
+findAll()
+deleteById()
+existsById()
+count()
+
+No need to write them repeatedly.
+
+Interview Answer:
+
+DRY (Don't Repeat Yourself) is a software development principle that states a piece of business logic, validation, configuration, exception handling, mapping, or data access code should exist only once in an application. In Spring Boot, DRY is achieved through Service classes, Repositories, Dependency Injection, Bean Configuration, Validation Annotations, Global Exception Handling, MapStruct, and reusable utility methods. Following DRY reduces code duplication, improves maintainability, minimizes bugs, and makes future changes easier because modifications need to be made in only one place.

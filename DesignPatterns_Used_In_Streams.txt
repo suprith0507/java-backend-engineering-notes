@@ -1,0 +1,493 @@
+DESIGN PATTERNS IN JAVA AND SPRING BOOT
+
+This is a very important question because once you understand Design Patterns, you'll start recognizing them everywhere in Java, Spring Boot, Streams, Lombok, JPA, etc.
+
+What is a Design Pattern?
+
+A Design Pattern is a proven solution to a commonly recurring software design problem.
+
+Think of it like:
+
+Algorithms solve coding problems.
+
+Design Patterns solve design problems.
+
+For example:
+
+Problem:
+How do I create only one object?
+
+Solution:
+Singleton Pattern
+
+Problem:
+How do I build a complex object step-by-step?
+
+Solution:
+Builder Pattern
+
+Problem:
+How do I process requests through multiple handlers?
+
+Solution:
+Chain of Responsibility Pattern
+
+These patterns are not actual code.
+
+They are:
+
+Templates
+Best Practices
+Design Approaches
+
+Builder Pattern
+
+One of the most used patterns in Spring Boot.
+
+Suppose:
+
+Employee employee =
+        new Employee(
+                1,
+                "John",
+                "john@gmail.com",
+                25,
+                "London",
+                50000);
+
+Problem:
+
+Too many parameters.
+Hard to remember order.
+Easy to make mistakes.
+
+Example:
+
+new Employee(
+    1,
+    25,
+    "John",
+    "London"
+);
+
+Which parameter is age?
+
+Which is name?
+
+Confusing.
+
+Builder Solution
+
+Employee employee =
+        Employee.builder()
+                .id(1)
+                .name("John")
+                .email("john@gmail.com")
+                .age(25)
+                .city("London")
+                .salary(50000)
+                .build();
+
+Benefits:
+
+Readable
+Flexible
+No constructor confusion
+Easy to extend
+
+Lombok:
+
+@Builder
+public class Employee {
+}
+
+automatically generates Builder Pattern code.
+
+Fluent Interface Pattern
+
+Now look carefully:
+
+Employee.builder()
+        .id(1)
+        .name("John")
+        .email("john@gmail.com")
+        .build();
+
+Why can we chain methods?
+
+Because:
+
+id()
+name()
+email()
+
+return:
+
+this
+
+Example:
+
+public Builder name(String name)
+{
+    this.name = name;
+    return this;
+}
+
+Returning:
+
+this
+
+allows:
+
+object.method1()
+      .method2()
+      .method3();
+
+This is called:
+
+Fluent Interface Pattern
+
+Method Chaining Pattern
+
+Closely related.
+
+Example:
+
+String result =
+        "java"
+                .toUpperCase()
+                .substring(1)
+                .concat("!");
+
+Each method returns something usable by the next method.
+
+This enables:
+
+Method Chaining
+
+What Pattern Are Streams Using?
+
+Streams primarily use:
+
+1. Fluent Interface Pattern
+2. Method Chaining Pattern
+3. Pipeline Pattern
+4. Functional Programming Pattern
+
+Fluent Interface in Streams
+
+Example:
+
+numbers.stream()
+       .filter(n -> n % 2 == 0)
+       .map(n -> n * 2)
+       .sorted()
+       .collect(Collectors.toList());
+
+Notice:
+
+.filter(...)
+
+returns:
+
+Stream
+
+Again:
+
+.map(...)
+
+returns:
+
+Stream
+
+Again:
+
+.sorted(...)
+
+returns:
+
+Stream
+
+Therefore:
+
+numbers.stream()
+       .filter(...)
+       .map(...)
+       .sorted(...)
+
+is possible.
+
+This is:
+
+Fluent Interface Pattern
+
+because every method returns the same object type.
+
+Pipeline Pattern
+
+This is the most important pattern in Streams.
+
+Think:
+
+Raw Water
+ ↓
+Filter
+ ↓
+Purifier
+ ↓
+Storage Tank
+ ↓
+Output
+
+Streams work similarly.
+
+Example:
+
+numbers.stream()
+       .filter(n -> n % 2 == 0)
+       .map(n -> n * 2)
+       .collect(Collectors.toList());
+
+Pipeline:
+
+Source
+ ↓
+Filter
+ ↓
+Transformation
+ ↓
+Collection
+
+Data flows through stages.
+
+This is:
+
+Pipeline Pattern
+
+Functional Programming Pattern
+
+Example:
+
+.filter(n -> n % 2 == 0)
+
+Stream doesn't know business logic.
+
+You supply behavior.
+
+Using:
+
+Predicate
+Function
+Consumer
+Comparator
+BinaryOperator
+
+Therefore Streams heavily use:
+
+Functional Programming Pattern
+
+based upon:
+
+Functional Interfaces
+Lambda Expressions
+
+Chain of Responsibility Pattern
+
+This is different from method chaining.
+
+Many developers confuse them.
+
+Example:
+
+Request
+  ↓
+Authentication Filter
+  ↓
+Authorization Filter
+  ↓
+Logging Filter
+  ↓
+Controller
+
+Every handler decides:
+
+Should I handle?
+Should I forward?
+
+This is:
+
+Chain of Responsibility Pattern
+
+Spring Security Example
+
+Request:
+
+/api/employees
+
+Passes through:
+
+JWT Filter
+ ↓
+Authentication Filter
+ ↓
+Authorization Filter
+ ↓
+Controller
+
+Every filter gets a chance.
+
+Classic:
+
+Chain of Responsibility
+
+Servlet Filter Example
+
+Filter1
+ ↓
+Filter2
+ ↓
+Filter3
+ ↓
+DispatcherServlet
+
+Again:
+
+Chain of Responsibility
+
+Streams vs Chain Of Responsibility
+
+Many people think:
+
+filter()
+.map()
+.sorted()
+
+is Chain Of Responsibility.
+
+Not exactly.
+
+It is more accurately:
+
+Pipeline Pattern
++
+Fluent Interface Pattern
+
+because every stage transforms incoming data.
+
+Whereas Chain of Responsibility processes requests through handlers.
+
+Other Important Patterns in Spring Boot
+
+Singleton Pattern
+
+Example:
+
+@Service
+public class EmployeeService {
+}
+
+Spring creates:
+
+One bean
+One object
+
+Whole application shares it.
+
+Singleton Pattern.
+
+Factory Pattern
+
+Example:
+
+applicationContext.getBean(
+        EmployeeService.class);
+
+Spring decides:
+
+Which object to create
+How to create
+When to create
+
+Factory Pattern.
+
+Proxy Pattern
+
+Example:
+
+@Transactional
+
+@Cacheable
+
+@Async
+
+Spring creates:
+
+Proxy Object
+
+instead of using your actual object directly.
+
+Proxy Pattern.
+
+Template Pattern
+
+Example:
+
+JdbcTemplate
+
+RedisTemplate
+
+KafkaTemplate
+
+RestTemplate
+
+Spring provides the skeleton.
+
+You provide only the varying parts.
+
+Template Pattern.
+
+Interview Answer
+
+Builder Pattern:
+Used to create complex objects step-by-step. Lombok @Builder implements this pattern.
+
+Fluent Interface Pattern:
+Methods return the same object type, allowing method chaining.
+
+Method Chaining:
+One method call followed by another because each method returns an object.
+
+Pipeline Pattern:
+Data flows through multiple processing stages. Streams use this heavily.
+
+Functional Programming Pattern:
+Streams use Functional Interfaces and Lambda Expressions to supply behavior dynamically.
+
+Chain of Responsibility Pattern:
+Requests pass through multiple handlers or filters. Spring Security filters and Servlet Filters are examples.
+
+Stream API mainly uses:
+1. Fluent Interface Pattern
+2. Method Chaining Pattern
+3. Pipeline Pattern
+4. Functional Programming Pattern
+
+Streams do NOT primarily use Chain of Responsibility Pattern.
+
+Easy way to remember:
+
+Builder -> Builds objects
+
+Fluent Interface -> Enables chaining
+
+Streams -> Fluent + Pipeline + Functional Programming
+
+Spring Filters/Security -> Chain of Responsibility
+
+Spring Beans -> Singleton
+
+ApplicationContext -> Factory
+
+@Transactional -> Proxy
+
+JdbcTemplate -> Template Method

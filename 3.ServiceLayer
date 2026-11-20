@@ -1,0 +1,560 @@
+The service layer acts as a bridge between the persistence layer
+(responsible for data access) and the presentation layer (handling
+user interaction)
+• It encapsulates the business logic of the application, orchestrates
+interactions between different components, and provides a clean
+interface for external clients to interact with the system.
+• By abstracting away the complexities of data access and business
+operations, the service layer promotes modularity, maintainability,
+and scalability.
+
+
+===========================
+
+================================================================================
+SPRING BOOT NOTES - DTO (Data Transfer Object) vs ENTITY
+================================================================================
+SPRING BOOT NOTES - DTO vs ENTITY
+
+1. WHAT IS AN ENTITY?
+
+An Entity is a Java class that represents a database table. It is managed by JPA/Hibernate and used for database operations like Insert, Update, Delete, and Select.
+
+Example:
+
+@Entity
+@Table(name="employees")
+public class Employee {
+
+    @Id
+    @GeneratedValue
+    private Long id;
+
+    private String name;
+    private String email;
+    private Double salary;
+    private String password;
+}
+
+Common JPA Annotations:
+
+@Entity
+@Table
+@Id
+@GeneratedValue
+@Column
+@OneToOne
+@OneToMany
+@ManyToOne
+@ManyToMany
+
+Purpose:
+• Represents database structure
+• Maps Java objects to database tables
+• Managed by Hibernate/JPA
+• Used by Repository layer
+
+----------------------------------------------------------------------------
+
+2. WHAT IS A DTO?
+
+DTO = Data Transfer Object
+
+A DTO is a simple Java class used to transfer data between:
+
+Client ↔ Controller
+Controller ↔ Service
+Service ↔ External APIs
+
+Example:
+
+public class EmployeeDTO {
+
+    private Long id;
+    private String name;
+    private String email;
+}
+
+Notice that salary and password are not included.
+
+Purpose:
+• Transfer data between layers
+• Define API request/response structure
+• Hide unnecessary fields
+
+----------------------------------------------------------------------------
+
+3. ENTITY vs DTO
+
+ENTITY
+• Maps to database table
+• Managed by JPA/Hibernate
+• Used by Repository
+• Contains persistence annotations
+• Represents database design
+
+DTO
+• Used for data transfer
+• Not managed by JPA
+• Used by Controller/Service
+• Usually plain Java class
+• Represents API contract
+
+----------------------------------------------------------------------------
+
+4. WHY DTO AND ENTITY SHOULD BE SEPARATE?
+
+Reason 1: Security
+
+Entity:
+
+@Entity
+public class Employee {
+    private Long id;
+    private String name;
+    private String email;
+    private String password;
+    private Double salary;
+}
+
+Returning Entity directly:
+
+{
+    "id":1,
+    "name":"John",
+    "email":"john@gmail.com",
+    "password":"xyz123",
+    "salary":50000
+}
+
+Problem:
+• Password exposed
+• Salary exposed
+
+DTO Solution:
+
+public class EmployeeResponseDTO {
+    private Long id;
+    private String name;
+    private String email;
+}
+
+Response:
+
+{
+    "id":1,
+    "name":"John",
+    "email":"john@gmail.com"
+}
+
+Benefits:
+✓ Sensitive data hidden
+✓ Better security
+
+----------------------------------------------------------------------------
+
+Reason 2: API Should Not Depend on Database Structure
+
+Current Entity:
+
+@Entity
+public class Employee {
+    private String name;
+    private String email;
+}
+
+Later:
+
+@Entity
+public class Employee {
+    private String firstName;
+    private String lastName;
+    private String email;
+}
+
+If Entity is returned directly, API changes and all clients break.
+
+DTO Solution:
+
+public class EmployeeDTO {
+    private String name;
+    private String email;
+}
+
+Service:
+
+dto.setName(
+    employee.getFirstName() + " "
+    + employee.getLastName()
+);
+
+Benefits:
+✓ Database can change
+✓ API remains stable
+✓ Clients unaffected
+
+----------------------------------------------------------------------------
+
+Reason 3: Avoid Infinite Recursion
+
+@Entity
+public class Department {
+
+    @OneToMany(mappedBy="department")
+    private List<Employee> employees;
+}
+
+@Entity
+public class Employee {
+
+    @ManyToOne
+    private Department department;
+}
+
+Relationship:
+
+Department
+  → Employees
+      → Department
+          → Employees
+              → Department ...
+
+Result:
+
+StackOverflowError
+
+or
+
+Infinite Recursion Error
+
+DTO Solution:
+
+public class EmployeeDTO {
+    private Long id;
+    private String name;
+}
+
+public class DepartmentDTO {
+    private Long id;
+    private String name;
+    private List<EmployeeDTO> employees;
+}
+
+Benefits:
+✓ No recursion
+✓ Smaller response payload
+
+----------------------------------------------------------------------------
+
+Reason 4: Avoid LazyInitializationException
+
+@Entity
+public class Employee {
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    private Department department;
+}
+
+Controller:
+
+return employee;
+
+During JSON serialization:
+
+employee.getDepartment();
+
+If Hibernate Session is already closed:
+
+LazyInitializationException
+
+DTO Solution:
+
+EmployeeDTO dto = new EmployeeDTO();
+
+dto.setId(employee.getId());
+dto.setName(employee.getName());
+
+Benefits:
+✓ No LazyInitializationException
+✓ No Hibernate proxy issues
+
+----------------------------------------------------------------------------
+
+Reason 5: Different APIs Need Different Data
+
+API 1:
+
+GET /employees
+
+Response:
+
+{
+   "id":1,
+   "name":"John"
+}
+
+API 2:
+
+GET /employees/details
+
+Response:
+
+{
+   "id":1,
+   "name":"John",
+   "email":"john@gmail.com",
+   "salary":50000
+}
+
+DTO Solution:
+
+EmployeeSummaryDTO
+
+EmployeeDetailsDTO
+
+Benefits:
+✓ Each API returns only required fields
+✓ Better performance
+✓ Cleaner design
+
+----------------------------------------------------------------------------
+
+5. REQUEST DTO vs RESPONSE DTO
+
+Request DTO:
+
+public class EmployeeCreateDTO {
+
+    private String name;
+    private String email;
+}
+
+Used for incoming data from client.
+
+Example:
+
+{
+    "name":"John",
+    "email":"john@gmail.com"
+}
+
+Response DTO:
+
+public class EmployeeResponseDTO {
+
+    private Long id;
+    private String name;
+    private String email;
+}
+
+Used for sending data back to client.
+
+Example:
+
+{
+    "id":1,
+    "name":"John",
+    "email":"john@gmail.com"
+}
+
+----------------------------------------------------------------------------
+
+6. TYPICAL SPRING BOOT FLOW
+
+Request Flow:
+
+Client
+ ↓
+Controller
+ ↓
+RequestDTO
+ ↓
+Service
+ ↓
+Entity
+ ↓
+Repository
+ ↓
+Database
+
+Response Flow:
+
+Database
+ ↓
+Repository
+ ↓
+Entity
+ ↓
+Service
+ ↓
+ResponseDTO
+ ↓
+Controller
+ ↓
+Client
+
+----------------------------------------------------------------------------
+
+7. COMPLETE EXAMPLE
+
+Request DTO:
+
+public class EmployeeCreateDTO {
+    private String name;
+    private String email;
+}
+
+Entity:
+
+@Entity
+public class Employee {
+
+    @Id
+    @GeneratedValue
+    private Long id;
+
+    private String name;
+    private String email;
+    private LocalDate createdDate;
+    private Boolean active;
+}
+
+Response DTO:
+
+public class EmployeeResponseDTO {
+
+    private Long id;
+    private String name;
+    private String email;
+}
+
+Controller:
+
+@PostMapping("/employees")
+public EmployeeResponseDTO createEmployee(
+        @RequestBody EmployeeCreateDTO dto) {
+
+    return employeeService.create(dto);
+}
+
+----------------------------------------------------------------------------
+
+8. ENTITY ↔ DTO CONVERSION
+
+Manual Mapping:
+
+EmployeeResponseDTO dto =
+        new EmployeeResponseDTO();
+
+dto.setId(employee.getId());
+dto.setName(employee.getName());
+dto.setEmail(employee.getEmail());
+
+----------------------------------------------------------------------------
+
+9. POPULAR MAPPING LIBRARIES
+
+MapStruct (Recommended)
+
+@Mapper
+public interface EmployeeMapper {
+
+    EmployeeResponseDTO toDTO(Employee employee);
+
+    Employee toEntity(EmployeeDTO dto);
+}
+
+Advantages:
+✓ Compile-time generated code
+✓ Fastest
+✓ Type-safe
+✓ Industry standard
+
+ModelMapper
+
+EmployeeDTO dto =
+    modelMapper.map(
+        employee,
+        EmployeeDTO.class
+    );
+
+Advantages:
+✓ Easy to use
+
+Disadvantages:
+✓ Reflection based
+✓ Slower than MapStruct
+
+----------------------------------------------------------------------------
+
+10. INDUSTRY BEST PRACTICE
+
+✓ Database Layer → Use Entities
+
+✓ Repository Layer → Use Entities
+
+✓ Service Layer → Convert Entity ↔ DTO
+
+✓ Controller Layer → Accept DTOs
+
+✓ Controller Layer → Return DTOs
+
+✓ Never expose JPA Entities directly from REST APIs
+
+----------------------------------------------------------------------------
+
+INTERVIEW ANSWER
+
+Entity:
+An Entity is a Java class mapped to a database table and is used by JPA/Hibernate for database persistence operations.
+
+DTO:
+A DTO (Data Transfer Object) is a Java class used to transfer data between application layers or between API and client.
+
+Why separate DTO and Entity?
+
+1. Hide sensitive fields (password, salary, etc.)
+2. Decouple API contract from database design
+3. Avoid infinite recursion
+4. Avoid LazyInitializationException
+5. Send only required fields
+6. Support different request/response formats
+7. Improve maintainability and scalability
+8. Protect clients from database changes
+
+BEST PRACTICE:
+
+Entities → Database Operations
+DTOs → API Requests/Responses
+
+Flow:
+
+Client
+ ↓
+RequestDTO
+ ↓
+Controller
+ ↓
+Service
+ ↓
+Entity
+ ↓
+Repository
+ ↓
+Database
+
+Database
+ ↓
+Repository
+ ↓
+Entity
+ ↓
+Service
+ ↓
+ResponseDTO
+ ↓
+Controller
+ ↓
+Client
+
+This makes the application secure, maintainable, scalable, loosely coupled, and production-ready.

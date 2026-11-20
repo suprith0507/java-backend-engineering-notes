@@ -1,0 +1,505 @@
+CUSTOM VALIDATION ANNOTATION IN SPRING BOOT
+
+A custom validation annotation is created when the built-in annotations like @NotBlank, @Email, @Min, @Max, @Pattern etc. are not sufficient for your business rule.
+
+Example Requirements:
+
+Employee ID must start with EMP
+Age must be greater than Salary/1000
+Email must belong to company.com
+Date of Joining must be after 2020
+Mobile number must start with 6,7,8,9
+
+For such rules, create a custom annotation.
+
+=================================================
+
+STEP 1: CREATE CUSTOM ANNOTATION
+
+ValidEmployeeCode.java
+
+import jakarta.validation.Constraint;
+import jakarta.validation.Payload;
+
+import java.lang.annotation.*;
+
+@Target(ElementType.FIELD)
+@Retention(RetentionPolicy.RUNTIME)
+@Constraint(validatedBy = EmployeeCodeValidator.class)
+public @interface ValidEmployeeCode {
+
+    String message() default "Invalid Employee Code";
+
+    Class<?>[] groups() default {};
+
+    Class<? extends Payload>[] payload() default {};
+}
+
+=================================================
+
+UNDERSTANDING THE ANNOTATION
+
+@Target(ElementType.FIELD)
+
+Means annotation can be applied on fields.
+
+Example:
+
+@ValidEmployeeCode
+private String employeeCode;
+
+-------------------------------------------------
+
+@Retention(RetentionPolicy.RUNTIME)
+
+Makes annotation available at runtime so validation framework can read it.
+
+-------------------------------------------------
+
+@Constraint(validatedBy = EmployeeCodeValidator.class)
+
+Tells Spring which validator class contains actual validation logic.
+
+=================================================
+
+LOVs (List Of Values) OF CUSTOM ANNOTATION META-ANNOTATIONS
+
+@Target(...)
+
+Determines where the annotation can be used.
+
+Common LOVs:
+
+ElementType.FIELD
+Can be applied on fields/variables.
+
+Example:
+
+@ValidEmployeeCode
+private String employeeCode;
+
+-------------------------------------------------
+
+ElementType.TYPE
+
+Can be applied on a class.
+
+Example:
+
+@ValidEmployee
+public class EmployeeDTO {
+}
+
+Used for cross-field validation.
+
+-------------------------------------------------
+
+ElementType.METHOD
+
+Can be applied on methods.
+
+Example:
+
+@MyAnnotation
+public void save() {
+}
+
+-------------------------------------------------
+
+ElementType.PARAMETER
+
+Can be applied on method parameters.
+
+Example:
+
+public void save(
+    @MyAnnotation String name) {
+}
+
+-------------------------------------------------
+
+ElementType.CONSTRUCTOR
+
+Can be applied on constructors.
+
+-------------------------------------------------
+
+ElementType.ANNOTATION_TYPE
+
+Can be applied on other annotations.
+
+-------------------------------------------------
+
+ElementType.LOCAL_VARIABLE
+
+Can be applied on local variables.
+
+-------------------------------------------------
+
+ElementType.PACKAGE
+
+Can be applied on package declarations.
+
+-------------------------------------------------
+
+Most Common in Spring:
+
+@Target(ElementType.FIELD)
+@Target(ElementType.TYPE)
+
+=================================================
+
+@Retention(...)
+
+Determines how long annotation metadata is retained.
+
+Common LOVs:
+
+RetentionPolicy.SOURCE
+
+Annotation exists only in source code.
+
+Removed during compilation.
+
+Example:
+
+@Override
+
+Mostly compiler-related annotations.
+
+-------------------------------------------------
+
+RetentionPolicy.CLASS
+
+Stored in .class file.
+
+Not available at runtime.
+
+-------------------------------------------------
+
+RetentionPolicy.RUNTIME
+
+Stored in .class file and available at runtime.
+
+Can be accessed using Reflection.
+
+Required for Spring and Validation annotations.
+
+Example:
+
+@Retention(RetentionPolicy.RUNTIME)
+
+Without this Spring cannot read your annotation at runtime.
+
+-------------------------------------------------
+
+Most Common in Spring:
+
+@Retention(RetentionPolicy.RUNTIME)
+
+=================================================
+
+@Constraint(validatedBy = ...)
+
+Links custom annotation to validator class.
+
+Example:
+
+@Constraint(
+    validatedBy = EmployeeCodeValidator.class
+)
+
+public @interface ValidEmployeeCode {
+}
+
+-------------------------------------------------
+
+Single Validator
+
+@Constraint(
+    validatedBy = EmployeeCodeValidator.class
+)
+
+-------------------------------------------------
+
+Multiple Validators
+
+@Constraint(
+    validatedBy = {
+        EmployeeCodeValidator.class,
+        AnotherValidator.class
+    }
+)
+
+-------------------------------------------------
+
+No Validator
+
+Some built-in annotations internally define validators so you generally won't write this yourself.
+
+=================================================
+
+INTERVIEW POINT
+
+@Target = Where can I place this annotation?
+@Retention = How long should Java keep this annotation?
+@Constraint = Which class contains the validation logic for this annotation?
+
+MEMORY TRICK
+
+@Target -> WHERE
+@Retention -> HOW LONG
+@Constraint -> WHO WILL VALIDATE
+
+
+
+STEP 2: CREATE VALIDATOR CLASS
+
+EmployeeCodeValidator.java
+
+import jakarta.validation.ConstraintValidator;
+import jakarta.validation.ConstraintValidatorContext;
+
+public class EmployeeCodeValidator
+implements ConstraintValidator<ValidEmployeeCode, String> {
+
+    @Override
+    public boolean isValid(
+            String value,
+            ConstraintValidatorContext context) {
+
+        if(value == null){
+            return false;
+        }
+
+        return value.startsWith("EMP");
+    }
+}
+
+=================================================
+
+UNDERSTANDING GENERICS
+
+ConstraintValidator<A,B>
+
+A = Custom Annotation
+B = Data Type
+
+Example:
+
+ConstraintValidator<
+    ValidEmployeeCode,
+    String
+>
+
+Meaning:
+
+ValidEmployeeCode annotation validates String field.
+
+Examples:
+
+ConstraintValidator<ValidAge,Integer>
+
+ConstraintValidator<ValidJoiningDate,LocalDate>
+
+ConstraintValidator<ValidSalary,BigDecimal>
+
+=================================================
+
+STEP 3: USE ANNOTATION IN DTO
+
+public class EmployeeDTO {
+
+    @ValidEmployeeCode
+    private String employeeCode;
+}
+
+=================================================
+
+REQUEST
+
+Valid:
+
+{
+   "employeeCode":"EMP123"
+}
+
+Invalid:
+
+{
+   "employeeCode":"ABC123"
+}
+
+Response:
+
+400 Bad Request
+
+Invalid Employee Code
+
+=================================================
+
+ADDING CUSTOM MESSAGE
+
+@ValidEmployeeCode(
+    message = "Employee code must start with EMP"
+)
+private String employeeCode;
+
+=================================================
+
+REAL WORLD EXAMPLE
+
+ANNOTATION
+
+@Target(ElementType.FIELD)
+@Retention(RetentionPolicy.RUNTIME)
+@Constraint(validatedBy = CompanyEmailValidator.class)
+public @interface CompanyEmail { ----------------------@interface . carefully observe
+
+    String message()
+            default "Only company.com emails allowed";
+
+    Class<?>[] groups() default {};
+
+    Class<? extends Payload>[] payload() default {};
+}
+
+=================================================
+
+VALIDATOR
+
+public class CompanyEmailValidator
+implements ConstraintValidator<CompanyEmail,String> {---------------->implements ConstraintValidator
+
+    @Override
+    public boolean isValid(
+            String email,
+            ConstraintValidatorContext context) {
+
+        if(email == null){
+            return false;
+        }
+
+        return email.endsWith("@company.com");---------------->validation success if isvalid returns true
+    }
+}
+
+=================================================
+
+USAGE
+
+@CompanyEmail
+private String email;
+
+Valid:
+
+john@company.com
+
+Invalid:
+
+john@gmail.com
+
+=================================================
+
+CLASS LEVEL VALIDATION
+
+Sometimes validation depends on multiple fields.
+
+Example:
+
+dateOfJoining should be after dateOfBirth
+
+For this use:
+
+@Target(ElementType.TYPE)
+@Retention(RetentionPolicy.RUNTIME)
+@Constraint(validatedBy = EmployeeValidator.class)
+public @interface ValidEmployee {
+}
+
+Notice:
+
+ElementType.TYPE
+
+instead of
+
+ElementType.FIELD
+
+because entire object is validated.
+
+=================================================
+
+DTO
+
+@ValidEmployee
+public class EmployeeDTO {
+
+    private LocalDate dateOfBirth;
+
+    private LocalDate dateOfJoining;
+}
+
+=================================================
+
+VALIDATOR
+
+public class EmployeeValidator
+implements ConstraintValidator<
+        ValidEmployee,
+        EmployeeDTO> {
+
+    @Override
+    public boolean isValid(
+            EmployeeDTO dto,
+            ConstraintValidatorContext context) {
+
+        return dto.getDateOfJoining()
+                  .isAfter(dto.getDateOfBirth());
+    }
+}
+
+=================================================
+
+FLOW OF EXECUTION
+
+1. Request JSON arrives.
+2. Jackson converts JSON → DTO.
+3. @Valid triggers validation.
+4. Spring finds custom annotation.
+5. Spring finds ConstraintValidator.
+6. isValid() method executes.
+7. true → Pass Validation.
+8. false → 400 Bad Request.
+
+=================================================
+
+INTERVIEW QUESTION
+
+How does Spring know which validator to execute?
+
+Answer:
+
+The custom annotation contains:
+
+@Constraint(
+    validatedBy = EmployeeCodeValidator.class
+)
+
+Spring reads this metadata and invokes the specified ConstraintValidator implementation during validation.
+
+=================================================
+
+SHORT NOTES
+
+Custom validation is used when built-in annotations are insufficient.
+Create annotation using @Constraint.
+Set validator class using validatedBy.
+Implement ConstraintValidator<Annotation,DataType>.
+Write validation logic inside isValid().
+Apply annotation on DTO field.
+Use @Valid in controller.
+Return true if valid and false if invalid.
+@Target(FIELD) → field validation.
+@Target(TYPE) → class level validation.
+@Retention(RUNTIME) → annotation available at runtime.
+@Constraint links annotation and validator class.
