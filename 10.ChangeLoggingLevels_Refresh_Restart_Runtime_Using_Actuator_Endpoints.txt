@@ -1,0 +1,930 @@
+═══════════════════════════════════════════════════════════════════════════════ 
+📝 8. LOGGERS ENDPOINT ═══════════════════════════════════════════════════════════════════════════════ 
+GET /actuator/loggers Shows logger levels. 
+{ "ROOT":"INFO" }
+ Specific Logger: 
+ GET /actuator/loggers/com.company Change Log Level 
+ 
+ 
+ Dynamically POST /actuator/loggers/com.company { "configuredLevel":"DEBUG" }
+ NO RESTART REQUIRED.
+
+ Production support teams use this heavily.
+ 
+ Flow: Production Issue │ ▼ Increase Logger │ ▼ DEBUG Logs Generated │ ▼ Issue Identified │ ▼ Reset To INFO
+ 
+ 
+ 
+ 
+ How?
+ 
+ ╔════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║         🚀 SPRING BOOT ACTUATOR + LOGGING + RESTART ENDPOINT (COMPLETE MASTER NOTES) 🚀                         ║
+║                    Production Monitoring • Dynamic Logging • Runtime Management                                  ║
+╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🎯 BIG PICTURE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Actuator = Management Layer of Spring Boot
+
+Normal Users
+      │
+      ▼
+┌─────────────────┐
+│ Business APIs   │
+│ /employees      │
+│ /products       │
+│ /orders         │
+└─────────────────┘
+
+DevOps / Support Team
+      │
+      ▼
+┌─────────────────┐
+│ Actuator APIs   │
+│ /health         │
+│ /metrics        │
+│ /loggers        │
+│ /env            │
+│ /beans          │
+└─────────────────┘
+
+Actuator allows us to monitor and manage a running Spring Boot application
+WITHOUT changing code and WITHOUT restarting the application.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🏗️ INTERNAL ARCHITECTURE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+                            HTTP Request
+                                   │
+                                   ▼
+
+┌───────────────────────────────────────────────────────────────┐
+│               Spring Boot Actuator Layer                      │
+├───────────────────────────────────────────────────────────────┤
+│ HealthEndpoint                                                │
+│ MetricsEndpoint                                               │
+│ LoggersEndpoint                                               │
+│ EnvEndpoint                                                   │
+│ BeansEndpoint                                                 │
+│ ThreadDumpEndpoint                                            │
+│ HeapDumpEndpoint                                              │
+└───────────────┬───────────────────────────────────────────────┘
+                │
+                ▼
+
+┌───────────────────────────────────────────────────────────────┐
+│                  Spring Framework                             │
+├───────────────────────────────────────────────────────────────┤
+│ Application Context                                           │
+│ Bean Factory                                                  │
+│ Environment                                                   │
+│ Logging System                                                │
+│ Micrometer                                                    │
+└───────────────┬───────────────────────────────────────────────┘
+                │
+                ▼
+
+┌───────────────────────────────────────────────────────────────┐
+│ JVM / Database / Cache / OS / Threads / Memory               │
+└───────────────────────────────────────────────────────────────┘
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📦 DEPENDENCY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-actuator</artifactId>
+</dependency>
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+⚙️ COMMON CONFIGURATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+management.endpoints.web.exposure.include=*
+management.endpoint.health.show-details=always
+
+Access URL
+
+http://localhost:8080/actuator
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📝 /ACTUATOR/LOGGERS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+MOST IMPORTANT PRODUCTION ENDPOINT
+
+Purpose:
+
+View and modify logger levels at runtime.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 1 : VIEW ALL LOGGERS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+GET
+
+/actuator/loggers
+
+Response:
+
+{
+  "ROOT":"INFO"
+}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 2 : VIEW SPECIFIC LOGGER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+GET
+
+/actuator/loggers/com.company
+
+Response:
+
+{
+  "effectiveLevel":"INFO"
+}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 3 : CHANGE LOGGER LEVEL
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+POST
+
+/actuator/loggers/com.company
+
+{
+   "configuredLevel":"DEBUG"
+}
+
+NO RESTART REQUIRED
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+WHAT HAPPENS INTERNALLY?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+POST Request
+      │
+      ▼
+
+LoggersEndpoint
+      │
+      ▼
+
+LoggingSystem
+      │
+      ▼
+
+Logback LoggerContext
+      │
+      ▼
+
+Logger Level Modified
+      │
+      ▼
+
+DEBUG Logging Enabled
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+IMPORTANT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Actuator DOES NOT change:
+
+❌ application.properties
+
+❌ external-config.properties
+
+❌ logback-spring.xml
+
+It only changes:
+
+✅ Runtime Memory
+
+Example:
+
+External Config
+
+app.logging.level=INFO
+
+Application Starts
+
+ROOT=INFO
+
+Actuator Call
+
+POST
+/actuator/loggers/ROOT
+
+{
+  "configuredLevel":"DEBUG"
+}
+
+Current Runtime State
+
+ROOT=DEBUG
+
+External File Still
+
+app.logging.level=INFO
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+AFTER APPLICATION RESTART
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Old State:
+
+Runtime = DEBUG
+
+Application Restart
+        │
+        ▼
+
+External Config Reloaded
+        │
+        ▼
+
+app.logging.level=INFO
+        │
+        ▼
+
+ROOT=INFO
+
+DEBUG Lost
+
+Reason:
+
+Actuator changes are NOT persisted.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔄 RESTART ENDPOINT  (NOT RECOMMENDED)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+IMPORTANT INTERVIEW TOPIC
+
+Many developers think Spring Boot Actuator contains a restart endpoint.
+
+Truth:
+
+Basic Spring Boot Actuator
+       │
+       ▼
+❌ NO RESTART ENDPOINT
+
+The restart endpoint comes from:
+
+✅ Spring Cloud
+
+Dependency:
+
+spring-cloud-starter
+
+If you want /actuator/restart and /actuator/refresh, you typically need Spring Cloud Context.
+
+First import the Spring Cloud BOM:
+
+<dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-dependencies</artifactId>
+            <version>2025.0.0</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+    </dependencies>
+</dependencyManagement>
+
+Then add:
+<dependency>
+    <groupId>org.springframework.cloud</groupId>
+    <artifactId>spring-cloud-starter</artifactId>
+</dependency>
+
+
+or more specifically:
+
+XML
+<dependency>
+<groupId>org.springframework.cloud</groupId>
+<artifactId>spring-cloud-starter-bootstrap</artifactId>
+</dependency>
+
+and
+
+XML
+<dependency>
+<groupId>org.springframework.cloud</groupId>
+<artifactId>spring-cloud-context</artifactId>
+</dependency>
+Complete Example
+XML
+<properties>
+<java.version>21</java.version>
+<spring-cloud.version>2025.0.0</spring-cloud.version>
+</properties>
+ 
+<dependencyManagement>
+<dependencies>
+<dependency>
+<groupId>org.springframework.cloud</groupId>
+<artifactId>spring-cloud-dependencies</artifactId>
+<version>${spring-cloud.version}</version>
+<type>pom</type>
+<scope>import</scope>
+</dependency>
+</dependencies>
+</dependencyManagement>
+ 
+<dependencies>
+ 
+<dependency>
+<groupId>org.springframework.boot</groupId>
+<artifactId>spring-boot-starter-web</artifactId>
+</dependency>
+
+Then:
+
+management.endpoint.restart.enabled=true
+
+management.endpoints.web.exposure.include=restart
+management.endpoint.refresh.access=unrestricted
+=================================================================================================
+POST /actuator/refresh
+This reloads beans  ONLY annotated with:
+
+Java
+@RefreshScope
+=================================================================================================
+Endpoint:
+
+POST
+
+/actuator/restart
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+WHAT HAPPENS DURING RESTART?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+POST /actuator/restart
+          │
+          ▼
+Close ApplicationContext
+          │
+          ▼
+Destroy Beans
+          │
+          ▼
+Reload Environment
+          │
+          ▼
+Create Beans Again
+          │
+          ▼
+Application Context Refreshed
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+RESTART FLOW
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+┌─────────────────────┐
+│ App Running         │
+└──────────┬──────────┘
+           │
+           ▼
+
+POST /actuator/restart
+
+           │
+           ▼
+
+┌─────────────────────┐
+│ Context Closed      │
+└──────────┬──────────┘
+           │
+           ▼
+
+┌─────────────────────┐
+│ Beans Destroyed     │
+└──────────┬──────────┘
+           │
+           ▼
+
+┌─────────────────────┐
+│ Config Reloaded     │
+└──────────┬──────────┘
+           │
+           ▼
+
+┌─────────────────────┐
+│ Beans Recreated     │
+└──────────┬──────────┘
+           │
+           ▼
+
+┌─────────────────────┐
+│ App Running Again   │
+└─────────────────────┘
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+LOGGER + RESTART COMBINATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+External Config
+
+app.logging.level=INFO
+
+           │
+           ▼
+
+Application Starts
+
+ROOT=INFO
+
+           │
+           ▼
+
+POST /actuator/loggers/ROOT
+
+{
+ "configuredLevel":"DEBUG"
+}
+
+           │
+           ▼
+
+ROOT=DEBUG
+
+(Runtime Only)
+
+           │
+           ▼
+
+POST /actuator/restart
+
+           │
+           ▼
+
+Application Restart
+
+           │
+           ▼
+
+External Config Read Again
+
+           │
+           ▼
+
+ROOT=INFO
+
+(Runtime Change Lost)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+HOW TO PERMANENTLY CHANGE LOG LEVEL?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Method 1
+
+Modify external file
+
+external-config.properties
+
+app.logging.level=DEBUG
+
+Restart App
+
+Method 2
+
+Spring Cloud Config Server
+
+Update Config
+      │
+      ▼
+POST /actuator/refresh
+      │
+      ▼
+New Config Loaded
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🚀 /ACTUATOR/REFRESH (SPRING CLOUD)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Purpose:
+
+Reload configuration without full restart.
+
+POST
+
+/actuator/refresh
+
+Example:
+
+external-config.properties
+
+Before
+
+app.logging.level=INFO
+
+After
+
+app.logging.level=DEBUG
+
+Call
+
+POST /actuator/refresh
+
+Result:
+
+DEBUG loaded
+
+WITHOUT restarting app.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+DIFFERENCE BETWEEN LOGGERS, REFRESH AND RESTART
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+┌───────────────────────────────────────────────────────────────┐
+│ ENDPOINT        │ PURPOSE                                     │
+├─────────────────┼─────────────────────────────────────────────┤
+│ /loggers        │ Change logger runtime level                 │
+│ /refresh        │ Reload changed configuration                │
+│ /restart        │ Restart application context                 │
+└─────────────────┴─────────────────────────────────────────────┘
+
+┌───────────────────────────────────────────────────────────────┐
+│ ENDPOINT        │ RESTART NEEDED?                             │
+├─────────────────┼─────────────────────────────────────────────┤
+│ /loggers        │ NO                                          │
+│ /refresh        │ NO                                          │
+│ /restart        │ YES (endpoint itself performs restart)      │
+└─────────────────┴─────────────────────────────────────────────┘
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🎯 INTERVIEW SUMMARY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+✅ Actuator provides monitoring and management APIs.
+
+✅ /health checks application health.
+
+✅ /metrics exposes JVM, memory, thread and request metrics.
+
+✅ /env shows all loaded configuration.
+
+✅ /beans shows Spring beans.
+
+✅ /mappings shows REST mappings.
+
+✅ /threaddump helps identify deadlocks.
+
+✅ /heapdump helps investigate memory leaks.
+
+✅ /loggers changes log levels dynamically WITHOUT restart.
+
+✅ Logger changes are stored only in memory.
+
+✅ Logger changes disappear after application restart.
+
+✅ Basic Actuator does NOT provide restart endpoint.
+
+✅ Restart endpoint comes from Spring Cloud.
+
+✅ /refresh reloads configuration without restarting.
+
+✅ Production teams commonly use loggers, health, metrics, env, prometheus and refresh endpoints.
+
+
+
+=========================================================================================================
+
+About /actuator/restart
+
+⚠️ Important:
+
+Historically Spring Cloud provided:
+
+HTTP
+POST /actuator/restart
+
+through the RestartEndpoint.
+
+However, in modern Spring Boot/Spring Cloud versions, the restart functionality is generally not recommended and may not be available by default, because restarting an application context in production can be risky.
+
+Today the common approach is:
+
+Plain Text
+External Config Changed
+│
+▼
+/actuator/refresh
+│
+▼
+@RefreshScope Beans Reloaded
+│
+▼
+No Application Restart Required
+
+For logging specifically, you usually don't need either refresh or restart because:
+
+HTTP
+POST /actuator/loggers/ROOT
+ 
+{
+"configuredLevel":"DEBUG"
+}
+
+takes effect immediately at runtime.
+
+Practical Production Recommendation
+
+==========================================================================================
+
+
+Short answer:
+
+✅ /actuator/refresh is NOT disabled in modern Spring. It is still available through Spring Cloud and is actively supported.
+
+⚠️ /actuator/restart still exists in Spring Cloud code, but it is disabled by default and is rarely used in modern production systems. The endpoint's source code shows defaultAccess = Access.NONE, meaning it is not exposed by default.
+
+=============================================================================================================
+
+Does /refresh Reload logback-spring.xml?
+
+No.
+
+Plain Text
+POST /actuator/refresh
+
+refreshes Spring bean configuration.
+
+It does NOT reload:
+
+Plain Text
+❌ logback-spring.xml
+❌ LoggerContext
+❌ Actuator logger changes
+
+For logging use:
+
+HTTP
+POST /actuator/loggers/ROOT
+
+or use Logback's own file-scanning feature.
+
+=============================================================================================================
+
+What Most Companies Use Today
+Option 1: Logger Endpoint
+HTTP
+POST /actuator/loggers/com.company
+ 
+{
+"configuredLevel":"DEBUG"
+}
+
+Used for:
+
+Plain Text
+Temporary logging changes
+
+No restart.
+
+No refresh.
+
+Option 2: Refresh Endpoint
+HTTP
+POST /actuator/refresh
+
+Used for:
+
+Plain Text
+Config changes
+Feature flags
+URLs
+Timeouts
+Retry counts
+External properties
+
+Works with:
+
+Java
+@RefreshScope
+
+beans.
+
+Option 3: Kubernetes Deployment Restart
+
+Instead of:
+
+Plain Text
+/actuator/restart
+
+most enterprises do:
+
+Plain Text
+kubectl rollout restart deployment
+
+or
+
+Plain Text
+CI/CD Deployment
+│
+▼
+New Container
+│
+▼
+Old Container Removed
+
+========================================================================================================
+
+
+To enable /actuator/restart, you need Spring Cloud Context because the restart endpoint is not part of core Spring Boot Actuator. The Spring Cloud implementation defines a RestartEndpoint and it is disabled by default (defaultAccess = Access.NONE).
+
+1. Add Dependencies
+
+For Spring Boot 3.x:
+
+XML
+<dependencyManagement>
+<dependencies>
+<dependency>
+<groupId>org.springframework.cloud</groupId>
+<artifactId>spring-cloud-dependencies</artifactId>
+<version>2025.0.0</version>
+<type>pom</type>
+<scope>import</scope>
+</dependency>
+</dependencies>
+</dependencyManagement>
+ 
+<dependencies>
+ 
+<dependency>
+<groupId>org.springframework.boot</groupId>
+<artifactId>spring-boot-starter-actuator</artifactId>
+</dependency>
+ 
+<dependency>
+<groupId>org.springframework.cloud</groupId>
+<artifactId>spring-cloud-starter</artifactId>
+</dependency>
+ 
+</dependencies>
+ 
+2. Enable the Endpoint
+
+In application.properties:
+
+.properties
+management.endpoint.restart.enabled=true
+ 
+management.endpoints.web.exposure.include=health,info,refresh,restart
+
+Or:
+
+.properties
+management.endpoints.web.exposure.include=*
+3. Start the Application
+
+Check available endpoints:
+
+HTTP
+GET /actuator
+
+You should see:
+
+JSON
+{
+"_links": {
+"health": {},
+"refresh": {},
+"restart": {}
+}
+}
+ 
+4. Restart the Application
+HTTP
+POST /actuator/restart
+
+Flow:
+
+Plain Text
+┌──────────────────────┐
+│ Application Running │
+└──────────┬───────────┘
+│
+▼
+POST /actuator/restart
+│
+▼
+Close ApplicationContext
+│
+▼
+Destroy Singleton Beans
+│
+▼
+Reload Environment
+│
+▼
+Create Beans Again
+│
+▼
+ApplicationContext Refreshed
+│
+▼
+Application Available Again
+What Actually Gets Restarted?
+Plain Text
+✅ Spring ApplicationContext
+ 
+✅ @Component Beans
+ 
+✅ @Service Beans
+ 
+✅ @Repository Beans
+ 
+✅ @Configuration Beans
+ 
+✅ @Value Reloaded
+ 
+✅ @ConfigurationProperties Reloaded
+What Does NOT Restart?
+Plain Text
+❌ JVM Process
+ 
+❌ Java Process ID (PID)
+ 
+❌ Operating System Process
+ 
+❌ Container
+ 
+❌ Docker Container
+ 
+❌ Kubernetes Pod
+
+This is an important interview question.
+
+Many people think:
+
+Plain Text
+/actuator/restart
+
+means
+
+Plain Text
+java -jar app.jar
+
+restart.
+
+It does NOT.
+
+Instead:
+
+Plain Text
+JVM
+│
+▼
+Spring Context
+│
+▼
+Restart Only This
+Difference Between Refresh and Restart
+Plain Text
+┌───────────────────────────────────────────────────┐
+│ /refresh │
+├───────────────────────────────────────────────────┤
+│ Reload configuration │
+│ Refresh @RefreshScope beans │
+│ No bean destruction │
+│ Faster │
+└───────────────────────────────────────────────────┘
+ 
+┌───────────────────────────────────────────────────┐
+│ /restart │
+├───────────────────────────────────────────────────┤
+│ Destroy entire ApplicationContext │
+│ Recreate all beans │
+│ Slow │
+│ Much heavier operation │
+└───────────────────────────────────────────────────┘
+Important Production Reality
+
+Most modern companies prefer:
+
+Plain Text
+1. /actuator/loggers
+2. /actuator/refresh
+3. Kubernetes rollout restart
+
+instead of:
+
+Plain Text
+/actuator/restart
+
+because restarting the entire Spring context can temporarily impact in-flight requests and is generally considered a heavier operation than refreshing configuration. The refresh and restart endpoints are still present in Spring Cloud, but refresh is the more commonly used approach for configuration updates.

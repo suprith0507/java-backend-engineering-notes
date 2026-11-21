@@ -1,0 +1,731 @@
+╔════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║                               🚀 SPRING BOOT ACTUATOR - COMPLETE NOTES 🚀                                        ║
+║                    Production Monitoring + Health Check + Metrics + Management                                   ║
+╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🎯 WHAT IS SPRING BOOT ACTUATOR?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Spring Boot Actuator is a production-ready monitoring and management module provided by Spring Boot.
+
+It exposes endpoints that allow developers, DevOps engineers, support teams, monitoring tools, load balancers,
+Kubernetes, Prometheus, Grafana, ELK, Splunk and Cloud platforms to inspect the state of a running application.
+
+Without Actuator:
+┌─────────────┐
+│ Spring Boot │
+└──────┬──────┘
+       │
+       ▼
+❌ No easy way to know:
+   • Is application healthy?
+   • How much memory is used?
+   • How many requests are hitting?
+   • What beans are loaded?
+   • What configurations are active?
+   • What log levels are enabled?
+   • Is database connected?
+
+With Actuator:
+┌─────────────┐
+│ Spring Boot │
+└──────┬──────┘
+       │
+       ▼
+┌───────────────────────────┐
+│       ACTUATOR            │
+├───────────────────────────┤
+│ Health Monitoring         │
+│ Application Metrics       │
+│ Runtime Information       │
+│ Logging Management        │
+│ Bean Inspection           │
+│ Environment Inspection    │
+│ Thread Analysis           │
+│ Heap Dump                 │
+│ Prometheus Metrics        │
+└───────────────────────────┘
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🏗️ ARCHITECTURE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+┌──────────────┐
+│ Browser      │
+└──────┬───────┘
+       │ HTTP
+       ▼
+┌──────────────────┐
+│ Actuator Endpoint│
+└──────┬───────────┘
+       │
+       ▼
+┌───────────────────────────────────────────────────┐
+│          SPRING BOOT ACTUATOR CORE                │
+├───────────────────────────────────────────────────┤
+│ Endpoint Discovery                                │
+│ Health Indicators                                │
+│ Metrics Registry                                 │
+│ Environment Inspection                           │
+│ Info Contributors                                │
+│ Loggers Endpoint                                 │
+└──────┬────────────────────────────────────────────┘
+       │
+       ▼
+┌───────────────────────────────────────────────────┐
+│     APPLICATION COMPONENTS                        │
+├───────────────────────────────────────────────────┤
+│ Database                                          │
+│ Cache                                              │
+│ REST APIs                                          │
+│ JVM                                                 │
+│ Thread Pools                                        │
+│ Memory                                               │
+│ Kafka/RabbitMQ                                      │
+│ Custom Services                                     │
+└───────────────────────────────────────────────────┘
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📦 DEPENDENCY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Maven:
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-actuator</artifactId>
+</dependency>
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+⚙️ ACTUATOR CONFIGURATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+application.properties
+
+management.endpoints.web.exposure.include=*
+management.endpoint.health.show-details=always
+
+If not configured:
+Only health endpoint is exposed.
+
+Default URL:
+
+http://localhost:8080/actuator
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🌟 MOST IMPORTANT ENDPOINTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ GET /actuator                                                              │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+Root endpoint.
+
+Lists all available actuator endpoints.
+
+Example:
+
+{
+  "_links": {
+      "health": {},
+      "metrics": {},
+      "beans": {},
+      "env": {}
+  }
+}
+
+═══════════════════════════════════════════════════════════════════════════════
+❤️ 1. HEALTH ENDPOINT
+═══════════════════════════════════════════════════════════════════════════════
+
+GET /actuator/health
+
+Most commonly used endpoint.
+
+Checks:
+
+✅ Database
+✅ Redis
+✅ MongoDB
+✅ Disk Space
+✅ RabbitMQ
+✅ Kafka
+✅ Custom Services
+
+Example:
+
+{
+   "status":"UP"
+}
+
+Possible states:
+
+🟢 UP
+🟡 UNKNOWN
+🔴 DOWN
+🟠 OUT_OF_SERVICE
+
+Flow:
+
+Load Balancer
+      │
+      ▼
+/actuator/health
+      │
+      ▼
+Application Healthy?
+      │
+ ┌────┴─────┐
+ │          │
+YES        NO
+ │          │
+ ▼          ▼
+Send      Remove
+Traffic   Instance
+
+═══════════════════════════════════════════════════════════════════════════════
+❤️ HEALTH DETAILS
+═══════════════════════════════════════════════════════════════════════════════
+
+management.endpoint.health.show-details=always
+
+GET /actuator/health
+
+{
+ "status":"UP",
+ "components":{
+      "db":{
+          "status":"UP"
+      },
+      "diskSpace":{
+          "status":"UP"
+      }
+  }
+}
+
+═══════════════════════════════════════════════════════════════════════════════
+📊 2. METRICS ENDPOINT
+═══════════════════════════════════════════════════════════════════════════════
+
+GET /actuator/metrics
+
+Returns all available metrics.
+
+Examples:
+
+jvm.memory.used
+jvm.memory.max
+system.cpu.usage
+process.cpu.usage
+http.server.requests
+jvm.threads.live
+hikaricp.connections.active
+
+Response:
+
+{
+ "names":[
+   "jvm.memory.used",
+   "http.server.requests",
+   "system.cpu.usage"
+ ]
+}
+
+═══════════════════════════════════════════════════════════════════════════════
+📊 MEMORY METRICS
+═══════════════════════════════════════════════════════════════════════════════
+
+GET
+
+/actuator/metrics/jvm.memory.used
+
+Response:
+
+{
+ "name":"jvm.memory.used",
+ "measurements":[
+   {
+      "value":24567890
+   }
+ ]
+}
+
+Visualization:
+
+┌─────────────────────────────┐
+│ JVM MEMORY                  │
+├─────────────────────────────┤
+│ Heap Used    : 250 MB       │
+│ Heap Max     : 1024 MB      │
+│ Non Heap     : 75 MB        │
+└─────────────────────────────┘
+
+═══════════════════════════════════════════════════════════════════════════════
+🧵 3. THREAD METRICS
+═══════════════════════════════════════════════════════════════════════════════
+
+GET
+
+/actuator/metrics/jvm.threads.live
+
+Shows:
+
+• Active Threads
+• Running Threads
+• Waiting Threads
+• Blocked Threads
+
+Useful for:
+
+✅ Thread leaks
+✅ Deadlock investigation
+✅ Performance analysis
+
+═══════════════════════════════════════════════════════════════════════════════
+🖥️ 4. INFO ENDPOINT
+═══════════════════════════════════════════════════════════════════════════════
+
+GET /actuator/info
+
+Provide build information.
+
+application.properties
+
+info.application.name=EmployeeService
+info.application.version=1.0
+
+Response:
+
+{
+   "application":{
+       "name":"EmployeeService",
+       "version":"1.0"
+   }
+}
+
+═══════════════════════════════════════════════════════════════════════════════
+🌍 5. ENV ENDPOINT
+═══════════════════════════════════════════════════════════════════════════════
+
+GET /actuator/env
+
+Shows:
+
+✅ application.properties
+✅ Environment Variables
+✅ JVM Properties
+✅ Active Profiles
+
+Example:
+
+spring.datasource.url
+server.port
+logging.level.root
+
+Useful for debugging configuration issues.
+
+═══════════════════════════════════════════════════════════════════════════════
+🫘 6. BEANS ENDPOINT
+═══════════════════════════════════════════════════════════════════════════════
+
+GET /actuator/beans
+
+Shows every bean loaded by Spring.
+
+Example:
+
+EmployeeController
+EmployeeService
+EmployeeRepository
+EntityManagerFactory
+transactionManager
+
+Flow:
+
+┌─────────────┐
+│ Spring Scan │
+└──────┬──────┘
+       ▼
+@Component
+@Service
+@Repository
+@Configuration
+       ▼
+Bean Creation
+       ▼
+/actuator/beans
+
+Useful for:
+
+✅ Bean debugging
+✅ Dependency issues
+✅ Circular dependency identification
+
+═══════════════════════════════════════════════════════════════════════════════
+🔧 7. CONFIGURATION PROPERTIES
+═══════════════════════════════════════════════════════════════════════════════
+
+GET
+
+/actuator/configprops
+
+Shows all @ConfigurationProperties.
+
+Example:
+
+@ConfigurationProperties("db")
+public class DBProperties {
+    private String url;
+}
+
+Output:
+
+db.url
+db.username
+db.password
+
+═══════════════════════════════════════════════════════════════════════════════
+📝 8. LOGGERS ENDPOINT
+═══════════════════════════════════════════════════════════════════════════════
+
+GET
+
+/actuator/loggers
+
+Shows logger levels.
+
+{
+  "ROOT":"INFO"
+}
+
+Specific Logger:
+
+GET
+
+/actuator/loggers/com.company
+
+Change Log Level Dynamically
+
+POST
+
+/actuator/loggers/com.company
+
+{
+  "configuredLevel":"DEBUG"
+}
+
+NO RESTART REQUIRED.
+
+Production support teams use this heavily.
+
+Flow:
+
+Production Issue
+      │
+      ▼
+Increase Logger
+      │
+      ▼
+DEBUG Logs Generated
+      │
+      ▼
+Issue Identified
+      │
+      ▼
+Reset To INFO
+
+═══════════════════════════════════════════════════════════════════════════════
+🧵 9. THREADDUMP ENDPOINT
+═══════════════════════════════════════════════════════════════════════════════
+
+GET
+
+/actuator/threaddump
+
+Shows:
+
+✅ All JVM threads
+✅ Thread states
+✅ Deadlocks
+✅ Waiting threads
+
+Useful during:
+
+• High CPU
+• Application stuck
+• Deadlock analysis
+
+═══════════════════════════════════════════════════════════════════════════════
+💾 10. HEAPDUMP ENDPOINT
+═══════════════════════════════════════════════════════════════════════════════
+
+GET
+
+/actuator/heapdump
+
+Generates JVM Heap Dump.
+
+Contains:
+
+✅ Objects
+✅ Memory Allocation
+✅ Retained Memory
+✅ Garbage Collection Data
+
+Used with:
+
+• Eclipse MAT
+• VisualVM
+• JProfiler
+
+Useful for:
+
+Memory Leak Analysis
+
+═══════════════════════════════════════════════════════════════════════════════
+🔄 11. MAPPINGS ENDPOINT
+═══════════════════════════════════════════════════════════════════════════════
+
+GET
+
+/actuator/mappings
+
+Shows all API mappings.
+
+Example:
+
+GET /employees
+
+POST /employees
+
+DELETE /employees/{id}
+
+Internally scans:
+
+@RestController
+@RequestMapping
+@GetMapping
+@PostMapping
+
+Very useful when:
+
+✅ Endpoint not accessible
+✅ URL confusion
+✅ Swagger mismatch
+
+═══════════════════════════════════════════════════════════════════════════════
+🚦 12. HTTP REQUEST METRICS
+═══════════════════════════════════════════════════════════════════════════════
+
+GET
+
+/actuator/metrics/http.server.requests
+
+Shows:
+
+✅ Request Count
+✅ Success Count
+✅ Failure Count
+✅ Latency
+✅ Throughput
+
+Flow:
+
+Client
+  │
+  ▼
+API Request
+  │
+  ▼
+Micrometer
+  │
+  ▼
+Actuator Metrics
+  │
+  ▼
+Prometheus
+  │
+  ▼
+Grafana Dashboard
+
+═══════════════════════════════════════════════════════════════════════════════
+💽 13. CACHES ENDPOINT
+═══════════════════════════════════════════════════════════════════════════════
+
+GET
+
+/actuator/caches
+
+Shows:
+
+✅ Cache Names
+✅ Cache Providers
+✅ Cache Statistics
+
+Examples:
+
+RedisCache
+EhCache
+CaffeineCache
+
+═══════════════════════════════════════════════════════════════════════════════
+💿 14. SESSIONS ENDPOINT
+═══════════════════════════════════════════════════════════════════════════════
+
+GET
+
+/actuator/sessions
+
+Displays active sessions.
+
+Useful for:
+
+• Authentication debugging
+• Session tracking
+• User management
+
+═══════════════════════════════════════════════════════════════════════════════
+🚀 15. PROMETHEUS ENDPOINT
+═══════════════════════════════════════════════════════════════════════════════
+
+GET
+
+/actuator/prometheus
+
+Dependency:
+
+io.micrometer:micrometer-registry-prometheus
+
+Architecture:
+
+┌────────────┐      ┌─────────────┐       ┌──────────────┐
+│ Spring App │─────▶│ Prometheus  │──────▶│ Grafana      │
+└────────────┘      └─────────────┘       └──────────────┘
+
+Purpose:
+
+✅ Production Monitoring
+✅ Dashboards
+✅ Alerting
+
+═══════════════════════════════════════════════════════════════════════════════
+🔥 CUSTOM HEALTH INDICATOR
+═══════════════════════════════════════════════════════════════════════════════
+
+@Component
+public class DatabaseHealthIndicator
+       implements HealthIndicator {
+
+    @Override
+    public Health health() {
+
+        boolean status = checkDatabase();
+
+        if(status) {
+            return Health.up().build();
+        }
+
+        return Health.down().build();
+    }
+}
+
+Output:
+
+{
+   "status":"UP"
+}
+
+═══════════════════════════════════════════════════════════════════════════════
+🔒 SECURITY BEST PRACTICES
+═══════════════════════════════════════════════════════════════════════════════
+
+NEVER expose everything in production:
+
+❌ management.endpoints.web.exposure.include=*
+
+Recommended:
+
+management.endpoints.web.exposure.include=health,info,prometheus
+
+Secure sensitive endpoints:
+
+✅ beans
+✅ env
+✅ heapdump
+✅ threaddump
+
+using Spring Security.
+
+═══════════════════════════════════════════════════════════════════════════════
+🎯 MOST IMPORTANT ENDPOINTS FOR INTERVIEWS
+═══════════════════════════════════════════════════════════════════════════════
+
+┌──────────────┬──────────────────────────────────────┐
+│ Endpoint     │ Purpose                              │
+├──────────────┼──────────────────────────────────────┤
+│ health       │ Application Health                   │
+│ info         │ Build Information                    │
+│ metrics      │ Monitoring Metrics                   │
+│ env          │ Environment Properties               │
+│ beans        │ Loaded Beans                         │
+│ mappings     │ Available APIs                       │
+│ loggers      │ Dynamic Logging                      │
+│ threaddump   │ Thread Analysis                      │
+│ heapdump     │ Memory Analysis                      │
+│ configprops  │ Configuration Properties             │
+│ caches       │ Cache Monitoring                     │
+│ prometheus   │ Grafana Monitoring                   │
+└──────────────┴──────────────────────────────────────┘
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+💡 WHAT HAPPENS INTERNALLY WHEN /ACTUATOR/HEALTH IS CALLED?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Client
+  │
+  ▼
+DispatcherServlet
+  │
+  ▼
+HealthEndpoint
+  │
+  ▼
+HealthContributorRegistry
+  │
+  ▼
+┌─────────┬──────────┬───────────┬──────────┐
+│ DB      │ Redis    │ DiskSpace │ Kafka    │
+└────┬────┴────┬─────┴────┬──────┴────┬─────┘
+     ▼         ▼          ▼           ▼
+    UP        UP         UP          UP
+     └────────┬──────────┬───────────┘
+              ▼
+       Composite Health
+              ▼
+     {"status":"UP"}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🏆 FINAL INTERVIEW DEFINITION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+"Spring Boot Actuator is a production-ready monitoring and management framework
+provided by Spring Boot that exposes operational information about an application
+through various endpoints such as health, metrics, beans, env, mappings,
+loggers, heapdump and threaddump. It helps developers, DevOps teams and
+monitoring tools observe application health, performance, configuration,
+memory, threads and runtime behavior without modifying application code."
+
+🔥 Remember:
+Health  → Is application alive?
+Metrics → How application performs?
+Env     → What configuration is loaded?
+Beans   → What Spring created?
+Loggers → Control logging at runtime.
+Heapdump→ Memory leak investigation.
+Threaddump → Thread/deadlock investigation.
+Prometheus → Enterprise monitoring.
+
+
+✅ For Spring Boot interviews, the most frequently asked endpoints are: health, metrics, info, env, beans, mappings, loggers, threaddump, heapdump, prometheus, along with custom HealthIndicator creation, Micrometer integration, and Actuator security in production.
