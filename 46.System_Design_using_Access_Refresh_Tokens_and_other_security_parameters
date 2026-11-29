@@ -1,0 +1,874 @@
+╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║                    SPRING BOOT ENTERPRISE JWT ARCHITECTURE                                                ║
+║          ACCESS TOKEN + REFRESH TOKEN + ROTATION + DEVICE TRACKING                                        ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+🎯 GOAL
+
+Build a production-grade authentication system that protects against:
+
+✅ Access token theft
+✅ Refresh token theft
+✅ Token replay attacks
+✅ CSRF attacks
+✅ XSS attacks
+✅ Session hijacking
+✅ Refresh token reuse
+✅ Multiple device misuse
+✅ Long-lived token compromise
+
+==============================================================================================================
+1. HIGH LEVEL ARCHITECTURE
+==============================================================================================================
+
+                                    LOGIN
+                                      │
+                                      ▼
+                        +---------------------------+
+                        | AuthenticationController  |
+                        +---------------------------+
+                                      │
+                                      ▼
+                     UsernamePasswordAuthenticationToken
+                                      │
+                                      ▼
+                         AuthenticationManager
+                                      │
+                                      ▼
+                          AuthenticationProvider
+                                      │
+                                      ▼
+                             UserDetailsService
+                                      │
+                                      ▼
+                          User Successfully Verified
+                                      │
+             ┌────────────────────────┴────────────────────────┐
+             ▼                                                 ▼
+
+      Access Token                                    Refresh Token
+      (5 Minutes)                                     (30 Days)
+
+      type=ACCESS                                    type=REFRESH
+      signed by ACCESS_SECRET                        signed by REFRESH_SECRET
+
+             ▼                                                 ▼
+
+      Return In JSON                             Store in HttpOnly Cookie
+
+==============================================================================================================
+2. TOKEN STORAGE STRATEGY
+==============================================================================================================
+
+❌ BAD
+
+LocalStorage
+     |
+     └── XSS can steal token
+
+--------------------------------------------------------------------------------------------------------------
+
+❌ BAD
+
+SessionStorage
+     |
+     └── XSS can steal token
+
+--------------------------------------------------------------------------------------------------------------
+
+✅ BETTER
+
+Access Token
+------------
+Store in Memory
+
+(JavaScript Variable)
+
+Lost on page refresh.
+
+--------------------------------------------------------------------------------------------------------------
+
+✅ BEST PRACTICE
+
+Refresh Token
+--------------
+HttpOnly=true
+Secure=true
+SameSite=Strict
+
+Browser Cookie
+
+Set-Cookie:
+refreshToken=xyz
+HttpOnly
+Secure
+SameSite=Strict
+
+JavaScript CANNOT read it.
+
+==============================================================================================================
+3. DATABASE DESIGN
+==============================================================================================================
+
+USERS
+=====
+id
+username
+password
+enabled
+
+--------------------------------------------------------------------------------------------------------------
+
+USER_SESSIONS
+=============
+session_id
+user_id
+device_id
+refresh_token_hash
+created_at
+expires_at
+revoked
+last_used_at
+
+--------------------------------------------------------------------------------------------------------------
+
+WHY STORE REFRESH TOKEN?
+
+Because JWT is stateless.
+
+But logout requires state.
+
+Without database:
+
+Logout impossible.
+
+Token revocation impossible.
+
+Device tracking impossible.
+
+Reuse detection impossible.
+
+==============================================================================================================
+4. JWT STRUCTURE
+==============================================================================================================
+
+ACCESS TOKEN
+
+{
+   "sub":"suprith",
+   "type":"ACCESS",
+   "roles":["USER"],
+   "deviceId":"A123",
+   "iat":123456,
+   "exp":123789
+}
+
+--------------------------------------------------------------------------------------------------------------
+
+REFRESH TOKEN
+
+{
+   "sub":"suprith",
+   "type":"REFRESH",
+   "sessionId":"SESSION001",
+   "deviceId":"A123",
+   "iat":123456,
+   "exp":987654
+}
+
+==============================================================================================================
+5. USE DIFFERENT SECRET KEYS
+==============================================================================================================
+
+application.yaml
+
+jwt:
+  access-secret: ACCESS_SECRET_KEY_256_BITS
+  refresh-secret: REFRESH_SECRET_KEY_256_BITS
+
+--------------------------------------------------------------------------------------------------------------
+
+WHY?
+
+Access Token
+
+validated only using
+
+ACCESS_SECRET
+
+--------------------------------------------------------------------------------------------------------------
+
+Refresh Token
+
+validated only using
+
+REFRESH_SECRET
+
+--------------------------------------------------------------------------------------------------------------
+
+If attacker sends refresh token to API
+
+API expects:
+
+ACCESS_SECRET
+
+verification fails
+
+Request rejected
+
+✅ Automatic protection
+
+==============================================================================================================
+6. JWT SERVICE
+==============================================================================================================
+
+JwtService
+
+generateAccessToken()
+
+generateRefreshToken()
+
+extractUsername()
+
+extractTokenType()
+
+extractSessionId()
+
+validateAccessToken()
+
+validateRefreshToken()
+
+--------------------------------------------------------------------------------------------------------------
+
+validateAccessToken()
+
+Checks:
+
+✔ Signature
+✔ Expiry
+✔ Issuer
+✔ Audience
+✔ Token Type = ACCESS
+
+--------------------------------------------------------------------------------------------------------------
+
+validateRefreshToken()
+
+Checks:
+
+✔ Signature
+✔ Expiry
+✔ Issuer
+✔ Audience
+✔ Token Type = REFRESH
+
+==============================================================================================================
+7. LOGIN FLOW
+==============================================================================================================
+
+POST /login
+
+{
+    "username":"bankuser",
+    "password":"Welcome@123"
+}
+
+                    │
+                    ▼
+
+AuthenticationManager
+
+                    │
+                    ▼
+
+AuthenticationProvider
+
+                    │
+                    ▼
+
+UserDetailsService
+
+                    │
+                    ▼
+
+Credentials Valid
+
+                    │
+                    ▼
+
+Generate
+
+      Access Token
+      Refresh Token
+      Session Id
+
+                    │
+                    ▼
+
+Store Refresh Token Hash in DB
+
+                    │
+                    ▼
+
+Return Response
+
+{
+   "accessToken":"eyJ..."
+}
+
+Cookie:
+
+refreshToken=xyz
+
+HttpOnly=true
+Secure=true
+SameSite=Strict
+
+==============================================================================================================
+8. JWT FILTER
+==============================================================================================================
+
+OncePerRequestFilter
+
+doFilterInternal()
+
+        │
+        ▼
+
+Read Authorization Header
+
+Authorization:
+Bearer eyJ....
+
+        │
+        ▼
+
+Extract Token
+
+        │
+        ▼
+
+Validate Signature
+
+        │
+        ▼
+
+Validate Expiry
+
+        │
+        ▼
+
+Validate token_type
+
+Must be ACCESS
+
+        │
+        ▼
+
+Load User
+
+        │
+        ▼
+
+Create Authentication Object
+
+        │
+        ▼
+
+Store into SecurityContext
+
+==============================================================================================================
+9. REFRESH TOKEN FLOW
+==============================================================================================================
+
+Access Token Expired
+
+Client
+
+     │
+     ▼
+
+POST /refresh
+
+Cookie:
+refreshToken=XYZ
+
+     │
+     ▼
+
+Validate Refresh JWT
+
+     │
+     ▼
+
+Check Database
+
+     │
+     ▼
+
+Session Active?
+
+     │
+     ▼
+
+YES
+
+     │
+     ▼
+
+Generate New Access Token
+
+==============================================================================================================
+10. REFRESH TOKEN ROTATION
+==============================================================================================================
+
+LOGIN
+
+Refresh Token = R1
+
+Database = R1
+
+--------------------------------------------------------------------------------------------------------------
+
+Client Uses R1
+
+     │
+     ▼
+
+Server Generates
+
+R2
+
+     │
+     ▼
+
+Database
+
+Delete R1
+
+Store R2
+
+--------------------------------------------------------------------------------------------------------------
+
+Attacker Uses Stolen R1
+
+     │
+     ▼
+
+Database Does Not Contain R1
+
+     │
+     ▼
+
+REUSE DETECTED
+
+     │
+     ▼
+
+Immediately Revoke Entire Session
+
+✅ Attacker blocked
+
+==============================================================================================================
+11. REFRESH TOKEN REUSE DETECTION
+==============================================================================================================
+
+Legitimate User
+
+R1
+ |
+ ▼
+R2
+
+--------------------------------------------------------------------------------------------------------------
+
+Attacker
+
+R1
+ |
+ ▼
+Uses Later
+
+--------------------------------------------------------------------------------------------------------------
+
+Server
+
+Current Token = R2
+
+Received = R1
+
+Mismatch!
+
+Potential Theft Detected
+
+Actions:
+
+✔ Revoke Session
+✔ Force Re-login
+✔ Notify User
+✔ Security Alert
+
+==============================================================================================================
+12. LOGOUT FLOW
+==============================================================================================================
+
+POST /logout
+
+     │
+     ▼
+
+Get Refresh Token
+
+     │
+     ▼
+
+Find Session
+
+     │
+     ▼
+
+Mark Session Revoked
+
+     │
+     ▼
+
+Delete Cookie
+
+Set-Cookie:
+
+refreshToken=
+Max-Age=0
+
+--------------------------------------------------------------------------------------------------------------
+
+Now
+
+Access Token expires in 5 mins
+
+Refresh Token unusable immediately
+
+==============================================================================================================
+13. DEVICE BINDING
+==============================================================================================================
+
+Store
+
+Device ID
+
+Browser Fingerprint
+
+IP Address (Optional)
+
+User Agent
+
+Against Session
+
+--------------------------------------------------------------------------------------------------------------
+
+Refresh Request Arrives
+
+deviceId=A123
+
+Database
+
+deviceId=A123
+
+Match
+
+✅ Continue
+
+--------------------------------------------------------------------------------------------------------------
+
+Attacker Device
+
+deviceId=Z999
+
+Database
+
+deviceId=A123
+
+Mismatch
+
+❌ Reject
+
+==============================================================================================================
+14. SPRING SECURITY CONFIG
+==============================================================================================================
+
+@Bean
+SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+
+ return http
+
+      .csrf(csrf -> csrf.disable())
+
+      .sessionManagement(session ->
+              session.sessionCreationPolicy(STATELESS))
+
+      .authorizeHttpRequests(auth -> auth
+
+              .requestMatchers(
+                    "/login",
+                    "/refresh")
+              .permitAll()
+
+              .anyRequest()
+              .authenticated())
+
+      .addFilterBefore(
+             jwtAuthenticationFilter,
+             UsernamePasswordAuthenticationFilter.class)
+
+      .exceptionHandling(ex -> ex
+
+             .authenticationEntryPoint(
+                    authenticationEntryPoint)
+
+             .accessDeniedHandler(
+                    accessDeniedHandler))
+
+      .build();
+}
+
+==============================================================================================================
+15. WHAT PROTECTS AGAINST XSS?
+==============================================================================================================
+
+HttpOnly Cookie
+
++
+Content Security Policy (CSP)
+
++
+Input Validation
+
++
+Output Encoding
+
++
+Avoid dangerouslySetInnerHTML
+
+--------------------------------------------------------------------------------------------------------------
+
+Even if XSS occurs:
+
+document.cookie
+
+cannot read refresh token
+
+✅ Refresh token protected
+
+==============================================================================================================
+16. WHAT PROTECTS AGAINST CSRF?
+==============================================================================================================
+
+Refresh Token Cookie
+
+SameSite=Strict
+
+OR
+
+SameSite=Lax
+
+--------------------------------------------------------------------------------------------------------------
+
+For critical banking apps
+
+Use:
+
+CSRF Token
+
++
+SameSite Cookie
+
+Together
+
+--------------------------------------------------------------------------------------------------------------
+
+Attacker Site
+
+evil.com
+
+cannot automatically invoke
+
+refresh endpoint
+
+easily
+
+==============================================================================================================
+17. WHAT HAPPENS IF ACCESS TOKEN IS STOLEN?
+==============================================================================================================
+
+Attack Window
+
+5 Minutes
+
+After Expiry
+
+Worthless
+
+✅ Limited Damage
+
+==============================================================================================================
+18. WHAT HAPPENS IF REFRESH TOKEN IS STOLEN?
+==============================================================================================================
+
+Without Rotation
+
+Attacker Wins
+
+❌
+
+--------------------------------------------------------------------------------------------------------------
+
+With Rotation
+
+Attacker Uses Old Token
+
+     │
+     ▼
+
+Reuse Detection Triggered
+
+     │
+     ▼
+
+Session Revoked
+
+✅ Damage Limited
+
+==============================================================================================================
+19. COMPLETE REQUEST FLOW
+==============================================================================================================
+
+USER LOGIN
+
+      │
+      ▼
+
+AuthenticationManager
+
+      │
+      ▼
+
+Access Token (5 mins)
+
+Refresh Token (30 days)
+
+      │
+      ▼
+
+Access API
+
+      │
+      ▼
+
+JWT Filter
+
+      │
+      ▼
+
+Validate ACCESS token
+
+      │
+      ▼
+
+Business Logic
+
+--------------------------------------------------------------------------------------------------------------
+
+Access Token Expired
+
+      │
+      ▼
+
+/refresh
+
+      │
+      ▼
+
+Validate REFRESH Token
+
+      │
+      ▼
+
+Check Database
+
+      │
+      ▼
+
+Rotate Refresh Token
+
+      │
+      ▼
+
+Issue New Access Token
+
+==============================================================================================================
+20. ENTERPRISE BANKING LEVEL CHECKLIST
+==============================================================================================================
+
+✅ Access Token = 5 Minutes
+
+✅ Refresh Token = 30 Days
+
+✅ Different JWT Secrets
+
+✅ Token Type Validation
+
+✅ Refresh Token Rotation
+
+✅ Refresh Token Hash Stored In DB
+
+✅ Session Tracking
+
+✅ Device Tracking
+
+✅ Logout Revocation
+
+✅ HTTPS Only
+
+✅ HttpOnly Cookie
+
+✅ SameSite Cookie
+
+✅ CSP Headers
+
+✅ XSS Protection
+
+✅ CSRF Protection
+
+✅ Rate Limiting
+
+✅ Brute Force Protection
+
+✅ Security Monitoring
+
+✅ Reuse Detection
+
+✅ Audit Logs
+
+==============================================================================================================
+21. REAL INTERVIEW ANSWER
+==============================================================================================================
+
+Spring Security does not merely use Access Token and Refresh Token for convenience.
+
+The entire design assumes that token theft is eventually possible.
+
+Access Tokens are made short-lived to reduce attack duration.
+
+Refresh Tokens are protected using HttpOnly Secure Cookies and stored server-side with session tracking.
+
+Refresh Token Rotation ensures that every refresh operation invalidates the previous token.
+
+Reuse Detection helps identify token theft.
+
+Separate signing keys and token_type claims ensure a Refresh Token can never be used as an Access Token.
+
+The combination of short expiry, rotation, revocation, device tracking, HTTPS, CSP, CSRF protection and XSS mitigation creates a defense-in-depth architecture suitable for enterprise and banking-grade systems.
+╔═════════════════════════════════════════════════════════════════╗
+║ SECURITY PRINCIPLE                                             ║
+║ Assume every token can be stolen someday.                      ║
+║ Design the system so the stolen token becomes useless quickly. ║
+╚═════════════════════════════════════════════════════════════════╝

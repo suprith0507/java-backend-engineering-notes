@@ -1,0 +1,555 @@
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩
+                REFRESH TOKEN REUSE DETECTION VS LOGOUT
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩
+
+CODE
+
+    boolean validToken =
+            passwordEncoder.matches(
+                    refreshToken,
+                    session.getRefreshTokenHash()
+            );
+
+    if(!validToken) {
+
+        session.setRevoked(true);
+
+        sessionRepository.save(session);
+
+        throw new RuntimeException(
+                "Refresh Token Reuse Detected"
+        );
+    }
+
+🟨 COMMON MISUNDERSTANDING
+
+Many developers think:
+
+    session.setRevoked(true);
+
+means:
+
+    "User Logged Out"
+
+❌ WRONG
+
+It does NOT:
+
+❌ Delete Browser Cookie
+❌ Delete JWT
+❌ Clear SecurityContext
+❌ Invalidate JWT Signature
+❌ Remove Access Token
+❌ Force Browser Logout
+
+It ONLY updates a database flag.
+
+================================================================================
+🟦 WHAT REALLY HAPPENS?
+================================================================================
+
+Before Reuse Detection
+
+DATABASE
+
++------------------------------------------------+
+| SESSION_ID | REVOCED |
++------------------------------------------------+
+| ABC123     | FALSE   |
++------------------------------------------------+
+
+Current Refresh Token
+
+    R2
+
+Stored Hash
+
+    hash(R2)
+
+------------------------------------------------------------
+
+Attacker Uses Old Token
+
+    R1
+
+Server Executes
+
+    passwordEncoder.matches(
+         R1,
+         hash(R2)
+    )
+
+Result
+
+    FALSE
+
+because
+
+    R1 ≠ R2
+
+------------------------------------------------------------
+
+Server Executes
+
+    session.setRevoked(true);
+
+DATABASE
+
++------------------------------------------------+
+| SESSION_ID | REVOKED |
++------------------------------------------------+
+| ABC123     | TRUE    |
++------------------------------------------------+
+
+================================================================================
+🟦 DOES THIS LOG OUT THE USER?
+================================================================================
+
+NO.
+
+The database now says:
+
+    revoked=true
+
+But the browser still has:
+
+    Access Token
+
+and possibly:
+
+    Refresh Token Cookie
+
+Thus:
+
+❌ User not automatically logged out
+
+================================================================================
+🟦 THEN WHY SET REVOKED=TRUE?
+================================================================================
+
+Because future refresh operations will be blocked.
+
+Every refresh request should do:
+
+    UserSession session =
+            repository.findBySessionId(id);
+
+    if(session.isRevoked()) {
+        throw new RuntimeException(
+              "Session Revoked"
+        );
+    }
+
+Now flow becomes:
+
+Browser
+   |
+   | Refresh Request
+   |
+   V
+Server
+
+Check
+
+    revoked=true
+
+Result
+
+    401 Unauthorized
+
+No New Access Token
+
+✅ Refreshing blocked
+
+================================================================================
+🟦 IMPORTANT QUESTION
+================================================================================
+
+What if current Access Token is still valid?
+
+Example:
+
+Access Token Expiry
+
+    5 minutes
+
+Remaining Time
+
+    3 minutes
+
+Current Session
+
+    revoked=true
+
+------------------------------------------------------------
+
+Can APIs still be called?
+
+✅ YES
+
+because JWT is self-contained.
+
+Server checks:
+
+    Signature
+
+    Expiry
+
+and accepts request.
+
+Server DOES NOT check DB.
+
+Flow
+
+Access Token
+      |
+      V
+JWT Filter
+      |
+      V
+Signature Valid
+      |
+      V
+Expiry Valid
+      |
+      V
+REQUEST ALLOWED
+
+================================================================================
+🟥 WHY CAN THIS HAPPEN?
+================================================================================
+
+JWT is STATELESS.
+
+When JWT issued:
+
+    eyJhbGciOi...
+
+Everything required is already inside token.
+
+Server does not need database.
+
+Advantages
+
+✅ Fast
+✅ Scalable
+✅ No DB lookup per request
+
+Disadvantage
+
+❌ Cannot instantly revoke token
+
+================================================================================
+🟩 MOST COMPANIES SOLUTION
+================================================================================
+
+Access Token
+
+    5 Minutes
+
+Refresh Token
+
+    30 Days
+
+When compromise detected:
+
+    session.setRevoked(true)
+
+Result
+
+Refresh Token Dead Immediately
+
+Access Token Dies Naturally
+within 5 minutes
+
+Flow
+
+Compromise Detected
+          |
+          V
+Refresh Blocked
+          |
+          V
+Wait 5 Minutes
+          |
+          V
+Access Token Expires
+          |
+          V
+User Fully Logged Out
+
+================================================================================
+🟨 ENTERPRISE SOLUTION
+================================================================================
+
+Add JWT ID
+
+    jti
+
+during creation.
+
+Example
+
+    String jti =
+        UUID.randomUUID().toString();
+
+    Jwts.builder()
+        .claim("jti",jti)
+
+JWT
+
+{
+   "sub":"suprith",
+   "jti":"ABC123XYZ",
+   "exp":"..."
+}
+
+Store in Database
+
++--------------------------------+
+| JTI       | REVOKED |
++--------------------------------+
+| ABC123XYZ | FALSE   |
++--------------------------------+
+
+================================================================================
+🟦 JWT FILTER WITH REVOCATION CHECK
+================================================================================
+
+String jti =
+       claims.get("jti");
+
+Boolean revoked =
+       tokenRepository
+            .isRevoked(jti);
+
+if(revoked){
+
+      throw new RuntimeException(
+            "Token Revoked"
+      );
+}
+
+Now every request checks database.
+
+Flow
+
+Token
+  |
+  V
+JWT Filter
+  |
+  V
+Check JTI
+  |
+  V
+DB Lookup
+  |
+  +---- FALSE --> Allow
+  |
+  +---- TRUE ----> Reject
+
+✅ Immediate Logout
+
+================================================================================
+🟥 BANKING GRADE APPROACH
+================================================================================
+
+Refresh Token Reuse Detected
+
+          |
+          V
+session.setRevoked(true)
+
+          |
+          V
+Blacklist Current Access Token
+
+          |
+          V
+Revoke All User Sessions
+
+          |
+          V
+Notify User
+
+          |
+          V
+Force Re-login
+
+Example
+
+    revokeAllSessions(username);
+
+    blacklistJti(currentJti);
+
+    sendSecurityAlert(username);
+
+================================================================================
+🟦 MULTI DEVICE EXAMPLE
+================================================================================
+
+Before Attack
+
+Laptop Session
+    |
+    --> Active
+
+Mobile Session
+    |
+    --> Active
+
+Tablet Session
+    |
+    --> Active
+
+------------------------------------------------------------
+
+Reuse Detected
+
+Old Refresh Token Used
+
+------------------------------------------------------------
+
+Banking App Executes
+
+    revokeAllSessions(
+         username
+    );
+
+------------------------------------------------------------
+
+Result
+
+Laptop  -> Logged Out
+Mobile  -> Logged Out
+Tablet  -> Logged Out
+
+✅ Maximum Protection
+
+================================================================================
+🟩 COMPLETE REUSE DETECTION FLOW
+================================================================================
+
+User Login
+     |
+     V
+
+Refresh Token R1
+     |
+     V
+
+Refresh Token Rotated
+     |
+     V
+
+Refresh Token R2
+     |
+     V
+
+Database Stores
+
+hash(R2)
+
+------------------------------------------------------------
+
+Attacker Uses Old Token
+
+R1
+
+------------------------------------------------------------
+
+passwordEncoder.matches(
+    R1,
+    hash(R2)
+)
+
+returns FALSE
+
+------------------------------------------------------------
+
+System Detects Possible Theft
+
+session.revoked=true
+
+------------------------------------------------------------
+
+Future Refresh Requests
+
+BLOCKED
+
+------------------------------------------------------------
+
+Current Access Token
+
+Still Valid
+(for few minutes)
+
+------------------------------------------------------------
+
+Eventually Expires
+
+------------------------------------------------------------
+
+User Logged Out
+
+================================================================================
+🟪 BANKING GRADE FLOW
+================================================================================
+
+Old Refresh Token Used
+           |
+           V
+Reuse Detection
+           |
+           V
+session.revoked=true
+           |
+           V
+Blacklist Access Token JTI
+           |
+           V
+Revoke All Sessions
+           |
+           V
+401 On Every Request
+           |
+           V
+Immediate Logout
+
+================================================================================
+🟩 FINAL INTERVIEW ANSWER
+================================================================================
+
+session.setRevoked(true) DOES NOT log out a JWT user.
+
+It only marks the server-side session as revoked.
+
+Without additional checks:
+
+✅ Future refresh requests fail
+
+BUT
+
+✅ Existing access tokens continue to work until expiration.
+
+This happens because JWT is stateless and self-contained.
+
+For immediate logout, enterprise systems introduce:
+
+    ✔ Access Token JTI
+    ✔ Token Blacklist
+    ✔ Revocation Table
+    ✔ Session Revocation
+    ✔ Revoke-All-Devices Logic
+
+GOLDEN RULE
+
+┌───────────────────────────────────────────────────────┐
+│ Refresh Token Revocation != Immediate Logout          │
+│                                                       │
+│ Refresh Revocation stops FUTURE access tokens.        │
+│ Access Token Revocation stops CURRENT access tokens.  │
+│                                                       │
+│ Enterprise systems usually implement BOTH.           │
+└───────────────────────────────────────────────────────┘
