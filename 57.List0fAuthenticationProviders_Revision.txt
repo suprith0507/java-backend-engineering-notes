@@ -1,0 +1,606 @@
+╔════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║                                                                                                    ║
+║               🟦 AuthenticationManager → ProviderManager → AuthenticationProviders                ║
+║                                                                                                    ║
+║              WHAT AUTHENTICATION PROVIDERS EXIST IN SPRING SECURITY ?                             ║
+║                                                                                                    ║
+╚════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 FIRST IMPORTANT CORRECTION
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+Many developers think:
+
+AuthenticationManager
+          │
+          ▼
+AuthenticationProviders
+
+directly.
+
+
+Actually:
+
+AuthenticationManager is only an interface.
+
+
+┌────────────────────────────┐
+│ AuthenticationManager      │
+└─────────────┬──────────────┘
+              │
+              ▼
+
+┌────────────────────────────┐
+│ ProviderManager            │
+└─────────────┬──────────────┘
+              │
+              ▼
+
+    AuthenticationProviders
+
+
+
+In Spring Security:
+
+ProviderManager
+
+is the default implementation of
+
+AuthenticationManager.
+
+
+
+Flow
+
+
+AuthenticationManager
+        │
+        ▼
+ProviderManager
+        │
+        ▼
+AuthenticationProvider 1
+AuthenticationProvider 2
+AuthenticationProvider 3
+AuthenticationProvider N
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 HOW ProviderManager WORKS
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+
+Suppose request comes.
+
+
+ProviderManager receives
+
+
+UsernamePasswordAuthenticationToken
+
+
+
+Flow
+
+
+ProviderManager
+       │
+       ▼
+
+supports() ?
+
+       │
+       ▼
+
+Provider #1
+
+       │
+       ▼
+
+supports() = false
+
+       │
+       ▼
+
+Provider #2
+
+       │
+       ▼
+
+supports() = true
+
+       │
+       ▼
+
+authenticate()
+
+       │
+       ▼
+
+Success
+
+
+
+Diagram
+
+
+┌─────────────────────┐
+│ ProviderManager     │
+└─────────┬───────────┘
+          │
+          ▼
+
+┌─────────────────────┐
+│ DaoAuthProvider     │
+└─────────┬───────────┘
+          │
+          ▼
+
+supports(token)?
+
+          │
+          ▼
+
+YES
+
+          │
+          ▼
+
+authenticate()
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 MOST COMMON AUTHENTICATION PROVIDERS
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+
+┌──────────────────────────────────────────┐
+│ DaoAuthenticationProvider                │
+└──────────────────────────────────────────┘
+
+Used for:
+
+✅ Username + Password
+
+✅ UserDetailsService
+
+✅ Database Login
+
+
+
+Example
+
+bankuser
+Welcome@123
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────
+
+
+
+┌──────────────────────────────────────────┐
+│ JwtAuthenticationProvider                │
+└──────────────────────────────────────────┘
+
+Used for:
+
+✅ JWT Token Authentication
+
+✅ Resource Server
+
+
+
+Example
+
+
+Authorization:
+
+Bearer eyJhbGci...
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────
+
+
+
+┌──────────────────────────────────────────┐
+│ RememberMeAuthenticationProvider         │
+└──────────────────────────────────────────┘
+
+Used for:
+
+✅ Remember Me Login
+
+
+
+Cookie Based Authentication.
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────
+
+
+
+┌──────────────────────────────────────────┐
+│ AnonymousAuthenticationProvider          │
+└──────────────────────────────────────────┘
+
+
+Used for:
+
+✅ Anonymous User
+
+
+Example
+
+
+anonymousUser
+
+
+
+You saw this in logs.
+
+
+
+LOG
+
+AnonymousAuthenticationToken
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────
+
+
+
+┌──────────────────────────────────────────┐
+│ PreAuthenticatedAuthenticationProvider  │
+└──────────────────────────────────────────┘
+
+
+Used when:
+
+Authentication already happened outside Spring.
+
+
+Examples
+
+✅ SiteMinder
+
+✅ API Gateway
+
+✅ Reverse Proxy
+
+✅ SSO Product
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────
+
+
+
+┌──────────────────────────────────────────┐
+│ OAuth2LoginAuthenticationProvider        │
+└──────────────────────────────────────────┘
+
+
+Used for:
+
+OAuth2 Login
+
+
+Handles
+
+
+OAuth2LoginAuthenticationToken
+
+
+
+Example
+
+Github Login
+
+Facebook Login
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────
+
+
+
+┌──────────────────────────────────────────┐
+│ OidcAuthorizationCodeAuthenticationProv  │
+└──────────────────────────────────────────┘
+
+
+Used for:
+
+OIDC Authentication
+
+
+Examples
+
+✅ Google Login
+
+✅ Microsoft Login
+
+✅ Okta Login
+
+✅ Auth0 Login
+
+
+
+You saw this in your logs.
+
+
+LOG
+
+Authenticating request with
+
+OidcAuthorizationCodeAuthenticationProvider
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────
+
+
+
+┌──────────────────────────────────────────┐
+│ Saml2AuthenticationProvider              │
+└──────────────────────────────────────────┘
+
+
+Used for:
+
+
+✅ SAML Login
+
+✅ Enterprise SSO
+
+✅ ADFS
+
+✅ Azure AD (SAML)
+
+
+
+Very common in big enterprises.
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────
+
+
+
+┌──────────────────────────────────────────┐
+│ OneTimeTokenAuthenticationProvider       │
+└──────────────────────────────────────────┘
+
+
+Used for:
+
+✅ OTP
+
+✅ Magic Link Login
+
+✅ One-Time Password Flows
+
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 WHAT PROVIDERS EXIST IN YOUR CURRENT OAUTH LOGIN FLOW?
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+
+From your logs:
+
+
+
+LOG
+
+Authenticating request with
+
+OAuth2LoginAuthenticationProvider (1/3)
+
+
+
+Authenticating request with
+
+OidcAuthorizationCodeAuthenticationProvider (2/3)
+
+
+
+Internally
+
+
+
+┌────────────────────────────┐
+│ ProviderManager            │
+└──────────────┬─────────────┘
+               │
+               ▼
+
+
+┌────────────────────────────┐
+│ OAuth2LoginAuthentication │
+│ Provider                  │
+└──────────────┬─────────────┘
+               │
+               ▼
+
+supports() ?
+
+
+               │
+               ▼
+
+
+┌────────────────────────────┐
+│ OidcAuthorizationCodeAuth │
+│ Provider                  │
+└──────────────┬─────────────┘
+               │
+               ▼
+
+supports() ?
+
+
+               │
+               ▼
+
+Authenticate User
+
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 WHICH AUTHENTICATION TOKEN EACH PROVIDER HANDLES
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+
+┌─────────────────────────────┬─────────────────────────────────────────┐
+│ Token Type                  │ AuthenticationProvider                 │
+├─────────────────────────────┼─────────────────────────────────────────┤
+│ UsernamePasswordAuthToken   │ DaoAuthenticationProvider              │
+├─────────────────────────────┼─────────────────────────────────────────┤
+│ JwtAuthenticationToken      │ JwtAuthenticationProvider              │
+├─────────────────────────────┼─────────────────────────────────────────┤
+│ OAuth2LoginAuthToken        │ OAuth2LoginAuthenticationProvider      │
+├─────────────────────────────┼─────────────────────────────────────────┤
+│ OidcAuthCodeAuthToken       │ OidcAuthorizationCodeAuthProvider      │
+├─────────────────────────────┼─────────────────────────────────────────┤
+│ Saml2AuthToken              │ Saml2AuthenticationProvider            │
+├─────────────────────────────┼─────────────────────────────────────────┤
+│ RememberMeAuthToken         │ RememberMeAuthenticationProvider       │
+├─────────────────────────────┼─────────────────────────────────────────┤
+│ AnonymousAuthToken          │ AnonymousAuthenticationProvider        │
+└─────────────────────────────┴─────────────────────────────────────────┘
+
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 COMPLETE BIG PICTURE
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+
+FORM LOGIN
+
+
+UsernamePasswordAuthenticationToken
+                 │
+                 ▼
+
+ProviderManager
+                 │
+                 ▼
+
+DaoAuthenticationProvider
+                 │
+                 ▼
+
+UserDetailsService
+                 │
+                 ▼
+
+Database
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────
+
+
+
+JWT LOGIN
+
+
+JwtAuthenticationToken
+            │
+            ▼
+
+ProviderManager
+            │
+            ▼
+
+JwtAuthenticationProvider
+            │
+            ▼
+
+JWT Verification
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────
+
+
+
+GOOGLE LOGIN
+
+
+Authorization Code
+          │
+          ▼
+
+OAuth2LoginAuthenticationToken
+          │
+          ▼
+
+ProviderManager
+          │
+          ▼
+
+OAuth2LoginAuthenticationProvider
+          │
+          ▼
+
+OidcAuthorizationCodeAuthenticationProvider
+          │
+          ▼
+
+Google Token Exchange
+          │
+          ▼
+
+ID Token Validation
+          │
+          ▼
+
+OidcUser
+          │
+          ▼
+
+OAuth2AuthenticationToken
+
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟦 INTERVIEW ANSWER
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+AuthenticationManager is only an interface, and ProviderManager is its default implementation in Spring Security. ProviderManager delegates authentication requests to one or more AuthenticationProvider implementations. Common providers include DaoAuthenticationProvider for username/password authentication, JwtAuthenticationProvider for JWT validation, OAuth2LoginAuthenticationProvider and OidcAuthorizationCodeAuthenticationProvider for OAuth2/OIDC logins, Saml2AuthenticationProvider for SAML authentication, RememberMeAuthenticationProvider for remember-me functionality, AnonymousAuthenticationProvider for anonymous users, and PreAuthenticatedAuthenticationProvider for externally authenticated users. ProviderManager selects a provider by calling supports() on each AuthenticationProvider and then delegates authenticate() to the first suitable provider.

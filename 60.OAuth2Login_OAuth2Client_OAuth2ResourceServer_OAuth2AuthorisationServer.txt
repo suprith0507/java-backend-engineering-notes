@@ -1,0 +1,733 @@
+╔════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║                                                                                                    ║
+║                     🟦 OAUTH2 MODULES IN SPRING SECURITY                                            ║
+║                                                                                                    ║
+║      oauth2Login() | oauth2Client() | oauth2ResourceServer() | AuthorizationServer               ║
+║                                                                                                    ║
+║                 WITH REAL-WORLD CODE EXAMPLES & EXECUTION FLOW                                    ║
+║                                                                                                    ║
+╚════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 1. oauth2Login()
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+ROLE
+
+✅ Authenticate users using Google
+
+✅ Authenticate users using Microsoft
+
+✅ Authenticate users using GitHub
+
+✅ Authenticate users using Okta
+
+✅ Authenticate users using Auth0
+
+
+Your Application Acts As
+
+┌────────────────────────┐
+│ OAuth Client           │
+│ Login Application      │
+└────────────────────────┘
+
+
+ARCHITECTURE
+
+
+┌────────────┐      ┌────────────────────┐      ┌──────────────┐
+│ Angular    │─────►│ Spring Boot        │─────►│ Google OIDC  │
+└────────────┘      │ oauth2Login()      │      └──────────────┘
+                    └────────────────────┘
+
+
+Use Case
+
+"Login with Google"
+
+
+CONFIGURATION
+
+
+http
+    .oauth2Login(Customizer.withDefaults());
+
+
+application.yml
+
+
+spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: xxxxx
+            client-secret: yyyyy
+            scope:
+              - openid
+              - profile
+              - email
+
+
+FLOW
+
+
+Browser
+    │
+    ▼
+
+/oauth2/authorization/google
+
+    │
+    ▼
+
+OAuth2AuthorizationRequestRedirectFilter
+
+    │
+    ▼
+
+Google Login
+
+    │
+    ▼
+
+Authorization Code
+
+    │
+    ▼
+
+OAuth2LoginAuthenticationFilter
+
+    │
+    ▼
+
+AuthenticationManager
+
+    │
+    ▼
+
+OidcAuthorizationCodeAuthenticationProvider
+
+    │
+    ▼
+
+OidcUser
+
+    │
+    ▼
+
+SecurityContext
+
+
+FILTERS ADDED
+
+
+✅ OAuth2AuthorizationRequestRedirectFilter
+
+✅ OAuth2LoginAuthenticationFilter
+
+
+PROVIDERS ADDED
+
+
+✅ OAuth2LoginAuthenticationProvider
+
+✅ OidcAuthorizationCodeAuthenticationProvider
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 2. oauth2Client()
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+ROLE
+
+Call external OAuth-protected APIs.
+
+
+IMPORTANT
+
+oauth2Login()
+
+=
+Authenticate User
+
+
+oauth2Client()
+
+=
+Call External APIs
+
+
+Most people confuse these.
+
+
+ARCHITECTURE
+
+
+┌──────────────┐      ┌──────────────────────┐      ┌────────────────┐
+│ Spring App   │─────►│ oauth2Client()       │─────►│ Google API     │
+└──────────────┘      └──────────────────────┘      └────────────────┘
+
+
+Example
+
+Call Google Calendar API.
+
+
+CONFIGURATION
+
+
+http
+    .oauth2Client(Customizer.withDefaults());
+
+
+Code
+
+
+@Service
+public class CalendarService {
+
+    private final WebClient webClient;
+
+    public CalendarService(WebClient webClient) {
+        this.webClient = webClient;
+    }
+
+    public String calendars() {
+
+        return webClient.get()
+                .uri("https://www.googleapis.com/calendar/v3/users/me/calendarList")
+                .retrieve()
+                .bodyToMono(String.class)
+                .block();
+    }
+}
+
+
+FLOW
+
+
+User Login
+     │
+     ▼
+
+Google Access Token
+
+     │
+     ▼
+
+OAuth2AuthorizedClient
+
+     │
+     ▼
+
+Google Calendar API
+
+     │
+     ▼
+
+Calendar Data
+
+
+SPRING INTERNALLY CREATES
+
+
+┌────────────────────────────┐
+│ OAuth2AuthorizedClient     │
+└──────────────┬─────────────┘
+               │
+               ▼
+
+Access Token
+
+Refresh Token
+
+
+Used Automatically.
+
+
+WHEN TO USE
+
+✅ Google Calendar API
+
+✅ Google Drive API
+
+✅ Microsoft Graph API
+
+✅ GitHub API
+
+✅ Jira OAuth API
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 3. oauth2ResourceServer()
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+ROLE
+
+Protect APIs using JWT Tokens.
+
+
+Most Spring Boot JWT applications use this.
+
+
+ARCHITECTURE
+
+
+┌─────────────┐       JWT        ┌──────────────────────┐
+│ Angular     │─────────────────►│ Resource Server      │
+└─────────────┘                  │ oauth2ResourceServer │
+                                 └──────────────────────┘
+
+
+Configuration
+
+
+http
+    .oauth2ResourceServer(
+        oauth ->
+            oauth.jwt(Customizer.withDefaults())
+    );
+
+
+Example Request
+
+
+GET /accounts
+
+Authorization:
+Bearer eyJhbGciOi...
+
+
+FLOW
+
+
+Bearer Token
+
+      │
+      ▼
+
+BearerTokenAuthenticationFilter
+
+      │
+      ▼
+
+JwtAuthenticationProvider
+
+      │
+      ▼
+
+JwtDecoder
+
+      │
+      ▼
+
+JwtAuthenticationToken
+
+      │
+      ▼
+
+SecurityContext
+
+
+FILTERS ADDED
+
+
+✅ BearerTokenAuthenticationFilter
+
+
+PROVIDERS ADDED
+
+
+✅ JwtAuthenticationProvider
+
+
+WHEN TO USE
+
+
+✅ REST APIs
+
+✅ Stateless Authentication
+
+✅ Microservices
+
+✅ JWT Validation
+
+✅ Angular + JWT
+
+✅ React + JWT
+
+
+
+REAL PROJECT
+
+
+Angular
+
+    │ JWT
+
+    ▼
+
+Spring Resource Server
+
+    │
+
+    ▼
+
+Controller
+
+    │
+
+    ▼
+
+Database
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 4. OAuth2 Authorization Server
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+ROLE
+
+Issue Tokens.
+
+
+This is what Google does.
+
+This is what Keycloak does.
+
+This is what Auth0 does.
+
+This is what Microsoft Entra ID does.
+
+
+Your App Becomes
+
+
+┌──────────────────────────────┐
+│ Authorization Server         │
+└──────────────────────────────┘
+
+
+Instead of consuming tokens,
+
+you CREATE them.
+
+
+ARCHITECTURE
+
+
+┌───────────┐
+│ Browser   │
+└─────┬─────┘
+      │
+      ▼
+
+┌──────────────────────────────┐
+│ Authorization Server         │
+└──────────────┬───────────────┘
+               │
+               ▼
+
+Authorization Code
+
+Access Token
+
+Refresh Token
+
+ID Token
+
+
+
+Spring Authorization Server Dependency
+
+
+implementation
+'org.springframework.security:spring-security-oauth2-authorization-server'
+
+
+Endpoints provided
+
+
+/oauth2/authorize
+
+/oauth2/token
+
+/oauth2/jwks
+
+/oauth2/revoke
+
+/oauth2/introspect
+
+
+FLOW
+
+
+User Login
+
+      │
+      ▼
+
+Authorization Code
+
+      │
+      ▼
+
+Access Token
+
+      │
+      ▼
+
+Refresh Token
+
+      │
+      ▼
+
+ID Token
+
+
+EXAMPLE
+
+
+Company wants
+
+
+company-login.com
+
+
+for
+
+HR
+
+Payroll
+
+CRM
+
+ERP
+
+
+Instead of using Google,
+
+
+Company builds:
+
+
+Spring Authorization Server
+
+
+and all applications use it.
+
+
+WHEN TO USE
+
+
+✅ Enterprise SSO
+
+✅ IAM Platform
+
+✅ Internal Organization Login
+
+✅ Token Issuer
+
+✅ Keycloak Replacement
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 REAL WORLD COMBINATIONS
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+CASE 1
+
+Google Login Only
+
+
+┌───────────────┐
+│ Spring Boot   │
+└───────┬───────┘
+        │
+        ▼
+
+oauth2Login()
+
+
+Most common.
+
+
+────────────────────────────────────────────────────────────────────────────────────
+
+
+CASE 2
+
+Google Login + Call Google APIs
+
+
+┌───────────────┐
+│ Spring Boot   │
+└───────┬───────┘
+        │
+        ├────────► oauth2Login()
+        │
+        ▼
+        └────────► oauth2Client()
+
+
+Used for
+
+Google Drive
+
+Google Calendar
+
+Microsoft Graph
+
+
+────────────────────────────────────────────────────────────────────────────────────
+
+
+CASE 3
+
+JWT Protected APIs
+
+
+┌───────────────┐
+│ Spring Boot   │
+└───────┬───────┘
+        │
+        ▼
+
+oauth2ResourceServer()
+
+
+Used for
+
+JWT Authentication
+
+
+────────────────────────────────────────────────────────────────────────────────────
+
+
+CASE 4
+
+Complete Enterprise Identity Platform
+
+
+┌───────────────────────────────┐
+│ Authorization Server          │
+└───────────────┬───────────────┘
+                │
+                ▼
+
+Issues JWT
+
+Issues Refresh Token
+
+Issues ID Token
+
+Issues Authorization Code
+
+
+
+Used by:
+
+
+CRM
+
+ERP
+
+HRMS
+
+Payroll
+
+Mobile Apps
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 COMPLETE ENTERPRISE ARCHITECTURE
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+                                   ┌─────────────────────┐
+                                   │ AuthorizationServer │
+                                   │ Keycloak/Auth0      │
+                                   └──────────┬──────────┘
+                                              │
+                             Access Token / ID Token
+                                              │
+                                              ▼
+
+┌────────────┐                     ┌───────────────────────┐
+│ Angular    │────────────────────►│ Spring Boot           │
+└────────────┘                     │ oauth2Login()         │
+                                   │ oauth2Client()        │
+                                   │ oauth2ResourceServer()│
+                                   └───────────┬───────────┘
+                                               │
+                                               ▼
+
+                                   ┌───────────────────────┐
+                                   │ Business APIs         │
+                                   └───────────┬───────────┘
+                                               │
+                                               ▼
+
+                                   ┌───────────────────────┐
+                                   │ Database              │
+                                   └───────────────────────┘
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟦 WHICH ONE SHOULD YOU USE?
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+YOUR CURRENT GOOGLE LOGIN PROJECT
+
+
+✅ oauth2Login()
+
+        Google Login
+
+
+✅ Generate Custom JWT
+
+        In SuccessHandler
+
+
+✅ oauth2ResourceServer()
+
+        Validate JWT
+
+
+OPTIONAL
+
+
+✅ oauth2Client()
+
+        Only if calling Google APIs
+
+
+NOT REQUIRED
+
+
+❌ Authorization Server
+
+        Unless you are building your own
+        Google / Keycloak / Auth0.
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟦 INTERVIEW ANSWER
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+oauth2Login() is used to authenticate users with external Identity Providers such as Google, Microsoft, GitHub, or Okta. oauth2Client() is used when an application needs to call external OAuth-protected APIs using access tokens. oauth2ResourceServer() is used when an application exposes protected APIs and must validate JWT or opaque tokens. An Authorization Server is used when the application itself issues Authorization Codes, Access Tokens, Refresh Tokens, and ID Tokens. In a modern Angular/React + Spring Boot project, the most common setup is oauth2Login() for Google authentication and oauth2ResourceServer() for JWT-based API protection.
