@@ -1,0 +1,769 @@
+╔══════════════════════════════════════════════════════════════════════════════════════════╗
+║          🚀 SOFTWARE DEVELOPMENT METHODOLOGIES & DEVELOPMENT STYLES 🚀                  ║
+║               TDD • BDD • ATDD • DDD • FDD • MDD • XP • Agile                         ║
+╚══════════════════════════════════════════════════════════════════════════════════════════╝
+
+🟦 FIRST UNDERSTAND THE BIG PICTURE
+════════════════════════════════════════════════════════════════════════════════════════════
+
+Traditional Development
+───────────────────────
+Requirements → Design → Coding → Testing → Release
+
+Modern Development
+──────────────────
+Requirements ↔ Tests ↔ Design ↔ Code ↔ Feedback ↔ Release
+
+Modern methodologies try to answer one question:
+
+❓ "WHEN should testing happen?"
+❓ "WHO writes the tests?"
+❓ "WHAT drives development?"
+
+Different methodologies answer these questions differently.
+
+════════════════════════════════════════════════════════════════════════════════════════════
+🟩 1. TDD (TEST DRIVEN DEVELOPMENT)
+════════════════════════════════════════════════════════════════════════════════════════════
+
+📌 Developed/Popularized by:
+Kent Beck (Extreme Programming)
+
+📌 Philosophy:
+"WRITE THE TEST FIRST, THEN WRITE THE CODE"
+
+Traditional Way:
+───────────────
+Code → Test
+
+TDD Way:
+────────
+Test → Code
+
+FLOW
+────
+
+         🔴 RED
+    Write Failing Test
+             │
+             ▼
+         🟢 GREEN
+    Write Minimum Code
+             │
+             ▼
+         🔵 REFACTOR
+      Improve Code
+             │
+             ▼
+        Repeat Cycle
+
+Diagram:
+────────
+
+┌─────────────┐
+│ Write Test  │
+└──────┬──────┘
+       │ ❌ Fail
+       ▼
+┌─────────────┐
+│ Write Code  │
+└──────┬──────┘
+       │ ✅ Pass
+       ▼
+┌─────────────┐
+│ Refactor    │
+└──────┬──────┘
+       │
+       └─────────────► Repeat
+
+Bank Example
+────────────
+
+Requirement:
+Withdraw money from account.
+
+STEP-1 Write Test First
+
+@Test
+void shouldWithdrawAmount() {
+    Account account = new Account(5000);
+    account.withdraw(1000);
+    assertEquals(4000, account.getBalance());
+}
+
+❌ Test Fails
+
+STEP-2 Write Code
+
+public void withdraw(double amount){
+     balance -= amount;
+}
+
+✅ Test Passes
+
+STEP-3 Refactor
+Improve design without breaking tests.
+
+Advantages:
+✅ Better Design
+✅ High Coverage
+✅ Less Bugs
+✅ Refactoring Confidence
+
+Disadvantages:
+❌ Initial Development Slightly Slower
+❌ Learning Curve
+
+Best Used For:
+✅ Service Layer
+✅ Business Logic
+✅ APIs
+✅ Complex Calculations
+
+════════════════════════════════════════════════════════════════════════════════════════════
+🟨 2. BDD (BEHAVIOR DRIVEN DEVELOPMENT)
+════════════════════════════════════════════════════════════════════════════════════════════
+
+📌 Philosophy:
+Focus on BUSINESS BEHAVIOR instead of implementation.
+
+TDD asks:
+"What should the code do?"
+
+BDD asks:
+"What behavior should the user see?"
+
+Flow:
+─────
+
+Business
+    │
+    ▼
+Behavior Scenarios
+    │
+    ▼
+Automated Tests
+    │
+    ▼
+Code
+
+Diagram:
+────────
+
+Business User
+      │
+      ▼
+ Product Owner
+      │
+      ▼
+ Given-When-Then
+      │
+      ▼
+ Automation
+      │
+      ▼
+ Application
+
+BDD Syntax:
+───────────
+
+Feature: Money Withdrawal
+
+Scenario: Successful withdrawal
+
+Given account balance is ₹5000
+When customer withdraws ₹1000
+Then balance should be ₹4000
+
+Example:
+
+Given User Logged In
+When User Clicks Transfer
+Then Amount Should Be Transferred
+
+Tools:
+✅ Cucumber
+✅ SpecFlow
+✅ JBehave
+
+Advantages:
+✅ Business Friendly
+✅ Readable
+✅ Shared Understanding
+✅ Living Documentation
+
+Disadvantages:
+❌ Extra Maintenance
+❌ Large Suites Become Complex
+
+Best Used For:
+✅ Business Applications
+✅ Banking
+✅ Insurance
+✅ E-Commerce
+
+════════════════════════════════════════════════════════════════════════════════════════════
+🟪 3. ATDD (ACCEPTANCE TEST DRIVEN DEVELOPMENT)
+════════════════════════════════════════════════════════════════════════════════════════════
+
+📌 Philosophy:
+Acceptance Tests are written BEFORE development.
+
+Participants:
+👨 Business User
+👨 Product Owner
+👨 Developer
+👨 Tester
+
+Diagram:
+────────
+
+Business Requirement
+         │
+         ▼
+ Acceptance Criteria
+         │
+         ▼
+ Acceptance Tests
+         │
+         ▼
+ Development
+         │
+         ▼
+ Release
+
+Example:
+────────
+
+Requirement:
+Customer should transfer money.
+
+Acceptance Test:
+
+Given balance ₹10000
+When transfer ₹2000
+Then sender balance ₹8000
+And receiver balance increased by ₹2000
+
+Difference:
+
+TDD
+Developer Driven
+
+BDD
+Behavior Driven
+
+ATDD
+Business Acceptance Driven
+
+════════════════════════════════════════════════════════════════════════════════════════════
+🟥 4. DDD (DOMAIN DRIVEN DESIGN)
+════════════════════════════════════════════════════════════════════════════════════════════
+
+📌 Philosophy:
+Business Domain drives software design.
+
+Question:
+"How does the business really work?"
+
+Example:
+────────
+
+Banking Domain
+
+Customer
+Account
+Transaction
+Loan
+Branch
+Beneficiary
+
+Instead of:
+
+CustomerDTO
+CustomerManager
+CustomerUtil
+
+DDD Encourages:
+
+Customer
+Account
+Transaction
+
+Diagram:
+────────
+
+                BUSINESS DOMAIN
+                       │
+          ┌────────────┼────────────┐
+          ▼            ▼            ▼
+      Customer      Account      Loan
+          │            │            │
+          └────────────┼────────────┘
+                       ▼
+                    Services
+
+Spring Boot Example:
+
+Customer
+Account
+Transaction
+Loan
+
+Each becomes Aggregate Root.
+
+Benefits:
+✅ Clean Design
+✅ Real Business Alignment
+✅ Easier Maintenance
+
+Disadvantages:
+❌ Complex
+❌ Requires Domain Experts
+
+Best Used:
+✅ Banking
+✅ Insurance
+✅ Healthcare
+✅ Enterprise Systems
+
+════════════════════════════════════════════════════════════════════════════════════════════
+🟫 5. FDD (FEATURE DRIVEN DEVELOPMENT)
+════════════════════════════════════════════════════════════════════════════════════════════
+
+📌 Philosophy:
+Develop feature-by-feature.
+
+Diagram:
+────────
+
+System
+   │
+   ▼
+Feature List
+   │
+   ├── Login
+   ├── Registration
+   ├── Payments
+   ├── Transfers
+   └── Notifications
+
+Development Order:
+Feature → Design → Build → Deliver
+
+Advantages:
+✅ Faster Delivery
+✅ Better Tracking
+
+Best For:
+✅ Large Teams
+
+════════════════════════════════════════════════════════════════════════════════════════════
+🟦 6. MDD (MODEL DRIVEN DEVELOPMENT)
+════════════════════════════════════════════════════════════════════════════════════════════
+
+📌 Philosophy:
+Create models first.
+
+Diagram:
+────────
+
+UML Diagram
+      │
+      ▼
+Code Generation
+      │
+      ▼
+Application
+
+Example:
+
+Class Diagram
+      │
+      ▼
+Generate Java Classes
+      │
+      ▼
+Generate Tables
+
+Benefits:
+✅ Rapid Development
+✅ Consistency
+
+Used In:
+✅ Enterprise Systems
+✅ Tool-Based Development
+
+════════════════════════════════════════════════════════════════════════════════════════════
+🟩 7. XP (EXTREME PROGRAMMING)
+════════════════════════════════════════════════════════════════════════════════════════════
+
+Core Concepts:
+──────────────
+
+✅ TDD
+✅ Pair Programming
+✅ Continuous Integration
+✅ Refactoring
+✅ Small Releases
+
+Diagram:
+────────
+
+Requirement
+     │
+     ▼
+Pair Programming
+     │
+     ▼
+TDD
+     │
+     ▼
+Refactor
+     │
+     ▼
+Deploy
+
+Pair Programming:
+
+Developer-A
+      ↔
+Developer-B
+
+One Writes
+One Reviews
+
+Benefits:
+✅ Better Quality
+✅ Fewer Defects
+
+════════════════════════════════════════════════════════════════════════════════════════════
+🟨 8. AGILE
+════════════════════════════════════════════════════════════════════════════════════════════
+
+Agile is NOT TDD.
+Agile is NOT BDD.
+
+Agile is a broader methodology.
+
+Diagram:
+────────
+
+Backlog
+   │
+   ▼
+Sprint Planning
+   │
+   ▼
+Development
+   │
+   ▼
+Testing
+   │
+   ▼
+Demo
+   │
+   ▼
+Retrospective
+   │
+   ▼
+Next Sprint
+
+Inside Agile you can use:
+✅ TDD
+✅ BDD
+✅ ATDD
+✅ XP
+✅ Scrum
+
+════════════════════════════════════════════════════════════════════════════════════════════
+🟪 COMPLETE COMPARISON
+════════════════════════════════════════════════════════════════════════════════════════════
+
+TDD
+────
+Driver      : Test Cases
+Written By  : Developers
+Goal        : Correct Code
+Focus       : Implementation Behavior
+
+FLOW:
+Test → Code → Refactor
+
+BDD
+────
+Driver      : Business Behaviour
+Written By  : Business + Dev + QA
+Goal        : Correct Behaviour
+Focus       : User Perspective
+
+FLOW:
+Scenario → Test → Code
+
+ATDD
+─────
+Driver      : Acceptance Criteria
+Written By  : Business + QA + Dev
+Goal        : Customer Acceptance
+Focus       : Requirement Validation
+
+FLOW:
+Acceptance Test → Dev
+
+DDD
+────
+Driver      : Business Domain
+Written By  : Architects + Domain Experts
+Goal        : Proper Design
+Focus       : Problem Space
+
+FLOW:
+Domain Model → Design → Code
+
+FDD
+────
+Driver      : Features
+Written By  : Team
+Goal        : Incremental Delivery
+
+FLOW:
+Feature → Build → Release
+
+XP
+──
+Driver      : Engineering Excellence
+Focus       : Code Quality
+
+FLOW:
+TDD + Pair Programming + CI/CD
+
+════════════════════════════════════════════════════════════════════════════════════════════
+🏦 REAL SPRING BOOT BANKING PROJECT
+════════════════════════════════════════════════════════════════════════════════════════════
+
+Requirement:
+"Transfer Money"
+
+DDD
+│
+├─ Identify Domain
+│     ├─ Customer
+│     ├─ Account
+│     ├─ Transaction
+│     └─ Beneficiary
+│
+ATDD
+│
+├─ Define Acceptance Criteria
+│
+BDD
+│
+├─ Given Customer Has ₹10000
+│   When Transfer ₹2000
+│   Then Balance Must Be ₹8000
+│
+TDD
+│
+├─ Write JUnit Test
+│
+XP
+│
+├─ Pair Programming
+│   Continuous Integration
+│
+FDD
+│
+├─ Deliver "Money Transfer Feature"
+│
+AGILE
+│
+└─ Release In Sprint
+
+════════════════════════════════════════════════════════════════════════════════════════════
+🎯 MOST COMMON ORDER IN MODERN SPRING BOOT ENTERPRISE PROJECTS
+════════════════════════════════════════════════════════════════════════════════════════════
+
+Business Requirement
+        │
+        ▼
+      DDD
+(Domain Modelling)
+        │
+        ▼
+      ATDD
+(Acceptance Tests)
+        │
+        ▼
+      BDD
+(Behaviour Scenarios)
+        │
+        ▼
+      TDD
+(Unit Tests First)
+        │
+        ▼
+       XP
+(Pair Programming + CI/CD)
+        │
+        ▼
+      Agile
+(Sprint Delivery)
+        │
+        ▼
+     Production
+
+🔥 INTERVIEW ONE-LINER:
+"TDD focuses on writing tests before code, BDD focuses on business behavior, ATDD focuses on customer acceptance criteria, DDD focuses on domain modelling, FDD focuses on feature delivery, XP focuses on engineering practices, and Agile provides the overall framework within which all these methodologies can coexist."
+
+
+Relationship Between TDD, BDD, and ATDD
+
+                    BUSINESS REQUIREMENT
+                             │
+                             ▼
+              🟪 ATDD (Acceptance Criteria)
+                             │
+                             ▼
+             🟦 BDD (Behavior Scenarios)
+                             │
+                             ▼
+                 🟩 TDD (Code-Level Tests)
+                             │
+                             ▼
+                      IMPLEMENTATION
+                             │
+                             ▼
+                        PRODUCTION
+						
+						
+						
+						
++---------------+-------------+-------------+-------------+
+| Aspect        | 🟩 TDD      | 🟦 BDD      | 🟪 ATDD     |
++---------------+-------------+-------------+-------------+
+| Full Form     | Test Driven | Behavior    | Acceptance  |
+|               | Development | Driven Dev  | Test Driven |
++---------------+-------------+-------------+-------------+
+| Focus         | Correct     | Correct     | Correct     |
+|               | Code        | Behaviour   | Product     |
++---------------+-------------+-------------+-------------+
+| Question      | Code        | Behaviour   | Business    |
+|               | Correct?    | Correct?    | Accepts?    |
++---------------+-------------+-------------+-------------+
+| Driven By     | Unit Tests  | Scenarios   | Acceptance  |
+|               |             |             | Criteria    |
++---------------+-------------+-------------+-------------+
+| Writers       | Dev         | Dev+QA+Biz  | PO+QA+Biz   |
++---------------+-------------+-------------+-------------+
+| Audience      | Dev         | Dev+Biz     | Business    |
++---------------+-------------+-------------+-------------+
+| Test Level    | Unit        | Feature     | Requirement |
++---------------+-------------+-------------+-------------+
+| Language      | Technical   | Business    | Business    |
+|               |             | Friendly    | Language    |
++---------------+-------------+-------------+-------------+
+| Goal          | Build Code  | Build       | Build Right |
+|               | Right       | Behaviour   | Product     |
+|               |             | Right       |             |
++---------------+-------------+-------------+-------------+
+| Validates     | Impl        | Behaviour   | Business    |
+|               |             |             | Needs       |
++---------------+-------------+-------------+-------------+
+| Tools         | JUnit       | Cucumber    | Cucumber    |
+|               | Mockito     | JBehave     | FitNesse    |
++---------------+-------------+-------------+-------------+
+| Feedback      | Very Fast   | Fast        | Medium      |
++---------------+-------------+-------------+-------------+
+| Best For      | Logic       | Workflows   | Req.        |
+|               | Testing     |             | Validation  |
++---------------+-------------+-------------+-------------+
+| Example       | assertEq()  | Given-When- | Acceptance  |
+|               |             | Then        | Criteria    |
++---------------+-------------+-------------+-------------+
+| Failure       | Code Wrong  | Behaviour   | Requirement |
+| Means         |             | Wrong       | Not Met     |
++---------------+-------------+-------------+-------------+
+| SB
+
+BANKING MONEY TRANSFER EXAMPLE
+=============================
+
+🟩 TDD
+-------
+@Test
+void transferMoney() {
+    assertEquals(8000, account.getBalance());
+}
+
+Focus:
+✅ Is the code implemented correctly?
+
+🟦 BDD
+-------
+Given customer has ₹10000
+When customer transfers ₹2000
+Then balance should become ₹8000
+
+Focus:
+✅ Is the application behaving correctly?
+
+🟪 ATDD
+--------
+Given sender has ₹10000
+And receiver has ₹5000
+When sender transfers ₹2000
+Then sender balance should become ₹8000
+And receiver balance should become ₹7000
+And transaction should be recorded
+And notification should be sent
+
+Focus:
+✅ Does the solution satisfy business expectations?
+
+HIERARCHY
+=========
+
+                 🟪 ATDD
+          "RIGHT PRODUCT?"
+                       |
+                       v
+                 🟦 BDD
+         "RIGHT BEHAVIOUR?"
+                       |
+                       v
+                 🟩 TDD
+            "RIGHT CODE?"
+                       |
+                       v
+                 PRODUCTION
+
+MEMORY TRICK
+============
+
+🟪 ATDD --> Customer Thinking
+🟦 BDD  --> User Thinking
+🟩 TDD  --> Developer Thinking
+
+ATDD : Are we building the RIGHT PRODUCT?
+BDD  : Is the PRODUCT behaving correctly?
+TDD  : Is the CODE implemented correctly?
+
+REAL PROJECT FLOW
+=================
+
+Business Requirement
+         |
+         v
+ATDD (Acceptance Criteria)
+         |
+         v
+BDD (Behaviour Scenarios)
+         |
+         v
+TDD (Unit Tests)
+         |
+         v
+Implementation
+         |
+         v
+Production						

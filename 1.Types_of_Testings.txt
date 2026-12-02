@@ -1,0 +1,692 @@
+╔══════════════════════════════════════════════════════════════════════════════════════════════╗
+║                    🌟 SPRING BOOT TESTING - COMPLETE MASTER GUIDE 🌟                       ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════╝
+
+🟩 WHAT IS TESTING?
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Testing is the process of verifying whether an application behaves exactly as expected.
+
+Without Testing:
+❌ Bugs reach production
+❌ Security vulnerabilities remain hidden
+❌ Deployments become risky
+❌ Refactoring becomes dangerous
+❌ Customer trust decreases
+
+With Testing:
+✅ Early bug detection
+✅ Better code quality
+✅ Safe deployments
+✅ Faster releases
+✅ Higher confidence
+
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+                    🏦 EXAMPLE: INTERNET BANKING SYSTEM
+
+                           Customer Transfers ₹10,000
+                                      │
+                                      ▼
+                        Application Processes Request
+                                      │
+         ┌──────────────┬─────────────┴─────────────┬──────────────┐
+         ▼              ▼                           ▼              ▼
+    Validate      Check Balance              Debit Account   Credit Account
+    Request                                              
+         │              │                           │              │
+         └──────────────┴─────────────┬─────────────┴──────────────┘
+                                      ▼
+                           Return Success Response
+
+Every box above must be tested.
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟦 TESTING PYRAMID
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+                              🔺 UI TESTS
+                           (~5% of Tests)
+                         Slow + Expensive
+                                   ▲
+                                  / \
+                                 /   \
+                                /     \
+                               /       \
+                              /         \
+                             /           \
+                            /             \
+                           /               \
+                          /                 \
+                         /                   \
+                        /                     \
+                       /                       \
+                      ─────────────────────────
+                    🔷 INTEGRATION TESTS
+                       (~25% of Tests)
+                         Medium Speed
+                      ─────────────────
+                   🟢 UNIT TESTS (~70%)
+                    Fast + Cheap + Stable
+                 ───────────────────────────
+
+Rule:
+More Unit Tests
+Less Integration Tests
+Very Few End-to-End Tests
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 TYPES OF TESTING IN SPRING BOOT
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+1️⃣ UNIT TESTING
+2️⃣ INTEGRATION TESTING
+3️⃣ API TESTING
+4️⃣ DATABASE TESTING
+5️⃣ SECURITY TESTING
+6️⃣ END TO END TESTING
+7️⃣ PERFORMANCE TESTING
+8️⃣ LOAD TESTING
+9️⃣ STRESS TESTING
+🔟 UAT TESTING
+1️⃣1️⃣ SMOKE TESTING
+1️⃣2️⃣ REGRESSION TESTING
+1️⃣3️⃣ CHAOS TESTING
+1️⃣4️⃣ PENETRATION TESTING
+1️⃣5️⃣ PRODUCTION MONITORING TESTS
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟩 1. UNIT TESTING
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+Test a SINGLE CLASS in isolation.
+
+Architecture:
+
+      Service Class
+            │
+      Mock Repository
+            │
+         No DB
+         No APIs
+         No Network
+
+Example:
+
+@Service
+public class AccountService {
+
+    public boolean withdraw(Account a,double amount){
+
+        if(a.getBalance() >= amount){
+            a.setBalance(a.getBalance()-amount);
+            return true;
+        }
+
+        return false;
+    }
+}
+
+Unit Test:
+
+@ExtendWith(MockitoExtension.class)
+class AccountServiceTest {
+
+    private AccountService service = new AccountService();
+
+    @Test
+    void shouldWithdrawSuccessfully(){
+
+        Account acc = new Account();
+        acc.setBalance(5000);
+
+        boolean result =
+            service.withdraw(acc,1000);
+
+        assertTrue(result);
+        assertEquals(4000,acc.getBalance());
+    }
+}
+
+✅ Fast (<100ms)
+✅ No Database
+✅ No Server
+✅ No Network
+
+Production Importance:
+95% business logic bugs are caught here.
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟦 2. INTEGRATION TESTING
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+Verify multiple components work together.
+
+Diagram:
+
+Controller
+    │
+    ▼
+Service
+    │
+    ▼
+Repository
+    │
+    ▼
+Database
+
+Example:
+
+@SpringBootTest
+class PaymentFlowTest {
+
+    @Autowired
+    PaymentService paymentService;
+
+    @Test
+    void shouldSavePayment(){
+
+        paymentService.processPayment();
+
+        // Validate DB record
+    }
+}
+
+Checks:
+✅ Controller + Service
+✅ Service + Repository
+✅ Repository + Database
+
+Production Importance:
+Finds configuration issues.
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟪 3. API TESTING
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+Test REST APIs.
+
+Diagram:
+
+Client
+  │
+  ▼
+REST API
+  │
+  ▼
+Response
+
+Example:
+
+@WebMvcTest(CustomerController.class)
+class CustomerControllerTest {
+
+    @Autowired
+    MockMvc mockMvc;
+
+    @Test
+    void testGetCustomer() throws Exception {
+
+        mockMvc.perform(get("/customers/1"))
+               .andExpect(status().isOk());
+    }
+}
+
+Checks:
+✅ Status Code
+✅ Headers
+✅ JSON Structure
+✅ Validation
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟫 4. DATABASE TESTING
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+Validate SQL operations.
+
+Diagram:
+
+Application
+     │
+     ▼
+Repository
+     │
+     ▼
+Database
+
+Verify:
+
+✅ Insert
+✅ Update
+✅ Delete
+✅ Transactions
+✅ Rollbacks
+
+Example:
+
+@DataJpaTest
+class CustomerRepoTest {
+
+    @Autowired
+    CustomerRepository repo;
+
+    @Test
+    void shouldSaveCustomer(){
+
+        Customer c =
+          repo.save(new Customer());
+
+        assertNotNull(c.getId());
+    }
+}
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟥 5. SECURITY TESTING
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+Verify authentication and authorization.
+
+Diagram:
+
+            User
+             │
+             ▼
+      Authentication
+             │
+             ▼
+       JWT/OAuth2
+             │
+             ▼
+       Authorization
+             │
+             ▼
+         Resource
+
+Tests:
+
+✅ Login works
+✅ Invalid token denied
+✅ Role checks
+✅ Permission checks
+
+Example:
+
+@Test
+@WithMockUser(roles="ADMIN")
+void adminShouldAccess() {
+}
+
+Production Importance:
+Prevents unauthorized access.
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 6. END TO END TESTING (E2E)
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Tests entire application.
+
+Diagram:
+
+Browser
+   │
+   ▼
+Frontend
+   │
+   ▼
+Spring Boot
+   │
+   ▼
+Database
+   │
+   ▼
+External Systems
+
+Example Flow:
+
+Login
+  ↓
+Transfer Money
+  ↓
+Update DB
+  ↓
+Display Receipt
+
+Tools:
+
+✅ Selenium
+✅ Cypress
+✅ Playwright
+
+Importance:
+Validates complete business journeys.
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟧 7. PERFORMANCE TESTING
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Question:
+
+How fast is application?
+
+Measure:
+
+✅ Response Time
+✅ CPU Usage
+✅ Memory Usage
+
+Example:
+
+Single User
+    │
+    ▼
+API Response
+    │
+    ▼
+200ms
+
+Good Performance
+
+Tools:
+
+✅ JMeter
+✅ Gatling
+✅ K6
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟪 8. LOAD TESTING
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Question:
+
+Can application handle expected traffic?
+
+Example:
+
+1000 Users
+     │
+     ▼
+Spring Boot App
+     │
+     ▼
+Average Response
+
+Test:
+
+1 User
+100 Users
+500 Users
+1000 Users
+
+Importance:
+Ensures capacity planning.
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟥 9. STRESS TESTING
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Question:
+
+What happens beyond limits?
+
+Example:
+
+Expected Users = 5,000
+
+Test With:
+
+10,000 Users
+20,000 Users
+50,000 Users
+
+Observe:
+
+✅ Crashes?
+✅ Errors?
+✅ Recovery?
+
+Importance:
+Understand breaking point.
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟦 10. UAT (USER ACCEPTANCE TESTING)
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Performed By:
+Business Users
+
+Checks:
+
+✅ Requirements met
+✅ Functional correctness
+✅ Customer acceptance
+
+Example:
+
+Bank Employee validates:
+
+Open Account
+Transfer Money
+Close Account
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟫 11. SMOKE TESTING
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+Quick health check after deployment.
+
+Checklist:
+
+✅ Application Starts
+✅ DB Connected
+✅ APIs Responding
+✅ Login Works
+
+Duration:
+5-15 Minutes
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟩 12. REGRESSION TESTING
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+Ensure new changes do not break old features.
+
+Example:
+
+Added Loan Module
+
+Verify:
+
+✅ Login still works
+✅ Payments still work
+✅ Transfers still work
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟥 PRODUCTION TESTING TYPES
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Many people think testing ends before production.
+
+Wrong ❌
+
+Production also requires testing.
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+1. Smoke Testing
+2. Synthetic Testing
+3. Canary Testing
+4. Blue-Green Validation
+5. Monitoring Tests
+6. Health Checks
+7. Chaos Engineering
+8. Security Scanning
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟦 CANARY TESTING
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Old Version
+     │
+90% Traffic
+     ▼
+
+New Version
+     │
+10% Traffic
+     ▼
+
+Monitor Errors
+
+If Good:
+10% → 25% → 50% → 100%
+
+Importance:
+
+✅ Low Risk Deployment
+✅ Early Failure Detection
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟩 BLUE GREEN DEPLOYMENT TESTING
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Before:
+
+Users
+  │
+  ▼
+Blue Environment (Live)
+
+Deploy New Version
+
+Users
+  │
+  ├────────► Blue
+  │
+  ▼
+Green (New)
+
+Validate Green
+
+Switch Traffic
+
+Users
+  │
+  ▼
+Green
+
+Importance:
+
+✅ Instant Rollback
+✅ Zero Downtime
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟧 CHAOS TESTING
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+Intentionally break production systems.
+
+Examples:
+
+Kill Service
+     │
+     ▼
+System Recover?
+
+Stop DB Node
+     │
+     ▼
+Failover Working?
+
+Importance:
+
+✅ High Availability
+✅ Resilience Validation
+
+Tools:
+
+✅ Chaos Monkey
+✅ Gremlin
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟪 COMPLETE SPRING BOOT TESTING FLOW
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Developer Writes Code
+          │
+          ▼
+     Unit Tests
+          │
+          ▼
+ Integration Tests
+          │
+          ▼
+    API Tests
+          │
+          ▼
+ Database Tests
+          │
+          ▼
+ Security Tests
+          │
+          ▼
+ End-to-End Tests
+          │
+          ▼
+ Performance Tests
+          │
+          ▼
+       UAT
+          │
+          ▼
+ Deploy To QA
+          │
+          ▼
+ Smoke Tests
+          │
+          ▼
+ Deploy To Prod
+          │
+          ▼
+ Canary Tests
+          │
+          ▼
+ Monitoring
+          │
+          ▼
+ Chaos Testing
+          │
+          ▼
+ Stable Production
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 INTERVIEW ANSWER
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Q: What testing do you use in a Spring Boot project?
+
+A:
+✅ Unit Testing (JUnit + Mockito)
+✅ Integration Testing (@SpringBootTest)
+✅ API Testing (MockMvc/RestAssured)
+✅ Database Testing (DataJpaTest)
+✅ Security Testing (Spring Security Test)
+✅ End-to-End Testing (Selenium/Cypress)
+✅ Performance Testing (JMeter/Gatling)
+✅ Load Testing
+✅ Stress Testing
+✅ Regression Testing
+✅ Smoke Testing
+✅ UAT Testing
+✅ Canary Testing
+✅ Production Monitoring & Chaos Testing
+
+A mature enterprise Spring Boot application uses ALL of these testing layers to
+ensure code quality, security, reliability, scalability, and production stability.

@@ -1,0 +1,659 @@
+╔════════════════════════════════════════════════════════════════════════════════════════════╗
+║                    🔥 JUNIT LIFECYCLE + WARNINGS COMPLETE GUIDE 🔥                       ║
+╚════════════════════════════════════════════════════════════════════════════════════════════╝
+
+════════════════════════════════════════════════════════════════════════════════════════════
+🟩 YOUR FIRST VERSION PROBLEM
+════════════════════════════════════════════════════════════════════════════════════════════
+
+You originally had:
+
+@Test
+@BeforeAll
+public static void beforeAll(){}
+
+@Test
+@BeforeEach
+public void beforeEach(){}
+
+@Test
+@AfterEach
+public void afterEach(){}
+
+This is WRONG.
+
+Reason:
+A method should represent ONE responsibility.
+
+✅ Lifecycle Method
+OR
+✅ Test Method
+
+But never both.
+
+Wrong:
+
+@Test
+@BeforeEach
+void setup(){}
+
+Correct:
+
+@BeforeEach
+void setup(){}
+
+or
+
+@Test
+void testSomething(){}
+
+Diagram:
+
+                    SAME METHOD
+                          │
+         ┌────────────────┴────────────────┐
+         ▼                                 ▼
+     @BeforeEach                      @Test
+         │                                 │
+         ▼                                 ▼
+ Lifecycle Callback                Test Method
+         │                                 │
+         ▼                                 ▼
+    Ambiguity                     Discovery Warning
+
+════════════════════════════════════════════════════════════════════════════════════════════
+🟦 WHY DID JUNIT GENERATE WARNINGS?
+════════════════════════════════════════════════════════════════════════════════════════════
+
+You had:
+
+@Test
+@BeforeAll
+public static void beforeAll(){}
+
+JUnit sees:
+
+1. @BeforeAll
+2. @Test
+
+As @BeforeAll:
+✅ Valid
+
+As @Test:
+❌ Invalid
+
+Because JUnit test methods must not be static.
+
+Hence warning:
+
+@Test method must not be static.
+It will not be executed.
+
+What actually happened:
+
+@BeforeAll ✅ Executed
+@Test ❌ Ignored
+
+Diagram:
+
+                Method Discovery
+                        │
+                        ▼
+             @Test + @BeforeAll
+                        │
+            ┌───────────┴───────────┐
+            ▼                       ▼
+       As BeforeAll          As Test Method
+            │                       │
+            ▼                       ▼
+        Valid ✅               Invalid ❌
+                                    │
+                                    ▼
+                             Warning Generated
+
+════════════════════════════════════════════════════════════════════════════════════════════
+🟨 WHY WAS THERE CRAZY REPETITION IN OUTPUT?
+════════════════════════════════════════════════════════════════════════════════════════════
+
+Original:
+
+@Test
+@BeforeEach
+void beforeEach1(){}
+
+@Test
+@BeforeEach
+void beforeEach2(){}
+
+JUnit discovered:
+
+beforeEach1() = Lifecycle Callback
+beforeEach1() = Test Method
+
+beforeEach2() = Lifecycle Callback
+beforeEach2() = Test Method
+
+So JUnit executed:
+
+beforeEach1()
+beforeEach2()
+
+before test
+
+AND ALSO
+
+executed them as standalone tests.
+
+Result:
+
+Repeated output.
+
+That is why your first execution log looked strange.
+
+════════════════════════════════════════════════════════════════════════════════════════════
+🟩 CURRENT VERSION ANALYSIS
+════════════════════════════════════════════════════════════════════════════════════════════
+
+Now you fixed it.
+
+Current execution:
+
+BeforeAll1
+BeforeAll2
+
+BeforeEach1
+BeforeEach2
+Test1
+AfterEach1
+AfterEach2
+
+BeforeEach1
+BeforeEach2
+Test2
+AfterEach1
+AfterEach2
+
+BeforeEach1
+BeforeEach2
+Test3
+AfterEach1
+AfterEach2
+
+BeforeEach1
+BeforeEach2
+Test4
+AfterEach1
+AfterEach2
+
+Disabled Test5
+
+AfterAll
+
+Diagram:
+
+                    @BeforeAll
+                        │
+                        ▼
+                    @BeforeAll
+                        │
+                        ▼
+              ┌───────────────────┐
+              │      TEST 1       │
+              └───────────────────┘
+                        ▲
+                BeforeEach1
+                BeforeEach2
+                        │
+                        ▼
+                     Test1
+                        │
+                        ▼
+                AfterEach1
+                AfterEach2
+
+Repeat for every test
+
+                        │
+                        ▼
+                    @AfterAll
+
+════════════════════════════════════════════════════════════════════════════════════════════
+🟥 ISSUE #1 - @ORDER NOT WORKING
+════════════════════════════════════════════════════════════════════════════════════════════
+
+Your log says:
+
+Ineffective @Order annotation
+
+Reason:
+
+You added:
+
+@Order(1)
+@Order(2)
+@Order(3)
+
+but forgot:
+
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+
+Current:
+
+public class SpringBootUnitTests
+
+Correct:
+
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+public class SpringBootUnitTests
+
+Imports:
+
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.TestMethodOrder;
+
+Without:
+
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+
+JUnit ignores all @Order values.
+
+Diagram:
+
+            @Order(1)
+            @Order(2)
+            @Order(3)
+                  │
+                  ▼
+       TestMethodOrder Missing
+                  │
+                  ▼
+         Orders Ignored ❌
+
+════════════════════════════════════════════════════════════════════════════════════════════
+🟪 HOW @ORDER WORKS INTERNALLY
+════════════════════════════════════════════════════════════════════════════════════════════
+
+Example:
+
+@Test
+@Order(3)
+void test3(){}
+
+@Test
+@Order(1)
+void test1(){}
+
+@Test
+@Order(2)
+void test2(){}
+
+With:
+
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+
+Execution:
+
+test1
+ ↓
+test2
+ ↓
+test3
+
+Diagram:
+
+Order=1
+  │
+  ▼
+Order=2
+  │
+  ▼
+Order=3
+
+════════════════════════════════════════════════════════════════════════════════════════════
+🟧 WHAT IF TWO TESTS HAVE SAME ORDER?
+════════════════════════════════════════════════════════════════════════════════════════════
+
+Example:
+
+@Test
+@Order(1)
+void testA(){}
+
+@Test
+@Order(1)
+void testB(){}
+
+@Test
+@Order(2)
+void testC(){}
+
+Guaranteed:
+
+testA/testB
+      ↓
+before
+      ↓
+testC
+
+Not Guaranteed:
+
+testA → testB
+
+or
+
+testB → testA
+
+Both valid.
+
+Diagram:
+
+Order(1)
+ ├── testA
+ └── testB
+
+Order(2)
+ └── testC
+
+JUnit guarantees:
+
+Order(1) block
+       ↓
+Order(2) block
+
+Not ordering inside same block.
+
+════════════════════════════════════════════════════════════════════════════════════════════
+🟦 ISSUE #2 - INVALID TAGS
+════════════════════════════════════════════════════════════════════════════════════════════
+
+Your tags:
+
+@Tag("functional test")
+@Tag("smoke test")
+
+Problem:
+
+Spaces not allowed.
+
+Invalid:
+
+@Tag("functional test")
+
+@Tag("smoke test")
+
+Valid:
+
+@Tag("functional")
+
+@Tag("functional-test")
+
+@Tag("smoke")
+
+@Tag("smoke-test")
+
+Diagram:
+
+functional test
+       │
+       ▼
+Contains Space
+       │
+       ▼
+Invalid Tag ❌
+
+--------------------------------
+
+functional-test
+       │
+       ▼
+Valid Tag ✅
+
+════════════════════════════════════════════════════════════════════════════════════════════
+🟩 MULTIPLE @BEFOREALL
+════════════════════════════════════════════════════════════════════════════════════════════
+
+Your code:
+
+@BeforeAll
+static void beforeAll1(){}
+
+@BeforeAll
+static void beforeAll2(){}
+
+Output:
+
+beforeAll1
+beforeAll2
+
+BUT
+
+JUnit documentation DOES NOT guarantee the order.
+
+Today:
+
+beforeAll1
+beforeAll2
+
+Tomorrow:
+
+beforeAll2
+beforeAll1
+
+could happen.
+
+Best Practice:
+
+@BeforeAll
+static void initializeEverything(){
+
+    initializeDatabase();
+
+    initializeCache();
+
+    initializeFiles();
+}
+
+One method only.
+
+════════════════════════════════════════════════════════════════════════════════════════════
+🟨 MULTIPLE @BEFOREEACH
+════════════════════════════════════════════════════════════════════════════════════════════
+
+Example:
+
+@BeforeEach
+void setupDb(){}
+
+@BeforeEach
+void setupCache(){}
+
+Current Output:
+
+setupDb
+setupCache
+
+Looks ordered.
+
+BUT
+
+Order not guaranteed.
+
+Possible:
+
+setupCache
+setupDb
+
+Best Practice:
+
+@BeforeEach
+void setup(){
+
+    setupDb();
+
+    setupCache();
+
+    setupMocks();
+}
+
+════════════════════════════════════════════════════════════════════════════════════════════
+🟥 MULTIPLE @AFTEREACH
+════════════════════════════════════════════════════════════════════════════════════════════
+
+Example:
+
+@AfterEach
+void cleanCache(){}
+
+@AfterEach
+void cleanDb(){}
+
+Current Output:
+
+cleanCache
+cleanDb
+
+Looks predictable.
+
+BUT
+
+Not guaranteed.
+
+Possible Future Execution:
+
+cleanDb
+cleanCache
+
+Best Practice:
+
+@AfterEach
+void cleanup(){
+
+    cleanCache();
+
+    cleanDb();
+
+    closeResources();
+}
+
+════════════════════════════════════════════════════════════════════════════════════════════
+🟪 COMPLETE JUNIT FLOW
+════════════════════════════════════════════════════════════════════════════════════════════
+
+                Test Class Starts
+                        │
+                        ▼
+                @BeforeAll
+                        │
+                        ▼
+                @BeforeAll
+                        │
+                        ▼
+                  Test #1
+                        │
+        ┌───────────────┼───────────────┐
+        ▼                               ▼
+  @BeforeEach                     @BeforeEach
+        │                               │
+        └───────────────┬───────────────┘
+                        ▼
+                     @Test
+                        ▼
+        ┌───────────────┼───────────────┐
+        ▼                               ▼
+   @AfterEach                      @AfterEach
+                        │
+                        ▼
+                    Test #2
+                        │
+                       ...
+                        │
+                        ▼
+                  Disabled Test
+                        │
+                        ▼
+                  Skipped ❌
+                        │
+                        ▼
+                  @AfterAll
+                        │
+                        ▼
+                 Execution Ends
+
+════════════════════════════════════════════════════════════════════════════════════════════
+🏆 IDEAL ENTERPRISE VERSION
+════════════════════════════════════════════════════════════════════════════════════════════
+
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+class SpringBootUnitTests {
+
+    @BeforeAll
+    static void beforeAll(){}
+
+    @BeforeEach
+    void setup(){}
+
+    @Test
+    @Order(1)
+    @Tag("smoke")
+    void test1(){}
+
+    @Test
+    @Order(2)
+    @Tag("functional")
+    void test2(){}
+
+    @Test
+    @Order(3)
+    void test3(){}
+
+    @Test
+    @Disabled
+    @Order(4)
+    void test4(){}
+
+    @AfterEach
+    void cleanup(){}
+
+    @AfterAll
+    static void afterAll(){}
+}
+
+════════════════════════════════════════════════════════════════════════════════════════════
+🎯 INTERVIEW ANSWERS
+════════════════════════════════════════════════════════════════════════════════════════════
+
+✅ Can @Test and @BeforeEach be used together?
+NO. Technically possible but incorrect and causes confusing execution.
+
+✅ Can @BeforeAll have @Order?
+NO. Order ignored.
+
+✅ Can @BeforeEach have @Order?
+NO. Order ignored.
+
+✅ Can @AfterEach have @Order?
+NO. Order ignored.
+
+✅ Is execution order guaranteed between multiple @BeforeEach methods?
+NO.
+
+✅ Is execution order guaranteed between multiple @AfterEach methods?
+NO.
+
+✅ Why was @Order not working?
+Because @TestMethodOrder(MethodOrderer.OrderAnnotation.class) was missing.
+
+✅ Why were Tags invalid?
+Because Tag names contained spaces.
+
+✅ Can multiple tests have same @Order value?
+YES. JUnit guarantees group ordering but not ordering within the same group.
+
+✅ Best Practice?
+One @BeforeAll
+One @BeforeEach
+One @AfterEach
+One @AfterAll
+Use @TestMethodOrder for ordered tests
+Use tags without spaces
+Keep tests independent of execution order.

@@ -1,0 +1,716 @@
+╔══════════════════════════════════════════════════════════════════════════════════════════════╗
+║                    🚀 SPRING BOOT TESTING COMPLETE MASTER GUIDE 🚀                         ║
+║               JUNIT 5 • ASSERTJ • MOCKITO • SPRING TESTING                                ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════╝
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟩 WHAT IS TESTING?
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Testing = Verifying that the application behaves exactly as expected.
+
+Without Testing:
+❌ Bugs reach production
+❌ Refactoring becomes risky
+❌ Deployments become unstable
+❌ Low confidence
+
+With Testing:
+✅ Early bug detection
+✅ Better code quality
+✅ Safe refactoring
+✅ Faster releases
+✅ High confidence
+
+Spring Boot Testing Pyramid
+
+                        🔺 UI Tests
+                      (Few Tests)
+                             ▲
+                             │
+                    🔷 Integration Tests
+                             ▲
+                             │
+                    🟢 Unit Tests
+                     (Most Tests)
+
+Unit Tests        → Fast
+Integration Tests → Slower
+UI/E2E Tests      → Slowest
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟦 WHAT IS JUNIT?
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+JUnit = Most popular Java testing framework.
+
+Purpose:
+✅ Execute test cases
+✅ Verify results
+✅ Report pass/fail
+✅ Organize test execution
+✅ Support assertions
+
+Without JUnit
+
+public static void main(String[] args){
+     int result = add(10,20);
+     System.out.println(result);
+}
+
+Developer manually checks result.
+
+With JUnit
+
+@Test
+void testAdd(){
+     assertEquals(30, add(10,20));
+}
+
+JUnit automatically verifies correctness.
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟪 SPRING BOOT TEST DEPENDENCIES
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+pom.xml
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-test</artifactId>
+    <scope>test</scope>
+</dependency>
+
+This SINGLE dependency brings:
+
+spring-boot-starter-test
+│
+├── JUnit Jupiter (JUnit 5)
+├── JUnit Platform
+├── AssertJ
+├── Mockito
+├── Hamcrest
+├── JsonPath
+├── Spring Test Framework
+├── MockMvc
+├── JsonAssert
+└── Test Utilities
+
+Diagram
+
+spring-boot-starter-test
+            │
+  ┌─────────┼─────────┐
+  ▼         ▼         ▼
+JUnit     Mockito   AssertJ
+  │         │         │
+Execute    Mock      Assertions
+Tests      Objects
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟥 WHAT DOES SPRING BOOT STARTER PARENT DO?
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+<parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+</parent>
+
+Provides:
+
+✅ Dependency Management
+✅ Plugin Management
+✅ Suitable JUnit Version
+✅ Suitable Mockito Version
+✅ Suitable AssertJ Version
+✅ Maven Surefire Plugin
+✅ Build Configuration
+
+Without Parent
+
+Need to specify:
+
+JUnit Version
+Mockito Version
+AssertJ Version
+Maven Plugin Version
+
+Manually
+
+With Parent
+
+All managed automatically.
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 JUNIT TEST EXECUTION LIFECYCLE
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+@BeforeAll
+      │
+      ▼
+@BeforeEach
+      │
+      ▼
+@Test-1
+      │
+      ▼
+@AfterEach
+      │
+      ▼
+@BeforeEach
+      │
+      ▼
+@Test-2
+      │
+      ▼
+@AfterEach
+      │
+      ▼
+@AfterAll
+
+Example
+
+@BeforeAll
+static void initAll(){}
+
+@BeforeEach
+void init(){}
+
+@Test
+void test1(){}
+
+@AfterEach
+void cleanup(){}
+
+@AfterAll
+static void destroy(){}
+
+Output
+
+@BeforeAll
+@BeforeEach
+@Test1
+@AfterEach
+@BeforeEach
+@Test2
+@AfterEach
+@AfterAll
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟩 IMPORTANT JUNIT 5 ANNOTATIONS
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+@Test
+------
+Marks a method as test case.
+
+@Test
+void testTransfer(){}
+
+@DisplayName
+------------
+Custom readable name.
+
+@DisplayName("Transfer money successfully")
+@Test
+void transfer(){}
+
+@BeforeEach
+-----------
+Runs before every test.
+
+@BeforeEach
+void setup(){}
+
+@AfterEach
+----------
+Runs after every test.
+
+@AfterEach
+void cleanup(){}
+
+@BeforeAll
+----------
+Runs once before all tests.
+
+@BeforeAll
+static void init(){}
+
+@AfterAll
+---------
+Runs once after all tests.
+
+@AfterAll
+static void destroy(){}
+
+@Disabled
+----------
+Skip a test.
+
+@Disabled
+@Test
+void tempTest(){}
+
+@Order
+-------
+Control execution order.
+
+@Test
+@Order(1)
+
+@TestMethodOrder(OrderAnnotation.class)
+class Tests{}
+
+@RepeatedTest
+--------------
+Execute same test multiple times.
+
+@RepeatedTest(5)
+void repeat(){}
+
+@ParameterizedTest
+------------------
+Run same test with multiple inputs.
+
+@ParameterizedTest
+@ValueSource(ints={1,2,3,4})
+void test(int number){}
+
+@Nested
+--------
+Group tests.
+
+@Nested
+class UserTests{}
+
+@Tag
+-----
+Filter test groups.
+
+@Tag("smoke")
+@Test
+
+@Timeout
+---------
+Fail if exceeds duration.
+
+@Timeout(5)
+@Test
+
+@CsvSource
+-----------
+Parameterized CSV values.
+
+@ParameterizedTest
+@CsvSource({
+"1000,200",
+"5000,500"
+})
+
+@EnumSource
+------------
+Parameterized enums.
+
+@MethodSource
+--------------
+Input from method.
+
+@ValueSource
+-------------
+Input literals.
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟦 JUNIT ASSERTIONS
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+import static org.junit.jupiter.api.Assertions.*;
+
+assertEquals(expected,actual);
+assertNotEquals(a,b);
+
+assertTrue(condition);
+assertFalse(condition);
+
+assertNull(object);
+assertNotNull(object);
+
+assertSame(obj1,obj2);
+assertNotSame(obj1,obj2);
+
+assertThrows(Exception.class,()->{});
+
+assertDoesNotThrow(()->{});
+
+assertArrayEquals(arr1,arr2);
+
+assertIterableEquals(list1,list2);
+
+Example
+
+assertEquals(10,result);
+assertTrue(balance > 0);
+assertNotNull(customer);
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟪 WHY ASSERTJ WHEN JUNIT ALREADY HAS ASSERTIONS?
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+JUnit Assertions
+
+assertEquals("John", user.getName());
+
+Works ✅
+Readable ❌
+
+AssertJ
+
+assertThat(user.getName())
+        .isEqualTo("John");
+
+More Readable ✅
+
+Fluent API ✅
+
+Chainable ✅
+
+Better Error Messages ✅
+
+Complex Object Validation ✅
+
+Diagram
+
+JUnit
+------
+assertEquals(a,b)
+
+AssertJ
+--------
+assertThat(a)
+   .isEqualTo(b)
+   .isNotNull()
+   .startsWith("J")
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 IMPORTANT ASSERTJ METHODS
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+assertThat(value)
+
+String Assertions
+-----------------
+
+.isEqualTo()
+.isNotEqualTo()
+
+.isNull()
+.isNotNull()
+
+.isEmpty()
+.isNotEmpty()
+
+.contains()
+
+.startsWith()
+.endsWith()
+
+.matches()
+
+Example
+
+assertThat(name)
+      .startsWith("Sup")
+      .endsWith("th");
+
+Number Assertions
+-----------------
+
+.isGreaterThan()
+.isLessThan()
+
+.isPositive()
+.isNegative()
+
+.isBetween()
+
+Example
+
+assertThat(salary)
+      .isGreaterThan(50000);
+
+Collection Assertions
+---------------------
+
+.hasSize()
+
+.contains()
+
+.containsExactly()
+
+.containsAnyOf()
+
+.doesNotContain()
+
+Example
+
+assertThat(list)
+      .hasSize(3)
+      .contains("Admin");
+
+Exception Assertions
+--------------------
+
+assertThatThrownBy(() ->
+      service.withdraw())
+      .isInstanceOf(RuntimeException.class)
+      .hasMessageContaining("Balance");
+
+Object Assertions
+-----------------
+
+.extracting()
+
+.usingRecursiveComparison()
+
+Example
+
+assertThat(customer)
+      .extracting(Customer::getName)
+      .isEqualTo("John");
+
+Advanced Comparison
+-------------------
+
+assertThat(customer)
+      .usingRecursiveComparison()
+      .isEqualTo(expectedCustomer);
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🟥 SPRING BOOT TESTING ANNOTATIONS
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+@SpringBootTest
+═══════════════
+
+Loads FULL Application Context.
+
+Controller
+Service
+Repository
+Security
+Database
+
+ALL LOADED
+
+@SpringBootTest
+class AppTest{}
+
+Use For:
+✅ Integration Testing
+
+Slowest
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+@WebMvcTest
+═══════════
+
+Loads ONLY MVC Components
+
+Controller
+Filter
+Advice
+
+NO Service
+NO Repository
+
+@WebMvcTest(UserController.class)
+
+Use For:
+✅ Controller Testing
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+@DataJpaTest
+════════════
+
+Loads:
+
+Repository
+EntityManager
+H2 Database
+
+@DataJpaTest
+
+Use For:
+✅ Repository Testing
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+@JsonTest
+═════════
+
+Tests JSON Serialization
+
+@JsonTest
+
+Use For:
+✅ Object ↔ JSON Testing
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+@RestClientTest
+═══════════════
+
+Tests RestTemplate Clients
+
+@RestClientTest
+
+Use For:
+✅ External API Clients
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+@WebFluxTest
+════════════
+
+Reactive Controllers
+
+Use For:
+✅ WebFlux Apps
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+@JdbcTest
+═════════
+
+Tests JDBC Layer
+
+Loads:
+DataSource
+JdbcTemplate
+
+No Full Context
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+@MockBean
+═════════
+
+Creates Spring Managed Mock
+
+@MockBean
+UserService service;
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+@Autowired
+══════════
+
+Inject real bean.
+
+@Autowired
+UserService service;
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+@TestConfiguration
+══════════════════
+
+Custom Test Configuration
+
+@TestConfiguration
+class TestConfig{}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+@ActiveProfiles("test")
+═══════════════════════
+
+Uses application-test.yml
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+@Sql
+════
+
+Execute SQL before tests.
+
+@Sql("/data.sql")
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+@Transactional
+══════════════
+
+Rollback after test.
+
+@Transactional
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+@DirtiesContext
+════════════════
+
+Refresh Spring Context.
+
+Used when context changes.
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🏆 WHICH ANNOTATION TO USE?
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Unit Test
+─────────
+JUnit + Mockito
+
+Controller Test
+───────────────
+@WebMvcTest
+
+Repository Test
+───────────────
+@DataJpaTest
+
+JSON Test
+─────────
+@JsonTest
+
+REST Client Test
+────────────────
+@RestClientTest
+
+Full Integration Test
+─────────────────────
+@SpringBootTest
+
+Database Script Execution
+─────────────────────────
+@Sql
+
+Test Profile
+────────────
+@ActiveProfiles("test")
+
+Mock Spring Bean
+────────────────
+@MockBean
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 INTERVIEW ANSWER
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+JUnit = Test Execution Framework.
+Mockito = Mocking Framework.
+AssertJ = Fluent Assertion Framework.
+Spring Test = Spring Context Testing Framework.
+
+@SpringBootTest → Entire Application.
+@WebMvcTest → Controller Layer Only.
+@DataJpaTest → Repository Layer Only.
+@JsonTest → JSON Testing.
+@RestClientTest → REST Client Testing.
+
+JUnit assertions are simple and sufficient for basic validations,
+but AssertJ is preferred in enterprise Spring Boot projects because
+of its fluent API, superior readability, chaining support, recursive
+object comparison, collection assertions, and better failure messages.

@@ -1,0 +1,799 @@
+═══════════════════════════════════════════════════════════════════════════════════════
+🤔 WHAT IF WE PUT @Order ON @BeforeAll ?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Short Answer:
+❌ It has NO EFFECT.
+
+Reason:
+@Order is meant for ordering TEST METHODS, not lifecycle methods.
+
+Example:
+
+@TestMethodOrder(OrderAnnotation.class)
+class AccountTest {
+
+    @BeforeAll
+    @Order(1)    // ❌ Ignored
+    static void init() {
+        System.out.println("Before All");
+    }
+
+    @Test
+    @Order(2)
+    void test2() {}
+
+    @Test
+    @Order(1)
+    void test1() {}
+}
+
+Execution:
+
+Before All
+test1
+test2
+
+Notice:
+@BeforeAll ALWAYS runs first regardless of @Order.
+
+Lifecycle methods have FIXED positions:
+
+@BeforeAll
+    ↓
+@BeforeEach
+    ↓
+@Test
+    ↓
+@AfterEach
+    ↓
+@AfterAll
+
+JUnit never consults @Order for lifecycle callbacks.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+CAN MULTIPLE @BeforeAll METHODS HAVE @Order ?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+class Demo {
+
+    @BeforeAll
+    static void init1(){}
+
+    @BeforeAll
+    static void init2(){}
+}
+
+⚠️ JUnit does NOT guarantee execution order.
+
+May execute:
+
+init1
+init2
+
+or
+
+init2
+init1
+
+Never rely on ordering between multiple @BeforeAll methods.
+
+Best Practice:
+Use a SINGLE @BeforeAll method.
+
+@BeforeAll
+static void initEverything(){
+    initializeDB();
+    initializeCache();
+    initializeResources();
+}
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🤔 WHAT IF A @TEST METHOD RETURNS A VALUE ?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Short Answer:
+
+❌ JUnit test methods must return void.
+
+Invalid:
+
+@Test
+String testTransfer() {
+    return "SUCCESS";
+}
+
+Compile Time Result:
+
+org.junit.platform.commons.PreconditionViolationException
+or
+Test method must not return a value
+
+JUnit refuses to execute it.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+WHY DOES JUNIT REQUIRE VOID?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+JUnit determines success using:
+
+✅ Assertions
+✅ Exceptions
+
+NOT return values.
+
+Example:
+
+@Test
+void testTransfer() {
+
+    int balance = 8000;
+
+    assertEquals(8000,balance);
+}
+
+JUnit sees:
+
+Assertion Passed
+    ↓
+TEST PASSED
+
+No return value needed.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+HOW DOES JUNIT KNOW TEST PASSED?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@Test
+void test1() {
+    assertEquals(10,10);
+}
+
+Internally:
+
+@Test Starts
+      ↓
+Assertion Executes
+      ↓
+No Exception ?
+      ↓
+PASSED
+
+If assertion fails:
+
+assertEquals(10,5)
+
+Internally:
+
+@Test Starts
+      ↓
+AssertionFailsError Thrown
+      ↓
+FAILED
+
+Return values are completely ignored.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+CAN PARAMETERIZED TESTS RETURN VALUES?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Still NO.
+
+❌ Invalid
+
+@ParameterizedTest
+@ValueSource(ints={1,2,3})
+int test(int num){
+    return num;
+}
+
+✅ Correct
+
+@ParameterizedTest
+@ValueSource(ints={1,2,3})
+void test(int num){
+    assertTrue(num > 0);
+}
+
+═══════════════════════════════════════════════════════════════════════════════════════
+CAN @BEFOREALL RETURN VALUE?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+❌ No
+
+@BeforeAll
+static String init() {
+    return "START";
+}
+
+Invalid.
+
+✅ Correct
+
+@BeforeAll
+static void init() {
+}
+
+Lifecycle methods must be void.
+
+Applies to:
+
+@BeforeAll
+@BeforeEach
+@AfterEach
+@AfterAll
+@Test
+
+All must return void.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+HOW DO WE SHARE DATA BETWEEN @BeforeAll AND @Test ?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Use fields.
+
+class AccountTest {
+
+    private static String token;
+
+    @BeforeAll
+    static void init() {
+        token = "JWT123";
+    }
+
+    @Test
+    void test1() {
+        assertNotNull(token);
+    }
+}
+
+Execution:
+
+@BeforeAll
+    token="JWT123"
+           ↓
+@Test
+    uses token
+
+This is the correct approach.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+INTERVIEW QUESTIONS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Q. Can we use @Order on @BeforeAll?
+A. No. @Order is applicable to ordered test methods. Lifecycle methods
+   already have fixed execution order and ignore @Order.
+
+Q. Can a @Test method return String/int/object?
+A. No. JUnit requires test methods to return void.
+
+Q. How does JUnit determine success?
+A. Through assertions and exceptions, not return values.
+
+Q. Can @BeforeAll, @BeforeEach, @AfterEach, @AfterAll return values?
+A. No. All lifecycle methods must return void.
+
+Q. How can data created in @BeforeAll be used in tests?
+A. Store it in fields (usually static fields) and access them from tests.
+
+
+A small exception in JUnit 5: @TestFactory methods are allowed to return Stream, Collection, Iterable, or DynamicTest because they generate dynamic tests. But ordinary @Test methods must always return void.
+
+
+
+===================
+
+═══════════════════════════════════════════════════════════════════════════════════════
+CAN WE USE @Order ON @BeforeEach AND @AfterEach?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Short Answer:
+
+⚠️ Technically you can write it.
+❌ But JUnit ignores it.
+
+Example:
+
+@BeforeEach
+@Order(1)
+void setup1() {
+    System.out.println("setup1");
+}
+
+@BeforeEach
+@Order(2)
+void setup2() {
+    System.out.println("setup2");
+}
+
+The @Order annotations above have NO EFFECT.
+
+JUnit lifecycle methods are NOT ordered using @Order.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+WHERE DOES @Order ACTUALLY WORK?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+✅ Test Methods
+
+@TestMethodOrder(OrderAnnotation.class)
+class AccountTest {
+
+    @Test
+    @Order(2)
+    void testB(){}
+
+    @Test
+    @Order(1)
+    void testA(){}
+}
+
+Execution:
+
+testA
+testB
+
+═══════════════════════════════════════════════════════════════════════════════════════
+WHAT HAPPENS WITH MULTIPLE @BeforeEach METHODS?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+class Demo {
+
+    @BeforeEach
+    void setupDatabase(){}
+
+    @BeforeEach
+    void setupCache(){}
+
+    @Test
+    void test(){}
+}
+
+Execution Order?
+
+❌ Not Guaranteed
+❌ Do Not Depend On It
+
+JUnit documentation intentionally avoids guaranteeing an order
+between multiple lifecycle methods in the same class.
+
+Could be:
+
+setupDatabase
+setupCache
+test
+
+or
+
+setupCache
+setupDatabase
+test
+
+depending on JVM/JUnit implementation details.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+WHAT ABOUT MULTIPLE @AfterEach METHODS?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+class Demo {
+
+    @AfterEach
+    void cleanupDb(){}
+
+    @AfterEach
+    void cleanupCache(){}
+}
+
+Again:
+
+❌ Order Not Guaranteed
+
+Never assume:
+
+cleanupDb
+cleanupCache
+
+or
+
+cleanupCache
+cleanupDb
+
+═══════════════════════════════════════════════════════════════════════════════════════
+BEST PRACTICE
+═══════════════════════════════════════════════════════════════════════════════════════
+
+✅ One @BeforeEach
+
+✅ One @AfterEach
+
+Example:
+
+@BeforeEach
+void setup() {
+
+    initializeDatabase();
+    initializeCache();
+    initializeMocks();
+}
+
+@AfterEach
+void cleanup() {
+
+    clearCache();
+    clearDatabase();
+    closeResources();
+}
+
+This gives 100% predictable execution.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+PARENT-CHILD CLASS SCENARIO
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Sometimes order IS predictable due to inheritance.
+
+class BaseTest {
+
+    @BeforeEach
+    void baseSetup() {
+        System.out.println("Base");
+    }
+}
+
+class ChildTest extends BaseTest {
+
+    @BeforeEach
+    void childSetup() {
+        System.out.println("Child");
+    }
+}
+
+Execution:
+
+Base
+Child
+@Test
+
+For @AfterEach:
+
+@Test
+Child After
+Base After
+
+Diagram:
+
+@BeforeEach (Parent)
+        ↓
+@BeforeEach (Child)
+        ↓
+@Test
+        ↓
+@AfterEach (Child)
+        ↓
+@AfterEach (Parent)
+
+This ordering is guaranteed.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+COMPLETE JUNIT LIFECYCLE
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@BeforeAll
+      ↓
+@BeforeEach
+      ↓
+@Test
+      ↓
+@AfterEach
+      ↓
+
+(repeat for next test)
+
+      ↓
+@AfterAll
+
+Example:
+
+@BeforeAll
+static void initAll(){}
+
+@BeforeEach
+void setup(){}
+
+@Test
+void test1(){}
+
+@Test
+void test2(){}
+
+@AfterEach
+void cleanup(){}
+
+@AfterAll
+static void destroy(){}
+
+Execution:
+
+initAll
+
+setup
+test1
+cleanup
+
+setup
+test2
+cleanup
+
+destroy
+
+═══════════════════════════════════════════════════════════════════════════════════════
+INTERVIEW ANSWER
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Q. Can we use @Order on @BeforeEach?
+A. No. Although it can be written, JUnit ignores it.
+
+Q. Can we use @Order on @AfterEach?
+A. No. JUnit ignores it.
+
+Q. Can we have multiple @BeforeEach methods?
+A. Yes, but their execution order is not guaranteed.
+
+Q. Can we have multiple @AfterEach methods?
+A. Yes, but their execution order is not guaranteed.
+
+Q. What is the best practice?
+A. Prefer a single @BeforeEach and a single @AfterEach method to avoid
+   unpredictable ordering and improve readability.
+   
+   
+   ============================
+   
+   ═══════════════════════════════════════════════════════════════════════════════════════
+🤔 WHAT IF MULTIPLE TEST METHODS HAVE THE SAME @Order VALUE?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Short Answer:
+
+✅ Allowed
+⚠️ But execution order between those tests is NOT guaranteed.
+
+Example:
+
+@TestMethodOrder(OrderAnnotation.class)
+class DemoTest {
+
+    @Test
+    @Order(1)
+    void testA() {}
+
+    @Test
+    @Order(1)
+    void testB() {}
+
+    @Test
+    @Order(2)
+    void testC() {}
+}
+
+Guaranteed:
+
+testA and testB
+        ↓
+before
+        ↓
+testC
+
+Not Guaranteed:
+
+testA → testB
+
+or
+
+testB → testA
+
+Both are valid.
+
+JUnit only guarantees:
+
+Order 1 tests
+      ↓
+Order 2 tests
+      ↓
+Order 3 tests
+
+Within the same order value, JUnit does not promise any particular sequence.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+VISUALIZATION
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@Test
+@Order(1)
+testA()
+
+@Test
+@Order(1)
+testB()
+
+@Test
+@Order(2)
+testC()
+
+Execution Possibility #1
+
+testA
+testB
+testC
+
+Execution Possibility #2
+
+testB
+testA
+testC
+
+Both are correct.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+WHY DOES JUNIT WORK THIS WAY?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Internally JUnit groups tests.
+
+Order 1
+--------
+testA
+testB
+
+Order 2
+--------
+testC
+
+Then it executes:
+
+All Order 1 Tests
+         ↓
+All Order 2 Tests
+
+It does not further sort tests having the same order.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+WHAT ABOUT ORDER(0), ORDER(-1), ORDER(100)?
+════════════════════════════════════════════
+
+All are valid.
+
+Example:
+
+@Test @Order(-1)
+void testA(){}
+
+@Test @Order(0)
+void testB(){}
+
+@Test @Order(100)
+void testC(){}
+
+Execution:
+
+testA
+ ↓
+testB
+ ↓
+testC
+
+Lower number executes first.
+
+════════════════════════════════════════════
+VALID ORDER VALUES
+════════════════════════════════════════════
+
+@Order(-100)
+
+@Order(-1)
+
+@Order(0)
+
+@Order(1)
+
+@Order(100)
+
+@Order(9999)
+
+All are valid.
+
+JUnit simply sorts numerically.
+
+════════════════════════════════════════════
+WHAT IF NO @Order IS SPECIFIED?
+════════════════════════════════════════════
+
+Example:
+
+@Test
+@Order(1)
+void testA(){}
+
+@Test
+void testB(){}
+
+@Test
+@Order(2)
+void testC(){}
+
+Unordered methods get:
+
+Order.DEFAULT
+
+which is effectively:
+
+Integer.MAX_VALUE
+
+Conceptually:
+
+testA = 1
+testC = 2
+testB = 2147483647
+
+Execution:
+
+testA
+ ↓
+testC
+ ↓
+testB
+
+════════════════════════════════════════════
+BEST PRACTICE
+════════════════════════════════════════════
+
+❌ Avoid
+
+@Order(1) testA
+@Order(1) testB
+@Order(1) testC
+
+because execution among them is ambiguous.
+
+✅ Prefer
+
+@Order(1) testA
+@Order(2) testB
+@Order(3) testC
+
+if ordering is genuinely required.
+
+Even Better:
+
+✅ Make tests independent.
+
+@Test
+void testA(){}
+
+@Test
+void testB(){}
+
+@Test
+void testC(){}
+
+because unit tests should never depend on execution order.
+
+════════════════════════════════════════════
+INTERVIEW ANSWER
+════════════════════════════════════════════
+
+Q. Can multiple JUnit tests have the same @Order value?
+
+A. Yes. JUnit allows multiple tests to have the same @Order.
+
+Q. What is their execution order?
+
+A. JUnit guarantees that all tests with a lower order execute before tests
+   with a higher order, but it does NOT guarantee the execution order among
+   tests having the same order value.
+
+Q. Best practice?
+
+A. Avoid relying on test execution order. Design tests to be independent.
+   If ordering is needed, assign unique @Order values.
