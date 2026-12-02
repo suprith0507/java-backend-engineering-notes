@@ -1,0 +1,790 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║                     SPRING SECURITY AUTHORIZATION                                  ║
+║               END-TO-END FILTER CHAIN INTERNAL FLOW                               ║
+║                  WHERE AUTHORIZATION ACTUALLY HAPPENS                             ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+Most developers think:
+
+AuthenticationManager
+       |
+       v
+Role Check
+
+This is WRONG ❌
+
+AuthenticationManager only verifies:
+
+✅ Username
+✅ Password
+✅ JWT
+✅ User Exists
+
+It DOES NOT decide:
+
+❌ Can user access /admin/delete
+❌ Can user approve loan
+❌ Can user delete customer
+
+Those belong to AUTHORIZATION.
+
+
+#######################################################################################
+BIG PICTURE
+#######################################################################################
+
+REQUEST
+   |
+   v
+────────────────────────────────────────────────────
+SPRING SECURITY FILTER CHAIN
+────────────────────────────────────────────────────
+   |
+   +--> Authentication Filters
+   |
+   +--> SecurityContext Population
+   |
+   +--> AuthorizationFilter
+   |
+   +--> Controller
+────────────────────────────────────────────────────
+
+
+#######################################################################################
+BANK EXAMPLE
+#######################################################################################
+
+User:
+
+bankuser
+
+Role:
+
+CUSTOMER
+
+
+Request:
+
+DELETE /admin/deleteCustomer
+
+
+Question 1:
+
+Is user genuine?
+
+Authentication
+--------------
+YES ✅
+
+
+Question 2:
+
+Can CUSTOMER delete customers?
+
+Authorization
+-------------
+NO ❌
+
+
+Result:
+
+403 Forbidden
+
+
+
+#######################################################################################
+ACTUAL FILTER CHAIN
+#######################################################################################
+
+Incoming Request
+
+POST /admin/deleteCustomer
+
+
+        |
+        v
+
+┌──────────────────────────────┐
+│ DisableEncodeUrlFilter       │
+└──────────────┬───────────────┘
+               |
+               v
+
+┌──────────────────────────────┐
+│ SecurityContextHolderFilter  │
+└──────────────┬───────────────┘
+               |
+               v
+
+┌──────────────────────────────┐
+│ JWT Filter /                 │
+│ UsernamePasswordAuthFilter   │
+└──────────────┬───────────────┘
+               |
+               v
+
+┌──────────────────────────────┐
+│ AuthenticationManager        │
+└──────────────┬───────────────┘
+               |
+               v
+
+┌──────────────────────────────┐
+│ SecurityContextHolder        │
+│ gets Authentication Object   │
+└──────────────┬───────────────┘
+               |
+               v
+
+┌──────────────────────────────┐
+│ AuthorizationFilter          │
+│ ⭐ AUTHORIZATION HAPPENS HERE │
+└──────────────┬───────────────┘
+               |
+        +------+------+
+        |             |
+        v             v
+
+     ALLOW       DENY
+
+        |             |
+        v             v
+
+ Controller     403 Forbidden
+
+
+
+#######################################################################################
+STEP 1
+REQUEST ENTERS
+#######################################################################################
+
+Request
+
+DELETE /admin/deleteCustomer
+
+
+Header
+
+Authorization: Bearer xxxxx
+
+
+Nothing is known yet.
+
+Spring has no idea:
+
+❌ Who user is
+❌ What role user has
+❌ What authorities user has
+
+
+#######################################################################################
+STEP 2
+JWT FILTER
+#######################################################################################
+
+JwtAuthenticationFilter
+
+or
+
+BearerTokenAuthenticationFilter
+
+
+Reads:
+
+Authorization Header
+
+
+Extracts:
+
+JWT
+
+
+Validates:
+
+Signature
+Expiration
+Issuer
+
+etc.
+
+
+Result
+
+Username:
+
+bankuser
+
+
+
+#######################################################################################
+STEP 3
+UserDetailsService
+#######################################################################################
+
+loadUserByUsername(
+    "bankuser"
+)
+
+
+Database
+
+username      role
+---------------------
+bankuser      CUSTOMER
+
+
+
+Returns
+
+CustomerEntity
+
+
+
+#######################################################################################
+STEP 4
+Authorities Creation
+#######################################################################################
+
+Your code:
+
+@Override
+public Collection<? extends GrantedAuthority>
+getAuthorities() {
+
+    return List.of(
+            new SimpleGrantedAuthority(
+                    "ROLE_" + role
+            )
+    );
+}
+
+
+role
+
+CUSTOMER
+
+
+Generated Authority
+
+ROLE_CUSTOMER
+
+
+
+#######################################################################################
+STEP 5
+Authentication Object Creation
+#######################################################################################
+
+Spring creates:
+
+
+Authentication
+
+--------------------------------
+
+Principal
+
+bankuser
+
+
+Authorities
+
+ROLE_CUSTOMER
+
+--------------------------------
+
+
+Diagram
+
+
+Authentication
+      |
+      +------------------+
+      |                  |
+      v                  v
+
+ Principal         Authorities
+
+ bankuser        ROLE_CUSTOMER
+
+
+
+#######################################################################################
+STEP 6
+STORE INSIDE SECURITY CONTEXT
+#######################################################################################
+
+SecurityContextHolder
+
+         |
+         v
+
+Authentication
+
+
+Diagram
+
+
+SecurityContextHolder
+           |
+           v
+
+ Authentication
+     |
+     +------------+
+     |            |
+     v            v
+
+bankuser   ROLE_CUSTOMER
+
+
+
+Up to this point:
+
+AUTHENTICATION COMPLETED ✅
+
+AUTHORIZATION NOT YET STARTED ❌
+
+
+
+#######################################################################################
+STEP 7
+AUTHORIZATION FILTER ENTERS
+#######################################################################################
+
+⭐ MOST IMPORTANT PART
+
+Filter:
+
+AuthorizationFilter
+
+
+Previous Spring Versions:
+
+FilterSecurityInterceptor
+
+
+Spring Security 6/7:
+
+AuthorizationFilter
+
+
+
+#######################################################################################
+Security Configuration
+#######################################################################################
+
+http.authorizeHttpRequests(auth ->
+
+        auth
+
+        .requestMatchers("/admin/**")
+        .hasRole("ADMIN")
+
+        .requestMatchers("/customer/**")
+        .hasRole("CUSTOMER")
+
+        .anyRequest()
+        .authenticated()
+);
+
+
+Spring internally builds:
+
+RequestMatcherDelegatingAuthorizationManager
+
+
+
+#######################################################################################
+AuthorizationFilter Logic
+#######################################################################################
+
+Current Request
+
+DELETE /admin/deleteCustomer
+
+
+Spring finds matching rule
+
+
+Rule:
+
+.requestMatchers("/admin/**")
+.hasRole("ADMIN")
+
+
+
+#######################################################################################
+STEP 8
+AUTHORIZATION MANAGER
+#######################################################################################
+
+Internally
+
+
+AuthorizationFilter
+          |
+          v
+
+RequestMatcherDelegatingAuthorizationManager
+          |
+          v
+
+AuthorityAuthorizationManager
+
+
+
+Checks:
+
+Does User Have
+
+ROLE_ADMIN ?
+
+
+
+#######################################################################################
+WHAT DATA IS USED?
+#######################################################################################
+
+AuthorizationFilter asks:
+
+SecurityContextHolder
+
+for
+
+Authentication
+
+
+Gets:
+
+Authentication
+------------------------
+Username
+
+bankuser
+
+Authorities
+
+ROLE_CUSTOMER
+------------------------
+
+
+
+#######################################################################################
+ROLE CHECK
+#######################################################################################
+
+Request requires
+
+ROLE_ADMIN
+
+
+User has
+
+ROLE_CUSTOMER
+
+
+
+Comparison
+
+ROLE_ADMIN
+      ==
+ROLE_CUSTOMER
+
+
+FALSE ❌
+
+
+
+#######################################################################################
+RESULT
+#######################################################################################
+
+AuthorizationDecision
+
+FALSE
+
+
+
+Spring throws:
+
+AccessDeniedException
+
+
+
+Called:
+
+AccessDeniedHandler
+
+
+
+Response
+
+403 Forbidden
+
+
+
+#######################################################################################
+SUCCESS SCENARIO
+#######################################################################################
+
+Request
+
+GET /customer/profile
+
+
+Rule
+
+.hasRole("CUSTOMER")
+
+
+Authentication
+
+ROLE_CUSTOMER
+
+
+Comparison
+
+ROLE_CUSTOMER
+      ==
+ROLE_CUSTOMER
+
+
+TRUE ✅
+
+
+
+AuthorizationDecision
+
+TRUE
+
+
+Controller Invoked ✅
+
+
+
+#######################################################################################
+ACTUAL INTERNAL OBJECTS USED
+#######################################################################################
+
+AuthorizationFilter
+        |
+        v
+RequestMatcherDelegatingAuthorizationManager
+        |
+        v
+AuthorityAuthorizationManager
+        |
+        v
+AuthorizationDecision
+
+
+Diagram
+
+
+AuthorizationFilter
+
+         |
+         v
+
+RequestMatcherDelegatingAuthorizationManager
+
+         |
+         v
+
+AuthorityAuthorizationManager
+
+         |
+         v
+
+AuthorizationDecision
+
+         |
+    +----+----+
+    |         |
+    v         v
+
+ TRUE      FALSE
+
+
+
+#######################################################################################
+WHAT AUTHORIZATION ACTUALLY CHECKS
+#######################################################################################
+
+Spring compares:
+
+
+Current Request
+
+against
+
+Configured Rules
+
+using
+
+Current Authentication
+
+
+
+Inputs
+
+
+REQUEST
+--------
+/admin/deleteCustomer
+
+
+RULE
+-----
+ROLE_ADMIN
+
+
+USER
+-----
+ROLE_CUSTOMER
+
+
+
+Output
+
+DENY
+
+
+
+#######################################################################################
+METHOD LEVEL AUTHORIZATION
+#######################################################################################
+
+Controller
+
+@PreAuthorize(
+        "hasRole('ADMIN')"
+)
+public void deleteCustomer() {
+
+}
+
+
+Flow
+
+
+Request
+   |
+   v
+
+Authentication Success
+   |
+   v
+
+AuthorizationFilter
+   |
+   v
+
+Controller Method
+   |
+   v
+
+MethodSecurityInterceptor
+   |
+   v
+
+@PreAuthorize Evaluation
+   |
+   +-----------+
+   |           |
+   v           v
+
+ TRUE       FALSE
+
+
+This is SECOND AUTHORIZATION LAYER
+
+
+
+#######################################################################################
+COMPLETE FLOW
+#######################################################################################
+
+Client Request
+      |
+      v
+
+Security Filter Chain
+      |
+      v
+
+JWT Filter
+      |
+      v
+
+AuthenticationManager
+      |
+      v
+
+UserDetailsService
+      |
+      v
+
+CustomerEntity
+      |
+      v
+
+Authorities Creation
+      |
+      v
+
+Authentication Object
+      |
+      v
+
+SecurityContextHolder
+      |
+      v
+
+AuthorizationFilter
+      |
+      v
+
+AuthorizationManager
+      |
+      v
+
+Role / Authority Checks
+      |
+   +--+--+
+   |     |
+   v     v
+
+Allow  Deny
+
+  |      |
+  v      v
+
+Controller 403
+
+
+
+#######################################################################################
+INTERVIEW ANSWER
+#######################################################################################
+
+Q:
+Which filter performs authorization?
+
+A:
+
+In Spring Security 6/7, AuthorizationFilter is responsible for URL based
+authorization. It retrieves the Authentication object from
+SecurityContextHolder and delegates authorization decisions to
+AuthorizationManager implementations such as
+RequestMatcherDelegatingAuthorizationManager and
+AuthorityAuthorizationManager.
+
+The actual authorization process compares the user's GrantedAuthorities
+(e.g. ROLE_ADMIN, ROLE_CUSTOMER) against the configured access rules
+defined in authorizeHttpRequests() and either allows the request to
+continue to the controller or throws AccessDeniedException resulting in
+HTTP 403 Forbidden.
+#######################################################################################

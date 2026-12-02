@@ -1,0 +1,598 @@
+╔════════════════════════════════════════════════════════════════════════════════════╗
+║                    ROLE vs AUTHORITY (SUPER SIMPLE VERSION)                      ║
+║                           BANK APPLICATION EXAMPLE                               ║
+╚════════════════════════════════════════════════════════════════════════════════════╝
+
+Forget Spring for 2 minutes.
+
+Think like a real bank.
+
+====================================================================================
+STEP 1 : EMPLOYEE JOINED BANK
+====================================================================================
+
+Employee:
+
+Raj
+
+Job:
+
+Branch Manager
+
+
+Question:
+
+Who is Raj?
+
+Answer:
+
+MANAGER
+
+
+THIS IS A ROLE ✅
+
+
+Diagram
+
+Raj
+ |
+ v
+MANAGER
+
+
+Role answers:
+
+"WHO ARE YOU?"
+
+
+Examples:
+
+ADMIN
+MANAGER
+CUSTOMER
+CASHIER
+AUDITOR
+
+
+
+====================================================================================
+STEP 2 : WHAT CAN MANAGER DO?
+====================================================================================
+
+Raj is a MANAGER.
+
+Can he:
+
+✅ View Customer
+✅ Approve Loan
+✅ View Transactions
+✅ Update Customer
+
+Can he:
+
+❌ Change Bank Software Source Code
+❌ Shutdown Bank Servers
+
+Those individual permissions are AUTHORITIES.
+
+
+Diagram
+
+                MANAGER
+                    |
+      --------------------------------
+      |              |              |
+      v              v              v
+
+VIEW_CUSTOMER   APPROVE_LOAN   UPDATE_CUSTOMER
+
+
+These are AUTHORITIES ✅
+
+
+Authority answers:
+
+"WHAT CAN YOU DO?"
+
+
+
+====================================================================================
+REAL LIFE ANALOGY
+====================================================================================
+
+Role
+----
+JOB TITLE
+
+
+Authority
+---------
+PERMISSION
+
+
+Example
+
+Role
+----
+Doctor
+
+
+Authorities
+-----------
+Read Patient Records
+
+Write Prescription
+
+Approve Treatment
+
+
+Another example
+
+Role
+----
+Teacher
+
+
+Authorities
+-----------
+Create Exam
+
+Evaluate Exam
+
+Update Marks
+
+
+
+====================================================================================
+BANK EXAMPLE
+====================================================================================
+
+ROLE_ADMIN
+
+Authorities:
+
+CUSTOMER_CREATE
+
+CUSTOMER_DELETE
+
+ACCOUNT_CREATE
+
+ACCOUNT_DELETE
+
+LOAN_APPROVE
+
+
+
+ROLE_MANAGER
+
+Authorities:
+
+CUSTOMER_VIEW
+
+LOAN_APPROVE
+
+ACCOUNT_VIEW
+
+
+
+ROLE_CUSTOMER
+
+Authorities:
+
+ACCOUNT_VIEW
+
+MONEY_TRANSFER
+
+
+
+
+Diagram
+
+
+ROLE_ADMIN
+     |
+     +----------------------+
+     |                      |
+     v                      v
+
+CUSTOMER_DELETE      LOAN_APPROVE
+
+
+
+ROLE_MANAGER
+     |
+     +----------------------+
+     |                      |
+     v                      v
+
+CUSTOMER_VIEW        LOAN_APPROVE
+
+
+
+ROLE_CUSTOMER
+     |
+     +----------------------+
+     |                      |
+     v                      v
+
+ACCOUNT_VIEW       MONEY_TRANSFER
+
+
+
+====================================================================================
+NOW COMING TO SPRING SECURITY
+====================================================================================
+
+Spring internally stores everything as authority.
+
+
+Even
+
+ROLE_ADMIN
+
+is treated as authority.
+
+
+For Spring:
+
+ROLE_ADMIN
+
+and
+
+ACCOUNT_READ
+
+both are:
+
+GrantedAuthority
+
+
+
+Diagram
+
+
+Spring Security
+        |
+        v
+
+GrantedAuthority
+        |
+   ---------------------
+   |                   |
+   v                   v
+
+ROLE_ADMIN      ACCOUNT_READ
+
+
+
+====================================================================================
+WHY HASROLE EXISTS THEN?
+====================================================================================
+
+Developer convenience.
+
+
+You write:
+
+.hasRole("ADMIN")
+
+
+Spring internally changes it to:
+
+.hasAuthority("ROLE_ADMIN")
+
+
+
+Diagram
+
+hasRole("ADMIN")
+
+        |
+        v
+
+Spring Adds
+
+ROLE_
+
+        |
+        v
+
+hasAuthority("ROLE_ADMIN")
+
+
+
+Same thing.
+
+
+
+====================================================================================
+EXAMPLE 1
+====================================================================================
+
+Database
+
+username        role
+---------------------
+john            ADMIN
+
+
+UserDetails
+
+@Override
+public Collection<? extends GrantedAuthority>
+getAuthorities() {
+
+    return List.of(
+            new SimpleGrantedAuthority(
+                    "ROLE_ADMIN"
+            )
+    );
+}
+
+
+
+Security Config
+
+.requestMatchers("/admin/**")
+.hasRole("ADMIN")
+
+
+
+Request
+
+/admin/delete-customer
+
+
+Spring check
+
+ROLE_ADMIN ?
+
+✅ YES
+
+Access Granted
+
+
+
+====================================================================================
+EXAMPLE 2
+====================================================================================
+
+User
+
+john
+
+
+Authorities
+
+ACCOUNT_DELETE
+
+
+
+Config
+
+.requestMatchers("/delete")
+.hasAuthority(
+        "ACCOUNT_DELETE"
+)
+
+
+Request
+
+/delete
+
+
+Spring check
+
+ACCOUNT_DELETE ?
+
+✅ YES
+
+
+Access Granted
+
+
+
+====================================================================================
+SIMPLE RULE
+====================================================================================
+
+ROLE
+
+High Level
+
+Examples
+
+ADMIN
+MANAGER
+CUSTOMER
+
+Answers
+
+WHO ARE YOU?
+
+
+
+AUTHORITY
+
+Low Level
+
+Examples
+
+ACCOUNT_READ
+
+ACCOUNT_WRITE
+
+LOAN_APPROVE
+
+CUSTOMER_DELETE
+
+Answers
+
+WHAT CAN YOU DO?
+
+
+
+====================================================================================
+WHEN TO USE ROLE?
+====================================================================================
+
+Small Project
+
+
+ADMIN
+
+CUSTOMER
+
+MANAGER
+
+
+Use:
+
+.hasRole("ADMIN")
+
+.hasRole("CUSTOMER")
+
+
+
+Example
+
+.requestMatchers("/admin/**")
+.hasRole("ADMIN")
+
+
+
+====================================================================================
+WHEN TO USE AUTHORITY?
+====================================================================================
+
+Large Banking System
+
+
+ACCOUNT_READ
+
+ACCOUNT_WRITE
+
+ACCOUNT_DELETE
+
+LOAN_APPROVE
+
+CARD_BLOCK
+
+
+Use:
+
+.hasAuthority("LOAN_APPROVE")
+
+
+
+Example
+
+@PreAuthorize(
+        "hasAuthority('LOAN_APPROVE')"
+)
+public void approveLoan() {
+
+}
+
+
+
+====================================================================================
+BEST BANKING DESIGN
+====================================================================================
+
+Role
+
+ADMIN
+
+
+Authorities
+
+ACCOUNT_READ
+ACCOUNT_WRITE
+ACCOUNT_DELETE
+LOAN_APPROVE
+
+
+
+Role
+
+CUSTOMER
+
+
+Authorities
+
+ACCOUNT_READ
+MONEY_TRANSFER
+
+
+
+Diagram
+
+
+                     ADMIN
+                        |
+         ----------------------------------
+         |                |               |
+         v                v               v
+
+ACCOUNT_READ   ACCOUNT_WRITE   ACCOUNT_DELETE
+
+
+
+                    CUSTOMER
+                        |
+               -------------------
+               |                 |
+               v                 v
+
+       ACCOUNT_READ     MONEY_TRANSFER
+
+
+
+====================================================================================
+ULTIMATE MEMORY TRICK
+====================================================================================
+
+ROLE
+====
+WHO ARE YOU?
+
+
+ADMIN
+MANAGER
+CUSTOMER
+
+
+AUTHORITY
+=========
+WHAT CAN YOU DO?
+
+
+READ_ACCOUNT
+
+DELETE_ACCOUNT
+
+APPROVE_LOAN
+
+TRANSFER_MONEY
+
+
+
+Spring Security Internal Truth
+
+ROLE_ADMIN
+
+is just another authority called
+
+ROLE_ADMIN
+
+
+So:
+
+hasRole("ADMIN")
+
+and
+
+hasAuthority("ROLE_ADMIN")
+
+are effectively the SAME thing.
+====================================================================================

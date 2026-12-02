@@ -1,0 +1,614 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║                    JWT + REFRESH TOKEN + SESSION CONTROL                           ║
+║                     SINGLE LOGIN / NO DUPLICATE LOGIN                              ║
+║                            BANKING STYLE DESIGN                                    ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+🟩 REQUIREMENTS
+
+✅ Login only once
+✅ No duplicate login
+✅ Access Token = 5 Minutes
+✅ Refresh Token = 15 Minutes
+✅ Session ID inside both tokens
+✅ Refresh token usable only 3 times
+✅ Logout deletes session
+✅ Auto logout after 15 minutes
+✅ Refresh token theft detection
+✅ Stateful session tracking in DB
+
+
+=======================================================================================
+ARCHITECTURE
+=======================================================================================
+
+                   ┌─────────────────────┐
+                   │      CLIENT         │
+                   └──────────┬──────────┘
+                              │
+                              │ Login
+                              ▼
+         ┌──────────────────────────────────────────┐
+         │ AuthenticationManager                    │
+         │ DaoAuthenticationProvider                │
+         │ UserDetailsService                       │
+         └─────────────────┬────────────────────────┘
+                           │
+                           │ Username + Password
+                           ▼
+                  ┌─────────────────┐
+                  │   CUSTOMERS     │
+                  │      TABLE      │
+                  └─────────────────┘
+                           │
+                           │ Validate
+                           ▼
+         ┌──────────────────────────────────────────┐
+         │ Check active session exists?             │
+         └─────────────────┬────────────────────────┘
+                           │
+            ┌──────────────┴──────────────┐
+            │                             │
+            ▼                             ▼
+    Session Exists                 Session Not Exists
+            │                             │
+            ▼                             ▼
+  Duplicate Login Error         Create Session Record
+                                              │
+                                              ▼
+                      ┌────────────────────────────────────┐
+                      │ Generate Access Token             │
+                      │ Expiry = 5 Minutes               │
+                      └────────────────────────────────────┘
+                                              │
+                                              ▼
+                      ┌────────────────────────────────────┐
+                      │ Generate Refresh Token            │
+                      │ Expiry = 15 Minutes              │
+                      └────────────────────────────────────┘
+                                              │
+                                              ▼
+                             Save Session In DB
+                                              │
+                                              ▼
+                        Return Tokens To Client
+
+
+
+=======================================================================================
+DATABASE TABLE
+=======================================================================================
+
+@Entity
+@Table(name="user_session")
+public class UserSession {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String username;
+
+    private String sessionId;
+
+    private String deviceId;
+
+    private String refreshTokenHash;
+
+    private LocalDateTime loginTime;
+
+    private LocalDateTime sessionExpiryTime;
+
+    private Long refreshTokenUsedCount;
+
+    private Boolean revoked;
+}
+
+
+
+=======================================================================================
+REPOSITORY
+=======================================================================================
+
+@Repository
+public interface UserSessionRepository
+        extends JpaRepository<UserSession,Long> {
+
+    Optional<UserSession> findBySessionId(
+            String sessionId);
+
+    Optional<UserSession> findByUserName(
+            String userName);
+
+    void deleteBySessionId(
+            String sessionId);
+
+    void deleteBySessionExpiryTimeBefore(
+            LocalDateTime time);
+}
+
+
+=======================================================================================
+JWT CLAIM STRUCTURE
+=======================================================================================
+
+ACCESS TOKEN
+------------
+
+{
+  "sub":"bankuser4",
+  "sessionId":"abc-123",
+  "iat":1234,
+  "exp":1234
+}
+
+
+REFRESH TOKEN
+-------------
+
+{
+  "sub":"bankuser4",
+  "sessionId":"abc-123",
+  "iat":1234,
+  "exp":1234
+}
+
+
+
+=======================================================================================
+LOGIN FLOW
+=======================================================================================
+
+@PostMapping("/login")
+public ResponseEntity<LoginResponseDTO> login(
+        @RequestBody LoginDTO dto,
+        HttpServletResponse response) {
+
+    Authentication authentication =
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(
+                            dto.getUsername(),
+                            dto.getPassword()
+                    ));
+
+    UserDetails user =
+            (UserDetails) authentication.getPrincipal();
+
+
+
+    /******************************************************************
+     * STEP 1
+     * DUPLICATE LOGIN CHECK
+     ******************************************************************/
+
+    Optional<UserSession> existingSession =
+            userSessionRepository.findByUserName(
+                    user.getUsername());
+
+    if(existingSession.isPresent()
+            &&
+            !existingSession.get().getRevoked()
+            &&
+            existingSession.get()
+                    .getSessionExpiryTime()
+                    .isAfter(LocalDateTime.now())) {
+
+        throw new RuntimeException(
+                "Duplicate Login Not Allowed"
+        );
+    }
+
+
+
+    /******************************************************************
+     * STEP 2
+     * CREATE SESSION
+     ******************************************************************/
+
+    String sessionId =
+            UUID.randomUUID().toString();
+
+    String deviceId =
+            UUID.randomUUID().toString();
+
+
+
+    /******************************************************************
+     * STEP 3
+     * ACCESS TOKEN
+     ******************************************************************/
+
+    String accessToken =
+            jwtService.generateAccessToken(
+                    user.getUsername(),
+                    sessionId
+            );
+
+
+
+    /******************************************************************
+     * STEP 4
+     * REFRESH TOKEN
+     ******************************************************************/
+
+    String refreshToken =
+            jwtService.generateRefreshToken(
+                    user.getUsername(),
+                    sessionId
+            );
+
+
+
+    /******************************************************************
+     * STEP 5
+     * SAVE SESSION
+     ******************************************************************/
+
+    UserSession session =
+            new UserSession();
+
+    session.setUserName(
+            user.getUsername());
+
+    session.setSessionId(
+            sessionId);
+
+    session.setDeviceId(
+            deviceId);
+
+    session.setLoginTime(
+            LocalDateTime.now());
+
+    session.setSessionExpiryTime(
+            LocalDateTime.now()
+                    .plusMinutes(15));
+
+    session.setRefreshTokenHash(
+            jwtService.generateSHA256(
+                    refreshToken));
+
+    session.setRefreshTokenUsedCount(
+            0L);
+
+    session.setRevoked(false);
+
+    userSessionRepository.save(session);
+
+
+
+    /******************************************************************
+     * STEP 6
+     * RETURN
+     ******************************************************************/
+
+    return ResponseEntity.ok(
+            new LoginResponseDTO(
+                    accessToken,
+                    refreshToken
+            ));
+}
+
+
+
+=======================================================================================
+ACCESS TOKEN GENERATION
+=======================================================================================
+
+public String generateAccessToken(
+        String username,
+        String sessionId) {
+
+    return Jwts.builder()
+            .subject(username)
+            .claim("sessionId",
+                    sessionId)
+            .issuedAt(new Date())
+            .expiration(
+                    Date.from(
+                            Instant.now()
+                                    .plus(
+                                            5,
+                                            ChronoUnit.MINUTES)))
+            .signWith(getAccessSecretKey())
+            .compact();
+}
+
+
+
+=======================================================================================
+REFRESH TOKEN GENERATION
+=======================================================================================
+
+public String generateRefreshToken(
+        String username,
+        String sessionId) {
+
+    return Jwts.builder()
+            .subject(username)
+            .claim("sessionId",
+                    sessionId)
+            .issuedAt(new Date())
+            .expiration(
+                    Date.from(
+                            Instant.now()
+                                    .plus(
+                                            15,
+                                            ChronoUnit.MINUTES)))
+            .signWith(getRefreshSecretKey())
+            .compact();
+}
+
+
+
+=======================================================================================
+REFRESH TOKEN FLOW
+=======================================================================================
+
+CLIENT
+  |
+  | Access Token Expired
+  |
+  v
+POST /auth/refresh
+  |
+  v
+Validate Refresh Token
+  |
+  v
+Extract SessionId
+  |
+  v
+Find Session In DB
+  |
+  +-----------------------------+
+  | Session Missing             |
+  +-----------------------------+
+  |
+  v
+Reject Request
+
+
+  |
+  +-----------------------------+
+  | Session Expired             |
+  +-----------------------------+
+  |
+  v
+Reject Request
+
+
+  |
+  +-----------------------------+
+  | Usage Count >= 3            |
+  +-----------------------------+
+  |
+  v
+Reject Request
+
+
+  |
+  +-----------------------------+
+  | Refresh Token Hash Mismatch |
+  +-----------------------------+
+  |
+  v
+Revoke Session
+
+
+  |
+  v
+Generate New Access Token
+  |
+  v
+Increment Usage Count
+  |
+  v
+Return Access Token
+
+
+
+=======================================================================================
+REFRESH ENDPOINT
+=======================================================================================
+
+@PostMapping("/refresh")
+public ResponseEntity<LoginResponseDTO> refresh(
+        @RequestParam String refreshToken) {
+
+    jwtService.validateRefreshToken(
+            refreshToken);
+
+    String sessionId =
+            jwtService.extractSessionId(
+                    refreshToken);
+
+    UserSession session =
+            userSessionRepository
+                    .findBySessionId(sessionId)
+                    .orElseThrow(
+                            () -> new RuntimeException(
+                                    "Session Not Found"
+                            ));
+
+
+
+    if(session.isRevoked())
+        throw new RuntimeException(
+                "Session Revoked");
+
+
+
+    if(session.getSessionExpiryTime()
+            .isBefore(LocalDateTime.now()))
+        throw new RuntimeException(
+                "Session Expired");
+
+
+
+    if(session.getRefreshTokenUsedCount()
+            >= 3)
+        throw new RuntimeException(
+                "Usage Limit Exceeded");
+
+
+
+    boolean validToken =
+            jwtService.generateSHA256(
+                    refreshToken)
+            .equals(
+                    session.getRefreshTokenHash()
+            );
+
+
+
+    if(!validToken) {
+
+        session.setRevoked(true);
+
+        userSessionRepository.save(
+                session);
+
+        throw new RuntimeException(
+                "Refresh Token Reuse Detected");
+    }
+
+
+
+    String accessToken =
+            jwtService.generateAccessToken(
+                    session.getUserName(),
+                    session.getSessionId()
+            );
+
+
+
+    session.setRefreshTokenUsedCount(
+            session.getRefreshTokenUsedCount()
+                    + 1);
+
+    userSessionRepository.save(
+            session);
+
+
+
+    return ResponseEntity.ok(
+            new LoginResponseDTO(
+                    accessToken,
+                    refreshToken
+            ));
+}
+
+
+
+=======================================================================================
+LOGOUT
+=======================================================================================
+
+@PostMapping("/logout")
+public ResponseEntity<String> logout(
+        @RequestHeader("Authorization")
+        String token) {
+
+    String jwt =
+            token.substring(7);
+
+    String sessionId =
+            jwtService.extractSessionId(jwt);
+
+    userSessionRepository
+            .deleteBySessionId(sessionId);
+
+    return ResponseEntity.ok(
+            "Logged Out");
+}
+
+
+
+=======================================================================================
+AUTO LOGOUT
+=======================================================================================
+
+@Configuration
+@EnableScheduling
+public class SessionCleanupJob {
+
+    @Scheduled(fixedRate = 60000)
+    public void cleanup() {
+
+        userSessionRepository
+                .deleteBySessionExpiryTimeBefore(
+                        LocalDateTime.now()
+                );
+    }
+}
+
+
+
+=======================================================================================
+SECURITY
+=======================================================================================
+
+LOGIN
+  └── Creates Session
+
+SESSION TABLE
+  └── Source of Truth
+
+ACCESS TOKEN
+  └── 5 Minutes
+
+REFRESH TOKEN
+  └── 15 Minutes
+
+REFRESH LIMIT
+  └── 3 Uses Only
+
+SESSION EXPIRY
+  └── 15 Minutes
+
+DUPLICATE LOGIN
+  └── Prevented
+
+TOKEN THEFT
+  └── SHA256 Hash Validation
+
+LOGOUT
+  └── Session Deleted
+
+AUTO LOGOUT
+  └── Cleanup Scheduler
+
+=======================================================================================
+FINAL USER JOURNEY
+=======================================================================================
+
+LOGIN
+  │
+  ▼
+Session Created
+  │
+  ▼
+Access Token (5 Min)
+Refresh Token (15 Min)
+  │
+  ▼
+Access Token Expires
+  │
+  ▼
+Refresh Call #1 ✅
+Refresh Call #2 ✅
+Refresh Call #3 ✅
+Refresh Call #4 ❌ Usage Limit Exceeded
+  │
+  ▼
+15 Minutes Reached
+  │
+  ▼
+Scheduler Deletes Session
+  │
+  ▼
+Auto Logout
+  │
+  ▼
+Login Required Again
+=======================================================================================

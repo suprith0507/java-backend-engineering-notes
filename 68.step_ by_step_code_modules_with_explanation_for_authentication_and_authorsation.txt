@@ -1,0 +1,661 @@
+/************************************************************************************************
+ *                    COMPLETE RUNNABLE ROLE + AUTHORITY IMPLEMENTATION
+ *                          REAL BANKING APPLICATION EXAMPLE
+ *
+ * ROLES
+ * -----
+ * ADMIN
+ * MANAGER
+ * CUSTOMER
+ *
+ * AUTHORITIES
+ * -----------
+ * CUSTOMER_CREATE
+ * CUSTOMER_DELETE
+ * ACCOUNT_CREATE
+ * ACCOUNT_DELETE
+ * LOAN_APPROVE
+ * VIEW_CUSTOMER
+ * UPDATE_CUSTOMER
+ * ACCOUNT_VIEW
+ * TRANSFER_MONEY
+ *
+ * ARCHITECTURE
+ * ============
+ *
+ *                       CUSTOMER LOGIN
+ *                              |
+ *                              v
+ *                    UserDetailsService
+ *                              |
+ *                              v
+ *                       CustomerEntity
+ *                              |
+ *                              v
+ *                          ROLE
+ *                              |
+ *                              v
+ *                     AUTHORITIES LIST
+ *                              |
+ *                              v
+ *                   Authentication Object
+ *                              |
+ *                              v
+ *                   SecurityContextHolder
+ *                              |
+ *                              v
+ *                     AuthorizationFilter
+ *                              |
+ *                              v
+ *                     ROLE / AUTHORITY
+ *                          CHECK
+ *                              |
+ *                  +-----------+-----------+
+ *                  |                       |
+ *                  v                       v
+ *              ALLOW                   DENY
+ *
+ ************************************************************************************************/
+
+
+/************************************************************************************************
+ * STEP 1
+ * ROLE ENUM
+ ************************************************************************************************/
+
+public enum Role {
+
+    ADMIN,
+    MANAGER,
+    CUSTOMER
+}
+
+
+/************************************************************************************************
+ * STEP 2
+ * AUTHORITY ENUM
+ ************************************************************************************************/
+
+public enum Authority {
+
+    CUSTOMER_CREATE,
+    CUSTOMER_DELETE,
+
+    ACCOUNT_CREATE,
+    ACCOUNT_DELETE,
+
+    LOAN_APPROVE,
+
+    VIEW_CUSTOMER,
+    UPDATE_CUSTOMER,
+
+    ACCOUNT_VIEW,
+
+    TRANSFER_MONEY
+}
+
+
+/************************************************************************************************
+ * STEP 3
+ * ROLE -> AUTHORITIES MAPPING
+ *
+ * ADMIN
+ * -----
+ * CUSTOMER_CREATE
+ * CUSTOMER_DELETE
+ * ACCOUNT_CREATE
+ * ACCOUNT_DELETE
+ * LOAN_APPROVE
+ *
+ * MANAGER
+ * -------
+ * VIEW_CUSTOMER
+ * UPDATE_CUSTOMER
+ * LOAN_APPROVE
+ *
+ * CUSTOMER
+ * --------
+ * ACCOUNT_VIEW
+ * TRANSFER_MONEY
+ ************************************************************************************************/
+
+public final class BankPermissions {
+
+    private BankPermissions(){}
+
+    public static List<Authority> getAuthorities(Role role){
+
+        return switch (role){
+
+            case ADMIN -> List.of(
+
+                    Authority.CUSTOMER_CREATE,
+                    Authority.CUSTOMER_DELETE,
+
+                    Authority.ACCOUNT_CREATE,
+                    Authority.ACCOUNT_DELETE,
+
+                    Authority.LOAN_APPROVE
+            );
+
+            case MANAGER -> List.of(
+
+                    Authority.VIEW_CUSTOMER,
+                    Authority.UPDATE_CUSTOMER,
+
+                    Authority.LOAN_APPROVE
+            );
+
+            case CUSTOMER -> List.of(
+
+                    Authority.ACCOUNT_VIEW,
+                    Authority.TRANSFER_MONEY
+            );
+        };
+    }
+}
+
+
+/************************************************************************************************
+ * STEP 4
+ * CUSTOMER ENTITY
+ ************************************************************************************************/
+
+@Entity
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class CustomerEntity
+        implements UserDetails {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long customerId;
+
+    private String username;
+
+    private String password;
+
+    @Enumerated(EnumType.STRING)
+    private Role role;
+
+    private boolean enabled;
+
+
+
+    /************************************************************************************
+     *
+     * SPRING CONVERTS EVERYTHING INTO AUTHORITIES
+     *
+     * Example:
+     *
+     * ADMIN
+     *
+     * BECOMES
+     *
+     * ROLE_ADMIN
+     *
+     * AND
+     *
+     * CUSTOMER_CREATE
+     * CUSTOMER_DELETE
+     * ACCOUNT_CREATE
+     * ACCOUNT_DELETE
+     * LOAN_APPROVE
+     *
+     ************************************************************************************/
+    @Override
+    public Collection<? extends GrantedAuthority>
+    getAuthorities() {
+
+        List<GrantedAuthority> authorities =
+                new ArrayList<>();
+
+
+        /*****************************************************************************
+         * ROLE
+         *****************************************************************************/
+
+        authorities.add(
+
+                new SimpleGrantedAuthority(
+
+                        "ROLE_" + role.name()
+
+                )
+        );
+
+
+        /*****************************************************************************
+         * AUTHORITIES
+         *****************************************************************************/
+
+        BankPermissions
+                .getAuthorities(role)
+                .forEach(authority ->
+
+                        authorities.add(
+
+                                new SimpleGrantedAuthority(
+                                        authority.name()
+                                )
+
+                        )
+                );
+
+        return authorities;
+    }
+
+
+    @Override
+    public String getPassword() {
+        return password;
+    }
+
+    @Override
+    public String getUsername() {
+        return username;
+    }
+
+    @Override
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+}
+
+
+/************************************************************************************************
+ * STEP 5
+ * REPOSITORY
+ ************************************************************************************************/
+
+@Repository
+public interface CustomerRepository
+        extends JpaRepository<CustomerEntity,Long> {
+
+    Optional<CustomerEntity>
+    findByUsername(String username);
+}
+
+
+/************************************************************************************************
+ * STEP 6
+ * USER DETAILS SERVICE
+ ************************************************************************************************/
+
+@Service
+@RequiredArgsConstructor
+public class CustomerUserDetailsService
+        implements UserDetailsService {
+
+    private final CustomerRepository customerRepository;
+
+    @Override
+    public UserDetails loadUserByUsername(
+            String username)
+            throws UsernameNotFoundException {
+
+        return customerRepository
+                .findByUsername(username)
+                .orElseThrow(
+                        () ->
+                                new UsernameNotFoundException(
+                                        "User Not Found"
+                                )
+                );
+    }
+}
+
+
+/************************************************************************************************
+ * STEP 7
+ * SECURITY CONFIG
+ ************************************************************************************************/
+
+@Configuration
+@EnableWebSecurity
+@EnableMethodSecurity
+@RequiredArgsConstructor
+public class SecurityConfig {
+
+    @Bean
+    PasswordEncoder passwordEncoder(){
+
+        return new BCryptPasswordEncoder();
+    }
+
+
+    @Bean
+    SecurityFilterChain securityFilterChain(
+            HttpSecurity http)
+            throws Exception {
+
+        return http
+
+                .csrf(csrf ->
+                        csrf.disable())
+
+                .authorizeHttpRequests(auth ->
+
+                        auth
+
+                                /******************************************************
+                                 * PUBLIC
+                                 ******************************************************/
+                                .requestMatchers(
+                                        "/auth/login"
+                                )
+                                .permitAll()
+
+                                /******************************************************
+                                 * ROLE BASED
+                                 ******************************************************/
+                                .requestMatchers(
+                                        "/admin/**"
+                                )
+                                .hasRole("ADMIN")
+
+                                .requestMatchers(
+                                        "/manager/**"
+                                )
+                                .hasAnyRole(
+                                        "ADMIN",
+                                        "MANAGER"
+                                )
+
+                                .requestMatchers(
+                                        "/customer/**"
+                                )
+                                .hasAnyRole(
+                                        "ADMIN",
+                                        "MANAGER",
+                                        "CUSTOMER"
+                                )
+
+                                .anyRequest()
+                                .authenticated()
+
+                )
+
+                .httpBasic(Customizer.withDefaults())
+
+                .build();
+    }
+}
+
+
+/************************************************************************************************
+ * STEP 8
+ * ADMIN CONTROLLER
+ ************************************************************************************************/
+
+@RestController
+@RequestMapping("/admin")
+public class AdminController {
+
+    @GetMapping("/dashboard")
+    public String dashboard() {
+
+        return "ADMIN DASHBOARD";
+    }
+
+
+    /************************************************************************************
+     * AUTHORITY BASED SECURITY
+     ************************************************************************************/
+    @PreAuthorize(
+            "hasAuthority('CUSTOMER_DELETE')"
+    )
+    @DeleteMapping("/deleteCustomer")
+    public String deleteCustomer() {
+
+        return "CUSTOMER DELETED";
+    }
+}
+
+
+/************************************************************************************************
+ * STEP 9
+ * MANAGER CONTROLLER
+ ************************************************************************************************/
+
+@RestController
+@RequestMapping("/manager")
+public class ManagerController {
+
+    @GetMapping("/dashboard")
+    public String dashboard() {
+
+        return "MANAGER DASHBOARD";
+    }
+
+
+    /************************************************************************************
+     * ROLE + AUTHORITY
+     ************************************************************************************/
+    @PreAuthorize(
+            "hasRole('MANAGER') and hasAuthority('LOAN_APPROVE')"
+    )
+    @PostMapping("/approveLoan")
+    public String approveLoan() {
+
+        return "LOAN APPROVED";
+    }
+}
+
+
+/************************************************************************************************
+ * STEP 10
+ * CUSTOMER CONTROLLER
+ ************************************************************************************************/
+
+@RestController
+@RequestMapping("/customer")
+public class CustomerController {
+
+    @PreAuthorize(
+            "hasAuthority('ACCOUNT_VIEW')"
+    )
+    @GetMapping("/account")
+    public String viewAccount() {
+
+        return "ACCOUNT DETAILS";
+    }
+
+
+    @PreAuthorize(
+            "hasAuthority('TRANSFER_MONEY')"
+    )
+    @PostMapping("/transfer")
+    public String transferMoney() {
+
+        return "TRANSFER SUCCESS";
+    }
+}
+
+
+/************************************************************************************************
+ * STEP 11
+ * TEST DATA LOADER
+ ************************************************************************************************/
+
+@Component
+@RequiredArgsConstructor
+public class DataLoader
+        implements CommandLineRunner {
+
+    private final CustomerRepository customerRepository;
+
+    private final PasswordEncoder passwordEncoder;
+
+    @Override
+    public void run(String... args) {
+
+        if(customerRepository.count() == 0){
+
+            customerRepository.save(
+
+                    CustomerEntity.builder()
+                            .username("admin1")
+                            .password(
+                                    passwordEncoder.encode(
+                                            "Welcome@123"
+                                    )
+                            )
+                            .role(Role.ADMIN)
+                            .enabled(true)
+                            .build()
+            );
+
+
+            customerRepository.save(
+
+                    CustomerEntity.builder()
+                            .username("manager1")
+                            .password(
+                                    passwordEncoder.encode(
+                                            "Welcome@123"
+                                    )
+                            )
+                            .role(Role.MANAGER)
+                            .enabled(true)
+                            .build()
+            );
+
+
+            customerRepository.save(
+
+                    CustomerEntity.builder()
+                            .username("customer1")
+                            .password(
+                                    passwordEncoder.encode(
+                                            "Welcome@123"
+                                    )
+                            )
+                            .role(Role.CUSTOMER)
+                            .enabled(true)
+                            .build()
+            );
+        }
+    }
+}
+
+
+/************************************************************************************************
+ * INTERNAL AUTHORITY GENERATION
+ ************************************************************************************************
+
+admin1 login
+
+ROLE_ADMIN
+CUSTOMER_CREATE
+CUSTOMER_DELETE
+ACCOUNT_CREATE
+ACCOUNT_DELETE
+LOAN_APPROVE
+
+
+
+manager1 login
+
+ROLE_MANAGER
+VIEW_CUSTOMER
+UPDATE_CUSTOMER
+LOAN_APPROVE
+
+
+
+customer1 login
+
+ROLE_CUSTOMER
+ACCOUNT_VIEW
+TRANSFER_MONEY
+
+
+
+************************************************************************************************
+ * EXAMPLES
+ ************************************************************************************************
+
+REQUEST
+
+GET /admin/dashboard
+
+USER
+
+manager1
+
+AUTHORITIES
+
+ROLE_MANAGER
+
+RESULT
+
+403 Forbidden
+
+
+
+-----------------------------------------------------------------------------------------------
+
+REQUEST
+
+POST /manager/approveLoan
+
+USER
+
+manager1
+
+AUTHORITIES
+
+ROLE_MANAGER
+LOAN_APPROVE
+
+RESULT
+
+200 OK
+
+
+
+-----------------------------------------------------------------------------------------------
+
+REQUEST
+
+DELETE /admin/deleteCustomer
+
+USER
+
+admin1
+
+AUTHORITIES
+
+ROLE_ADMIN
+CUSTOMER_DELETE
+
+RESULT
+
+200 OK
+
+
+
+-----------------------------------------------------------------------------------------------
+
+REQUEST
+
+POST /customer/transfer
+
+USER
+
+customer1
+
+AUTHORITIES
+
+TRANSFER_MONEY
+
+RESULT
+
+200 OK
+
+************************************************************************************************/
