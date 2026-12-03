@@ -1,0 +1,365 @@
+═══════════════════════════════════════════════════════════════════════════════════════
+🐳 SPRING BOOT + TESTCONTAINERS + MYSQL 8.0.46 COMPLETE SETUP
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🎯 GOAL
+Instead of:
+
+Spring Boot Tests
+        │
+        ▼
+Actual Local MySQL 8.0.46
+        │
+        ▼
+Shared Database ❌
+
+Use:
+
+Spring Boot Tests
+        │
+        ▼
+Testcontainers
+        │
+        ▼
+Docker
+        │
+        ▼
+Temporary MySQL 8.0.46 Container ✅
+        │
+        ▼
+Destroyed After Tests ✅
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP-1 : INSTALL DOCKER DESKTOP
+═══════════════════════════════════════════════════════════════════════════════════════
+
+1. Download Docker Desktop
+
+https://www.docker.com/products/docker-desktop
+
+2. Install normally
+
+3. Start Docker Desktop
+
+4. Verify Installation
+
+CMD:
+
+docker --version
+
+Expected:
+
+Docker version 27.x.x
+
+Verify Docker Engine:
+
+docker ps
+
+Expected:
+
+CONTAINER ID    IMAGE    COMMAND    CREATED    STATUS
+
+If no error appears ⇒ Docker Running ✅
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP-2 : DOWNLOAD MYSQL IMAGE
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Pull same DB version as Production:
+
+docker pull mysql:8.0.46
+
+Verify:
+
+docker images
+
+Expected:
+
+REPOSITORY    TAG
+mysql         8.0.46
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP-3 : ADD MAVEN DEPENDENCIES
+═══════════════════════════════════════════════════════════════════════════════════════
+
+pom.xml
+
+<dependencies>
+
+    <!-- SPRING DATA JPA -->
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-data-jpa</artifactId>
+    </dependency>
+
+    <!-- MYSQL DRIVER -->
+    <dependency>
+        <groupId>com.mysql</groupId>
+        <artifactId>mysql-connector-j</artifactId>
+    </dependency>
+
+    <!-- TESTING -->
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-test</artifactId>
+        <scope>test</scope>
+    </dependency>
+
+   <dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>junit-jupiter</artifactId>
+			<version>1.20.6</version>
+			<scope>test</scope>
+		</dependency>
+
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>mysql</artifactId>
+			<version>1.20.6</version>
+			<scope>test</scope>
+		</dependency>
+
+		<!-- SPRING BOOT 3.1+ -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-testcontainers</artifactId>
+			<scope>test</scope>
+		</dependency>
+</dependencies>
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP-4 : ENTITY
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@Entity
+@Table(name="employee")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class Employee {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String name;
+
+    private String department;
+}
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP-5 : REPOSITORY
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@Repository
+public interface EmployeeRepository
+        extends JpaRepository<Employee,Long> {
+
+    List<Employee> findByDepartment(String department);
+
+}
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP-6 : TEST CONFIGURATION (MODERN APPROACH)
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@TestConfiguration(proxyBeanMethods = false)
+public class TestContainersConfig {
+
+    @Bean
+    @ServiceConnection
+    MySQLContainer<?> mySQLContainer() {
+
+        return new MySQLContainer<>("mysql:8.0.46")
+                .withDatabaseName("testdb")
+                .withUsername("testuser")
+                .withPassword("testpwd");
+    }
+}
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP-7 : REPOSITORY TEST
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@DataJpaTest
+@Import(TestContainersConfig.class)
+@Testcontainers
+class EmployeeRepositoryTest {
+
+    @Autowired
+    private EmployeeRepository repository;
+
+    @Test
+    void shouldSaveEmployee() {
+
+        Employee employee =
+                Employee.builder()
+                        .name("John")
+                        .department("IT")
+                        .build();
+
+        Employee saved =
+                repository.save(employee);
+
+        assertThat(saved.getId())
+                .isNotNull();
+    }
+
+    @Test
+    void shouldFindEmployeeByDepartment() {
+
+        repository.save(
+                Employee.builder()
+                        .name("John")
+                        .department("IT")
+                        .build()
+        );
+
+        List<Employee> employees =
+                repository.findByDepartment("IT");
+
+        assertThat(employees)
+                .hasSize(1);
+    }
+}
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP-8 : TEST APPLICATION PROPERTIES
+═══════════════════════════════════════════════════════════════════════════════════════
+
+src/test/resources/application-test.properties
+
+spring.jpa.hibernate.ddl-auto=create-drop
+
+spring.jpa.show-sql=true
+
+spring.jpa.properties.hibernate.format_sql=true
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP-9 : USING FLYWAY (RECOMMENDED)
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Dependency:
+
+<dependency>
+    <groupId>org.flywaydb</groupId>
+    <artifactId>flyway-core</artifactId>
+</dependency>
+
+Folder:
+
+src/test/resources/db/migration
+
+File:
+
+V1__create_employee.sql
+
+CREATE TABLE employee(
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    name VARCHAR(100),
+    department VARCHAR(100)
+);
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP-10 : EXECUTE TESTS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+mvn clean test
+
+OR
+
+Run JUnit Test
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 WHAT HAPPENS INTERNALLY
+═══════════════════════════════════════════════════════════════════════════════════════
+
+                   mvn test
+                       │
+                       ▼
+        ┌─────────────────────────┐
+        │ JUnit Jupiter Engine    │
+        └───────────┬─────────────┘
+                    │
+                    ▼
+        ┌─────────────────────────┐
+        │ Spring Test Context     │
+        └───────────┬─────────────┘
+                    │
+                    ▼
+        ┌─────────────────────────┐
+        │ @Testcontainers         │
+        └───────────┬─────────────┘
+                    │
+                    ▼
+        ┌─────────────────────────┐
+        │ Pull mysql:8.0.46       │
+        └───────────┬─────────────┘
+                    │
+                    ▼
+        ┌─────────────────────────┐
+        │ Start Container         │
+        └───────────┬─────────────┘
+                    │
+                    ▼
+        ┌─────────────────────────┐
+        │ @ServiceConnection      │
+        │ Reads JDBC Details      │
+        └───────────┬─────────────┘
+                    │
+                    ▼
+        ┌─────────────────────────┐
+        │ DataSource Creation     │
+        └───────────┬─────────────┘
+                    │
+                    ▼
+        ┌─────────────────────────┐
+        │ Hibernate / Flyway      │
+        └───────────┬─────────────┘
+                    │
+                    ▼
+        ┌─────────────────────────┐
+        │ Repository Test Runs    │
+        └───────────┬─────────────┘
+                    │
+                    ▼
+        ┌─────────────────────────┐
+        │ Container Destroyed     │
+        └─────────────────────────┘
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🎯 WHY TESTCONTAINERS OVER LOCAL MYSQL?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+✅ Actual MySQL Engine
+✅ Same Version As Production
+✅ No Shared Database
+✅ No Data Pollution
+✅ Automatic Cleanup
+✅ Portable To CI/CD
+✅ Works In Jenkins
+✅ Works In GitHub Actions
+✅ Works In Azure DevOps
+✅ Parallel Test Execution
+✅ No Manual DB Setup
+
+❌ H2 Database Differences
+❌ Local MySQL Dependency
+❌ Manual Data Cleanup
+❌ "Works On My Machine" Problem
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🏆 INDUSTRY STANDARD (SPRING BOOT 3.4+)
+
+@DataJpaTest
+@Testcontainers
+@ServiceConnection
+MySQLContainer
+Flyway
+JUnit5
+AssertJ
+
+This is currently the cleanest and most production-like approach for Repository Layer Testing.
+═══════════════════════════════════════════════════════════════════════════════════════

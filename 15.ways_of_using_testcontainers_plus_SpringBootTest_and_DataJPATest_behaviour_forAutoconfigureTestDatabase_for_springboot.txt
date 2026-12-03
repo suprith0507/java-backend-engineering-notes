@@ -1,0 +1,351 @@
+Very good question. Your instructor's approach is actually closer to what many enterprise teams do today.
+
+═══════════════════════════════════════════════════════════════════════════════
+🟦 QUESTION 1
+WHY DID YOUR INSTRUCTOR PUT TESTCONTAINER IN A SEPARATE
+@TestConfiguration CLASS?
+═══════════════════════════════════════════════════════════════════════════════
+
+My Example
+──────────
+
+@Testcontainers
+@DataJpaTest
+class CustomerRepositoryTest {
+
+    @Container
+    static PostgreSQLContainer<?> postgres =
+            new PostgreSQLContainer<>("postgres:17");
+}
+
+Container is inside the test class.
+
+Advantages:
+✅ Simple
+✅ Easy to understand
+✅ Good for learning
+✅ Self-contained
+
+Disadvantages:
+❌ Duplicate code across test classes
+❌ Every test class defines container again
+❌ Harder to maintain
+
+═══════════════════════════════════════════════════════════════════════════════
+Instructor Style
+═══════════════════════════════════════════════════════════════════════════════
+
+@TestConfiguration(proxyBeanMethods = false)
+public class TestContainersConfiguration {
+
+    @Bean
+    @ServiceConnection
+    PostgreSQLContainer<?> postgresContainer() {
+
+        return new PostgreSQLContainer<>("postgres:17");
+    }
+}
+
+Then:
+
+@SpringBootTest
+@Import(TestContainersConfiguration.class)
+class CustomerRepositoryTest {
+
+}
+
+Architecture
+
+Test Class
+     │
+     ▼
+TestContainerConfig
+     │
+     ▼
+Postgres Container
+     │
+     ▼
+Datasource
+     │
+     ▼
+Repository
+
+Advantages:
+✅ Reusable
+✅ Centralized
+✅ Cleaner Test Classes
+✅ Container Shared Across Multiple Tests
+✅ Enterprise Friendly
+
+Disadvantages:
+❌ Slightly More Complex
+
+═══════════════════════════════════════════════════════════════════════════════
+Enterprise Pattern
+═══════════════════════════════════════════════════════════════════════════════
+
+src
+ ├── main
+ │
+ └── test
+
+      ├── config
+      │
+      │   TestContainersConfiguration
+      │
+      ├── repository
+      │
+      ├── service
+      │
+      └── integration
+
+Many repository tests
+         │
+         ▼
+
+Use Same Container Config
+
+This avoids duplication.
+
+For large projects:
+
+✅ Instructor Approach Preferred
+
+For learning:
+
+✅ Inline Container Approach Easier
+
+═══════════════════════════════════════════════════════════════════════════════
+🟩 QUESTION 2
+DOES @SpringBootTest USE H2 AUTOMATICALLY LIKE @DataJpaTest?
+═══════════════════════════════════════════════════════════════════════════════
+
+Short Answer:
+
+❌ NO
+
+Many people think:
+
+@SpringBootTest
+       │
+       ▼
+Automatically H2
+
+This is WRONG.
+
+═══════════════════════════════════════════════════════════════════════════════
+@DataJpaTest Behaviour
+═══════════════════════════════════════════════════════════════════════════════
+
+@DataJpaTest
+
+Default Behavior:
+
+Real Database
+      │
+      ▼
+REPLACED
+      │
+      ▼
+Embedded Database
+
+(H2, HSQL, Derby)
+
+Diagram
+
+@DataJpaTest
+      │
+      ▼
+Replace Datasource
+      │
+      ▼
+H2
+
+This replacement is automatic.
+
+═══════════════════════════════════════════════════════════════════════════════
+@SpringBootTest Behaviour
+═══════════════════════════════════════════════════════════════════════════════
+
+@SpringBootTest
+      │
+      ▼
+Load Entire Application
+      │
+      ▼
+Read application.yml
+      │
+      ▼
+Use Whatever Database Is Configured
+
+Example:
+
+spring:
+ datasource:
+   url: jdbc:mysql://localhost:3306/bankdb
+
+@SpringBootTest
+        │
+        ▼
+Uses MySQL
+
+NOT H2
+
+═══════════════════════════════════════════════════════════════════════════════
+Why?
+═══════════════════════════════════════════════════════════════════════════════
+
+@SpringBootTest says
+
+"Run my application almost exactly like production."
+
+So it uses:
+
+application.yml
+       │
+       ▼
+Configured Datasource
+
+No replacement.
+
+═══════════════════════════════════════════════════════════════════════════════
+When Does @AutoConfigureTestDatabase Matter?
+═══════════════════════════════════════════════════════════════════════════════
+
+For:
+
+@DataJpaTest
+@JdbcTest
+
+Mostly.
+
+Example:
+
+@DataJpaTest
+
+Without:
+
+@AutoConfigureTestDatabase
+
+Result:
+
+MySQL
+   │
+   ▼
+REPLACED
+   │
+   ▼
+H2
+
+═══════════════════════════════════════════════════════════════════════════════
+With:
+═══════════════════════════════════════════════════════════════════════════════
+
+@DataJpaTest
+
+@AutoConfigureTestDatabase(
+   replace =
+   AutoConfigureTestDatabase.Replace.NONE
+)
+
+Result:
+
+Real MySQL
+      │
+      ▼
+Used Directly
+
+No H2 Replacement
+
+═══════════════════════════════════════════════════════════════════════════════
+What About @SpringBootTest + @AutoConfigureTestDatabase ?
+═══════════════════════════════════════════════════════════════════════════════
+
+Usually:
+
+@SpringBootTest
+already uses your configured datasource.
+
+Therefore:
+
+@SpringBootTest
+@AutoConfigureTestDatabase(
+   replace = NONE
+)
+
+often changes nothing.
+
+Because:
+
+No replacement was happening anyway.
+
+Diagram
+
+@SpringBootTest
+       │
+       ▼
+Application.yml
+       │
+       ▼
+PostgreSQL
+
+No H2 involved
+
+═══════════════════════════════════════════════════════════════════════════════
+Special Case
+═══════════════════════════════════════════════════════════════════════════════
+
+Suppose test class also contains:
+
+@DataJpaTest
+
+then:
+
+@DataJpaTest
+      │
+      ▼
+Would Replace Database
+
+Then:
+
+@AutoConfigureTestDatabase(replace = NONE)
+
+becomes important.
+
+═══════════════════════════════════════════════════════════════════════════════
+🎯 INTERVIEW ANSWER
+═══════════════════════════════════════════════════════════════════════════════
+
+Q. Why keep TestContainer in @TestConfiguration?
+
+A:
+To centralize container management and reuse the same database container
+configuration across multiple test classes. This reduces duplication and is a
+common enterprise testing pattern.
+
+Q. Does @SpringBootTest automatically replace database with H2?
+
+A:
+No. @SpringBootTest uses whatever datasource is configured in the application
+context (application.yml/properties). It does not automatically replace the
+database with H2.
+
+Q. Why is @AutoConfigureTestDatabase used then?
+
+A:
+@DataJpaTest and some slice tests automatically replace the configured
+datasource with an embedded database (H2/HSQL/Derby). Using
+@AutoConfigureTestDatabase(replace = NONE) disables that replacement and
+forces Spring to use the real database or TestContainer database instead.
+
+MOST COMMON ENTERPRISE COMBINATION
+──────────────────────────────────
+
+@DataJpaTest
+@AutoConfigureTestDatabase(replace = NONE)
+@Testcontainers
+
+✅ Fast
+✅ Repository Only
+✅ Real PostgreSQL/MySQL
+✅ Most Recommended For Repository Testing

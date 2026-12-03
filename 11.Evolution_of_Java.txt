@@ -1,0 +1,1156 @@
+╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║                         ☕ JAVA EVOLUTION JOURNEY : JAVA 7 ➜ JAVA 27                                              ║
+║                    From Verbose Enterprise Language ➜ Modern Cloud Native Language                               ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+JAVA TIMELINE
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Java 7  → Java 8 → Java 9 → Java 10 → Java 11 → Java 12-14 → Java 15-17 → Java 18-21 → Java 22-27
+  │         │         │         │         │          │            │             │
+  ▼         ▼         ▼         ▼         ▼          ▼            ▼             ▼
+Language  Functional Modules  var      LTS      Switch      Records      Virtual
+Cleanup   Programming JPMS    Keyword  Release  Pattern     Sealed       Threads
+                                               Matching    Classes       Structured
+                                                                          Concurrency
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🟦 JAVA 7 (2011) - THE LAST "OLD STYLE" JAVA
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Major Features:
+✅ Strings in Switch
+✅ Diamond Operator <>
+✅ Try-With-Resources
+✅ Multi Catch
+✅ NIO.2 File API
+
+Before Java 7:
+
+Map<String,List<String>> map =
+    new HashMap<String,List<String>>();
+
+After Java 7:
+
+Map<String,List<String>> map =
+    new HashMap<>();
+
+Try With Resources:
+
+try(FileInputStream fis =
+       new FileInputStream("abc.txt")){
+    // auto close
+}
+
+Impact:
+✅ Less Boilerplate
+✅ Better Resource Management
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🟩 JAVA 8 (2014) - BIGGEST REVOLUTION EVER
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Major Features:
+✅ Lambda Expressions
+✅ Streams API
+✅ Functional Interfaces
+✅ Method References
+✅ CompletableFuture
+✅ Optional
+✅ New Date & Time API
+
+Traditional Loop:
+
+List<String> names = ...
+
+for(String name : names){
+    System.out.println(name);
+}
+
+Java 8:
+
+names.forEach(System.out::println);
+
+Lambda:
+
+(x,y) -> x+y
+
+Functional Programming Arrives
+──────────────────────────────
+
+Object Oriented Java
+          +
+Functional Java
+          =
+Modern Java
+
+Streams Example
+
+List<Integer> numbers =
+       List.of(1,2,3,4,5);
+
+numbers.stream()
+       .filter(n -> n%2==0)
+       .map(n -> n*10)
+       .forEach(System.out::println);
+
+Output
+
+20
+40
+
+Impact:
+🚀 Massive Industry Adoption
+🚀 Reduced Boilerplate
+🚀 Functional Style Programming
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 JAVA 9 (2017) - JPMS MODULE SYSTEM
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Major Features:
+✅ Project Jigsaw
+✅ Java Platform Module System
+✅ JShell
+✅ Factory Methods
+
+Before Java 9:
+
+Large Monolithic JAR
+
+Application
+      │
+      ▼
+Huge Classpath
+
+After Java 9:
+
+Module-Based System
+
+Application
+      │
+      ▼
+module-info.java
+      │
+ ┌────┼────┐
+ ▼    ▼    ▼
+User Order Product
+
+module com.bank {
+    requires java.sql;
+}
+
+Impact:
+✅ Better Encapsulation
+✅ Smaller Runtime
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🟪 JAVA 10 (2018)
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Major Features:
+✅ var Local Type Inference
+
+Before:
+
+HashMap<String,List<User>> users =
+      new HashMap<>();
+
+After:
+
+var users = new HashMap<>();
+
+Impact:
+✅ Cleaner Code
+✅ Developer Productivity
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🟥 JAVA 11 (2018) - LTS RELEASE
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Major Features:
+✅ HttpClient API
+✅ String Methods
+✅ Files Utility Methods
+✅ Local Variable Lambda
+
+String Features:
+
+"".isBlank();
+
+"Hello".repeat(3);
+
+HttpClient:
+
+HttpClient client =
+     HttpClient.newHttpClient();
+
+Impact:
+✅ Java 11 became Enterprise Standard
+✅ Huge Industry Adoption
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🟦 JAVA 12 / 13 / 14
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Experimental Innovation Releases
+
+Major Features:
+✅ Switch Expressions
+✅ Text Blocks
+✅ Helpful NPE Messages
+
+Before:
+
+switch(day){
+ case MONDAY:
+    result="Work";
+    break;
+}
+
+After:
+
+String result =
+switch(day){
+   case MONDAY -> "Work";
+   default -> "Holiday";
+};
+
+Text Blocks:
+
+String json = """
+{
+   "name":"Suprith"
+}
+""";
+
+Impact:
+✅ Cleaner Code
+✅ Better Readability
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🟩 JAVA 15 / 16
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Major Features:
+✅ Records
+✅ Pattern Matching
+✅ Hidden Classes
+
+Record:
+
+record Customer(
+       Long id,
+       String name
+){}
+
+Equivalent Old Java:
+
+class Customer{
+
+    private Long id;
+    private String name;
+
+    getters();
+    setters();
+    equals();
+    hashCode();
+    toString();
+}
+
+Impact:
+✅ Huge Reduction In Boilerplate
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 JAVA 17 (2021) - LTS RELEASE
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Major Features:
+✅ Sealed Classes
+✅ Pattern Matching Improvements
+✅ Strong Encapsulation
+
+Sealed Classes:
+
+public sealed class Shape
+permits Circle,Square {}
+
+public final class Circle
+extends Shape {}
+
+Diagram
+
+            Shape
+               │
+      ┌────────┴────────┐
+      ▼                 ▼
+   Circle            Square
+
+Impact:
+✅ Better Domain Modelling
+✅ Safer Inheritance
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🟪 JAVA 18 / 19 / 20
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Project Loom Begins
+
+Major Features:
+✅ Virtual Threads Preview
+✅ Structured Concurrency Preview
+✅ Scoped Values Preview
+
+Traditional Java:
+
+1 Thread
+      │
+      ▼
+1 MB Memory Approx
+
+10000 Requests
+      │
+      ▼
+10000 Threads
+
+Heavy ❌
+
+Virtual Threads:
+
+10000 Requests
+      │
+      ▼
+10000 Virtual Threads
+
+Lightweight ✅
+
+Impact:
+✅ Massive Scalability
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🟥 JAVA 21 (2023) - LTS RELEASE
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Major Features:
+✅ Virtual Threads FINAL
+✅ Record Patterns
+✅ Pattern Matching for Switch
+✅ Structured Concurrency Preview
+
+Virtual Threads:
+
+try(var executor =
+        Executors.newVirtualThreadPerTaskExecutor()){
+
+   executor.submit(() -> {
+      processPayment();
+   });
+}
+
+Impact:
+✅ Cloud Native Applications
+✅ Millions Of Concurrent Tasks
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🟦 JAVA 22 → JAVA 27 ERA
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Focus Areas:
+
+✅ Project Loom Maturity
+✅ Structured Concurrency
+✅ Scoped Values
+✅ Foreign Function API
+✅ Vector API
+✅ Pattern Matching Enhancements
+✅ Performance Improvements
+✅ AI/ML Friendly Optimizations
+✅ JVM Enhancements
+
+Evolution Focus
+
+Java 7
+  │
+  ▼
+Less Boilerplate
+
+Java 8
+  │
+  ▼
+Functional Programming
+
+Java 9
+  │
+  ▼
+Modularization
+
+Java 10-17
+  │
+  ▼
+Developer Productivity
+
+Java 18-21
+  │
+  ▼
+Massive Concurrency
+
+Java 22-27
+  │
+  ▼
+Cloud Native + High Performance
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🚀 FEATURE EVOLUTION MAP
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Java 7
+│
+├── Diamond Operator
+├── Multi Catch
+├── NIO2
+└── Try With Resources
+│
+▼
+Java 8
+│
+├── Lambda
+├── Stream API
+├── Optional
+├── CompletableFuture
+└── Date API
+│
+▼
+Java 9
+│
+├── Modules
+├── JShell
+└── Factory Methods
+│
+▼
+Java 10
+│
+└── var
+│
+▼
+Java 11
+│
+├── HttpClient
+├── String APIs
+└── LTS
+│
+▼
+Java 14
+│
+├── Switch Expressions
+└── Text Blocks
+│
+▼
+Java 16
+│
+└── Records
+│
+▼
+Java 17
+│
+├── Sealed Classes
+└── LTS
+│
+▼
+Java 19
+│
+└── Virtual Threads Preview
+│
+▼
+Java 21
+│
+├── Virtual Threads Final
+├── Record Patterns
+└── Pattern Matching
+│
+▼
+Java 22+
+│
+├── Structured Concurrency
+├── Scoped Values
+├── Foreign Memory API
+├── Vector API
+└── JVM Improvements
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🏦 IF SPRING BOOT DEVELOPERS USE JAVA FEATURES MOST
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Java 7  → Try With Resources
+Java 8  → Lambdas + Streams + Optional
+Java 9  → Factory Methods
+Java 10 → var
+Java 11 → HttpClient
+Java 14 → Text Blocks
+Java 16 → Records
+Java 17 → Sealed Classes
+Java 21 → Virtual Threads
+
+Most Used Today:
+
+🥇 Streams API
+🥇 Lambda Expressions
+🥇 Optional
+🥇 var
+🥇 Records
+🥇 Text Blocks
+🥇 Virtual Threads
+🥇 Pattern Matching
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 INTERVIEW SUMMARY
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Java 7  = Boilerplate Reduction
+Java 8  = Functional Programming Revolution
+Java 9  = Module System
+Java 10 = var Keyword
+Java 11 = Enterprise LTS + HttpClient
+Java 14 = Switch Expressions + Text Blocks
+Java 16 = Records
+Java 17 = Sealed Classes (LTS)
+Java 21 = Virtual Threads (LTS)
+Java 22-27 = Loom, Structured Concurrency, Performance, Cloud Native Evolution
+
+JAVA'S EVOLUTION IN ONE LINE:
+
+"Java evolved from a verbose object-oriented language in Java 7 into a modern,
+functional, modular, concurrent, cloud-native, high-performance platform by
+Java 27, with major milestones being Lambdas (Java 8), Modules (Java 9),
+Records (Java 16), Sealed Classes (Java 17), and Virtual Threads (Java 21)."
+
+
+
+======================================================
+
+╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║          🚀 COMPLETE JAVA KNOWLEDGE MAP FOR A MODERN SPRING BOOT DEVELOPER (JAVA 7 → JAVA 27)                   ║
+║          If you master everything below, you can confidently build modern enterprise applications                ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+GOAL
+════
+Modern Spring Boot Developer
+        │
+        ▼
+Must Know Language + Collections + Streams + Concurrency + JVM + Memory + Security
+        │
+        ▼
+Java 8 → Java 21+ Features Are Most Important
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟦 JAVA LANGUAGE FEATURES EVOLUTION
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+JAVA 7
+──────
+✅ Diamond Operator <>
+✅ Strings in Switch
+✅ Try-With-Resources
+✅ Multi-Catch
+✅ NIO.2
+
+JAVA 8
+──────
+✅ Lambda Expressions
+✅ Functional Interfaces
+✅ Stream API
+✅ Method References
+✅ Default Interface Methods
+✅ Static Interface Methods
+✅ Optional
+✅ CompletableFuture
+✅ New Date API
+
+JAVA 9
+──────
+✅ Module System (JPMS)
+✅ Private Interface Methods
+✅ Collection Factory Methods
+✅ Stream Improvements
+
+JAVA 10
+───────
+✅ var Keyword
+
+JAVA 11
+───────
+✅ HttpClient API
+✅ String API Enhancements
+
+JAVA 12-14
+──────────
+✅ Switch Expressions
+✅ Text Blocks
+
+JAVA 15-16
+──────────
+✅ Records
+✅ Pattern Matching (instanceof)
+
+JAVA 17
+────────
+✅ Sealed Classes
+✅ Pattern Matching Improvements
+
+JAVA 18-21
+──────────
+✅ Record Patterns
+✅ Pattern Matching For Switch
+✅ Virtual Threads
+✅ Structured Concurrency
+✅ Scoped Values
+
+JAVA 22-27 ERA
+──────────────
+✅ String Templates
+✅ Foreign Function API
+✅ Vector API
+✅ Further Pattern Matching
+✅ Loom Maturity
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟩 TOP LANGUAGE FEATURES YOU MUST MASTER
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+1. Lambda Expressions
+─────────────────────
+
+Before Java 8
+
+Collections.sort(names,
+    new Comparator<String>() {
+        public int compare(String a,String b){
+            return a.compareTo(b);
+        }
+});
+
+After Java 8
+
+names.sort((a,b) -> a.compareTo(b));
+
+Spring Usage:
+✅ Streams
+✅ CompletableFuture
+✅ Event Handling
+✅ Functional Beans
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+2. Method References
+────────────────────
+
+list.forEach(System.out::println);
+
+Equivalent
+
+list.forEach(x -> System.out.println(x));
+
+Types
+
+Class::staticMethod
+object::instanceMethod
+Class::instanceMethod
+Class::new
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+3. Optional
+───────────
+
+Before
+
+if(user != null){
+    user.getName();
+}
+
+After
+
+Optional<User> user =
+      repository.findById(id);
+
+user.ifPresent(u ->
+      System.out.println(u.getName()));
+
+Spring Boot
+───────────
+
+Optional<User>
+findById(Long id)
+
+Used everywhere.
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+4. Records
+──────────
+
+record User(
+        Long id,
+        String name,
+        String email
+){}
+
+Equivalent Old Java
+
+class User {
+
+    private Long id;
+    private String name;
+    private String email;
+
+    constructors
+    getters
+    equals
+    hashCode
+    toString
+}
+
+Spring Boot DTOs
+────────────────
+
+record UserResponse(
+      Long id,
+      String name
+){}
+
+Very Common Today.
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+5. Sealed Classes
+─────────────────
+
+public sealed class Payment
+permits CardPayment,
+        UpiPayment,
+        CashPayment{}
+
+Benefits
+
+✅ Controlled Inheritance
+✅ Better Domain Modelling
+
+Useful In:
+
+Banking
+Insurance
+FinTech
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+6. Pattern Matching
+───────────────────
+
+Before
+
+if(obj instanceof User){
+
+    User user = (User)obj;
+
+    System.out.println(user.getName());
+}
+
+After
+
+if(obj instanceof User user){
+
+    System.out.println(user.getName());
+}
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟨 STREAM API (MOST IMPORTANT FOR SPRING BOOT)
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Pipeline Architecture
+
+Collection
+    │
+    ▼
+Stream
+    │
+    ▼
+Filter
+    │
+    ▼
+Map
+    │
+    ▼
+Reduce
+    │
+    ▼
+Result
+
+Example
+
+List<Integer> numbers =
+       List.of(1,2,3,4,5);
+
+numbers.stream()
+       .filter(x -> x%2==0)
+       .map(x -> x*10)
+       .forEach(System.out::println);
+
+Output
+
+20
+40
+
+Important Methods
+
+filter()
+map()
+flatMap()
+sorted()
+distinct()
+peek()
+limit()
+skip()
+
+collect()
+count()
+findFirst()
+findAny()
+allMatch()
+anyMatch()
+noneMatch()
+
+reduce()
+
+Interview Favorite:
+───────────────────
+
+map()
+Transforms data
+
+flatMap()
+Flattens nested structures
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟪 COLLECTIONS YOU MUST MASTER
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+List
+────
+
+ArrayList
+LinkedList
+
+Set
+───
+
+HashSet
+LinkedHashSet
+TreeSet
+
+Map
+───
+
+HashMap
+LinkedHashMap
+TreeMap
+ConcurrentHashMap
+
+Queue
+─────
+
+PriorityQueue
+Deque
+ArrayDeque
+
+Spring Boot Uses:
+
+HashMap
+ArrayList
+ConcurrentHashMap
+
+Everywhere.
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟥 COMPLETABLE FUTURE (ASYNC PROGRAMMING)
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Traditional
+
+API1
+ ↓
+API2
+ ↓
+API3
+
+Sequential
+
+CompletableFuture
+
+API1 ──┐
+        │
+API2 ──┼──► Combine Results
+        │
+API3 ──┘
+
+Example
+
+CompletableFuture<String> future =
+CompletableFuture.supplyAsync(() ->
+      "Hello");
+
+Spring Microservices:
+─────────────────────
+
+Parallel API Calls
+Aggregators
+Data Fetching
+
+Very Important.
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟦 CONCURRENCY EVOLUTION
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Java 7
+──────
+Thread
+ExecutorService
+
+Java 8
+──────
+CompletableFuture
+
+Java 21+
+────────
+Virtual Threads
+
+Traditional
+
+10000 Requests
+      │
+      ▼
+10000 OS Threads
+
+Heavy
+
+Virtual Threads
+
+10000 Requests
+      │
+      ▼
+10000 Virtual Threads
+
+Lightweight
+
+Example
+
+try(var executor =
+     Executors.newVirtualThreadPerTaskExecutor()){
+
+     executor.submit(() ->
+           processPayment());
+}
+
+Modern Spring Boot:
+───────────────────
+
+✅ Huge Concurrency
+✅ Less Memory
+✅ Better Scalability
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟩 DATE/TIME API
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Never Use
+
+Date
+Calendar
+
+Use
+
+LocalDate
+LocalTime
+LocalDateTime
+Instant
+Duration
+Period
+ZonedDateTime
+
+Example
+
+LocalDate.now();
+
+LocalDate.of(2026,12,1);
+
+LocalDate.now().plusDays(5);
+
+Spring Boot Uses These Everywhere.
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟨 JVM MEMORY KNOWLEDGE
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Application
+      │
+      ▼
+
+┌──────────────────────┐
+│ Heap                 │
+├──────────────────────┤
+│ Eden                 │
+│ Survivor             │
+│ Old Generation       │
+└──────────────────────┘
+
+┌──────────────────────┐
+│ Metaspace            │
+└──────────────────────┘
+
+┌──────────────────────┐
+│ Thread Stack         │
+└──────────────────────┘
+
+Must Know:
+
+✅ Heap
+✅ Stack
+✅ Metaspace
+✅ Garbage Collection
+
+Interview Favorite:
+───────────────────
+
+OutOfMemoryError
+StackOverflowError
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟪 GARBAGE COLLECTORS
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Serial GC
+
+Parallel GC
+
+CMS (Deprecated)
+
+G1GC
+────
+Default For Most Apps
+
+ZGC
+───
+Ultra Large Heaps
+
+Shenandoah
+──────────
+Low Pause Time
+
+Spring Boot Production:
+───────────────────────
+
+Mostly:
+
+✅ G1GC
+
+Big Applications:
+
+✅ ZGC
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟥 MODERN SPRING BOOT DEVELOPER MUST MASTER
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+LANGUAGE
+────────
+✅ Lambdas
+✅ Method References
+✅ Optional
+✅ var
+✅ Records
+✅ Sealed Classes
+✅ Pattern Matching
+✅ Text Blocks
+
+COLLECTIONS
+───────────
+✅ List
+✅ Set
+✅ Map
+✅ Concurrent Collections
+
+STREAMS
+───────
+✅ filter
+✅ map
+✅ flatMap
+✅ collect
+✅ groupingBy
+✅ partitioningBy
+✅ reduce
+
+CONCURRENCY
+───────────
+✅ ExecutorService
+✅ CompletableFuture
+✅ Virtual Threads
+
+DATE API
+────────
+✅ LocalDate
+✅ LocalDateTime
+✅ Instant
+✅ Duration
+
+MEMORY
+──────
+✅ Heap
+✅ Stack
+✅ Metaspace
+
+JVM
+───
+✅ G1GC
+✅ ZGC
+
+IO
+──
+✅ NIO
+✅ Files API
+
+NETWORK
+───────
+✅ HttpClient
+
+SECURITY
+────────
+✅ Hashing
+✅ BCrypt
+✅ JWT
+✅ TLS Concepts
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🏆 IF YOU WANT TO BE A SENIOR SPRING BOOT DEVELOPER
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+MUST MASTER:
+────────────
+
+🥇 Collections Framework
+🥇 Stream API
+🥇 Optional
+🥇 Lambda Expressions
+🥇 Functional Interfaces
+🥇 CompletableFuture
+🥇 Records
+🥇 Pattern Matching
+🥇 Virtual Threads
+🥇 JVM Memory Model
+🥇 Garbage Collection
+🥇 Concurrency
+🥇 Generics
+🥇 NIO
+🥇 Date & Time API
+🥇 Module System (Basic Understanding)
+
+If you know ALL of the above deeply, you're covering roughly 90-95% of the Java features actually used while building modern Spring Boot microservices and enterprise applications today.
