@@ -1,0 +1,276 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║ WHY DID @SpringBootTest WORK EVEN THOUGH I DID NOT ADD                      ║
+║ spring-boot-starter-test EXPLICITLY?                                        ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+You DID NOT add:
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-test</artifactId>
+</dependency>
+
+directly.
+
+However, you added:
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-data-jpa-test</artifactId>
+    <scope>test</scope>
+</dependency>
+
+and Maven Dependency Tree showed:
+
+spring-boot-starter-data-jpa-test
+        │
+        ▼
+spring-boot-starter-test
+        │
+        ▼
+spring-boot-test
+        │
+        ▼
+@SpringBootTest
+
+Dependency Chain:
+
+spring-boot-starter-data-jpa-test
+    └── spring-boot-starter-test
+            ├── spring-boot-test
+            ├── spring-boot-test-autoconfigure
+            ├── JUnit Jupiter
+            ├── Mockito
+            ├── AssertJ
+            ├── Hamcrest
+            ├── Spring Test
+            └── JsonPath
+
+Therefore Spring already had access to:
+
+✅ @SpringBootTest
+✅ JUnit
+✅ Mockito
+✅ AssertJ
+✅ Spring Test Framework
+✅ spring-boot-test-autoconfigure
+
+because they were brought TRANSITIVELY.
+
+──────────────────────────────────────────────────────────────────────────────
+
+Think of it like this:
+
+spring-boot-starter-data-jpa-test
+                ↓
+        pulls in automatically
+                ↓
+       spring-boot-starter-test
+                ↓
+        pulls in automatically
+                ↓
+           spring-boot-test
+                ↓
+          @SpringBootTest
+
+──────────────────────────────────────────────────────────────────────────────
+
+WHY DOES THIS COMPILE?
+
+@SpringBootTest
+class CustomerControllerTestIT {
+}
+
+Because:
+
+spring-boot-starter-data-jpa-test
+        → spring-boot-starter-test
+                → spring-boot-test
+                        → @SpringBootTest
+
+was already present on your test classpath.
+
+═══════════════════════════════════════════════════════════════════════════════
+                    STARTER-TEST vs STARTER-WEBMVC-TEST
+═══════════════════════════════════════════════════════════════════════════════
+
+┌─────────────────────────────────────────────────────────────────────────┐
+│ spring-boot-starter-test                                               │
+└─────────────────────────────────────────────────────────────────────────┘
+
+Purpose:
+    General purpose testing starter for entire Spring Boot application.
+
+Provides:
+    ✅ JUnit Jupiter
+    ✅ Mockito
+    ✅ AssertJ
+    ✅ Hamcrest
+    ✅ JsonPath
+    ✅ Spring Test
+    ✅ spring-boot-test
+    ✅ spring-boot-test-autoconfigure
+
+Common Annotations:
+
+    @SpringBootTest
+    @DataJpaTest
+    @WebMvcTest
+    @JsonTest
+
+Used For:
+
+    HTTP Request
+         ↓
+      Security
+         ↓
+     Controller
+         ↓
+       Service
+         ↓
+     Repository
+         ↓
+      Database
+
+Loads:
+    Full or partial Spring context.
+
+Best For:
+    Integration Tests
+    Service Tests
+    Repository Tests
+    End-to-End Tests
+
+──────────────────────────────────────────────────────────────────────────────
+
+┌─────────────────────────────────────────────────────────────────────────┐
+│ spring-boot-starter-webmvc-test                                        │
+└─────────────────────────────────────────────────────────────────────────┘
+
+Purpose:
+    Specialized testing starter for MVC applications.
+
+Provides:
+    ✅ MockMvc
+    ✅ MVC Test Infrastructure
+    ✅ Controller Testing Utilities
+
+Common Annotations:
+
+    @WebMvcTest
+    @AutoConfigureMockMvc
+
+Used For:
+
+    HTTP Request
+         ↓
+     Controller
+
+Usually DOES NOT load:
+
+    ❌ Real Database
+    ❌ Real Repository
+    ❌ Full Service Layer
+    ❌ Entire Application
+
+Services are usually mocked:
+
+    @MockitoBean
+    CustomerService customerService;
+
+Best For:
+    Fast Controller Testing
+    Request Mapping Testing
+    Validation Testing
+    Exception Handling Testing
+
+──────────────────────────────────────────────────────────────────────────────
+
+BANK APPLICATION EXAMPLE
+
+1. starter-test + @SpringBootTest
+
+Customer Request
+       ↓
+Security
+       ↓
+Controller
+       ↓
+Service
+       ↓
+Repository
+       ↓
+MySQL/TestContainer
+
+✅ Whole application is tested.
+
+──────────────────────────────────────────────────────────────────────────────
+
+2. starter-webmvc-test + @WebMvcTest
+
+Customer Request
+       ↓
+Controller
+
+✅ Only controller layer tested.
+✅ Very fast.
+❌ Database not involved.
+❌ Repository not involved.
+
+═══════════════════════════════════════════════════════════════════════════════
+                         WHICH SHOULD YOU USE?
+═══════════════════════════════════════════════════════════════════════════════
+
+Your Project:
+
+✅ Spring Security
+✅ JWT Authentication
+✅ JPA
+✅ MySQL
+✅ TestContainers
+✅ Integration Testing
+
+Use:
+
+@SpringBootTest
+
+because you want to test:
+
+Controller
+   ↓
+Service
+   ↓
+Repository
+   ↓
+Database
+   ↓
+Security
+
+all together.
+
+═══════════════════════════════════════════════════════════════════════════════
+                               FINAL SUMMARY
+═══════════════════════════════════════════════════════════════════════════════
+
+Why does @SpringBootTest work?
+
+spring-boot-starter-data-jpa-test
+        ↓
+spring-boot-starter-test
+        ↓
+spring-boot-test
+        ↓
+@SpringBootTest
+
+So Maven pulled it in transitively.
+
+Difference:
+
+spring-boot-starter-test
+    = Complete Spring Boot testing ecosystem
+    = Used for @SpringBootTest and integration testing
+
+spring-boot-starter-webmvc-test
+    = MVC-specific testing starter
+    = Used mainly for MockMvc and controller-only tests
+    = Faster but tests a smaller portion of the application

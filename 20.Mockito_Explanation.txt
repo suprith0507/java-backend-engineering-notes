@@ -1,0 +1,682 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║                         🧪 MOCKITO COMPLETE GUIDE                                  ║
+║                     Service Layer Unit Testing Masterclass                         ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+🌟 WHAT IS MOCKITO?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Mockito is a Java Testing Framework used to create FAKE objects (Mock Objects)
+for dependencies of the class being tested.
+
+✅ Main Purpose:
+Instead of calling real Database, Real API, Real Kafka, Real Email Service,
+we create fake versions and control their behavior.
+
+Think:
+
+                    REAL APPLICATION
+
+          ┌─────────────────────────────┐
+          │         UserService         │
+          └──────────────┬──────────────┘
+                         │
+         ┌───────────────┼───────────────┐
+         │               │               │
+         ▼               ▼               ▼
+   UserRepository    EmailService    KafkaService
+        │                │               │
+        ▼                ▼               ▼
+      DB Call         SMTP Call      Kafka Call
+
+Problem:
+--------
+❌ Database may not exist
+❌ Network dependency
+❌ Slow execution
+❌ Unpredictable results
+
+Instead use Mockito:
+
+          ┌─────────────────────────────┐
+          │         UserService         │
+          └──────────────┬──────────────┘
+                         │
+         ┌───────────────┼───────────────┐
+         ▼               ▼               ▼
+       MOCK            MOCK            MOCK
+   Repository       EmailService    KafkaService
+
+✅ Fast
+✅ Isolated
+✅ No external dependency
+✅ Repeatable
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+🎯 WHY DO WE USE MOCKITO?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+1. ISOLATE BUSINESS LOGIC
+-------------------------
+
+Suppose service:
+
+public User getUser(Long id){
+    return repository.findById(id).orElseThrow();
+}
+
+We want to test:
+
+✅ Service logic
+
+Not:
+
+❌ Database connectivity
+❌ Network
+❌ SQL Query
+
+Mockito helps isolate service logic.
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+2. FASTER TESTS
+---------------
+
+Real Database Call      → 500 ms
+Mockito Fake Call       → 1 ms
+
+1000 Tests:
+
+Without Mockito → Minutes
+With Mockito    → Seconds
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+3. CONTROL RESPONSES
+--------------------
+
+when(repository.findById(1L))
+    .thenReturn(user);
+
+You decide what repository returns.
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+4. TEST FAILURE SCENARIOS
+--------------------------
+
+when(repository.findById(1L))
+    .thenThrow(new RuntimeException());
+
+Now verify exception handling logic.
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+🎯 SERVICE LAYER TESTING FLOW
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Production:
+
+Controller
+    │
+    ▼
+Service
+    │
+    ▼
+Repository
+    │
+    ▼
+Database
+
+Unit Test:
+
+Controller ❌ Not Involved
+
+Service
+    │
+    ▼
+Mock Repository ✅
+
+Only business logic tested.
+
+Diagram:
+
+        TEST CASE
+            │
+            ▼
+     ┌─────────────┐
+     │ UserService │
+     └──────┬──────┘
+            │
+            ▼
+     MockRepository
+            │
+            ▼
+       Fake Result
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+🔥 MOST IMPORTANT MOCKITO ANNOTATIONS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+1. @Mock
+═════════
+
+Creates fake object.
+
+@Mock
+private UserRepository repository;
+
+Equivalent:
+
+UserRepository repository =
+        Mockito.mock(UserRepository.class);
+
+Purpose:
+--------
+✅ Replace dependency
+✅ Avoid real implementation
+
+Diagram:
+
+UserRepository
+      │
+      ▼
+┌─────────────┐
+│ Real Object │ ❌
+└─────────────┘
+
+becomes
+
+┌─────────────┐
+│ Mock Object │ ✅
+└─────────────┘
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+2. @InjectMocks
+════════════════
+
+Creates actual object and injects mocks.
+
+@InjectMocks
+private UserService service;
+
+Suppose:
+
+@Service
+public class UserService {
+
+    private final UserRepository repository;
+    private final EmailService emailService;
+
+    public UserService(UserRepository repository,
+                       EmailService emailService){
+        this.repository=repository;
+        this.emailService=emailService;
+    }
+}
+
+Mockito automatically does:
+
+service =
+ new UserService(mockRepository,
+                 mockEmailService);
+
+Diagram:
+
+                 Mockito
+
+MockRepository ──────┐
+                     │
+MockEmailService ────┼──► UserService
+                     │
+                     ▼
+                Injected
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+3. @ExtendWith(MockitoExtension.class)
+═══════════════════════════════════════
+
+JUnit 5 integration.
+
+@ExtendWith(MockitoExtension.class)
+
+class UserServiceTest {
+}
+
+Purpose:
+--------
+✅ Initializes @Mock
+✅ Initializes @InjectMocks
+✅ Integrates Mockito with JUnit 5
+
+Without this:
+
+@Mock objects may be NULL.
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+4. @Spy
+════════
+
+Creates PARTIAL MOCK.
+
+Real methods execute unless stubbed.
+
+@Spy
+private ArrayList<String> list;
+
+Example:
+
+list.add("Java");
+
+Actual method runs.
+
+But:
+
+doReturn(100)
+    .when(list)
+    .size();
+
+Now size() returns 100.
+
+Diagram:
+
+          SPY
+
+     Some Methods
+          │
+          ▼
+      Real Code
+
+     Some Methods
+          │
+          ▼
+     Mocked Code
+
+Mixed Behaviour
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+5. @Captor
+═══════════
+
+Used with ArgumentCaptor.
+
+@Captor
+ArgumentCaptor<User> userCaptor;
+
+Automatically creates ArgumentCaptor object.
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+🔥 STUBBING METHODS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+when(mock.method())
+    .thenReturn(value);
+
+Example:
+
+when(repository.findById(1L))
+        .thenReturn(Optional.of(user));
+
+Meaning:
+
+"If somebody calls repository.findById(1L),
+ return this fake value."
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+🔥 COMMON STUBBING METHODS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+thenReturn(...)
+----------------
+
+when(repo.findById(1L))
+        .thenReturn(user);
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+thenThrow(...)
+--------------
+
+when(repo.findById(1L))
+        .thenThrow(
+             new UserNotFoundException()
+        );
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+thenAnswer(...)
+---------------
+
+when(repo.save(any()))
+ .thenAnswer(invocation -> {
+      User u = invocation.getArgument(0);
+      u.setId(100L);
+      return u;
+ });
+
+Dynamic response generation.
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+🔥 VERIFYING INTERACTIONS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Mockito can verify if methods are called.
+
+verify(repository).findById(1L);
+
+Meaning:
+
+✅ Method called exactly once
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+verify(repository,times(2))
+        .findById(1L);
+
+Method called twice.
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+verify(repository,never())
+        .save(any());
+
+Method never called.
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+verify(repository,atLeastOnce())
+        .save(any());
+
+Called one or more times.
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+🔥 ARGUMENT MATCHERS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+any()
+------
+any(User.class)
+
+anyLong()
+
+anyString()
+
+eq()
+----
+
+when(repo.findById(eq(1L)))
+
+Used when exact value needed.
+
+Example:
+
+when(repo.save(any(User.class)))
+        .thenReturn(user);
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+🚀 ARGUMENTCAPTOR (VERY IMPORTANT INTERVIEW TOPIC)
+═══════════════════════════════════════════════════════════════════════════════════════
+
+WHAT IS ARGUMENTCAPTOR?
+──────────────────────
+
+ArgumentCaptor captures the ACTUAL argument passed to a mocked method.
+
+Instead of checking:
+
+Was save() called?
+
+It checks:
+
+What object was passed into save() ?
+
+Diagram:
+
+UserService
+      │
+      ▼
+repo.save(user)
+      │
+      ▼
+ArgumentCaptor
+      │
+      ▼
+Capture User Object
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+WITHOUT ARGUMENTCAPTOR
+══════════════════════
+
+verify(repository).save(any());
+
+We only know:
+
+✅ save() called
+
+But:
+
+❌ Which User object?
+
+❌ What values inside?
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+WITH ARGUMENTCAPTOR
+═══════════════════
+
+verify(repository)
+        .save(userCaptor.capture());
+
+User capturedUser =
+        userCaptor.getValue();
+
+assertEquals("John",
+             capturedUser.getName());
+
+Now we verify actual data sent.
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+🎯 REAL WORLD EXAMPLE
+═════════════════════
+
+Service:
+
+public User register(UserRequest request){
+
+    User user = new User();
+
+    user.setName(request.getName());
+    user.setStatus("ACTIVE");
+
+    return repository.save(user);
+}
+
+Test:
+
+verify(repository)
+      .save(userCaptor.capture());
+
+User savedUser =
+      userCaptor.getValue();
+
+assertEquals("ACTIVE",
+             savedUser.getStatus());
+
+What did we verify?
+
+✅ Data transformed correctly
+✅ Correct object sent to repository
+
+This is ArgumentCaptor's biggest use.
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+🔥 COMPLETE SERVICE TEST EXAMPLE
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@ExtendWith(MockitoExtension.class)
+class UserServiceTest {
+
+    @Mock
+    private UserRepository repository;
+
+    @Mock
+    private EmailService emailService;
+
+    @Captor
+    private ArgumentCaptor<User> userCaptor;
+
+    @InjectMocks
+    private UserService service;
+
+    @Test
+    void shouldRegisterUser() {
+
+        User savedUser = new User();
+        savedUser.setId(1L);
+        savedUser.setName("John");
+
+        when(repository.save(any(User.class)))
+                .thenReturn(savedUser);
+
+        UserRequest request =
+                new UserRequest("John");
+
+        User result =
+                service.register(request);
+
+        verify(repository)
+                .save(userCaptor.capture());
+
+        User captured =
+                userCaptor.getValue();
+
+        assertEquals("John",
+                     captured.getName());
+
+        verify(emailService)
+                .sendWelcomeEmail("John");
+
+        assertEquals(1L,
+                     result.getId());
+    }
+}
+
+Execution Flow:
+
+@Test
+  │
+  ▼
+Call Service
+  │
+  ▼
+Service Creates User
+  │
+  ▼
+repository.save(user)
+  │
+  ▼
+ArgumentCaptor Captures User
+  │
+  ▼
+Verify Data
+  │
+  ▼
+Assertions Pass ✅
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+🔥 MOCK vs SPY
+═══════════════════════════════════════════════════════════════════════════════════════
+
+┌────────────────┬──────────────────────────┬─────────────────────────────┐
+│ Feature        │ MOCK                     │ SPY                         │
+├────────────────┼──────────────────────────┼─────────────────────────────┤
+│ Real Object    │ No                       │ Yes                         │
+│ Real Method    │ No                       │ Yes                         │
+│ Partial Mock   │ No                       │ Yes                         │
+│ Fast           │ Yes                      │ Yes                         │
+│ Default Return │ Null/0/False             │ Real Value                  │
+└────────────────┴──────────────────────────┴─────────────────────────────┘
+
+Rule:
+
+90% Cases → @Mock ✅
+10% Cases → @Spy ✅
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+🎯 MOST USED MOCKITO ANNOTATIONS IN SERVICE TESTING
+═══════════════════════════════════════════════════════════════════════════════════════
+
+✅ @ExtendWith(MockitoExtension.class)
+
+✅ @Mock
+
+✅ @InjectMocks
+
+✅ @Captor
+
+Occasionally:
+
+✅ @Spy
+
+Rarely:
+
+✅ @MockitoSettings
+✅ @Mock(answer = Answers.RETURNS_DEEP_STUBS)
+
+──────────────────────────────────────────────────────────────────────────────────────
+
+🏆 INTERVIEW SUMMARY
+═══════════════════════════════════════════════════════════════════════════════════════
+
+✅ Mockito = Framework used to create mock objects.
+
+✅ Main goal = Unit test a class in isolation.
+
+✅ @Mock = Creates fake dependency.
+
+✅ @InjectMocks = Creates actual object under test and injects mocks.
+
+✅ @ExtendWith(MockitoExtension.class) = Enables Mockito in JUnit 5.
+
+✅ @Spy = Partial mock (real + fake behavior).
+
+✅ @Captor = Creates ArgumentCaptor automatically.
+
+✅ verify() = Confirms method interaction.
+
+✅ when().thenReturn() = Stubs behavior.
+
+✅ ArgumentCaptor = Captures actual argument passed to mocked method.
+
+✅ Most common Service Layer combination:
+
+   @ExtendWith(MockitoExtension.class)
+   @Mock
+   Repository
+
+   @Mock
+   Dependency
+
+   @InjectMocks
+   Service
+
+   @Captor
+   ArgumentCaptor<Entity>
+
+This combination covers nearly every Spring Boot Service Layer unit test.
