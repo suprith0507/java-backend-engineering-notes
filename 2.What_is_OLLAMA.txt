@@ -1,0 +1,508 @@
+╔══════════════════════════════════════════════════════════════════════════════════════════════╗
+║                    🚀 OLLAMA COMPLETE MASTER GUIDE 🚀                                      ║
+║                     Run Large Language Models Locally                                      ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════╝
+
+🌟 WHAT IS OLLAMA?
+──────────────────────────────────────────────────────────────────────────────────────────────
+Ollama is an open-source tool that allows you to:
+
+✅ Download AI Models
+✅ Run AI Models Locally on Your Computer
+✅ Use LLMs without OpenAI API
+✅ Use Models Offline
+✅ Build AI Applications
+✅ Connect Spring Boot / Java / Python Apps
+✅ Create Private AI Systems
+
+Think of Ollama as:
+
+          ┌─────────────────┐
+          │     OLLAMA      │
+          │  Runtime Engine │
+          └────────┬────────┘
+                   │
+                   ▼
+         ┌───────────────────┐
+         │ Downloads Models  │
+         │ Executes Models   │
+         │ Manages Memory    │
+         │ Provides API      │
+         └────────┬──────────┘
+                  │
+     ┌────────────┼────────────┐
+     ▼            ▼            ▼
+  Llama      Mistral      Gemma
+  DeepSeek   Qwen         Phi
+
+Similar to:
+
+Docker   → Runs Containers
+Ollama   → Runs AI Models
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🎯 WHY OLLAMA IS USED?
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+Without Ollama:
+
+Client
+  │
+  ▼
+Internet
+  │
+  ▼
+OpenAI API
+  │
+  ▼
+Response
+
+Problems:
+❌ Internet Required
+❌ API Cost
+❌ Privacy Concerns
+❌ Data Leaves Machine
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+With Ollama:
+
+Client
+  │
+  ▼
+Ollama
+  │
+  ▼
+Local AI Model
+  │
+  ▼
+Response
+
+Advantages:
+
+✅ Free
+✅ Offline
+✅ Fast
+✅ Secure
+✅ Private
+✅ No API Charges
+✅ Works in Air-Gapped Networks
+✅ Enterprise Friendly
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🏗️ OLLAMA ARCHITECTURE
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+                    USER
+                      │
+                      ▼
+              ollama run llama3
+                      │
+                      ▼
+              OLLAMA ENGINE
+                      │
+      ┌───────────────┼───────────────┐
+      ▼               ▼               ▼
+ Load Model     Manage RAM      GPU Usage
+      │               │               │
+      └───────────────┼───────────────┘
+                      ▼
+               Generate Output
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+💾 HOW TO INSTALL OLLAMA
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+🪟 WINDOWS
+
+1. Visit:
+
+https://ollama.com
+
+2. Download Windows Installer
+
+3. Run Installer
+
+4. Verify Installation
+
+Command Prompt:
+
+    ollama --version
+
+Expected:
+
+    ollama version 0.x.x
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🐧 LINUX
+
+    curl -fsSL https://ollama.com/install.sh | sh
+
+Verify:
+
+    ollama --version
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🍎 macOS
+
+Download installer from:
+
+    https://ollama.com
+
+Install normally.
+
+Verify:
+
+    ollama --version
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🔍 HOW TO SEARCH MODELS
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+Method 1
+
+Open:
+
+https://ollama.com/library
+
+This is the official model repository.
+
+Common Models:
+
+┌────────────────┬─────────────┬───────────────────────────────┐
+│ Model          │ Company     │ Usage                         │
+├────────────────┼─────────────┼───────────────────────────────┤
+│ llama3         │ Meta        │ General Purpose              │
+│ mistral        │ Mistral AI  │ Fast Responses               │
+│ deepseek-r1    │ DeepSeek    │ Reasoning                    │
+│ qwen2.5        │ Alibaba     │ Coding + General             │
+│ gemma          │ Google      │ Lightweight                  │
+│ phi            │ Microsoft   │ Small Machines               │
+│ codellama      │ Meta        │ Coding                       │
+│ starcoder2     │ BigCode     │ Programming                  │
+└────────────────┴─────────────┴───────────────────────────────┘
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🧠 HOW TO CHOOSE A MODEL BASED ON MACHINE CONFIGURATION
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+Rule:
+
+More Parameters = Better Quality
+More Parameters = More RAM Needed
+
+──────────────────────────────────────────────────────
+
+💻 8GB RAM
+
+Recommended:
+
+✅ phi
+✅ gemma:2b
+✅ qwen:1.8b
+
+Avoid:
+
+❌ 13B+
+❌ 32B+
+❌ 70B+
+
+──────────────────────────────────────────────────────
+
+💻 16GB RAM
+
+Recommended:
+
+✅ llama3:8b
+✅ mistral:7b
+✅ deepseek-r1:7b
+✅ qwen2.5:7b
+
+Best Balance:
+⭐ llama3:8b
+
+──────────────────────────────────────────────────────
+
+💻 32GB RAM
+
+Recommended:
+
+✅ qwen2.5:14b
+✅ llama3:70b (quantized)
+✅ deepseek-r1:14b
+
+──────────────────────────────────────────────────────
+
+💻 64GB+ RAM
+
+Recommended:
+
+✅ 32B
+✅ 70B
+✅ Large Expert Models
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+📦 DOWNLOADING MODELS
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+Download Llama 3:
+
+    ollama pull llama3
+
+Download Mistral:
+
+    ollama pull mistral
+
+Download DeepSeek:
+
+    ollama pull deepseek-r1
+
+Download Gemma:
+
+    ollama pull gemma
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+📜 VIEW DOWNLOADED MODELS
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+Command:
+
+    ollama list
+
+Example:
+
+    NAME          ID            SIZE
+    llama3        xxxxx         4.7 GB
+    mistral       xxxxx         4.1 GB
+    deepseek-r1   xxxxx         5.0 GB
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+▶ RUN A MODEL
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+Run:
+
+    ollama run llama3
+
+You enter chat mode:
+
+    >>> Hello
+    Hi! How can I help?
+
+    >>> Explain Java Streams
+
+Model responds...
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+❓ASK DIRECT QUESTION FROM COMMAND LINE
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+Method 1
+
+    ollama run llama3 "What is Spring Boot?"
+
+Method 2
+
+    echo "Explain Microservices" | ollama run llama3
+
+Method 3
+
+    ollama run mistral "Create SQL query"
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🚪 EXIT CHAT MODE
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+Press:
+
+    Ctrl + D
+
+or type:
+
+    /bye
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🗑 REMOVE MODEL
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+    ollama rm llama3
+
+View models again:
+
+    ollama list
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🌐 START OLLAMA SERVER
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+Most installations automatically run server.
+
+Manual start:
+
+    ollama serve
+
+Default Endpoint:
+
+    http://localhost:11434
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🔌 CALL OLLAMA USING CURL
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+    curl http://localhost:11434/api/generate ^
+      -d "{
+           \"model\":\"llama3\",
+           \"prompt\":\"Explain Spring Boot\"
+          }"
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+☕ CALL OLLAMA FROM SPRING BOOT
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+application.yml
+
+    spring:
+      ai:
+        ollama:
+          base-url: http://localhost:11434
+          chat:
+            options:
+              model: llama3
+
+Dependency:
+
+    org.springframework.ai:spring-ai-starter-model-ollama
+
+Flow:
+
+Spring Boot
+     │
+     ▼
+Spring AI
+     │
+     ▼
+Ollama API
+     │
+     ▼
+Llama3
+     │
+     ▼
+Response
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+⚡ MOST USEFUL COMMANDS
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+Check Version
+
+    ollama --version
+
+List Models
+
+    ollama list
+
+Pull Model
+
+    ollama pull llama3
+
+Run Model
+
+    ollama run llama3
+
+Delete Model
+
+    ollama rm llama3
+
+Show Running Models
+
+    ollama ps
+
+Start Server
+
+    ollama serve
+
+Show Model Info
+
+    ollama show llama3
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+🎯 RECOMMENDATION FOR JAVA & SPRING BOOT DEVELOPERS
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+RAM ≤ 8GB
+    ➜ phi
+    ➜ gemma:2b
+
+RAM 16GB
+    ⭐ llama3:8b
+    ⭐ mistral:7b
+    ⭐ qwen2.5:7b
+
+RAM 32GB+
+    ⭐ deepseek-r1:14b
+    ⭐ qwen2.5:14b
+
+For Coding:
+    ⭐ qwen2.5
+    ⭐ codellama
+    ⭐ deepseek-r1
+
+For General Chat:
+    ⭐ llama3
+
+For Reasoning:
+    ⭐ deepseek-r1
+
+For Lightweight Development Laptops:
+    ⭐ phi
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+📌 COMPLETE WORKFLOW
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+Install Ollama
+      │
+      ▼
+Verify Installation
+      │
+      ▼
+Search Model
+      │
+      ▼
+ollama pull llama3
+      │
+      ▼
+ollama list
+      │
+      ▼
+ollama run llama3
+      │
+      ▼
+Ask Questions
+      │
+      ▼
+Use From Spring Boot
+      │
+      ▼
+Build Private AI Applications
+
+🚀 OLLAMA = "Docker for LLMs" → Download Model + Run Locally + Query Through CLI/API + Integrate With Spring Boot/Python/NodeJS Applications.
