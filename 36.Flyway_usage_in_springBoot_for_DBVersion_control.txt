@@ -1,0 +1,1120 @@
+╔══════════════════════════════════════════════════════════════════════════════════╗
+║                          🚀 FLYWAY IN SPRING BOOT                              ║
+╚══════════════════════════════════════════════════════════════════════════════════╝
+
+🟢 WHAT IS FLYWAY?
+
+Flyway is a Database Migration Tool.
+
+Just like Git manages source code versions,
+Flyway manages Database Schema versions.
+
+Without Flyway:
+    Developer A creates table manually
+    Developer B creates table differently
+    QA database is different
+    Production database is different
+
+Result:
+    ❌ Environment mismatch
+    ❌ Deployment issues
+    ❌ Missing tables/columns
+    ❌ Production failures
+
+With Flyway:
+    ✅ Database changes are version controlled
+    ✅ Automatic execution on application startup
+    ✅ Same DB structure everywhere
+    ✅ Easy rollback strategy
+    ✅ Team collaboration becomes simple
+
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🟢 WHY DO WE USE FLYWAY?
+
+Imagine Project Timeline:
+
+    Day 1:
+       CREATE TABLE CUSTOMER
+
+    Day 10:
+       Add EMAIL column
+
+    Day 20:
+       Create ORDER table
+
+    Day 30:
+       Change CUSTOMER_NAME length
+
+Without Flyway:
+       DBA manually executes scripts
+       Developers may forget scripts
+       Production may not match Dev
+
+With Flyway:
+       Every change stored as SQL file
+       Spring Boot executes automatically
+
+       V1__Create_customer_table.sql
+       V2__Add_email_column.sql
+       V3__Create_order_table.sql
+       V4__Modify_customer_name.sql
+
+Every environment gets exact same changes.
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🟢 HOW FLYWAY WORKS INTERNALLY?
+
+Application Startup
+
+        Spring Boot
+             │
+             ▼
+       Flyway starts
+             │
+             ▼
+   Checks flyway_schema_history table
+             │
+             ▼
+   Finds last executed version
+             │
+             ▼
+   Scans migration scripts
+             │
+             ▼
+   Executes missing scripts
+             │
+             ▼
+       Starts Application
+
+Diagram:
+
+┌────────────────────┐
+│ Spring Boot Start  │
+└─────────┬──────────┘
+          │
+          ▼
+┌────────────────────┐
+│  Flyway Scan SQL   │
+└─────────┬──────────┘
+          │
+          ▼
+┌────────────────────┐
+│ Check History Table│
+└─────────┬──────────┘
+          │
+          ▼
+┌────────────────────┐
+│ Missing Versions ? │
+└───────┬─────┬──────┘
+        │Yes  │No
+        ▼     ▼
+ Execute SQL  Start App
+ Scripts
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🟢 FLYWAY METADATA TABLE
+
+Flyway automatically creates:
+
+    flyway_schema_history
+
+Example:
+
+┌────┬─────────┬─────────────────────────────┬─────────┐
+│ID  │Version  │Description                  │Success  │
+├────┼─────────┼─────────────────────────────┼─────────┤
+│1   │1        │create customer table        │TRUE     │
+│2   │2        │add email column             │TRUE     │
+│3   │3        │create order table           │TRUE     │
+└────┴─────────┴─────────────────────────────┴─────────┘
+
+This table helps Flyway know what already ran.
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🟢 STEP 1 : ADD DEPENDENCY
+
+For Spring Boot 4.x
+
+Maven:
+
+<dependency>
+    <groupId>org.flywaydb</groupId>
+    <artifactId>flyway-core</artifactId>
+</dependency>
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🟢 STEP 2 : CONFIGURE DATASOURCE
+
+application.yml
+
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/customerdb
+    username: root
+    password: root
+
+  flyway:
+    enabled: true
+
+Nothing else required for basic setup.
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🟢 STEP 3 : CREATE MIGRATION FOLDER
+
+src
+└── main
+    └── resources
+        └── db
+            └── migration
+                ├── V1__Create_customer_table.sql
+                ├── V2__Add_email_column.sql
+                └── V3__Create_order_table.sql
+
+IMPORTANT:
+
+✅ Correct:
+    V1__Create_customer_table.sql
+
+✅ Correct:
+    V2__Add_email_column.sql
+
+❌ Wrong:
+    createTable.sql
+
+❌ Wrong:
+    V1_Create.sql
+
+Naming pattern:
+
+    V<version>__<description>.sql
+
+Two underscores mandatory.
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🟢 STEP 4 : CREATE FIRST SCRIPT
+
+V1__Create_customer_table.sql
+
+CREATE TABLE customer
+(
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    customer_number VARCHAR(50),
+    username VARCHAR(100),
+    full_name VARCHAR(150)
+);
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🟢 STEP 5 : CREATE SECOND SCRIPT
+
+V2__Add_email_column.sql
+
+ALTER TABLE customer
+ADD COLUMN email VARCHAR(255);
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🟢 STEP 6 : CREATE THIRD SCRIPT
+
+V3__Create_order_table.sql
+
+CREATE TABLE orders
+(
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    customer_id BIGINT,
+    amount DECIMAL(10,2)
+);
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🟢 STEP 7 : START THE APPLICATION
+
+When application starts:
+
+------------------------------------------------
+INFO  Flyway Community Edition
+INFO  Migrating schema to version 1
+INFO  Migrating schema to version 2
+INFO  Migrating schema to version 3
+INFO  Successfully applied 3 migrations
+------------------------------------------------
+
+Now Database contains:
+
+customer table
+orders table
+flyway_schema_history table
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🟢 WHAT HAPPENS IN NEXT DEPLOYMENT?
+
+Suppose Version 1,2,3 already executed.
+
+Now create:
+
+V4__Add_mobile_number.sql
+
+ALTER TABLE customer
+ADD COLUMN mobile_number VARCHAR(20);
+
+Restart application.
+
+Flyway sees:
+
+    V1 ✅ Already Executed
+    V2 ✅ Already Executed
+    V3 ✅ Already Executed
+    V4 ❌ Not Executed
+
+Only V4 runs.
+
+This is the key feature.
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🟢 COMPLETE FLOW
+
+Developer
+    │
+    ▼
+Create SQL Migration
+    │
+    ▼
+Commit To Git
+    │
+    ▼
+Deploy Application
+    │
+    ▼
+Spring Boot Starts
+    │
+    ▼
+Flyway Reads History Table
+    │
+    ▼
+Runs Missing Migration
+    │
+    ▼
+Updates History Table
+    │
+    ▼
+Application Ready
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🟢 COMMON FLYWAY CONFIGURATIONS
+
+spring:
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    validate-on-migrate: true
+    clean-disabled: true
+
+Meaning:
+
+enabled
+    → Turn Flyway ON/OFF
+
+locations
+    → Migration file locations
+
+baseline-on-migrate
+    → Useful for existing DBs
+
+validate-on-migrate
+    → Detect script modifications
+
+clean-disabled
+    → Prevent accidental DB deletion
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🟢 INTERVIEW QUESTIONS
+
+Q1. What is Flyway?
+    → Database version control tool.
+
+Q2. Why use Flyway?
+    → Maintain DB schema consistency across environments.
+
+Q3. Where are scripts stored?
+    → classpath:db/migration
+
+Q4. What table does Flyway create?
+    → flyway_schema_history
+
+Q5. Does Flyway execute every script every startup?
+    → No. Only new versions.
+
+Q6. Can two scripts have same version?
+    → No. Startup fails.
+
+Q7. Can Flyway work with JPA/Hibernate?
+    → Yes. Very commonly used together.
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🟢 BEST PRACTICE FOR SPRING BOOT PROJECTS
+
+✅ Use Flyway for schema changes
+✅ Use JPA/Hibernate for entity mapping
+✅ Never manually alter Production DB
+✅ One migration = one business change
+✅ Keep migrations in Git
+✅ Make migrations immutable after execution
+✅ Use version sequence continuously
+
+Example:
+
+V1__Create_customer_table.sql
+V2__Add_email_column.sql
+V3__Create_order_table.sql
+V4__Add_mobile_column.sql
+V5__Create_index.sql
+
+Never modify old migrations.
+Always create new version files.
+
+🎯 SIMPLE DEFINITION:
+
+"Flyway is a database migration/version-control tool that automatically applies versioned SQL scripts during Spring Boot startup and keeps all environments (Dev, QA, UAT, Prod) in sync using the flyway_schema_history table."
+
+
+
+
+
+
+╔══════════════════════════════════════════════════════════════════════════════════╗
+║                🚀 spring.jpa.hibernate.ddl-auto EXPLAINED                      ║
+╚══════════════════════════════════════════════════════════════════════════════════╝
+
+🟢 WHAT IS spring.jpa.hibernate.ddl-auto ?
+
+It is a Hibernate configuration property that controls:
+
+    ✅ Table Creation
+    ✅ Table Update
+    ✅ Table Validation
+    ✅ Table Deletion
+    ✅ Schema Generation
+
+Hibernate reads your @Entity classes and decides what to do
+with the database schema during application startup.
+
+Example Entity:
+
+@Entity
+@Table(name = "customer")
+public class Customer {
+
+    @Id
+    private Long id;
+
+    private String name;
+
+    private String email;
+}
+
+Hibernate sees this entity and can create/update/validate
+the table depending on ddl-auto mode.
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🟢 WHERE IS IT CONFIGURED?
+
+application.yml
+
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: update
+
+or
+
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: create
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🟢 ALL AVAILABLE MODES
+
+┌──────────────┬──────────────────────────────────────┐
+│ Mode         │ Purpose                              │
+├──────────────┼──────────────────────────────────────┤
+│ none         │ Do nothing                           │
+│ validate     │ Verify schema only                   │
+│ update       │ Modify schema if needed              │
+│ create       │ Drop and create schema               │
+│ create-drop  │ Create then drop at shutdown         │
+└──────────────┴──────────────────────────────────────┘
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🟢 MODE 1 : NONE
+
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: none
+
+Meaning:
+
+    Hibernate ignores database schema completely.
+
+Startup Flow:
+
+        Spring Boot
+              │
+              ▼
+         Hibernate
+              │
+              ▼
+      Does Nothing
+              │
+              ▼
+      Application Starts
+
+Example:
+
+Database:
+
+customer
+├── id
+└── name
+
+Entity:
+
+@Entity
+public class Customer {
+    private Long id;
+    private String name;
+    private String email;
+}
+
+Notice:
+
+Entity contains EMAIL
+
+Database does NOT contain EMAIL
+
+Application Starts?
+
+    ✅ YES
+
+Hibernate Checks?
+
+    ❌ NO
+
+Creates Column?
+
+    ❌ NO
+
+Updates Table?
+
+    ❌ NO
+
+Validates?
+
+    ❌ NO
+
+Best Use:
+
+    ✅ Flyway Projects
+    ✅ Liquibase Projects
+    ✅ Production Systems
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🟢 MODE 2 : VALIDATE
+
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+Meaning:
+
+    Hibernate verifies that database schema matches entities.
+
+    Hibernate NEVER creates anything.
+    Hibernate NEVER updates anything.
+
+Startup Flow:
+
+        Spring Boot
+              │
+              ▼
+      Compare Entity
+            With
+      Database Schema
+              │
+      ┌───────┴────────┐
+      │                │
+   MATCH          MISMATCH
+      │                │
+      ▼                ▼
+ Start App        Startup Fail
+
+══════════════════════════════════════════════════════════════════════════════════
+
+Example 1
+
+Database:
+
+customer
+├── id
+├── name
+└── email
+
+Entity:
+
+@Entity
+public class Customer {
+    private Long id;
+    private String name;
+    private String email;
+}
+
+Result:
+
+    ✅ Success
+
+══════════════════════════════════════════════════════════════════════════════════
+
+Example 2
+
+Database:
+
+customer
+├── id
+└── name
+
+Entity:
+
+@Entity
+public class Customer {
+    private Long id;
+    private String name;
+    private String email;
+}
+
+Result:
+
+    ❌ Startup Failure
+
+Error:
+
+Schema-validation:
+missing column [email]
+in table [customer]
+
+══════════════════════════════════════════════════════════════════════════════════
+
+Best Use:
+
+    ✅ Production
+    ✅ Flyway Managed Database
+    ✅ Detect Missing Migrations
+
+Very Popular Combination:
+
+spring.jpa.hibernate.ddl-auto=validate
+
++
+Flyway
+
+Why?
+
+    Flyway creates schema
+    Hibernate validates schema
+
+Perfect Production Setup ✅
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🟢 MODE 3 : UPDATE
+
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: update
+
+Meaning:
+
+    Hibernate attempts to alter schema automatically.
+
+Startup Flow:
+
+        Spring Boot
+              │
+              ▼
+      Compare Entity
+       With Database
+              │
+              ▼
+      Add Missing Items
+              │
+              ▼
+        Start App
+
+══════════════════════════════════════════════════════════════════════════════════
+
+Example 1
+
+Database:
+
+customer
+├── id
+└── name
+
+Entity:
+
+@Entity
+public class Customer {
+
+    private Long id;
+    private String name;
+    private String email;
+}
+
+Hibernate Generates:
+
+ALTER TABLE customer
+ADD COLUMN email varchar(255);
+
+Result:
+
+    ✅ Column Added
+
+══════════════════════════════════════════════════════════════════════════════════
+
+Example 2
+
+Original Entity
+
+private String name;
+
+Updated Entity
+
+private String customerName;
+
+Hibernate sees:
+
+    name removed
+    customerName added
+
+Result may become:
+
+customer
+├── id
+├── name
+└── customer_name
+
+Notice:
+
+Old column remains.
+
+Hibernate does NOT know whether:
+
+customerName
+=
+renamed version of name
+
+Result:
+
+    ⚠ Junk columns accumulate
+
+══════════════════════════════════════════════════════════════════════════════════
+
+What UPDATE can do?
+
+✅ Create tables
+✅ Create columns
+✅ Create indexes
+
+What UPDATE cannot safely do?
+
+❌ Rename columns
+❌ Rename tables
+❌ Complex migrations
+❌ Data migration
+
+══════════════════════════════════════════════════════════════════════════════════
+
+DANGER OF UPDATE
+
+Developer changes:
+
+String email
+
+to
+
+Integer email
+
+Database:
+
+VARCHAR(255)
+
+Entity:
+
+INTEGER
+
+Hibernate may fail or generate unexpected schema.
+
+Production Risk:
+
+    ⚠ High
+
+Therefore:
+
+    ✅ Fine for Local Development
+    ❌ Not Recommended for Production
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🟢 MODE 4 : CREATE
+
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: create
+
+Meaning:
+
+    Drop everything.
+    Recreate everything.
+
+Startup Flow:
+
+          Start App
+               │
+               ▼
+        DROP TABLES
+               │
+               ▼
+       CREATE TABLES
+               │
+               ▼
+        Start App
+
+══════════════════════════════════════════════════════════════════════════════════
+
+Database Before:
+
+customer
+├── 1000 records
+
+orders
+├── 5000 records
+
+Application Starts
+
+Hibernate Executes:
+
+DROP TABLE customer;
+DROP TABLE orders;
+
+CREATE TABLE customer;
+CREATE TABLE orders;
+
+Result:
+
+    ❌ ALL DATA LOST
+
+══════════════════════════════════════════════════════════════════════════════════
+
+Generated SQL Example
+
+drop table if exists customer;
+
+create table customer (
+    id bigint not null,
+    name varchar(255),
+    email varchar(255),
+    primary key (id)
+);
+
+══════════════════════════════════════════════════════════════════════════════════
+
+Best Use:
+
+    ✅ Learning
+    ✅ Demos
+    ✅ Unit Testing
+    ✅ Temporary Databases
+
+Never Use:
+
+    ❌ Production
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🟢 MODE 5 : CREATE-DROP
+
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+
+Meaning:
+
+    Startup:
+        Create Schema
+
+    Shutdown:
+        Drop Schema
+
+Flow:
+
+Application Start
+       │
+       ▼
+Create Tables
+       │
+       ▼
+Application Running
+       │
+       ▼
+Application Stops
+       │
+       ▼
+Drop Tables
+
+══════════════════════════════════════════════════════════════════════════════════
+
+Example
+
+Application Start
+
+Creates:
+
+customer
+orders
+products
+
+Application Stop
+
+Drops:
+
+customer
+orders
+products
+
+Database After Shutdown:
+
+    Empty Database
+
+══════════════════════════════════════════════════════════════════════════════════
+
+Best Use:
+
+    ✅ JUnit Tests
+    ✅ Integration Tests
+    ✅ H2 Databases
+    ✅ Temporary Environments
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🟢 REAL LIFE COMPARISON
+
+Imagine Database = House
+
+@Entity Classes = Blueprint
+
+none
+    → Ignore blueprint completely
+
+validate
+    → Check house matches blueprint
+
+update
+    → Add missing rooms automatically
+
+create
+    → Demolish house and rebuild
+
+create-drop
+    → Build house and destroy later
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🟢 FLYWAY VS DDL-AUTO
+
+DDL-AUTO UPDATE
+
+@Entity
+private String email;
+
+Hibernate may generate:
+
+ALTER TABLE customer ADD email;
+
+Automatically.
+
+══════════════════════════════════════════════════════════════════════════════════
+
+FLYWAY
+
+V2__add_email.sql
+
+ALTER TABLE customer
+ADD COLUMN email VARCHAR(255);
+
+Advantages:
+
+✅ Explicit
+✅ Version Controlled
+✅ Reviewable
+✅ Safe
+✅ Auditable
+✅ Production Ready
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🟢 WHAT HAPPENS WHEN BOTH FLYWAY AND UPDATE ARE USED?
+
+spring:
+  flyway:
+    enabled: true
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+
+Flow:
+
+Flyway Runs First
+        │
+        ▼
+Database Changes
+        │
+        ▼
+Hibernate Update Runs
+        │
+        ▼
+Unexpected Additional Changes
+
+Possible Problems:
+
+    Flyway creates schema
+
+    Hibernate silently modifies schema
+
+Result:
+
+    ⚠ Loss of schema control
+
+Therefore:
+
+    ❌ Not Recommended
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🟢 PRODUCTION RECOMMENDATION
+
+Development:
+
+spring.jpa.hibernate.ddl-auto=update
+
+or
+
+spring.jpa.hibernate.ddl-auto=create
+
+══════════════════════════════════════════════════════════════════════════════════
+
+Integration Testing:
+
+spring.jpa.hibernate.ddl-auto=create-drop
+
+══════════════════════════════════════════════════════════════════════════════════
+
+Production Without Flyway:
+
+spring.jpa.hibernate.ddl-auto=validate
+
+══════════════════════════════════════════════════════════════════════════════════
+
+Production With Flyway (BEST PRACTICE)
+
+spring:
+  flyway:
+    enabled: true
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+Flow:
+
+      Application Start
+              │
+              ▼
+      Flyway Executes
+      V1,V2,V3,V4
+              │
+              ▼
+      Schema Created
+              │
+              ▼
+   Hibernate Validate
+              │
+              ▼
+      If Match ✅
+              │
+              ▼
+      Start Application
+
+Benefits:
+
+✅ Controlled schema changes
+✅ Version history
+✅ No accidental table modifications
+✅ Safe deployments
+✅ Team collaboration
+✅ Production standard approach
+
+══════════════════════════════════════════════════════════════════════════════════
+
+🎯 INTERVIEW ANSWER
+
+Q: Which ddl-auto mode should be used in Production?
+
+Answer:
+
+    If Flyway/Liquibase is used:
+        ddl-auto=validate ✅
+
+    If schema is managed manually:
+        ddl-auto=validate ✅
+
+    Never use:
+        create
+        create-drop
+
+    Avoid:
+        update
+
+because schema changes become uncontrolled.
+
+✅ INDUSTRY STANDARD:
+
+spring.flyway.enabled=true
+spring.jpa.hibernate.ddl-auto=validate
+
+This gives:
+    Flyway → Schema Management
+    Hibernate → Schema Verification
+    Database → Fully Version Controlled
