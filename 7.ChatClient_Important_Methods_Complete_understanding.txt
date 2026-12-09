@@ -1,0 +1,1440 @@
+🤖══════════════════════════════════════════════════════════════════════════════🤖
+                    SPRING AI ChatClient.Builder
+               COMPLETE INTERNAL DEVELOPER GUIDE
+         EVERY IMPORTANT METHOD • USE CASE • EXECUTION FLOW
+🤖══════════════════════════════════════════════════════════════════════════════🤖
+
+═══════════════════════════════════════════════════════════════════════════════
+🎯 WHAT IS ChatClient.Builder?
+═══════════════════════════════════════════════════════════════════════════════
+
+Before understanding the methods, understand WHY Builder exists.
+
+Without Builder:
+
+ChatClient
+      │
+      ├── ChatModel
+      ├── Advisors
+      ├── Defaults
+      ├── Tools
+      ├── Memory
+      └── Configurations
+
+Many constructor arguments !!!
+
+Instead:
+
+ChatClient.Builder
+      │
+      ▼
+Configure Everything
+      │
+      ▼
+build()
+      │
+      ▼
+ChatClient
+
+Very Similar To:
+
+WebClient.Builder
+RestClient.Builder
+RestTemplateBuilder
+
+═══════════════════════════════════════════════════════════════════════════════
+🏗 INTERNAL HIERARCHY
+═══════════════════════════════════════════════════════════════════════════════
+
+ChatClient
+    ▲
+    │
+DefaultChatClient
+
+────────────────────────────
+
+ChatClient.Builder
+     ▲
+     │
+DefaultChatClientBuilder
+
+────────────────────────────
+
+Spring Boot Creates
+
+ChatClient.Builder Bean
+
+You Inject
+
+private ChatClient.Builder builder;
+
+═══════════════════════════════════════════════════════════════════════════════
+🚀 HOW BUILDER IS CREATED INTERNALLY
+═══════════════════════════════════════════════════════════════════════════════
+
+OpenAiAutoConfiguration
+
+         │
+         ▼
+
+OpenAiChatModel Bean
+
+         │
+         ▼
+
+ChatClientAutoConfiguration
+
+         │
+         ▼
+
+ChatClient.Builder Bean
+
+         │
+         ▼
+
+Application Context
+
+Diagram:
+
+ApplicationContext
+    │
+    ├── OpenAiChatModel
+    │
+    ├── ChatClient.Builder
+    │
+    └── Other Beans
+
+╔════════════════════════════════════════════════════════════════════════════╗
+║ When you inject ChatClient.Builder                                       ║
+║                                                                          ║
+║ Spring automatically connects it to the configured ChatModel             ║
+║ (OpenAI / Ollama / Gemini / Azure)                                       ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+═══════════════════════════════════════════════════════════════════════════════
+🟢 METHOD #1 → build()
+═══════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+
+Create ChatClient instance.
+
+Example:
+
+ChatClient chatClient =
+        builder.build();
+
+Flow:
+
+Builder
+   │
+   ▼
+Copies All Configurations
+   │
+   ▼
+Creates DefaultChatClient
+   │
+   ▼
+Returns ChatClient
+
+Internally:
+
+builder
+   │
+   ▼
+new DefaultChatClient(...)
+
+Use Case:
+
+✅ Create ChatClient
+
+Almost always called.
+
+═══════════════════════════════════════════════════════════════════════════════
+🟣 METHOD #2 → defaultSystem()
+═══════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+
+Configure default System Message.
+
+Example:
+
+ChatClient chatClient =
+        builder
+            .defaultSystem("""
+                You are a Spring Boot expert.
+                """)
+            .build();
+
+Every Request Becomes:
+
+System:
+"You are a Spring Boot expert"
+
+User:
+"What is JPA?"
+
+Diagram:
+
+Configured Once
+      │
+      ▼
+Applied To Every Request
+      │
+      ▼
+Model
+
+Without defaultSystem():
+
+Every Request must define system prompt.
+
+Use Case:
+
+✅ Customer Support Bots
+✅ Coding Assistant
+✅ Banking Assistant
+✅ HR Assistant
+
+═══════════════════════════════════════════════════════════════════════════════
+🟡 METHOD #3 → defaultUser()
+═══════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+
+Configure default user message.
+
+Example:
+
+builder.defaultUser("""
+Always answer briefly
+""");
+
+Flow:
+
+Default User Message
+          +
+Current User Message
+          │
+          ▼
+Prompt
+
+Example:
+
+Configured:
+
+"Answer in bullet points"
+
+Request:
+
+"Explain JPA"
+
+Final Prompt:
+
+Answer in bullet points
+Explain JPA
+
+Use Case:
+
+✅ Formatting Standards
+✅ Response Style Standards
+
+═══════════════════════════════════════════════════════════════════════════════
+🔵 METHOD #4 → defaultAdvisors()
+═══════════════════════════════════════════════════════════════════════════════
+
+Most Important Builder Method
+
+Purpose:
+
+Register advisors globally.
+
+Example:
+
+builder.defaultAdvisors(
+        new SimpleLoggerAdvisor()
+);
+
+Diagram:
+
+Request
+   │
+   ▼
+Logging Advisor
+   │
+   ▼
+OpenAI
+   │
+   ▼
+Response
+   │
+   ▼
+Logging Advisor
+
+═══════════════════════════════════════════════════════════════════════════════
+COMMON ADVISORS
+═══════════════════════════════════════════════════════════════════════════════
+
+SimpleLoggerAdvisor
+
+Purpose:
+Logs Prompt/Response
+
+────────────────────────────
+
+MessageChatMemoryAdvisor
+
+Purpose:
+Conversation Memory
+
+────────────────────────────
+
+QuestionAnswerAdvisor
+
+Purpose:
+RAG
+
+────────────────────────────
+
+Custom Advisor
+
+Purpose:
+Custom Interception
+
+═══════════════════════════════════════════════════════════════════════════════
+🟠 METHOD #5 → defaultOptions()
+═══════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+
+Configure Model Defaults.
+
+Example:
+
+builder.defaultOptions(
+
+        OpenAiChatOptions.builder()
+                .temperature(0.9)
+                .maxTokens(2000)
+                .model("gpt-4o")
+                .build()
+
+);
+
+Diagram:
+
+ChatClient
+     │
+     ├── Model
+     ├── Temperature
+     ├── Max Tokens
+     └── Top P
+
+Applied To Every Request
+
+═══════════════════════════════════════════════════════════════════════════════
+🔥 TEMPERATURE DEEP DIVE
+═══════════════════════════════════════════════════════════════════════════════
+
+Temperature = Creativity
+
+0.0
+ │
+ ▼
+Deterministic
+
+1.0
+ │
+ ▼
+Creative
+
+Examples:
+
+0.0
+
+"What is 2+2"
+
+Always
+
+4
+
+────────────────────────────
+
+1.0
+
+"Write a story"
+
+Every response different
+
+═══════════════════════════════════════════════════════════════════════════════
+🟢 METHOD #6 → defaultTools()
+═══════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+
+Register Tool Calling Functions
+
+Example:
+
+builder.defaultTools(
+        weatherService
+);
+
+Diagram:
+
+User
+ │
+ ▼
+LLM
+ │
+ ▼
+Weather Tool
+ │
+ ▼
+Response
+
+Example Prompt:
+
+"What is weather in London?"
+
+LLM decides:
+
+Call Weather Tool
+
+═══════════════════════════════════════════════════════════════════════════════
+🟣 METHOD #7 → defaultFunction()
+═══════════════════════════════════════════════════════════════════════════════
+
+Older versions used this heavily.
+
+Purpose:
+
+Register callable functions.
+
+Example Concept:
+
+builder.defaultFunctions(
+        "weatherFunction"
+);
+
+Flow:
+
+Prompt
+   │
+   ▼
+LLM
+   │
+   ▼
+Function Detection
+   │
+   ▼
+Java Function
+
+═══════════════════════════════════════════════════════════════════════════════
+🟡 METHOD #8 → clone()
+═══════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+
+Copy Existing Builder.
+
+Example:
+
+ChatClient.Builder cloned =
+        builder.clone();
+
+Diagram:
+
+Original Builder
+       │
+       ├── Advisors
+       ├── Options
+       └── System Prompt
+                │
+                ▼
+             Clone
+                │
+                ▼
+      Add More Configurations
+
+Use Case:
+
+Create different ChatClients.
+
+═══════════════════════════════════════════════════════════════════════════════
+🏗 REAL WORLD EXAMPLE
+═══════════════════════════════════════════════════════════════════════════════
+
+@Bean
+ChatClient javaAssistant(
+        ChatClient.Builder builder,
+        ChatMemory memory
+) {
+
+    return builder
+
+        .defaultSystem("""
+        You are a senior Java Architect.
+        """)
+
+        .defaultAdvisors(
+            new SimpleLoggerAdvisor(),
+            MessageChatMemoryAdvisor.builder(memory)
+                                     .build()
+        )
+
+        .defaultOptions(
+          OpenAiChatOptions.builder()
+                  .temperature(0.3)
+                  .maxTokens(2000)
+                  .model("gpt-4o")
+                  .build()
+        )
+
+        .build();
+}
+
+═══════════════════════════════════════════════════════════════════════════════
+🚀 COMPLETE EXECUTION FLOW
+═══════════════════════════════════════════════════════════════════════════════
+
+builder
+ │
+ ├── defaultSystem()
+ │
+ ├── defaultAdvisors()
+ │
+ ├── defaultTools()
+ │
+ ├── defaultOptions()
+ │
+ └── build()
+ │
+ ▼
+ChatClient
+ │
+ ▼
+prompt()
+ │
+ ▼
+System Prompt Added
+ │
+ ▼
+User Prompt Added
+ │
+ ▼
+Advisor Chain Executes
+ │
+ ├── Logging
+ │
+ ├── Memory
+ │
+ └── RAG
+ │
+ ▼
+Tool Resolution
+ │
+ ▼
+ChatModel
+ │
+ ├── OpenAiChatModel
+ │
+ ├── OllamaChatModel
+ │
+ └── AzureOpenAiChatModel
+ │
+ ▼
+Provider API
+ │
+ ▼
+Response
+ │
+ ▼
+ChatResponse
+ │
+ ▼
+content()
+ │
+ ▼
+String Returned
+
+═══════════════════════════════════════════════════════════════════════════════
+🏆 MOST COMMON ChatClient.Builder METHODS USED IN INDUSTRY
+═══════════════════════════════════════════════════════════════════════════════
+
+✅ build()
+
+Creates ChatClient
+
+────────────────────────────
+
+✅ defaultSystem()
+
+Default AI personality
+
+────────────────────────────
+
+✅ defaultAdvisors()
+
+Logging
+Memory
+RAG
+
+────────────────────────────
+
+✅ defaultOptions()
+
+Temperature
+Model
+Tokens
+
+────────────────────────────
+
+✅ defaultTools()
+
+Tool Calling
+
+────────────────────────────
+
+✅ clone()
+
+Reuse Builder
+
+═══════════════════════════════════════════════════════════════════════════════
+🎯 INTERVIEW ANSWER
+═══════════════════════════════════════════════════════════════════════════════
+
+ChatClient.Builder is a factory-style configuration component used to create
+ChatClient instances. It allows developers to define default system prompts,
+advisors, tool-calling functions, model options, memory integrations, and
+other behaviors once and then reuse those configurations across all AI
+requests. Internally it constructs a DefaultChatClient that delegates requests
+to a ChatModel implementation such as OpenAiChatModel, AzureOpenAiChatModel,
+or OllamaChatModel while applying advisor chains, tool execution, and prompt
+processing before sending the request to the underlying LLM.
+
+
+================
+
+PART2
+🤖══════════════════════════════════════════════════════════════════════════════🤖
+                    SPRING AI CHATCLIENT COMPLETE FLOW
+      Builder → Prompt → Advisors → Model → Response Processing
+            EVERYTHING A SPRING AI DEVELOPER SHOULD KNOW
+🤖══════════════════════════════════════════════════════════════════════════════🤖
+
+═══════════════════════════════════════════════════════════════════════════════
+🏗 COMPLETE CHATCLIENT OBJECT HIERARCHY
+═══════════════════════════════════════════════════════════════════════════════
+
+ChatClient.Builder
+        │
+        ▼
+   build()
+        │
+        ▼
+DefaultChatClient
+        │
+        ▼
+   prompt()
+        │
+        ▼
+PromptRequestSpec
+        │
+        ├── user()
+        ├── system()
+        ├── advisors()
+        ├── tools()
+        ├── options()
+        └── messages()
+        │
+        ▼
+     call()
+        │
+        ▼
+CallResponseSpec
+        │
+        ├── content()
+        ├── chatResponse()
+        ├── entity()
+        └── responseEntity()
+        │
+        ▼
+Result Returned
+
+═══════════════════════════════════════════════════════════════════════════════
+🎯 MOST IMPORTANT THING TO UNDERSTAND
+═══════════════════════════════════════════════════════════════════════════════
+
+This:
+
+chatClient.prompt()
+          .user("Explain JPA")
+          .call()
+          .content();
+
+looks simple
+
+but internally executes
+
+User
+ │
+ ▼
+Prompt Creation
+ │
+ ▼
+Message Creation
+ │
+ ▼
+Advisor Chain
+ │
+ ▼
+ChatModel
+ │
+ ▼
+OpenAI/Ollama/Azure
+ │
+ ▼
+JSON Response
+ │
+ ▼
+ChatResponse
+ │
+ ▼
+String Extraction
+
+═══════════════════════════════════════════════════════════════════════════════
+🟢 STAGE 1 : prompt()
+═══════════════════════════════════════════════════════════════════════════════
+
+Code:
+
+chatClient.prompt()
+
+Purpose:
+
+Starts a new AI conversation.
+
+Internally:
+
+PromptRequestSpec spec =
+     new PromptRequestSpec();
+
+Diagram:
+
+ChatClient
+    │
+    ▼
+prompt()
+    │
+    ▼
+PromptRequestSpec
+
+Think of it like:
+
+restClient.get()
+
+or
+
+webClient.post()
+
+It starts request construction.
+
+═══════════════════════════════════════════════════════════════════════════════
+🟣 METHOD : prompt(String)
+═══════════════════════════════════════════════════════════════════════════════
+
+Code:
+
+chatClient.prompt("Explain Spring Boot")
+
+Equivalent To:
+
+chatClient.prompt()
+          .user("Explain Spring Boot")
+
+Internal Conversion:
+
+String
+ │
+ ▼
+UserMessage
+ │
+ ▼
+Prompt
+
+Useful for quick requests.
+
+═══════════════════════════════════════════════════════════════════════════════
+🔵 METHOD : user()
+═══════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+
+Creates UserMessage
+
+Code:
+
+chatClient.prompt()
+          .user("What is JPA?")
+
+Internal Object:
+
+UserMessage
+     │
+     ▼
+"What is JPA?"
+
+Hierarchy:
+
+Message
+   ▲
+   │
+UserMessage
+
+═══════════════════════════════════════════════════════════════════════════════
+🟡 METHOD : system()
+═══════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+
+Creates SystemMessage
+
+Code:
+
+chatClient.prompt()
+          .system("You are a Java Expert")
+          .user("Explain Hibernate")
+
+Internal Structure:
+
+Prompt
+ │
+ ├── SystemMessage
+ │
+ └── UserMessage
+
+Diagram:
+
+System:
+"You are Java Expert"
+
+      +
+User:
+"Explain Hibernate"
+
+      │
+      ▼
+
+Model
+
+The system prompt influences behavior.
+
+═══════════════════════════════════════════════════════════════════════════════
+🟠 METHOD : advisors()
+═══════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+
+Attach advisors for this request only.
+
+Code:
+
+chatClient.prompt()
+          .advisors(
+                 new SimpleLoggerAdvisor()
+          )
+
+Flow:
+
+Request
+ │
+ ▼
+Advisor
+ │
+ ▼
+OpenAI
+ │
+ ▼
+Response
+
+Request level advisors override builder defaults.
+
+═══════════════════════════════════════════════════════════════════════════════
+🔴 METHOD : tools()
+═══════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+
+Attach tool-calling methods.
+
+Code:
+
+chatClient.prompt()
+          .tools(weatherService)
+
+Flow:
+
+User
+ │
+ ▼
+LLM
+ │
+ ▼
+Tool Detection
+ │
+ ▼
+Weather Service
+ │
+ ▼
+Result
+ │
+ ▼
+User
+
+Used for agents.
+
+═══════════════════════════════════════════════════════════════════════════════
+🟤 METHOD : options()
+═══════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+
+Override model settings.
+
+Code:
+
+chatClient.prompt()
+          .options(
+             OpenAiChatOptions.builder()
+                    .temperature(0.8)
+                    .build()
+          )
+
+Flow:
+
+Request
+ │
+ ├── Model
+ ├── Temperature
+ ├── MaxTokens
+ └── TopP
+
+Per request customization.
+
+═══════════════════════════════════════════════════════════════════════════════
+🟢 METHOD : messages()
+═══════════════════════════════════════════════════════════════════════════════
+
+Advanced API
+
+Allows explicit message creation.
+
+Code:
+
+chatClient.prompt()
+          .messages(
+                new SystemMessage("Java Expert"),
+                new UserMessage("Explain Streams")
+          )
+
+Internal Prompt:
+
+Prompt
+ │
+ ├── SystemMessage
+ │
+ └── UserMessage
+
+Complete control.
+
+═══════════════════════════════════════════════════════════════════════════════
+🚀 STAGE 2 : call()
+═══════════════════════════════════════════════════════════════════════════════
+
+Code:
+
+.call()
+
+Most Important Method
+
+Purpose:
+
+Execute request synchronously.
+
+Before call()
+
+Request only exists in memory.
+
+After call()
+
+Request sent to AI provider.
+
+Flow:
+
+Prompt
+ │
+ ▼
+Advisor Chain
+ │
+ ▼
+ChatModel.call()
+ │
+ ▼
+Provider API
+ │
+ ▼
+Response
+
+═══════════════════════════════════════════════════════════════════════════════
+🔥 INTERNAL EXECUTION OF call()
+═══════════════════════════════════════════════════════════════════════════════
+
+call()
+
+ │
+
+ ▼
+
+1. Build Prompt
+
+ │
+
+ ▼
+
+2. Apply Advisors
+
+ │
+
+ ▼
+
+3. Resolve Memory
+
+ │
+
+ ▼
+
+4. Resolve Tools
+
+ │
+
+ ▼
+
+5. Build Request JSON
+
+ │
+
+ ▼
+
+6. ChatModel.call()
+
+ │
+
+ ▼
+
+7. OpenAiApi/OllamaApi
+
+ │
+
+ ▼
+
+8. HTTP Request
+
+ │
+
+ ▼
+
+9. AI Response
+
+ │
+
+ ▼
+
+10. ChatResponse
+
+═══════════════════════════════════════════════════════════════════════════════
+🏗 RESPONSE PROCESSING METHODS
+═══════════════════════════════════════════════════════════════════════════════
+
+After:
+
+.call()
+
+a response wrapper exists.
+
+That wrapper exposes many methods.
+
+═══════════════════════════════════════════════════════════════════════════════
+🟢 METHOD : content()
+═══════════════════════════════════════════════════════════════════════════════
+
+Most Common
+
+Code:
+
+String response =
+    chatClient.prompt()
+              .user("Explain JPA")
+              .call()
+              .content();
+
+Returns:
+
+Plain String
+
+Internal Flow:
+
+ChatResponse
+     │
+     ▼
+Generation
+     │
+     ▼
+AssistantMessage
+     │
+     ▼
+Content
+     │
+     ▼
+String
+
+Equivalent Concept:
+
+response.getText()
+
+Use Case:
+
+✅ Chatbots
+✅ Simple Answers
+✅ UI Responses
+
+═══════════════════════════════════════════════════════════════════════════════
+🔵 METHOD : chatResponse()
+═══════════════════════════════════════════════════════════════════════════════
+
+Returns Complete ChatResponse
+
+Code:
+
+ChatResponse response =
+     chatClient.prompt()
+               .user("Explain JPA")
+               .call()
+               .chatResponse();
+
+Returns:
+
+Entire Response Object
+
+Hierarchy:
+
+ChatResponse
+    │
+    ├── Metadata
+    │
+    ├── Generations
+    │
+    ├── FinishReasons
+    │
+    └── Usage Information
+
+Useful For:
+
+✅ Token Usage
+✅ Debugging
+✅ Metadata Inspection
+
+Diagram:
+
+ChatResponse
+      │
+      ├── Content
+      ├── Usage
+      ├── Metadata
+      └── FinishReason
+
+═══════════════════════════════════════════════════════════════════════════════
+🟡 METHOD : entity(Class)
+═══════════════════════════════════════════════════════════════════════════════
+
+Most Important Enterprise Feature
+
+Purpose:
+
+Structured Output Mapping
+
+DTO:
+
+public class JokeResponse {
+
+    private String category;
+    private String jokeText;
+    private Double jokeScore;
+}
+
+Code:
+
+JokeResponse joke =
+    chatClient.prompt()
+              .user("Tell me a joke")
+              .call()
+              .entity(JokeResponse.class);
+
+Internal Flow:
+
+AI Response
+      │
+      ▼
+JSON
+      │
+      ▼
+Jackson
+      │
+      ▼
+Java Object
+
+Diagram:
+
+LLM
+ │
+ ▼
+JSON
+ │
+ ▼
+ObjectMapper
+ │
+ ▼
+DTO
+
+No manual parsing.
+
+═══════════════════════════════════════════════════════════════════════════════
+🟣 METHOD : responseEntity()
+═══════════════════════════════════════════════════════════════════════════════
+
+Provides richer structured output.
+
+Code:
+
+ResponseEntity<JokeResponse> response =
+    chatClient.prompt()
+              .user("Tell me joke")
+              .call()
+              .responseEntity(JokeResponse.class);
+
+Contains:
+
+✅ DTO
+✅ Metadata
+✅ Additional Response Information
+
+Used when metadata matters.
+
+═══════════════════════════════════════════════════════════════════════════════
+🌊 STREAMING RESPONSE FLOW
+═══════════════════════════════════════════════════════════════════════════════
+
+Instead of:
+
+call()
+
+You can use:
+
+stream()
+
+Code:
+
+chatClient.prompt()
+          .user("Explain Spring Boot")
+          .stream()
+          .content();
+
+Flow:
+
+OpenAI
+ │
+ ▼
+Token
+ │
+ ▼
+Token
+ │
+ ▼
+Token
+ │
+ ▼
+Token
+
+Displayed in real time.
+
+Used For:
+
+✅ ChatGPT Style UIs
+✅ Live Responses
+✅ SSE Endpoints
+
+═══════════════════════════════════════════════════════════════════════════════
+🏆 COMPLETE EXECUTION FLOW OF A REAL REQUEST
+═══════════════════════════════════════════════════════════════════════════════
+
+ChatClient
+    .prompt()
+    .system("You are a Java Architect")
+    .user("Explain Spring Security")
+    .advisors(
+           new SimpleLoggerAdvisor()
+    )
+    .call()
+    .content();
+
+EXECUTION FLOW
+
+1.
+ChatClient
+
+ │
+ ▼
+
+PromptRequestSpec Created
+
+2.
+SystemMessage Created
+
+ │
+ ▼
+
+"You are a Java Architect"
+
+3.
+UserMessage Created
+
+ │
+ ▼
+
+"Explain Spring Security"
+
+4.
+Prompt Created
+
+ │
+ ▼
+
+Prompt
+ │
+ ├── SystemMessage
+ │
+ └── UserMessage
+
+5.
+Advisors Execute
+
+ │
+ ▼
+
+Logging
+Memory
+RAG
+
+6.
+ChatModel.call()
+
+ │
+ ▼
+
+OpenAiChatModel.call()
+
+7.
+OpenAiApi
+
+ │
+ ▼
+
+HTTP POST
+
+8.
+OpenAI
+
+ │
+ ▼
+
+GPT Processes Question
+
+9.
+Provider JSON Response
+
+ │
+ ▼
+
+ChatResponse
+
+10.
+AssistantMessage Created
+
+ │
+ ▼
+
+Generated Answer
+
+11.
+content()
+
+ │
+ ▼
+
+Extract String
+
+12.
+Returned To Controller
+
+═══════════════════════════════════════════════════════════════════════════════
+🎯 MOST IMPORTANT METHODS FOR SPRING AI INTERVIEWS
+═══════════════════════════════════════════════════════════════════════════════
+
+BUILDER LEVEL
+
+✅ build()
+✅ defaultSystem()
+✅ defaultAdvisors()
+✅ defaultOptions()
+✅ defaultTools()
+✅ clone()
+
+──────────────────────────────────────────────────────────────────────────────
+
+REQUEST LEVEL
+
+✅ prompt()
+✅ user()
+✅ system()
+✅ advisors()
+✅ tools()
+✅ options()
+✅ messages()
+
+──────────────────────────────────────────────────────────────────────────────
+
+EXECUTION LEVEL
+
+✅ call()
+✅ stream()
+
+──────────────────────────────────────────────────────────────────────────────
+
+RESPONSE LEVEL
+
+✅ content()
+✅ chatResponse()
+✅ entity()
+✅ responseEntity()
+
+═══════════════════════════════════════════════════════════════════════════════
+🏆 ONE LINE SUMMARY
+═══════════════════════════════════════════════════════════════════════════════
+
+ChatClient follows a fluent pipeline where Builder configures defaults,
+prompt() creates a request, user()/system()/tools()/advisors() build the
+Prompt, call() or stream() executes it through a ChatModel
+(OpenAiChatModel/OllamaChatModel/AzureOpenAiChatModel), and the response is
+finally processed using content(), chatResponse(), entity(), or
+responseEntity() depending on whether you need plain text, metadata, or
+strongly-typed Java objects.

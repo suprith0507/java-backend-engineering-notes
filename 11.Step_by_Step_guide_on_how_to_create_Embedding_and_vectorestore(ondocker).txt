@@ -1,0 +1,636 @@
+╔════════════════════════════════════════════════════════════════════════════════════╗
+║              🚀 SPRING AI + PGVECTOR + DUAL DATASOURCE MASTERCLASS               ║
+║                     COMPLETE END-TO-END ARCHITECTURE GUIDE                       ║
+╚════════════════════════════════════════════════════════════════════════════════════╝
+
+████████████████████████████████████████████████████████████████████████████████████
+🟢 THE PROBLEM WE SOLVED
+████████████████████████████████████████████████████████████████████████████████████
+
+Real applications already have a database.
+
+Example:
+
+    MySQL
+      ↓
+    Customer Data
+    Orders
+    Accounts
+    Transactions
+
+Now we introduce AI.
+
+Question:
+
+    Where should embeddings go?
+
+Option 1:
+
+    Same Database
+
+Option 2:
+
+    Separate Vector Database
+
+Most Companies Prefer:
+
+    Separate Vector Database
+
+Architecture:
+
+┌───────────────────────┐
+│ MySQL                 │
+├───────────────────────┤
+│ Customers             │
+│ Orders                │
+│ Payments              │
+│ Products              │
+└───────────────────────┘
+
+
+┌───────────────────────┐
+│ PostgreSQL + PGVector │
+├───────────────────────┤
+│ Embeddings            │
+│ Vectors               │
+│ AI Search             │
+└───────────────────────┘
+
+Why?
+
+    Business Data ≠ AI Data
+
+
+████████████████████████████████████████████████████████████████████████████████████
+🟢 NORMAL SPRING BOOT APPLICATION
+████████████████████████████████████████████████████████████████████████████████████
+
+Normally:
+
+application.properties
+
+    spring.datasource.url=...
+
+Spring Boot automatically creates:
+
+    DataSource
+
+Diagram:
+
+    application.properties
+            │
+            ▼
+    spring.datasource
+            │
+            ▼
+      DataSource Bean
+            │
+            ▼
+      JPA/Hibernate
+            │
+            ▼
+        Database
+
+
+Only ONE datasource.
+
+
+████████████████████████████████████████████████████████████████████████████████████
+🟢 OUR SPECIAL REQUIREMENT
+████████████████████████████████████████████████████████████████████████████████████
+
+We wanted:
+
+┌───────────────────────┐
+│ MySQL                 │
+│ Business Data         │
+└──────────┬────────────┘
+           │
+           ▼
+
+┌───────────────────────┐
+│ PostgreSQL PGVector   │
+│ AI Data               │
+└───────────────────────┘
+
+
+Therefore:
+
+    One DataSource
+            +
+    Another DataSource
+
+Need TWO datasources.
+
+
+
+████████████████████████████████████████████████████████████████████████████████████
+🟢 WHY DID WE CREATE vector.datasource ?
+████████████████████████████████████████████████████████████████████████████████████
+
+Spring Boot understands:
+
+    spring.datasource.*
+
+but DOES NOT understand:
+
+    vector.datasource.*
+
+automatically.
+
+Therefore:
+
+application.properties
+
+-----------------------------------------------------
+
+spring.datasource.url=mysql-url
+
+vector.datasource.url=pgvector-url
+
+-----------------------------------------------------
+
+Only first datasource gets created.
+
+Second datasource is ignored.
+
+So we created our own bean.
+
+
+
+████████████████████████████████████████████████████████████████████████████████████
+🟢 CUSTOM VECTOR DATASOURCE
+████████████████████████████████████████████████████████████████████████████████████
+
+Code:
+
+```java
+@Configuration
+public class VectorDataSourceConfig {
+
+    @Bean(name = "vectorDataSource")
+    @ConfigurationProperties(prefix = "vector.datasource")
+    public DataSource vectorDataSource() {
+
+        return DataSourceBuilder
+                .create()
+                .type(HikariDataSource.class)
+                .build();
+    }
+}
+```
+
+Meaning:
+
+    Read:
+
+        vector.datasource.*
+
+    Create:
+
+        vectorDataSource Bean
+
+Diagram:
+
+vector.datasource.url
+vector.datasource.username
+vector.datasource.password
+
+          │
+          ▼
+
+@ConfigurationProperties
+
+          │
+          ▼
+
+HikariDataSource
+
+          │
+          ▼
+
+vectorDataSource Bean
+
+
+Now Spring knows:
+
+    There is another database.
+
+
+
+████████████████████████████████████████████████████████████████████████████████████
+🟢 APPLICATION.PROPERTIES FOR TWO DATABASES
+████████████████████████████████████████████████████████████████████████████████████
+
+```properties
+# ==========================================
+# BUSINESS DATABASE
+# ==========================================
+
+spring.datasource.url=jdbc:mysql://localhost:3306/customerdb
+spring.datasource.username=root
+spring.datasource.password=root
+
+# ==========================================
+# VECTOR DATABASE
+# ==========================================
+
+vector.datasource.jdbc-url=jdbc:postgresql://localhost:5432/vectordb
+vector.datasource.username=postgres
+vector.datasource.password=postgres
+vector.datasource.driver-class-name=org.postgresql.Driver
+
+# ==========================================
+# OPENAI
+# ==========================================
+
+spring.ai.openai.api-key=${OPENAI_API_KEY}
+
+spring.ai.openai.embedding.options.model=text-embedding-3-small
+
+# ==========================================
+# PGVECTOR
+# ==========================================
+
+spring.ai.vectorstore.pgvector.initialize-schema=true
+
+spring.ai.vectorstore.pgvector.dimensions=1536
+```
+
+Flow:
+
+    spring.datasource
+            │
+            ▼
+          MySQL
+
+    vector.datasource
+            │
+            ▼
+         PGVector
+
+
+
+████████████████████████████████████████████████████████████████████████████████████
+🟢 PGVECTOR DATABASE SETUP
+████████████████████████████████████████████████████████████████████████████████████
+
+Step 1
+
+Pull Image
+
+    docker pull pgvector/pgvector:pg17
+
+Step 2
+
+Run Container
+
+    docker run -d ^
+      --name pgvector-db ^
+      -e POSTGRES_DB=vectordb ^
+      -e POSTGRES_USER=postgres ^
+      -e POSTGRES_PASSWORD=postgres ^
+      -p 5432:5432 ^
+      pgvector/pgvector:pg17
+
+Creates:
+
+    vectordb
+
+
+Step 3
+
+Connect
+
+    docker exec -it pgvector-db psql -U postgres -d vectordb
+
+
+Step 4
+
+Enable Extension
+
+    CREATE EXTENSION IF NOT EXISTS vector;
+
+
+Verify:
+
+    SELECT * FROM pg_extension;
+
+Expected:
+
+    vector
+
+
+████████████████████████████████████████████████████████████████████████████████████
+🟢 EMBEDDING GENERATION FLOW
+████████████████████████████████████████████████████████████████████████████████████
+
+User Text
+
+    "Interstellar is a movie about space"
+
+            │
+            ▼
+
+EmbeddingModel
+
+            │
+            ▼
+
+OpenAI
+
+            │
+            ▼
+
+text-embedding-3-small
+
+            │
+            ▼
+
+1536 Numbers
+
+            │
+            ▼
+
+[
+   0.44,
+  -0.13,
+   0.92,
+   ...
+]
+
+This is called:
+
+    Embedding
+    Vector
+    Semantic Representation
+
+
+
+████████████████████████████████████████████████████████████████████████████████████
+🟢 COMPLETE DOCUMENT INGESTION FLOW
+████████████████████████████████████████████████████████████████████████████████████
+
+Document
+
+    "Interstellar is a space movie"
+
+            │
+            ▼
+
+Chunking
+
+            │
+            ▼
+
+Embedding Generation
+
+            │
+            ▼
+
+Vector
+
+            │
+            ▼
+
+Store In PGVector
+
+            │
+            ▼
+
+Index Creation
+
+            │
+            ▼
+
+Ready For Search
+
+
+Entire Process:
+
+    INGESTION
+
+
+
+████████████████████████████████████████████████████████████████████████████████████
+🟢 COMPLETE SERVICE CODE
+████████████████████████████████████████████████████████████████████████████████████
+
+```java
+@Service
+@RequiredArgsConstructor
+public class EmbeddingAndVectorService {
+
+    private final EmbeddingModel embeddingModel;
+
+    private final VectorStore vectorStore;
+
+    public float[] generateEmbedding(String text) {
+
+        return embeddingModel.embed(text);
+    }
+
+    public void storeMovies() {
+
+        List<Document> documents = List.of(
+
+                new Document(
+                        """
+                        Interstellar is a science fiction
+                        movie about space exploration.
+                        """,
+                        Map.of(
+                                "title","Interstellar",
+                                "year",2014,
+                                "genre","Science Fiction",
+                                "director","Christopher Nolan"
+                        )
+                ),
+
+                new Document(
+                        """
+                        Inception is a movie about dreams
+                        and subconscious mind.
+                        """,
+                        Map.of(
+                                "title","Inception",
+                                "year",2010,
+                                "genre","Science Fiction",
+                                "director","Christopher Nolan"
+                        )
+                ),
+
+                new Document(
+                        """
+                        The Dark Knight is a movie about Batman.
+                        """,
+                        Map.of(
+                                "title","The Dark Knight",
+                                "year",2008,
+                                "genre","Action",
+                                "director","Christopher Nolan"
+                        )
+                )
+        );
+
+        vectorStore.add(documents);
+    }
+
+    public List<Document> search(String query) {
+
+        return vectorStore.similaritySearch(
+
+                SearchRequest.builder()
+                        .query(query)
+                        .topK(3)
+                        .build()
+        );
+    }
+}
+```
+
+
+████████████████████████████████████████████████████████████████████████████████████
+🟢 WHAT HAPPENS INSIDE vectorStore.add()
+████████████████████████████████████████████████████████████████████████████████████
+
+We wrote:
+
+```java
+vectorStore.add(documents);
+```
+
+Internally Spring AI roughly performs:
+
+```java
+for(Document doc : documents){
+
+    float[] vector =
+            embeddingModel.embed(
+                    doc.getText()
+            );
+
+    saveToPgVector(
+            doc,
+            vector
+    );
+}
+```
+
+Conceptual Flow:
+
+Document
+      │
+      ▼
+EmbeddingModel
+      │
+      ▼
+OpenAI
+      │
+      ▼
+1536-D Vector
+      │
+      ▼
+PGVector DB
+
+Therefore:
+
+✅ vectorStore.add()
+
+internally uses
+
+✅ embeddingModel.embed()
+
+
+
+████████████████████████████████████████████████████████████████████████████████████
+🟢 WHAT HAPPENS DURING SEARCH?
+████████████████████████████████████████████████████████████████████████████████████
+
+Query:
+
+    "space movie"
+
+        │
+        ▼
+
+Embedding Generated
+
+        │
+        ▼
+
+Query Vector
+
+        │
+        ▼
+
+Cosine Similarity Search
+
+        │
+        ▼
+
+Stored Vectors
+
+        │
+        ▼
+
+Nearest Match
+
+        │
+        ▼
+
+Interstellar
+
+
+Flow:
+
+Query
+    ↓
+Embedding
+    ↓
+PGVector Search
+    ↓
+Vector Distance
+    ↓
+Top K Documents
+    ↓
+Returned
+
+
+
+████████████████████████████████████████████████████████████████████████████████████
+🟢 FINAL ARCHITECTURE WE BUILT
+████████████████████████████████████████████████████████████████████████████████████
+
+                    ┌─────────────────────┐
+                    │ Spring Boot         │
+                    └──────────┬──────────┘
+                               │
+             ┌─────────────────┴────────────────┐
+             │                                  │
+             ▼                                  ▼
+
+   ┌───────────────────┐             ┌─────────────────────┐
+   │ MySQL             │             │ PGVector            │
+   │ Business Data     │             │ AI Data             │
+   │ Customers         │             │ Embeddings          │
+   │ Orders            │             │ Vectors             │
+   │ Payments          │             │ Semantic Search     │
+   └───────────────────┘             └─────────────────────┘
+                                               │
+                                               ▼
+                                    ┌─────────────────────┐
+                                    │ OpenAI Embeddings   │
+                                    │ text-embedding-3-small
+                                    └─────────────────────┘
+
+
+🎯 INTERVIEW ANSWER
+
+A Spring AI application typically uses an EmbeddingModel to convert
+text into vectors. Those vectors are stored in a Vector Database
+such as PGVector. When a user asks a question, Spring AI generates
+an embedding for the query and performs similarity search against
+stored vectors. In enterprise applications, business data may remain
+in MySQL while embeddings are stored in a dedicated PostgreSQL
+PGVector database using a separate datasource configuration.

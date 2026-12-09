@@ -1,0 +1,699 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║                    🚀 PGVECTOR + EMBEDDINGS + SPRING AI MASTERCLASS                ║
+║                     COMPLETE END-TO-END LEARNING ROADMAP                           ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+██████████████████████████████████████████████████████████████████████████████████████
+🟢 CHAPTER 1 : WHY VECTOR DATABASES WERE INVENTED?
+██████████████████████████████████████████████████████████████████████████████████████
+
+Traditional Databases:
+
+    MySQL
+    PostgreSQL
+    Oracle
+    SQL Server
+
+are optimized for:
+
+    Exact Search
+
+Example:
+
+    SELECT *
+    FROM movies
+    WHERE title='Interstellar';
+
+Works perfectly.
+
+
+Problem:
+
+User asks:
+
+    "movie about space travel"
+
+Database contains:
+
+    "Interstellar"
+
+No exact match.
+
+Keyword Search:
+
+    ❌ Fails
+    ❌ Doesn't understand meaning
+
+AI Search:
+
+    ✅ Understands meaning
+    ✅ Understands context
+
+To achieve this we need:
+
+    Embeddings
+    Vectors
+    Vector Databases
+
+
+
+██████████████████████████████████████████████████████████████████████████████████████
+🟢 CHAPTER 2 : IMPORTANT TERMINOLOGIES
+██████████████████████████████████████████████████████████████████████████████████████
+
+═══════════════════════════════════════════════════════════════════════
+1. DOCUMENT
+═══════════════════════════════════════════════════════════════════════
+
+Anything we want AI to remember.
+
+Examples:
+
+    Movie Description
+    PDF Content
+    Web Page
+    Customer Notes
+    Knowledge Base Article
+
+Example:
+
+    "Interstellar is a science fiction movie
+     directed by Christopher Nolan."
+
+This is called:
+
+    Document
+
+
+═══════════════════════════════════════════════════════════════════════
+2. EMBEDDING
+═══════════════════════════════════════════════════════════════════════
+
+Embedding means:
+
+    Numerical Representation Of Meaning
+
+Example:
+
+Text:
+
+    "Interstellar is a space movie"
+
+After OpenAI:
+
+    [0.44,
+     -0.23,
+     0.91,
+     ...1536 values...]
+
+This is called:
+
+    Embedding
+
+
+Think of it as:
+
+    Human Language
+          ↓
+      Translation
+          ↓
+     Mathematics
+
+
+═══════════════════════════════════════════════════════════════════════
+3. VECTOR
+═══════════════════════════════════════════════════════════════════════
+
+A vector is:
+
+    Ordered List Of Numbers
+
+Example:
+
+    [1,2,3]
+
+is a vector.
+
+In AI:
+
+    [0.44,
+    -0.23,
+     0.91,
+     ....]
+
+is also a vector.
+
+Thus:
+
+    Embedding = Vector
+
+Most people use both words interchangeably.
+
+
+═══════════════════════════════════════════════════════════════════════
+4. DIMENSIONS
+═══════════════════════════════════════════════════════════════════════
+
+Dimension means:
+
+    Number Of Values In Vector
+
+Example:
+
+    [1,2,3]
+
+Dimensions = 3
+
+OpenAI:
+
+    text-embedding-3-small
+
+generates:
+
+    1536 dimensions
+
+Meaning:
+
+    [1536 numbers]
+
+
+
+═══════════════════════════════════════════════════════════════════════
+5. CHUNKING
+═══════════════════════════════════════════════════════════════════════
+
+Large documents are divided into smaller pieces.
+
+Example:
+
+PDF
+
+    100 pages
+
+becomes
+
+    Chunk-1
+    Chunk-2
+    Chunk-3
+    Chunk-4
+
+Each chunk receives its own embedding.
+
+This process is called:
+
+    Chunking
+
+
+
+═══════════════════════════════════════════════════════════════════════
+6. VECTORIZATION
+═══════════════════════════════════════════════════════════════════════
+
+Converting text into vectors.
+
+Example:
+
+    "I love movies"
+
+            ↓
+
+    [0.22,0.44,0.66...]
+
+called:
+
+    Vectorization
+
+
+
+═══════════════════════════════════════════════════════════════════════
+7. INGESTION
+═══════════════════════════════════════════════════════════════════════
+
+Very Important Interview Topic.
+
+Ingestion means:
+
+    Read Documents
+          ↓
+    Chunk Documents
+          ↓
+    Generate Embeddings
+          ↓
+    Store In Vector DB
+
+Entire process:
+
+    Ingestion Pipeline
+
+
+
+═══════════════════════════════════════════════════════════════════════
+8. RETRIEVAL
+═══════════════════════════════════════════════════════════════════════
+
+User asks question.
+
+We retrieve matching documents.
+
+Example:
+
+    Query:
+    "space movie"
+
+           ↓
+
+    Vector Search
+
+           ↓
+
+    Interstellar
+
+returned.
+
+Called:
+
+    Retrieval
+
+
+
+═══════════════════════════════════════════════════════════════════════
+9. SIMILARITY SEARCH
+═══════════════════════════════════════════════════════════════════════
+
+Finding vectors that are closest together.
+
+Vector:
+
+    Query
+
+      ●
+
+Interstellar
+
+      ●
+
+Dark Knight
+
+                     ●
+
+Inception
+
+           ●
+
+Closest:
+
+    Interstellar
+
+Returned First.
+
+This is:
+
+    Similarity Search
+
+
+
+═══════════════════════════════════════════════════════════════════════
+10. COSINE SIMILARITY
+═══════════════════════════════════════════════════════════════════════
+
+Most popular comparison technique.
+
+Question:
+
+    How Similar Are Two Vectors?
+
+Result:
+
+    0.95
+
+means:
+
+    Very Similar
+
+Result:
+
+    0.10
+
+means:
+
+    Not Similar
+
+
+
+═══════════════════════════════════════════════════════════════════════
+11. VECTOR INDEX
+═══════════════════════════════════════════════════════════════════════
+
+Same concept as:
+
+    Database Index
+
+but for vectors.
+
+Without Index:
+
+    Slow Search
+
+With Index:
+
+    Fast Search
+
+PGVector supports:
+
+    HNSW
+    IVFFLAT
+
+
+
+═══════════════════════════════════════════════════════════════════════
+12. METADATA
+═══════════════════════════════════════════════════════════════════════
+
+Additional information.
+
+Document:
+
+    Interstellar
+
+Metadata:
+
+    Year = 2014
+    Genre = Science Fiction
+    Director = Christopher Nolan
+
+Example:
+
+    Map.of(
+        "year",2014,
+        "genre","Science Fiction"
+    )
+
+
+
+██████████████████████████████████████████████████████████████████████████████████████
+🟢 CHAPTER 3 : HOW SPRING AI WORKS
+██████████████████████████████████████████████████████████████████████████████████████
+
+You wrote:
+
+    vectorStore.add(document)
+
+Internally:
+
+┌────────────────────────┐
+│ Document               │
+└────────────┬───────────┘
+             │
+             ▼
+┌────────────────────────┐
+│ EmbeddingModel         │
+└────────────┬───────────┘
+             │
+             ▼
+┌────────────────────────┐
+│ OpenAI API             │
+└────────────┬───────────┘
+             │
+             ▼
+┌────────────────────────┐
+│ 1536-D Vector          │
+└────────────┬───────────┘
+             │
+             ▼
+┌────────────────────────┐
+│ PGVector              │
+└────────────────────────┘
+
+Spring AI automatically performs:
+
+    embeddingModel.embed(text)
+
+behind the scenes.
+
+
+
+██████████████████████████████████████████████████████████████████████████████████████
+🟢 CHAPTER 4 : WHICH EMBEDDING MODEL SHOULD WE USE?
+██████████████████████████████████████████████████████████████████████████████████████
+
+During learning:
+
+🥇 Recommended
+
+    text-embedding-3-small
+
+Dimensions:
+
+    1536
+
+Advantages:
+
+    Cheap
+    Fast
+    Accurate
+    Production Ready
+
+Configuration:
+
+    spring.ai.openai.embedding.options.model=
+    text-embedding-3-small
+
+
+
+██████████████████████████████████████████████████████████████████████████████████████
+🟢 CHAPTER 5 : WHY PGVECTOR?
+██████████████████████████████████████████████████████████████████████████████████████
+
+Because:
+
+    PostgreSQL
+          +
+    Vector Search
+
+becomes
+
+    PGVector
+
+Benefits:
+
+✅ Open Source
+
+✅ Free
+
+✅ Runs Locally
+
+✅ Supports OpenAI Embeddings
+
+✅ Supports Similarity Search
+
+✅ Integrates With Spring AI
+
+✅ Production Ready
+
+
+
+██████████████████████████████████████████████████████████████████████████████████████
+🟢 CHAPTER 6 : WHICH DOCKER IMAGE SHOULD WE USE?
+██████████████████████████████████████████████████████████████████████████████████████
+
+Recommended:
+
+    pgvector/pgvector:pg17
+
+Why?
+
+    PostgreSQL 17
+    PGVector Preinstalled
+    No Manual Setup
+
+Pull:
+
+    docker pull pgvector/pgvector:pg17
+
+
+
+██████████████████████████████████████████████████████████████████████████████████████
+🟢 CHAPTER 7 : RUNNING PGVECTOR
+██████████████████████████████████████████████████████████████████████████████████████
+
+Step 1
+
+Run Container
+
+    docker run -d ^
+      --name pgvector-db ^
+      -e POSTGRES_DB=vectordb ^
+      -e POSTGRES_USER=postgres ^
+      -e POSTGRES_PASSWORD=postgres ^
+      -p 5432:5432 ^
+      pgvector/pgvector:pg17
+
+
+Container Created
+
+          ↓
+
+Database Created
+
+          ↓
+
+vectordb
+
+
+
+██████████████████████████████████████████████████████████████████████████████████████
+🟢 CHAPTER 8 : VERIFY DATABASE
+██████████████████████████████████████████████████████████████████████████████████████
+
+Open Database:
+
+    docker exec -it pgvector-db psql -U postgres -d vectordb
+
+Verify:
+
+    SELECT * FROM pg_extension;
+
+Expected:
+
+    vector
+
+should exist.
+
+If not:
+
+    CREATE EXTENSION vector;
+
+
+
+██████████████████████████████████████████████████████████████████████████████████████
+🟢 CHAPTER 9 : SPRING DEPENDENCIES
+██████████████████████████████████████████████████████████████████████████████████████
+
+Required:
+
+    spring-ai-starter-model-openai
+
+    spring-ai-starter-vector-store-pgvector
+
+    postgresql
+
+    spring-boot-starter-data-jpa
+
+
+
+██████████████████████████████████████████████████████████████████████████████████████
+🟢 CHAPTER 10 : APPLICATION.PROPERTIES
+██████████████████████████████████████████████████████████████████████████████████████
+
+spring.ai.openai.api-key=${OPENAI_API_KEY}
+
+spring.ai.openai.chat.options.model=gpt-4o-mini
+
+spring.ai.openai.embedding.options.model=text-embedding-3-small
+
+spring.ai.vectorstore.pgvector.initialize-schema=true
+
+spring.ai.vectorstore.pgvector.dimensions=1536
+
+
+
+██████████████████████████████████████████████████████████████████████████████████████
+🟢 CHAPTER 11 : WHAT WE BUILT
+██████████████████████████████████████████████████████████████████████████████████████
+
+Movie Documents
+
+      ↓
+
+Interstellar
+
+      ↓
+
+Generated Embedding
+
+      ↓
+
+Stored In PGVector
+
+      ↓
+
+Query:
+"movie about space"
+
+      ↓
+
+New Embedding
+
+      ↓
+
+Cosine Similarity Search
+
+      ↓
+
+Interstellar Returned
+
+
+
+██████████████████████████████████████████████████████████████████████████████████████
+🟢 CHAPTER 12 : COMPLETE RAG FLOW
+██████████████████████████████████████████████████████████████████████████████████████
+
+User Question
+
+      │
+      ▼
+
+"Explain Interstellar"
+
+      │
+      ▼
+
+Embed Question
+
+      │
+      ▼
+
+Query Vector
+
+      │
+      ▼
+
+PGVector Search
+
+      │
+      ▼
+
+Retrieve Documents
+
+      │
+      ▼
+
+Interstellar Content
+
+      │
+      ▼
+
+Send To GPT-4o
+
+      │
+      ▼
+
+Generate Final Answer
+
+      │
+      ▼
+
+Response To User
+
+
+═══════════════════════════════════════════════════════════════════════════════
+🎯 FINAL INTERVIEW ONE-LINER
+═══════════════════════════════════════════════════════════════════════════════
+
+A Vector Database stores mathematical representations
+(embeddings) of text. Embeddings are generated by an
+Embedding Model such as OpenAI's text-embedding-3-small.
+Spring AI automatically converts documents into vectors,
+stores them in PGVector, and later converts user queries
+into vectors to perform semantic similarity search and
+retrieve the most relevant documents for RAG applications.
