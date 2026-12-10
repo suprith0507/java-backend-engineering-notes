@@ -1,0 +1,544 @@
+╔════════════════════════════════════════════════════════════════════════════════════╗
+║                    ✅ CORRECT SPRING AI 1.0.1 ADVISOR MODEL                       ║
+║               (NO GUESSING • NO OLD VERSION CONFUSION)                            ║
+╚════════════════════════════════════════════════════════════════════════════════════╝
+
+⚠️ FIRST LET ME CORRECT MY PREVIOUS EXPLANATION
+
+You are using:
+
+    Spring AI 1.0.1
+
+as proven by your logs:
+
+    spring-ai-openai-1.0.1.jar
+    spring-ai-client-chat-1.0.1.jar
+
+In Spring AI 1.0.1 you are absolutely correct:
+
+✅ CallAdvisor CAN execute code before LLM
+✅ CallAdvisor CAN execute code after LLM
+✅ CallAdvisor CAN invoke nextChain
+✅ CallAdvisor CAN access ChatClientResponse
+✅ CallAdvisor CAN modify response
+✅ CallAdvisor CAN implement RAG
+
+Therefore this statement:
+
+    "CallAdvisor only sees the request"
+
+is NOT correct for Spring AI 1.0.1.
+
+════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████
+█ WHAT IS THE MOST ACCURATE MENTAL MODEL ?                                        █
+██████████████████████████████████████████████████████████████████████████████████
+
+For Spring AI 1.0.1
+
+Think:
+
+                    Spring Security
+
+                         Filter
+
+                            ==
+
+                   Spring AI Advisor
+
+Diagram
+
+Request
+   │
+   ▼
+Advisor A
+   │
+   ▼
+Advisor B
+   │
+   ▼
+Advisor C
+   │
+   ▼
+OpenAI
+   │
+   ▲
+Advisor C
+   ▲
+Advisor B
+   ▲
+Advisor A
+   ▲
+Response
+
+This is the BEST mental model.
+
+════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████
+█ WHAT ACTUALLY HAPPENS WHEN CHAIN.NEXTCALL() IS EXECUTED ?                        █
+██████████████████████████████████████████████████████████████████████████████████
+
+Example
+
+@Component
+public class LoggingAdvisor implements CallAdvisor {
+
+    @Override
+    public ChatClientResponse adviseCall(
+            ChatClientRequest request,
+            CallAdvisorChain chain) {
+
+        System.out.println("Before LLM");
+
+        ChatClientResponse response =
+                chain.nextCall(request);
+
+        System.out.println("After LLM");
+
+        return response;
+    }
+}
+
+Execution Flow
+
+User Prompt
+
+     │
+
+     ▼
+
+Before LLM
+
+     │
+
+     ▼
+
+chain.nextCall()
+
+     │
+
+     ▼
+
+Next Advisor
+
+     │
+
+     ▼
+
+OpenAI
+
+     │
+
+     ▼
+
+Response
+
+     │
+
+     ▼
+
+After LLM
+
+     │
+
+     ▼
+
+Return Response
+
+So yes...
+
+You can wrap the entire execution.
+
+════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████
+█ THEN WHAT IS CALLAROUNDADVISOR ?                                                 █
+██████████████████████████████████████████████████████████████████████████████████
+
+This is where many tutorials create confusion.
+
+Historically Spring AI went through multiple advisor API designs.
+
+You will find examples online using:
+
+    AroundAdvisor
+    CallAroundAdvisor
+    StreamAroundAdvisor
+
+depending on:
+
+    Milestone versions
+    Snapshot versions
+    Release candidates
+    Older blog posts
+
+Many articles are now outdated.
+
+═══════════════════════════════════════════════
+
+FOR SPRING AI 1.0.1
+
+You should focus primarily on:
+
+    Advisor
+    CallAdvisor
+    StreamAdvisor
+
+and the advisor chain mechanism.
+
+═══════════════════════════════════════════════
+
+Therefore:
+
+If your custom advisor is:
+
+    implements CallAdvisor
+
+and you are successfully doing:
+
+    chain.nextCall()
+
+then you already have what most people mean by
+"around style interception".
+
+════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████
+█ WHY DOES QUESTIONANSWERADVISOR WORK?                                              █
+██████████████████████████████████████████████████████████████████████████████████
+
+Internally QuestionAnswerAdvisor behaves conceptually like:
+
+Question
+
+    │
+
+    ▼
+
+Receive Request
+
+    │
+
+    ▼
+
+Generate Embedding
+
+    │
+
+    ▼
+
+Search Vector Store
+
+    │
+
+    ▼
+
+Retrieve Documents
+
+    │
+
+    ▼
+
+Inject Context
+
+    │
+
+    ▼
+
+chain.nextCall()
+
+    │
+
+    ▼
+
+OpenAI
+
+    │
+
+    ▼
+
+Response
+
+    │
+
+    ▼
+
+Return Response
+
+Notice
+
+It is also participating in the chain.
+
+Same concept as your advisor.
+
+════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████
+█ CAN RAG BE IMPLEMENTED INSIDE A CUSTOM CALLADVISOR?                              █
+██████████████████████████████████████████████████████████████████████████████████
+
+YES.
+
+Very common in enterprise applications.
+
+Example Architecture
+
+User Question
+
+      │
+
+      ▼
+
+Custom RAG Advisor
+
+      │
+
+      ├──────── Vector Search
+
+      ├──────── Retrieve Chunks
+
+      ├──────── Add Context
+
+      └──────── chain.nextCall()
+
+                       │
+
+                       ▼
+
+                    OpenAI
+
+                       │
+
+                       ▼
+
+                    Response
+
+═══════════════════════════════════════════════
+
+Example
+
+@Component
+@RequiredArgsConstructor
+public class CustomRagAdvisor
+        implements CallAdvisor {
+
+    private final VectorStore vectorStore;
+
+    @Override
+    public ChatClientResponse adviseCall(
+            ChatClientRequest request,
+            CallAdvisorChain chain) {
+
+        String question =
+                request.prompt().getUserMessage()
+                       .getText();
+
+        List<Document> docs =
+                vectorStore.similaritySearch(
+                        question);
+
+        String context =
+                docs.stream()
+                .map(Document::getText)
+                .collect(Collectors.joining("\n"));
+
+        // augment prompt here
+
+        return chain.nextCall(request);
+    }
+}
+
+Thus:
+
+✅ Custom RAG
+✅ Logging
+✅ Security
+✅ Memory
+✅ Token counting
+
+can all be implemented using CallAdvisor.
+
+════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████
+█ WHAT ADVISORS SHIP WITH SPRING AI?                                                █
+██████████████████████████████████████████████████████████████████████████████████
+
+Most commonly used:
+
+✅ SimpleLoggerAdvisor
+
+Purpose
+
+    Log requests and responses
+
+═══════════════════════════
+
+✅ QuestionAnswerAdvisor
+
+Purpose
+
+    RAG
+
+═══════════════════════════
+
+✅ MessageChatMemoryAdvisor
+
+Purpose
+
+    Chat memory
+
+═══════════════════════════
+
+✅ PromptChatMemoryAdvisor
+
+Purpose
+
+    Inject conversation history directly
+    into prompt
+
+═══════════════════════════
+
+✅ VectorStoreChatMemoryAdvisor
+
+Purpose
+
+    Keep memory inside vector DB
+
+═══════════════════════════
+
+✅ Custom Advisors
+
+Purpose
+
+    Enterprise customization
+
+═══════════════════════════
+
+Customer Advisor
+
+Tenant Advisor
+
+Audit Advisor
+
+Security Advisor
+
+Cost Tracking Advisor
+
+PII Masking Advisor
+
+Moderation Advisor
+
+RAG Advisor
+
+════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████
+█ REAL EXECUTION ORDER                                                               █
+██████████████████████████████████████████████████████████████████████████████████
+
+Suppose
+
+.advisors(
+
+    loggerAdvisor,
+
+    memoryAdvisor,
+
+    ragAdvisor
+
+)
+
+Flow
+
+Question
+
+   │
+
+   ▼
+
+loggerAdvisor
+
+   │
+
+   ▼
+
+memoryAdvisor
+
+   │
+
+   ▼
+
+ragAdvisor
+
+   │
+
+   ▼
+
+OpenAI
+
+   │
+
+   ▲
+
+ragAdvisor
+
+   ▲
+
+memoryAdvisor
+
+   ▲
+
+loggerAdvisor
+
+   ▲
+
+Response
+
+Exactly like:
+
+    Spring Security Filters
+
+or
+
+    Servlet Filters
+
+════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████
+█ WHAT SHOULD YOU REMEMBER FOR SPRING AI 1.0.1 ?                                   █
+██████████████████████████████████████████████████████████████████████████████████
+
+✅ CallAdvisor can execute logic before LLM.
+
+✅ CallAdvisor can call chain.nextCall().
+
+✅ CallAdvisor can receive ChatClientResponse.
+
+✅ CallAdvisor can execute logic after LLM.
+
+✅ CallAdvisor can modify response.
+
+✅ CallAdvisor can implement complete RAG.
+
+✅ QuestionAnswerAdvisor itself follows the same advisor-chain concept.
+
+✅ The best analogy is Spring Security Filter Chain.
+
+✅ If you can call chain.nextCall() and access the response,
+   you are effectively wrapping the LLM invocation lifecycle.
+
+════════════════════════════════════════════════════════════════════════════════════
+
+🎯 INTERVIEW ANSWER
+
+"In Spring AI 1.0.1, CallAdvisor participates in an advisor chain
+similar to Spring Security filters. A CallAdvisor can execute logic
+before the LLM call, invoke the next advisor or model using
+chain.nextCall(), receive the ChatClientResponse, execute logic after
+the LLM response is returned, modify the response, implement logging,
+security, memory, auditing, and even complete RAG workflows. The most
+accurate mental model is a servlet filter or Spring Security filter
+rather than a simple before-advice."

@@ -1,0 +1,856 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║                    🚀 TOOL CALLING IN SPRING AI                                    ║
+║                COMPLETE END-TO-END ARCHITECTURE GUIDE                              ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ 1. WHAT IS TOOL CALLING?                                                           █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Tool Calling is a mechanism that allows an LLM to invoke Java code,
+database operations, REST APIs, business services, calculators,
+external systems, search engines, etc. during a conversation.
+
+Without Tool Calling:
+
+User
+ │
+ ▼
+LLM
+ │
+ ▼
+Answer only from training data
+
+════════════════════════════
+
+With Tool Calling:
+
+User
+ │
+ ▼
+LLM
+ │
+ ├── Calls Weather Tool
+ │
+ ├── Calls Database Tool
+ │
+ ├── Calls Order Tool
+ │
+ └── Calls Payment Tool
+ │
+ ▼
+Real-Time Answer
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+Example
+
+User:
+
+    What is the weather in London?
+
+Without Tool Calling
+
+LLM guesses:
+
+    "Maybe 15°C"
+
+Could be wrong.
+
+With Tool Calling
+
+LLM
+ │
+ ▼
+Weather Tool
+ │
+ ▼
+Real Weather Data
+ │
+ ▼
+LLM
+ │
+ ▼
+Correct Answer
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ 2. WHY TOOL CALLING WAS CREATED?                                                   █
+██████████████████████████████████████████████████████████████████████████████████████
+
+LLMs have major limitations.
+
+They cannot:
+
+❌ Access database
+
+❌ Call APIs
+
+❌ Check account balance
+
+❌ Read your order details
+
+❌ Get live weather
+
+❌ Fetch current stock price
+
+❌ Perform company-specific actions
+
+════════════════════════════
+
+Tool Calling solves this.
+
+User
+
+   │
+
+   ▼
+
+Question
+
+   │
+
+   ▼
+
+LLM Understands Intent
+
+   │
+
+   ▼
+
+Select Tool
+
+   │
+
+   ▼
+
+Execute Tool
+
+   │
+
+   ▼
+
+Get Tool Result
+
+   │
+
+   ▼
+
+Generate Response
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ 3. COMPLETE TOOL CALLING FLOW                                                      █
+██████████████████████████████████████████████████████████████████████████████████████
+
+User:
+
+    What is weather in London?
+
+            │
+
+            ▼
+
+ChatClient
+
+            │
+
+            ▼
+
+OpenAI Model
+
+            │
+
+            ▼
+
+Tool Selection
+
+            │
+
+            ▼
+
+weather_tool
+
+            │
+
+            ▼
+
+Java Method
+
+            │
+
+            ▼
+
+Returns
+
+    "Temperature is 10°C"
+
+            │
+
+            ▼
+
+GPT Receives Tool Result
+
+            │
+
+            ▼
+
+Final Answer
+
+    The weather in London is 10°C.
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ 4. INTERNAL OPENAI VIEW                                                            █
+██████████████████████████████████████████████████████████████████████████████████████
+
+When Spring AI registers tool:
+
+@Tool(
+   name="weather_tool"
+)
+
+Spring generates schema.
+
+OpenAI receives:
+
+{
+  "name":"weather_tool",
+  "description":"Get weather details",
+  "parameters":{
+       "cityName":"string"
+   }
+}
+
+════════════════════════════
+
+Model sees
+
+Available Tool
+
+weather_tool(cityName)
+
+════════════════════════════
+
+User asks
+
+Weather in London?
+
+════════════════════════════
+
+Model decides
+
+Call:
+
+weather_tool("London")
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ 5. DIFFERENT WAYS TO DEFINE TOOLS IN SPRING AI                                     █
+██████████████████████████████████████████████████████████████████████████████████████
+
+There are multiple approaches.
+
+1. @Tool Annotation
+
+2. Function Tools
+
+3. ToolCallback
+
+4. Method Tool Registration
+
+5. Bean Based Tool Registration
+
+6. MCP Tools (Newest Enterprise Trend)
+
+Let's study all.
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ APPROACH #1 : @TOOL ANNOTATION (MOST COMMON)                                      █
+██████████████████████████████████████████████████████████████████████████████████████
+
+@Service
+public class WeatherTools {
+
+    @Tool(
+       name = "weather_tool",
+       description =
+       "Returns weather details"
+    )
+    public String getWeatherDetails(
+        @ToolParam(
+          description =
+          "City name"
+        )
+        String cityName
+    ) {
+
+        return "Temperature is 25°C";
+    }
+}
+
+════════════════════════════
+
+Register Tool
+
+chatClient.prompt()
+        .user(question)
+        .tools(weatherTools)
+        .call();
+
+════════════════════════════
+
+Advantages
+
+✅ Easy
+
+✅ Annotation based
+
+✅ Most used
+
+✅ Recommended
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ APPROACH #2 : MULTIPLE @TOOL METHODS                                               █
+██████████████████████████████████████████████████████████████████████████████████████
+
+@Service
+public class UtilityTools {
+
+    @Tool
+    public String weather(
+             String city)
+    {
+        return "20°C";
+    }
+
+    @Tool
+    public double calculator(
+            double a,
+            double b)
+    {
+        return a+b;
+    }
+
+    @Tool
+    public String stock(
+            String symbol)
+    {
+        return "150";
+    }
+}
+
+Single Service
+Multiple Tools
+
+════════════════════════════
+
+Model Can Choose
+
+weather()
+
+calculator()
+
+stock()
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ APPROACH #3 : FUNCTION BASED TOOLS                                                 █
+██████████████████████████████████████████████████████████████████████████████████████
+
+@Bean
+public Function<WeatherRequest,
+                WeatherResponse>
+weatherFunction() {
+
+    return request ->
+
+        new WeatherResponse(
+              "Temperature 20°C");
+}
+
+════════════════════════════
+
+Input
+
+WeatherRequest
+
+Output
+
+WeatherResponse
+
+════════════════════════════
+
+Useful for
+
+✅ Structured data
+
+✅ Enterprise systems
+
+✅ Strong typing
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ APPROACH #4 : TOOLCALLBACK                                                        █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Lower level control.
+
+@Bean
+public ToolCallback weatherCallback() {
+
+    return MethodToolCallback.builder()
+            .toolObject(
+                 new WeatherService())
+            .toolMethod(
+                 ReflectionUtils
+                 .findMethod(
+                     WeatherService.class,
+                     "getWeather",
+                     String.class))
+            .build();
+}
+
+════════════════════════════
+
+Used when:
+
+✅ Dynamic registration
+
+✅ Advanced customization
+
+✅ Framework development
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ APPROACH #5 : METHOD TOOL CALLBACK                                                █
+██████████████████████████████████████████████████████████████████████████████████████
+
+@Bean
+ToolCallback weatherTool() {
+
+    return MethodToolCallback
+           .builder()
+           .toolObject(
+                weatherService)
+           .toolMethod(
+                weatherMethod)
+           .build();
+}
+
+Spring internally converts
+
+Method
+
+      ↓
+
+Tool Schema
+
+      ↓
+
+OpenAI Function
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ APPROACH #6 : MCP TOOLS (MODERN AI AGENTS)                                        █
+██████████████████████████████████████████████████████████████████████████████████████
+
+MCP
+
+=
+
+Model Context Protocol
+
+Created to allow AI models
+to use external tools.
+
+Architecture
+
+GPT
+
+ │
+
+ ▼
+
+MCP Client
+
+ │
+
+ ▼
+
+MCP Server
+
+ │
+
+ ├── Database
+
+ ├── GitHub
+
+ ├── Files
+
+ ├── Jira
+
+ ├── PostgreSQL
+
+ ├── SharePoint
+
+ └── APIs
+
+════════════════════════════
+
+Spring AI supports MCP.
+
+Example
+
+MCP Weather Server
+
+MCP GitHub Server
+
+MCP Jira Server
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ HOW MODEL CHOOSES TOOL?                                                           █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Suppose 3 tools exist.
+
+weather_tool()
+
+calculate_tool()
+
+stock_tool()
+
+════════════════════════════
+
+User
+
+  Weather in London
+
+════════════════════════════
+
+Model reasoning
+
+Need weather
+
+      ↓
+
+weather_tool
+
+════════════════════════════
+
+User
+
+  What is 10 + 20
+
+════════════════════════════
+
+Model reasoning
+
+Need calculation
+
+      ↓
+
+calculate_tool
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ TOOL PARAMETERS                                                                    █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Example
+
+@Tool
+public String orderStatus(
+
+      @ToolParam(
+         description =
+         "Customer order number"
+      )
+      String orderId
+)
+
+════════════════════════════
+
+Description is very important.
+
+Poor Description
+
+    orderId
+
+Model may fail.
+
+════════════════════════════
+
+Good Description
+
+Customer order number used
+to retrieve order status
+
+Model understands better.
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ REAL TELECOM EXAMPLE                                                               █
+██████████████████████████████████████████████████████████████████████████████████████
+
+@Service
+public class CustomerTools {
+
+    @Tool(
+      name="customer_balance_tool"
+    )
+    public String getBalance(
+           String mobileNo)
+    {
+        return "Balance = £100";
+    }
+
+    @Tool(
+      name="customer_plan_tool"
+    )
+    public String getPlan(
+           String mobileNo)
+    {
+        return "Unlimited Data";
+    }
+
+}
+
+════════════════════════════
+
+User
+
+    What is my plan?
+
+════════════════════════════
+
+LLM
+
+   │
+   ▼
+
+customer_plan_tool()
+
+   │
+   ▼
+
+Get Plan
+
+   │
+   ▼
+
+Answer User
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ TOOL CALLING vs RAG                                                                █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Many beginners confuse them.
+
+════════════════════════════
+
+TOOL CALLING
+
+Purpose
+
+    DO SOMETHING
+
+Examples
+
+✅ Call API
+
+✅ Check Order
+
+✅ Execute Logic
+
+✅ Calculate
+
+✅ Create Ticket
+
+════════════════════════════
+
+RAG
+
+Purpose
+
+    FIND INFORMATION
+
+Examples
+
+✅ Search PDF
+
+✅ Search Documents
+
+✅ Search Policies
+
+✅ Search Database Chunks
+
+════════════════════════════
+
+Diagram
+
+Tool Calling
+
+Question
+   │
+   ▼
+Tool
+   │
+   ▼
+Action
+
+════════════════════════════
+
+RAG
+
+Question
+   │
+   ▼
+Vector Search
+   │
+   ▼
+Documents
+   │
+   ▼
+Answer
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ COMPLETE ENTERPRISE AGENT FLOW                                                     █
+██████████████████████████████████████████████████████████████████████████████████████
+
+User
+
+ │
+
+ ▼
+
+Question
+
+ │
+
+ ▼
+
+Memory Advisor
+
+ │
+
+ ▼
+
+RAG Advisor
+
+ │
+
+ ▼
+
+Tool Calling
+
+ │
+
+ ├── Customer Tool
+
+ │
+
+ ├── Billing Tool
+
+ │
+
+ ├── Order Tool
+
+ │
+
+ └── Weather Tool
+
+ │
+
+ ▼
+
+GPT
+
+ │
+
+ ▼
+
+Answer
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+🎯 INTERVIEW QUESTIONS
+
+Q. What is Tool Calling?
+
+Answer:
+
+Tool Calling is a mechanism that allows an LLM to invoke external
+Java methods, APIs, databases, services, or business logic during
+conversation execution and use the returned result to generate a
+response.
+
+─────────────────────────────────────────
+
+Q. Why is Tool Calling needed?
+
+Answer:
+
+LLMs cannot access live data, databases, or enterprise systems.
+Tool calling bridges the gap between LLM reasoning and real-world
+actions/data.
+
+─────────────────────────────────────────
+
+Q. How many major ways are tools defined in Spring AI?
+
+1. @Tool annotation (most common)
+
+2. Multiple @Tool methods
+
+3. Function-based tools
+
+4. ToolCallback
+
+5. MethodToolCallback
+
+6. MCP-based tools
+
+─────────────────────────────────────────
+
+Q. Difference between Tool Calling and RAG?
+
+Tool Calling
+    → Executes Actions
+
+RAG
+    → Retrieves Knowledge
+
+Modern enterprise AI systems typically use BOTH together:
+
+        RAG
+          +
+     Tool Calling
+          +
+        Memory
+          +
+       Advisors
+          +
+         MCP
+
+to build production-grade AI agents.

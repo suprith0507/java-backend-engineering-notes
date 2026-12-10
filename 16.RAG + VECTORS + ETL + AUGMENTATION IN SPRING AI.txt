@@ -1,0 +1,875 @@
+╔══════════════════════════════════════════════════════════════════════════╗
+║          🚀 RAG + VECTORS + ETL + AUGMENTATION IN SPRING AI            ║
+║                     COMPLETE END-TO-END GUIDE                          ║
+╚══════════════════════════════════════════════════════════════════════════╝
+
+██████████████████████████████████████████████████████████████████████████
+█ 1. WHY NORMAL LLMs ARE NOT ENOUGH?                                    █
+██████████████████████████████████████████████████████████████████████████
+
+Suppose we ask ChatGPT:
+
+    "What is the leave policy of Infosys?"
+
+LLM internally knows:
+
+    Training Data ---> General knowledge
+
+But it DOES NOT know:
+
+    ✓ Your company documents
+    ✓ Internal policies
+    ✓ Customer contracts
+    ✓ Project documents
+    ✓ Organization knowledge
+
+Therefore:
+
+    Question
+        │
+        ▼
+    LLM
+        │
+        ▼
+    "I don't know"
+
+or
+
+    Hallucinated Answer 😭
+
+To solve this problem we use:
+
+    ✅ RAG
+    ✅ Vector Database
+    ✅ Embeddings
+    ✅ ETL Pipeline
+    ✅ Augmentation
+
+════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████
+█ 2. WHAT IS AUGMENTATION?                                               █
+██████████████████████████████████████████████████████████████████████████
+
+Augmentation means:
+
+    Adding extra context before sending prompt to LLM
+
+Example:
+
+User asks:
+
+    "What is the leave policy?"
+
+Without augmentation:
+
+    Prompt sent
+
+        What is the leave policy?
+
+LLM knows nothing.
+
+With augmentation:
+
+    Prompt becomes
+
+        Context:
+        Employee Leave Policy.pdf
+
+        Annual leave = 24 days
+        Sick leave = 10 days
+
+        Question:
+        What is the leave policy?
+
+Now answer becomes accurate.
+
+Diagram:
+
+┌─────────┐
+│ Question│
+└────┬────┘
+     │
+     ▼
+┌──────────────┐
+│Augmentation  │
+│Add Context   │
+└────┬─────────┘
+     │
+     ▼
+┌───────────┐
+│   LLM     │
+└────┬──────┘
+     │
+     ▼
+ Accurate Answer
+
+════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████
+█ 3. WHAT IS A VECTOR?                                                   █
+██████████████████████████████████████████████████████████████████████████
+
+Computers cannot understand:
+
+    "I love Spring AI"
+
+They understand numbers.
+
+LLM converts text into numbers.
+
+Example:
+
+"I love Spring AI"
+
+may become:
+
+[0.45, 0.67, 0.89, 0.12, 0.56, .......]
+
+This numerical representation is called:
+
+    VECTOR
+or
+    EMBEDDING
+
+Diagram:
+
+Text
+ │
+ ▼
+
+"I love Spring AI"
+
+ │
+ │ Embedding Model
+ ▼
+
+[0.45,0.67,0.89,0.12...]
+
+════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████
+█ 4. WHAT IS AN EMBEDDING?                                               █
+██████████████████████████████████████████████████████████████████████████
+
+Embedding = Vector Representation Of Data
+
+Examples:
+
+Sentence 1:
+
+    Java is awesome
+
+Vector:
+
+    [0.3,0.7,0.6...]
+
+Sentence 2:
+
+    Java is a great language
+
+Vector:
+
+    [0.29,0.71,0.59...]
+
+Notice:
+
+Vectors are very close.
+
+Meaning:
+
+Computer understands:
+
+    Both mean almost same thing.
+
+════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████
+█ 5. WHAT IS VECTOR DATABASE?                                            █
+██████████████████████████████████████████████████████████████████████████
+
+A normal database stores:
+
+┌────────────┐
+│ Name       │
+│ Age        │
+│ Salary     │
+└────────────┘
+
+Vector DB stores:
+
+┌──────────────────────────┐
+│ Document                 │
+│ Embedding Vector         │
+│ Metadata                 │
+└──────────────────────────┘
+
+Examples:
+
+✅ PGVector
+✅ Pinecone
+✅ Chroma
+✅ Weaviate
+✅ Qdrant
+✅ Milvus
+
+Most common with Spring AI:
+
+    PostgreSQL + PGVector
+
+════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████
+█ 6. WHAT IS RAG?                                                        █
+██████████████████████████████████████████████████████████████████████████
+
+RAG = Retrieval Augmented Generation
+
+Breakdown:
+
+R = Retrieval
+
+Retrieve relevant documents.
+
+A = Augmented
+
+Add retrieved data into prompt.
+
+G = Generation
+
+Generate final answer.
+
+══════════════════════════════════════════════════
+
+Traditional LLM
+
+Question
+    │
+    ▼
+  LLM
+    │
+    ▼
+ Answer
+
+══════════════════════════════════════════════════
+
+RAG Architecture
+
+Question
+   │
+   ▼
+Embedding
+   │
+   ▼
+Vector Search
+   │
+   ▼
+Top Similar Documents
+   │
+   ▼
+Augmentation
+   │
+   ▼
+Prompt
+   │
+   ▼
+LLM
+   │
+   ▼
+Accurate Answer
+
+════════════════════════════════════════════════════
+
+Example:
+
+User:
+
+    What is our refund policy?
+
+Vector DB:
+
+    Refund Policy.pdf
+
+Retrieved
+
+Added to prompt
+
+LLM answers using company data
+
+✅ No hallucination
+✅ Up-to-date data
+✅ Private information supported
+
+════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████
+█ 7. WHAT IS ETL FOR RAG?                                                █
+██████████████████████████████████████████████████████████████████████████
+
+ETL = Extract Transform Load
+
+Used before users ask questions.
+
+Goal:
+
+Convert documents into vectors.
+
+════════════════════════════════════════
+
+EXTRACT
+
+Read
+
+✅ PDF
+✅ DOCX
+✅ TXT
+✅ Database
+✅ Website
+
+════════════════════════════════════════
+
+TRANSFORM
+
+Document
+      │
+      ▼
+
+Split into chunks
+
+Chunk 1
+Chunk 2
+Chunk 3
+
+Create embeddings
+
+Chunk
+   │
+   ▼
+Embedding Model
+   │
+   ▼
+Vector
+
+════════════════════════════════════════
+
+LOAD
+
+Store vectors
+
+into
+
+PGVector Database
+
+════════════════════════════════════════
+
+ETL Diagram
+
+PDF
+ │
+ ▼
+Extract
+ │
+ ▼
+Chunks
+ │
+ ▼
+Embeddings
+ │
+ ▼
+PGVector
+ │
+ ▼
+Ready For Search
+
+════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████
+█ 8. COMPLETE RAG FLOW                                                   █
+██████████████████████████████████████████████████████████████████████████
+
+STEP-1
+
+Load Documents
+
+    EmployeePolicy.pdf
+
+STEP-2
+
+Split
+
+    Chunk-1
+    Chunk-2
+    Chunk-3
+
+STEP-3
+
+Embedding Model
+
+    OpenAI Embedding
+
+STEP-4
+
+Store In PGVector
+
+STEP-5
+
+User Asks
+
+    "How many annual leaves?"
+
+STEP-6
+
+Question converted to vector
+
+STEP-7
+
+Similarity Search
+
+STEP-8
+
+Nearest chunks retrieved
+
+STEP-9
+
+Chunks added to prompt
+
+STEP-10
+
+LLM generates answer
+
+════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████
+█ 9. SPRING AI RAG ARCHITECTURE                                          █
+██████████████████████████████████████████████████████████████████████████
+
+                       User
+                         │
+                         ▼
+                 ChatController
+                         │
+                         ▼
+                    ChatClient
+                         │
+                         ▼
+              Question Embedding
+                         │
+                         ▼
+                 PGVector Search
+                         │
+                         ▼
+            Similar Document Chunks
+                         │
+                         ▼
+                 Question Answer Advisor
+                         │
+                         ▼
+                   OpenAI GPT
+                         │
+                         ▼
+                     Response
+
+════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████
+█ 10. DEPENDENCIES                                                       █
+██████████████████████████████████████████████████████████████████████████
+
+<dependencies>
+
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>
+            spring-boot-starter-web
+        </artifactId>
+    </dependency>
+
+    <dependency>
+        <groupId>org.springframework.ai</groupId>
+        <artifactId>
+            spring-ai-starter-model-openai
+        </artifactId>
+        <version>1.0.1</version>
+    </dependency>
+
+    <dependency>
+        <groupId>org.springframework.ai</groupId>
+        <artifactId>
+            spring-ai-starter-vector-store-pgvector
+        </artifactId>
+        <version>1.0.1</version>
+    </dependency>
+
+    <dependency>
+        <groupId>org.springframework.ai</groupId>
+        <artifactId>
+            spring-ai-pdf-document-reader
+        </artifactId>
+        <version>1.0.1</version>
+    </dependency>
+
+    <dependency>
+        <groupId>org.postgresql</groupId>
+        <artifactId>postgresql</artifactId>
+    </dependency>
+
+</dependencies>
+
+════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████
+█ 11. DATABASE SETUP                                                     █
+██████████████████████████████████████████████████████████████████████████
+
+Docker
+
+docker run -d ^
+--name pgvector ^
+-e POSTGRES_USER=postgres ^
+-e POSTGRES_PASSWORD=postgres ^
+-e POSTGRES_DB=vectordb ^
+-p 5432:5432 ^
+pgvector/pgvector:pg17
+
+Create extension
+
+CREATE EXTENSION IF NOT EXISTS vector;
+
+════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████
+█ 12. APPLICATION.YML                                                    █
+██████████████████████████████████████████████████████████████████████████
+
+spring:
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/vectordb
+    username: postgres
+    password: postgres
+
+  ai:
+
+    openai:
+
+      api-key: YOUR_OPENAI_KEY
+
+      embedding:
+        options:
+          model: text-embedding-3-small
+
+      chat:
+        options:
+          model: gpt-4o-mini
+
+    vectorstore:
+
+      pgvector:
+
+        initialize-schema: true
+
+        dimensions: 1536
+
+        index-type: hnsw
+
+        distance-type: cosine_distance
+
+════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████
+█ 13. ETL PROCESS IMPLEMENTATION                                          █
+██████████████████████████████████████████████████████████████████████████
+
+@Component
+@RequiredArgsConstructor
+public class DocumentLoader {
+
+    private final VectorStore vectorStore;
+
+    @PostConstruct
+    public void loadDocuments() {
+
+        var pdfReader =
+                new PagePdfDocumentReader(
+                    new ClassPathResource(
+                        "EmployeePolicy.pdf"));
+
+        List<Document> documents =
+                pdfReader.get();
+
+        vectorStore.add(documents);
+
+        System.out.println(
+           "Documents Loaded Successfully");
+    }
+}
+
+What happens internally?
+
+PDF
+ │
+ ▼
+Reader
+ │
+ ▼
+Document Objects
+ │
+ ▼
+Chunking
+ │
+ ▼
+Embedding API
+ │
+ ▼
+Vectors
+ │
+ ▼
+PGVector
+
+════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████
+█ 14. CHAT CONFIGURATION                                                 █
+██████████████████████████████████████████████████████████████████████████
+
+@Configuration
+public class AiConfig {
+
+    @Bean
+    ChatClient chatClient(ChatClient.Builder builder)
+    {
+        return builder.build();
+    }
+}
+
+════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████
+█ 15. RAG CONTROLLER                                                     █
+██████████████████████████████████████████████████████████████████████████
+
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/chat")
+public class ChatController {
+
+    private final ChatClient chatClient;
+
+    private final VectorStore vectorStore;
+
+    @PostMapping
+    public String chat(
+            @RequestBody String question) {
+
+        QuestionAnswerAdvisor advisor =
+                new QuestionAnswerAdvisor(
+                        vectorStore);
+
+        return chatClient.prompt()
+                .user(question)
+                .advisors(advisor)
+                .call()
+                .content();
+    }
+}
+
+════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████
+█ 16. WHAT HAPPENS INTERNALLY?                                           █
+██████████████████████████████████████████████████████████████████████████
+
+User:
+
+    How many annual leaves?
+
+                │
+                ▼
+
+Question Embedding
+
+                │
+                ▼
+
+[0.34,0.89,0.56...]
+
+                │
+                ▼
+
+Similarity Search
+
+                │
+                ▼
+
+Chunk #23
+
+"Employees receive 24 annual leaves"
+
+                │
+                ▼
+
+Prompt Augmentation
+
+────────────────────────────────────
+
+Context:
+
+Employees receive 24 annual leaves
+
+Question:
+
+How many annual leaves?
+
+────────────────────────────────────
+
+                │
+                ▼
+
+OpenAI GPT-4o-mini
+
+                │
+                ▼
+
+Answer:
+
+Employees receive 24 annual leaves.
+
+════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████
+█ 17. WHY RAG IS IMPORTANT?                                              █
+██████████████████████████████████████████████████████████████████████████
+
+Without RAG
+
+❌ Hallucination
+
+❌ Old information
+
+❌ Company data unavailable
+
+❌ No document search
+
+❌ No personalization
+
+══════════════════════
+
+With RAG
+
+✅ Accurate
+
+✅ Real-time data
+
+✅ Enterprise search
+
+✅ Customer support bots
+
+✅ Internal knowledge bots
+
+✅ Banking assistants
+
+✅ Telecom assistants
+
+✅ HR assistants
+
+✅ Insurance assistants
+
+✅ Document Q&A
+
+════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████
+█ 18. COMPLETE HIGH LEVEL FLOW                                            █
+██████████████████████████████████████████████████████████████████████████
+
+                 ETL PHASE
+
+       PDF/DOCX/DB/Website
+                 │
+                 ▼
+             Extract
+                 │
+                 ▼
+            Transform
+         (Chunk + Embed)
+                 │
+                 ▼
+               Load
+                 │
+                 ▼
+             PGVector
+
+══════════════════════════════════════
+
+               QUERY PHASE
+
+               User
+                 │
+                 ▼
+            Question
+                 │
+                 ▼
+             Embed
+                 │
+                 ▼
+          Vector Search
+                 │
+                 ▼
+         Relevant Chunks
+                 │
+                 ▼
+            Augment
+                 │
+                 ▼
+             Prompt
+                 │
+                 ▼
+             GPT-4o
+                 │
+                 ▼
+             Answer
+
+════════════════════════════════════════════════════════════════════════════
+
+🎯 INTERVIEW ONE-LINE DEFINITIONS
+
+✅ Vector
+   Numerical representation of text.
+
+✅ Embedding
+   ML-generated vector capturing meaning.
+
+✅ Vector Database
+   Database optimized for similarity search.
+
+✅ Augmentation
+   Adding retrieved context to prompt.
+
+✅ Retrieval
+   Fetching relevant information from vector store.
+
+✅ Generation
+   Producing final answer using LLM.
+
+✅ ETL
+   Extract, Transform and Load documents into vector DB.
+
+✅ RAG
+   Retrieval Augmented Generation, a technique that retrieves
+   relevant documents and augments LLM prompts with them before
+   generating the final answer.
+
+✅ Spring AI Components Used
+
+   ChatClient
+   OpenAiChatModel
+   EmbeddingModel
+   VectorStore
+   PgVectorStore
+   QuestionAnswerAdvisor
+   PdfDocumentReader
+   Document
+   Advisor API
+
+These components together form a complete enterprise-grade
+RAG architecture in Spring Boot + Spring AI.

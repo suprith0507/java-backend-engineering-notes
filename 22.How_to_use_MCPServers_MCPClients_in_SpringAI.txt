@@ -1,0 +1,683 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║                         🚀 MCP IN SPRING AI                                         ║
+║                MODEL CONTEXT PROTOCOL - COMPLETE GUIDE                              ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+Source:
+Spring AI officially defines MCP (Model Context Protocol) as a
+standardized protocol that allows AI applications to interact with
+external tools, resources and prompts through a consistent interface. 【1-f157d2】【2-2801bd】
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ 1. WHAT IS MCP?                                                                    █
+██████████████████████████████████████████████████████████████████████████████████████
+
+MCP = Model Context Protocol
+
+Think:
+
+HTTP
+
+        became standard for
+
+        Browser ↔ Server communication
+
+Similarly
+
+MCP
+
+        is becoming standard for
+
+        AI ↔ External Systems communication
+
+═══════════════════════════════════════════════════════════
+
+Without MCP
+
+GPT
+ │
+ ├── Custom GitHub Integration
+ │
+ ├── Custom Jira Integration
+ │
+ ├── Custom Database Integration
+ │
+ ├── Custom SharePoint Integration
+ │
+ └── Custom Filesystem Integration
+
+Every integration is different.
+
+═══════════════════════════════════════════════════════════
+
+With MCP
+
+GPT
+ │
+ ▼
+ MCP Protocol
+ │
+ ├── GitHub MCP Server
+ ├── Jira MCP Server
+ ├── Database MCP Server
+ ├── File MCP Server
+ └── SharePoint MCP Server
+
+Same protocol everywhere. 【1-f157d2】【2-2801bd】
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ 2. WHY WAS MCP CREATED?                                                            █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Before MCP
+
+Imagine:
+
+100 AI Applications
+
+and
+
+100 External Services
+
+════════════════════════════
+
+Without MCP
+
+Every AI app must build:
+
+GitHub Integration
+
+Jira Integration
+
+Confluence Integration
+
+Database Integration
+
+etc.
+
+Architecture
+
+100 Apps × 100 Services
+
+= 10,000 Integrations 😭
+
+════════════════════════════
+
+With MCP
+
+Each Service
+
+Build MCP Once
+
+Each AI Application
+
+Speak MCP Once
+
+Architecture
+
+100 Apps
+     +
+100 Services
+
+= 200 Integrations ✅
+
+This M+N instead of M×N model is one of the main benefits described
+by Spring AI documentation. 【2-2801bd】
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ 3. WHAT PROBLEMS DOES MCP SOLVE?                                                   █
+██████████████████████████████████████████████████████████████████████████████████████
+
+MCP standardizes:
+
+✅ Tool Discovery
+
+✅ Tool Execution
+
+✅ Resource Access
+
+✅ Prompt Sharing
+
+✅ AI-to-System Communication
+
+✅ Authentication Integration
+
+✅ Remote Agent Communication
+
+✅ Multi-System Connectivity
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ 4. MCP ARCHITECTURE                                                                █
+██████████████████████████████████████████████████████████████████████████████████████
+
+                    User
+
+                      │
+
+                      ▼
+
+                 ChatClient
+
+                      │
+
+                      ▼
+
+                 OpenAI GPT
+
+                      │
+
+                      ▼
+
+                 MCP Client
+
+                      │
+
+            MCP Protocol Layer
+
+                      │
+
+                      ▼
+
+                 MCP Server
+
+                      │
+
+                      ▼
+
+            Business Application
+
+                      │
+
+           ┌──────────┼──────────┐
+           │          │          │
+           ▼          ▼          ▼
+
+         Jira      GitHub   PostgreSQL
+
+Spring AI supports both MCP Clients and MCP Servers. 【2-2801bd】【3-ffd58c】
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ 5. IS MCP A REPLACEMENT FOR TOOLS?                                                 █
+██████████████████████████████████████████████████████████████████████████████████████
+
+❌ NO
+
+This is one of the biggest misconceptions.
+
+════════════════════════════
+
+Tool Calling
+
+Answers:
+
+    WHAT should the AI execute?
+
+════════════════════════════
+
+MCP
+
+Answers:
+
+    HOW are external tools discovered
+    and communicated with?
+
+════════════════════════════
+
+Think:
+
+Tool Calling
+        =
+AI Capability
+
+MCP
+        =
+Communication Protocol
+
+════════════════════════════
+
+Relationship
+
+                MCP
+
+                 │
+
+                 ▼
+
+             Provides
+
+                 ▼
+
+              Tools
+
+                 ▼
+
+          Tool Calling
+
+Spring AI documentation explicitly states that MCP server tools are
+exposed to ChatClient as ToolCallbacks. 【4-606558】
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ 6. MCP vs NORMAL TOOL                                                               █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Normal Tool
+
+@Service
+class WeatherTool {
+
+    @Tool
+    String getWeather(String city)
+}
+
+Runs in your application.
+
+════════════════════════════
+
+Architecture
+
+GPT
+
+   │
+
+   ▼
+
+Tool
+
+   │
+
+   ▼
+
+Java Method
+
+════════════════════════════
+
+Everything local.
+
+════════════════════════════
+
+MCP Tool
+
+GPT
+
+  │
+
+  ▼
+
+MCP Client
+
+  │
+
+  ▼
+
+MCP Server
+
+  │
+
+  ▼
+
+Remote System
+
+════════════════════════════
+
+Tool may exist on another machine.
+
+Tool may belong to another organization.
+
+Tool may belong to another team.
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ 7. MCP vs THIRD PARTY REST API                                                     █
+██████████████████████████████████████████████████████████████████████████████████████
+
+This is the MOST IMPORTANT difference.
+
+════════════════════════════
+
+Normal REST API
+
+Your Code Must Know
+
+✅ URL
+
+✅ Request Model
+
+✅ Response Model
+
+✅ Authentication
+
+✅ Error Handling
+
+✅ Service Contract
+
+Example
+
+RestTemplate
+
+       │
+
+       ▼
+
+Weather API
+
+════════════════════════════
+
+Code
+
+weatherService.getWeather()
+
+════════════════════════════
+
+You manually integrate.
+
+════════════════════════════
+
+MCP
+
+Your application doesn't care about:
+
+✅ URL details
+
+✅ Request shape
+
+✅ Response shape
+
+✅ Tool implementations
+
+════════════════════════════
+
+It asks:
+
+"Dear MCP Server,
+what tools do you provide?"
+
+════════════════════════════
+
+MCP Server replies:
+
+I provide:
+
+  getWeather
+
+  getTemperature
+
+  getForecast
+
+════════════════════════════
+
+Tool discovery is built into MCP. 【5-dce943】【4-606558】
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ 8. MCP INTERVIEW EXAMPLE                                                           █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Without MCP
+
+Developer must write:
+
+GitHub Client
+
+Jira Client
+
+Confluence Client
+
+Salesforce Client
+
+Database Client
+
+════════════════════════════
+
+With MCP
+
+Developer writes:
+
+MCP Client
+
+Done ✅
+
+All MCP servers become available.
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ 9. BUILDING MCP SERVER USING SPRING AI                                             █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Dependency
+
+<dependency>
+    <groupId>org.springframework.ai</groupId>
+    <artifactId>
+        spring-ai-starter-mcp-server-webmvc
+    </artifactId>
+</dependency>
+
+Spring AI provides MCP server starters and annotation support. 【6-d1dffa】【3-ffd58c】
+
+════════════════════════════
+
+application.yml
+
+spring:
+  ai:
+    mcp:
+      server:
+        protocol: STREAMABLE
+
+The Spring docs recommend explicitly using STREAMABLE protocol. 【3-ffd58c】【4-606558】
+
+════════════════════════════
+
+Tool
+
+@Service
+public class WeatherService {
+
+    @McpTool(
+        description =
+        "Get current temperature"
+    )
+    public String getTemperature(
+
+       @McpToolParam(
+          description="City Name",
+          required=true
+       )
+       String city
+    ) {
+
+        return "22°C";
+    }
+}
+
+Spring AI can automatically expose @McpTool methods as MCP tools. 【6-d1dffa】【4-606558】
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ 10. BUILDING MCP CLIENT USING SPRING AI                                            █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Dependency
+
+<dependency>
+    <groupId>org.springframework.ai</groupId>
+    <artifactId>
+        spring-ai-starter-mcp-client
+    </artifactId>
+</dependency>
+
+【6-d1dffa】【4-606558】
+
+════════════════════════════
+
+application.yml
+
+spring:
+  ai:
+    mcp:
+      client:
+        streamable-http:
+          connections:
+            weather-server:
+              url: http://localhost:8080
+
+【6-d1dffa】【3-ffd58c】
+
+════════════════════════════
+
+Use MCP Tools
+
+@Bean
+CommandLineRunner demo(
+       ChatClient chatClient,
+       ToolCallbackProvider mcpTools) {
+
+    return args -> {
+
+       String response =
+             chatClient.prompt()
+                 .user(
+                   "What is weather in London?"
+                 )
+                 .tools(mcpTools)
+                 .call()
+                 .content();
+
+       System.out.println(response);
+    };
+}
+
+Spring AI exposes MCP server tools as ToolCallbacks that can be used
+directly by ChatClient. 【4-606558】【6-d1dffa】
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ 11. MCP + RAG + MEMORY + TOOLS                                                     █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Enterprise Architecture
+
+                    User
+
+                      │
+
+                      ▼
+
+                 ChatClient
+
+                      │
+
+         ┌────────────┼────────────┐
+
+         ▼            ▼            ▼
+
+      Memory         RAG         MCP
+
+         │            │            │
+
+         ▼            ▼            ▼
+
+   Chat History   Vector DB    MCP Server
+
+                                     │
+
+                         ┌───────────┼───────────┐
+
+                         ▼           ▼           ▼
+
+                       Jira      GitHub     Database
+
+                                     │
+
+                                     ▼
+
+                                   Tools
+
+                      │
+
+                      ▼
+
+                   OpenAI
+
+                      │
+
+                      ▼
+
+                 Final Answer
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+🎯 INTERVIEW ANSWERS
+
+Q. What is MCP?
+
+Answer:
+Model Context Protocol is an open standardized protocol that enables
+AI applications to access external tools, resources and prompts through
+a common interface. 【1-f157d2】【2-2801bd】
+
+────────────────────────────────────────
+
+Q. Is MCP a replacement for Tool Calling?
+
+Answer:
+
+NO.
+
+Tool Calling is the capability of an LLM to invoke tools.
+
+MCP is a protocol that provides and exposes tools.
+
+MCP and Tool Calling work together. MCP tools become ToolCallbacks
+that ChatClient can invoke. 【4-606558】
+
+────────────────────────────────────────
+
+Q. Why use MCP?
+
+✅ Standardization
+
+✅ Tool Discovery
+
+✅ Reduced Integration Complexity
+
+✅ Reusable Integrations
+
+✅ Remote Tool Access
+
+✅ Vendor-Neutral Communication
+
+────────────────────────────────────────
+
+Q. Difference between REST API and MCP?
+
+REST API:
+    Developer manually integrates.
+
+MCP:
+    Tools are discoverable and exposed using a standard protocol.
+
+────────────────────────────────────────
+
+Q. What is the biggest advantage of MCP?
+
+Instead of integrating every AI application with every service
+individually, each application speaks MCP once and each service
+implements MCP once, dramatically reducing integration complexity. 【2-2801bd】

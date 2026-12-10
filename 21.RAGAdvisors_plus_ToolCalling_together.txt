@@ -1,0 +1,549 @@
+╔════════════════════════════════════════════════════════════════════════════════════╗
+║          🚀 RAG + TOOL CALLING TOGETHER - WHO WINS?                               ║
+║               THE ACTUAL SPRING AI EXECUTION FLOW                                 ║
+╚════════════════════════════════════════════════════════════════════════════════════╝
+
+This is an EXCELLENT question.
+
+Many developers initially think:
+
+    User:
+        "What's the weather in London?"
+
+            ↓
+
+    QuestionAnswerAdvisor
+
+            ↓
+
+    Vector DB does not contain weather
+
+            ↓
+
+    Advisor says "I don't know"
+
+            ↓
+
+    Tool never executes
+
+❌ THIS IS NOT HOW IT WORKS.
+
+════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████
+█ THE BIG MISUNDERSTANDING                                                          █
+██████████████████████████████████████████████████████████████████████████████████
+
+Many people think:
+
+QuestionAnswerAdvisor
+
+        =
+
+Knowledge Engine
+
+and
+
+it decides whether answer exists.
+
+NO.
+
+QuestionAnswerAdvisor does NOT answer questions.
+
+LLM answers questions.
+
+QuestionAnswerAdvisor only provides context.
+
+Think:
+
+QuestionAnswerAdvisor
+
+       =
+       "Document Search Assistant"
+
+LLM
+
+       =
+       "Decision Maker"
+
+════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████
+█ WHAT QUESTIONANSWERADVISOR ACTUALLY DOES                                          █
+██████████████████████████████████████████████████████████████████████████████████
+
+User
+
+    What is weather in London?
+
+          │
+
+          ▼
+
+QuestionAnswerAdvisor
+
+          │
+
+          ▼
+
+Similarity Search
+
+          │
+
+          ▼
+
+Vector DB
+
+          │
+
+          ▼
+
+No Matching Documents
+
+          │
+
+          ▼
+
+Retrieved Context = Empty
+
+          │
+
+          ▼
+
+Continue Processing
+
+          │
+
+          ▼
+
+OpenAI Model
+
+Important:
+
+QuestionAnswerAdvisor DOES NOT STOP here.
+
+════════════════════════════════════════════════════════════════════════════════════
+
+It simply says:
+
+    I found no relevant documents.
+
+and passes the request forward.
+
+════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████
+█ WHAT OPENAI MODEL SEES                                                            █
+██████████████████████████████████████████████████████████████████████████████████
+
+Suppose you configured:
+
+QuestionAnswerAdvisor
+
++
+Weather Tool
+
+OpenAI receives:
+
+Available Context:
+
+    No relevant documents
+
+Available Tools:
+
+    weather_tool(cityName)
+
+User:
+
+    What is weather in London?
+
+═══════════════════════════════
+
+Model thinks:
+
+"I don't have context."
+
+"But I do have a weather tool."
+
+"I should call weather_tool."
+
+═══════════════════════════════
+
+Tool gets executed.
+
+════════════════════════════════════════════════════════════════════════════════════
+
+Architecture
+
+Question
+
+      │
+
+      ▼
+
+QuestionAnswerAdvisor
+
+      │
+
+      ▼
+
+No Documents Found
+
+      │
+
+      ▼
+
+OpenAI Model
+
+      │
+
+      ▼
+
+Tool Selection Logic
+
+      │
+
+      ▼
+
+weather_tool()
+
+      │
+
+      ▼
+
+Tool Result
+
+      │
+
+      ▼
+
+Final Answer
+
+════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████
+█ WHO DECIDES WHETHER TOOL SHOULD BE CALLED?                                        █
+██████████████████████████████████████████████████████████████████████████████████
+
+NOT
+
+❌ QuestionAnswerAdvisor
+
+NOT
+
+❌ Vector Store
+
+NOT
+
+❌ ChatClient
+
+YES
+
+✅ The LLM
+
+Very important.
+
+The model itself decides.
+
+═══════════════════════════════
+
+Model gets:
+
+Question
+
+Available Tools
+
+Retrieved Context
+
+Conversation History
+
+System Messages
+
+═══════════════════════════════
+
+Then model reasons:
+
+Should I answer?
+
+or
+
+Should I call a tool?
+
+════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████
+█ REAL EXAMPLE #1                                                                    █
+██████████████████████████████████████████████████████████████████████████████████
+
+Available
+
+Weather Tool
+
+RAG Documents
+
+═══════════════════════════════
+
+User
+
+    What is weather in London?
+
+═══════════════════════════════
+
+Vector Search
+
+No documents
+
+═══════════════════════════════
+
+Model sees:
+
+Available Tool = Weather Tool
+
+═══════════════════════════════
+
+Model Decision
+
+Call Weather Tool
+
+═══════════════════════════════
+
+Result
+
+Correct weather response
+
+════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████
+█ REAL EXAMPLE #2                                                                    █
+██████████████████████████████████████████████████████████████████████████████████
+
+Available
+
+Weather Tool
+
+Employee Policy PDF
+
+═══════════════════════════════
+
+User
+
+    How many annual leaves do employees get?
+
+═══════════════════════════════
+
+Vector Search
+
+Found:
+
+    Employees get 24 days leave
+
+═══════════════════════════════
+
+Model sees context.
+
+No tool needed.
+
+═══════════════════════════════
+
+Answer
+
+Employees get 24 annual leaves.
+
+════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████
+█ REAL EXAMPLE #3                                                                    █
+██████████████████████████████████████████████████████████████████████████████████
+
+Available
+
+Weather Tool
+
+Employee Policy PDF
+
+═══════════════════════════════
+
+User
+
+    What is weather in London and
+    how many annual leaves do employees get?
+
+═══════════════════════════════
+
+Now BOTH are needed.
+
+═══════════════════════════════
+
+Step 1
+
+QuestionAnswerAdvisor
+
+Finds
+
+    Employees get 24 leaves
+
+═══════════════════════════════
+
+Step 2
+
+Model notices
+
+Weather info missing
+
+═══════════════════════════════
+
+Step 3
+
+Calls
+
+weather_tool("London")
+
+═══════════════════════════════
+
+Step 4
+
+Combines
+
+Weather = 10°C
+
+Leave = 24 days
+
+═══════════════════════════════
+
+Final Answer
+
+The weather is 10°C and employees receive
+24 annual leave days.
+
+✅ RAG used
+✅ Tool used
+
+Same request.
+
+════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████
+█ WHAT IF THE TOOL DESCRIPTION IS BAD?                                               █
+██████████████████████████████████████████████████████████████████████████████████
+
+Suppose:
+
+@Tool(
+  name="abc"
+)
+
+public String weather(String city)
+
+═══════════════════════════════
+
+Bad description.
+
+Model may not understand.
+
+═══════════════════════════════
+
+Model may try to answer itself.
+
+or
+
+Model may ignore tool.
+
+═══════════════════════════════
+
+Good Description
+
+@Tool(
+   name="weather_tool",
+   description=
+   "Returns the current weather of a city"
+)
+
+Now model understands.
+
+════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████
+█ ACTUAL EXECUTION ORDER                                                             █
+██████████████████████████████████████████████████████████████████████████████████
+
+User
+
+   │
+
+   ▼
+
+Advisor Chain
+
+   │
+
+   ├── Logger Advisor
+
+   ├── Memory Advisor
+
+   ├── QuestionAnswerAdvisor
+
+   │
+
+   ▼
+
+Prompt Augmented
+
+   │
+
+   ▼
+
+OpenAI
+
+   │
+
+   ▼
+
+Model Reasoning
+
+   │
+
+   ├── Use Context?
+
+   │
+
+   ├── Call Tool?
+
+   │
+
+   └── Answer Directly?
+
+   │
+
+   ▼
+
+Tool Execution (Optional)
+
+   │
+
+   ▼
+
+Final Response
+
+════════════════════════════════════════════════════════════════════════════════════
+
+🎯 MOST IMPORTANT INTERVIEW ANSWER
+
+Question:
+
+"If QuestionAnswerAdvisor is configured together with tools,
+will weather questions fail because the vector database has
+no weather documents?"
+
+Answer:
+
+NO.
+
+QuestionAnswerAdvisor does not answer questions and does not decide
+whether a tool should be called. It only retrieves relevant documents
+from the vector store and augments the prompt. After augmentation,
+the request is sent to the LLM. The LLM sees both the retrieved
+context and the registered tools. If no relevant documents are found
+but a suitable tool exists (such as weather_tool), the LLM can still
+choose to invoke that tool. Therefore RAG and Tool Calling are
+complementary technologies and are commonly used together in
+enterprise AI applications.

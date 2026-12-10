@@ -1,0 +1,765 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║                         🚀 MCP VS TOOL CALLING                                     ║
+║                    REAL ENTERPRISE ARCHITECTURES                                   ║
+║                   COMPLETE STEP-BY-STEP CODE FLOW                                  ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+⚠️ FIRST LET US FIX THE BIGGEST CONFUSION
+
+Most tutorials explain MCP incorrectly.
+
+People often think:
+
+    Tool Calling
+             OR
+    MCP
+
+Like one replaces the other.
+
+THIS IS WRONG.
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+Tool Calling and MCP operate at DIFFERENT LAYERS.
+
+═══════════════════════════════
+
+Tool Calling
+
+Answers:
+
+     "What should the LLM execute?"
+
+═══════════════════════════════
+
+MCP
+
+Answers:
+
+     "Where do the tools come from?"
+
+═══════════════════════════════
+
+Think:
+
+Tool Calling
+      =
+Spring Dependency Injection
+
+MCP
+      =
+Remote Service Discovery
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+REAL ENTERPRISE VIEW
+
+                    GPT
+
+                     │
+
+                     ▼
+
+              Tool Calling
+
+                     │
+
+         ┌───────────┼───────────┐
+
+         ▼           ▼           ▼
+
+     Local Tool   MCP Tool   MCP Tool
+
+                     │
+
+                     ▼
+
+               MCP Server
+
+                     │
+
+                     ▼
+
+              Remote System
+
+Spring AI exposes MCP server tools as ToolCallbacks consumable by
+ChatClient, so MCP and Tool Calling work together rather than replace
+each other. 【1-0c9fe3】【2-622b60】
+
+══════════════════════════════════════════════════════════════════════════════════════
+██████████████████████████████████████████████████████████████████████████████████████
+█ SCENARIO 1                                                                         █
+█ EXTERNAL THIRD PARTY SERVICE USING MCP                                             █
+██████████████████████████████████████████████████████████████████████████████████████
+
+BUSINESS REQUIREMENT
+
+User asks:
+
+    "What is the weather in London?"
+
+Weather data belongs to:
+
+    weatherapi.com
+
+or
+
+    openweathermap.org
+
+or some external vendor.
+
+We DO NOT want OpenAI to call those APIs directly.
+
+We create:
+
+         MCP Server
+
+                │
+
+                ▼
+
+       External Weather API
+
+                ▲
+
+                │
+
+         MCP Client
+
+                ▲
+
+                │
+
+            OpenAI
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+PROJECTS
+
+Project 1
+
+Weather-MCP-Server
+
+Project 2
+
+AI-Chat-Application
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+STEP 1
+
+CREATE WEATHER MCP SERVER
+
+pom.xml
+
+<dependency>
+    <groupId>org.springframework.ai</groupId>
+    <artifactId>
+      spring-ai-starter-mcp-server-webmvc
+    </artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>
+      spring-boot-starter-web
+    </artifactId>
+</dependency>
+
+Spring AI provides MCP server support through dedicated starters. 【3-f8a705】【4-225bf1】
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+application.yml
+
+spring:
+  ai:
+    mcp:
+      server:
+        protocol: STREAMABLE
+
+server:
+  port: 8081
+
+Spring documentation recommends explicitly setting STREAMABLE. 【4-225bf1】【1-0c9fe3】
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+Weather DTO
+
+public record WeatherResponse(
+        String city,
+        Double temperature,
+        String condition
+) {
+}
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+External API Service
+
+@Service
+public class WeatherApiService {
+
+    private final RestClient client =
+            RestClient.builder()
+                .baseUrl(
+                  "https://api.weatherapi.com")
+                .build();
+
+    public WeatherResponse getWeather(
+             String city) {
+
+        // Example only
+
+        return new WeatherResponse(
+              city,
+              18.5,
+              "Cloudy");
+    }
+}
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+Expose MCP Tool
+
+@Service
+@RequiredArgsConstructor
+public class WeatherMcpTools {
+
+    private final WeatherApiService
+            weatherApiService;
+
+    @McpTool(
+      description =
+      "Get current weather information"
+    )
+    public String getWeather(
+
+      @McpToolParam(
+          description =
+          "City Name",
+          required = true
+      )
+      String city
+    ) {
+
+        WeatherResponse response =
+             weatherApiService
+                    .getWeather(city);
+
+        return """
+               City : %s
+               Temperature : %.2f
+               Condition : %s
+               """
+                .formatted(
+                     response.city(),
+                     response.temperature(),
+                     response.condition());
+    }
+}
+
+Spring AI automatically exposes @McpTool methods as MCP tools. 【1-0c9fe3】【3-f8a705】
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+WEATHER MCP SERVER FINISHED
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+STEP 2
+
+CREATE AI APPLICATION
+
+pom.xml
+
+<dependency>
+    <groupId>org.springframework.ai</groupId>
+    <artifactId>
+      spring-ai-starter-openai
+    </artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.springframework.ai</groupId>
+    <artifactId>
+      spring-ai-starter-mcp-client
+    </artifactId>
+</dependency>
+
+Spring provides an MCP client starter for connecting to MCP servers. 【3-f8a705】【1-0c9fe3】
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+application.yml
+
+spring:
+
+  ai:
+
+    openai:
+      api-key: YOUR_KEY
+
+    mcp:
+
+      client:
+
+        streamable-http:
+
+          connections:
+
+            weather:
+
+              url:
+                http://localhost:8081
+
+Pattern follows Spring AI MCP client configuration. 【3-f8a705】【4-225bf1】
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+Chat Configuration
+
+@Configuration
+public class AiConfig {
+
+    @Bean
+    ChatClient chatClient(
+         ChatClient.Builder builder)
+    {
+         return builder.build();
+    }
+}
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+Chat Controller
+
+@RestController
+@RequiredArgsConstructor
+public class ChatController {
+
+    private final ChatClient chatClient;
+
+    private final ToolCallbackProvider
+            mcpTools;
+
+    @PostMapping("/chat")
+    public String ask(
+            @RequestBody String prompt) {
+
+        return chatClient.prompt()
+                .user(prompt)
+                .tools(mcpTools)
+                .call()
+                .content();
+    }
+}
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+EXECUTION FLOW
+
+User
+
+ "Weather in London"
+
+          │
+
+          ▼
+
+OpenAI
+
+          │
+
+          ▼
+
+Discovers MCP Tool
+
+          │
+
+          ▼
+
+getWeather()
+
+          │
+
+          ▼
+
+MCP Client
+
+          │
+
+          ▼
+
+MCP Server
+
+          │
+
+          ▼
+
+WeatherApiService
+
+          │
+
+          ▼
+
+External Weather API
+
+          │
+
+          ▼
+
+Response
+
+          │
+
+          ▼
+
+OpenAI
+
+          │
+
+          ▼
+
+Final Answer
+
+══════════════════════════════════════════════════════════════════════════════════════
+██████████████████████████████████████████████████████████████████████████████████████
+█ SCENARIO 2                                                                         █
+█ OUR OWN MCP SERVER + ANOTHER INTERNAL SPRING BOOT APP                              █
+██████████████████████████████████████████████████████████████████████████████████████
+
+This is actually the most common enterprise use case.
+
+═══════════════════════════════
+
+PROJECT A
+
+Customer-MCP-Server
+
+═══════════════════════════════
+
+PROJECT B
+
+Customer-AI-Assistant
+
+═══════════════════════════════
+
+Customer information exists only in:
+
+Customer-MCP-Server
+
+AI Assistant accesses it remotely.
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+PROJECT A
+
+CUSTOMER MCP SERVER
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+Customer Entity
+
+public record Customer(
+
+      Long id,
+
+      String name,
+
+      String plan,
+
+      Double balance
+
+) {
+}
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+Customer Service
+
+@Service
+public class CustomerService {
+
+    public Customer getCustomer(
+            Long id) {
+
+        return new Customer(
+                id,
+                "Suprith",
+                "Unlimited Plan",
+                500.0);
+    }
+}
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+Expose MCP Tool
+
+@Service
+@RequiredArgsConstructor
+public class CustomerTools {
+
+    private final CustomerService
+            customerService;
+
+    @McpTool(
+      description =
+      "Get customer details"
+    )
+    public Customer getCustomerDetails(
+            Long customerId) {
+
+        return customerService
+                .getCustomer(customerId);
+    }
+}
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+PROJECT B
+
+CUSTOMER AI ASSISTANT
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+application.yml
+
+spring:
+
+  ai:
+
+    openai:
+      api-key: YOUR_KEY
+
+    mcp:
+
+      client:
+
+        streamable-http:
+
+          connections:
+
+            customer-server:
+
+              url:
+                http://localhost:8085
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+Controller
+
+@RestController
+@RequiredArgsConstructor
+public class CustomerSupportController {
+
+    private final ChatClient chatClient;
+
+    private final ToolCallbackProvider
+            mcpTools;
+
+    @PostMapping("/support")
+    public String support(
+         @RequestBody String question) {
+
+        return chatClient.prompt()
+
+                .user(question)
+
+                .tools(mcpTools)
+
+                .call()
+
+                .content();
+    }
+}
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+User
+
+    What plan does customer 101 use?
+
+═══════════════════════════════
+
+Execution
+
+OpenAI
+
+       │
+
+       ▼
+
+Choose Tool
+
+       │
+
+       ▼
+
+getCustomerDetails(101)
+
+       │
+
+       ▼
+
+MCP Client
+
+       │
+
+       ▼
+
+Remote MCP Server
+
+       │
+
+       ▼
+
+Customer Service
+
+       │
+
+       ▼
+
+Database
+
+       │
+
+       ▼
+
+Return Customer
+
+       │
+
+       ▼
+
+OpenAI
+
+       │
+
+       ▼
+
+Final Answer
+
+══════════════════════════════════════════════════════════════════════════════════════
+██████████████████████████████████████████████████████████████████████████████████████
+█ MCP vs NORMAL SPRING AI TOOL CALLING                                               █
+██████████████████████████████████████████████████████████████████████████████████████
+
+NORMAL TOOL
+
+@Service
+public class WeatherTool {
+
+    @Tool
+    public String getWeather(
+            String city)
+    {
+         return "18°C";
+    }
+}
+
+Usage
+
+chatClient.prompt()
+    .tools(weatherTool)
+    .call();
+
+═══════════════════════════════
+
+Architecture
+
+OpenAI
+
+    │
+
+    ▼
+
+WeatherTool
+
+    │
+
+    ▼
+
+Java Method
+
+Everything is inside SAME JVM.
+
+═══════════════════════════════
+
+No network
+
+No MCP
+
+No client
+
+No server
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+MCP TOOL
+
+OpenAI
+
+   │
+
+   ▼
+
+MCP Client
+
+   │
+
+   ▼
+
+Network
+
+   │
+
+   ▼
+
+MCP Server
+
+   │
+
+   ▼
+
+Java Method
+
+═══════════════════════════════
+
+Different application
+
+Different JVM
+
+Different machine
+
+Different team
+
+Different organization
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+INTERVIEW ANSWER
+
+NORMAL SPRING AI TOOL
+
+    LLM →
+    Local Java Method
+
+MCP TOOL
+
+    LLM →
+    MCP Client →
+    MCP Protocol →
+    MCP Server →
+    Remote Java Method
+
+Tool Calling decides WHICH function to execute.
+
+MCP provides a STANDARDIZED protocol through which those functions
+can be discovered and executed remotely. Therefore MCP is not a
+replacement for Tool Calling. MCP is a transport and integration
+layer that allows Tool Calling to invoke tools that live outside the
+current Spring Boot application. Spring AI supports both MCP clients
+and MCP servers, allowing one application to expose tools while
+another application consumes them as ToolCallbacks. 【2-622b60】【1-0c9fe3】【5-4f8cfb】

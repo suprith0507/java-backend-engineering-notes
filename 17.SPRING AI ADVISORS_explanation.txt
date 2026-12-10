@@ -1,0 +1,802 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║                    🚀 SPRING AI ADVISORS + RAG COMPLETE GUIDE                      ║
+║                     WITH & WITHOUT ADVISORS (DETAILED)                             ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ WHAT IS AN ADVISOR IN SPRING AI ?                                                  █
+██████████████████████████████████████████████████████████████████████████████████████
+
+If you are from Spring Boot background...
+
+Think of an Advisor as:
+
+    ChatClient Interceptor
+
+Similar to:
+
+    Servlet Filter
+    Spring Security Filter
+    AOP Advice
+    HandlerInterceptor
+
+It sits between:
+
+        Application
+              │
+              ▼
+         ChatClient
+              │
+      ┌────Advisor────┐
+      │              │
+      └────Advisor────┘
+              │
+              ▼
+             LLM
+
+It can:
+
+✅ Modify Prompt
+✅ Add Context
+✅ Retrieve Documents
+✅ Log Request
+✅ Log Response
+✅ Maintain Chat History
+✅ Add User Information
+✅ Apply Guard Rails
+✅ Apply RAG
+✅ Rewrite Questions
+✅ Filter Responses
+
+Think:
+
+Servlet World
+
+Request
+  │
+  ▼
+Filters
+  │
+  ▼
+Controller
+
+═══════════════════════
+
+Spring AI World
+
+Prompt
+  │
+  ▼
+Advisors
+  │
+  ▼
+LLM
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ WHY ADVISORS EXIST ?                                                                █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Suppose user asks:
+
+    What is our refund policy?
+
+Without Advisor:
+
+Prompt
+   │
+   ▼
+GPT
+   │
+   ▼
+Hallucination
+
+══════════════════════
+
+With Advisor:
+
+Question
+    │
+    ▼
+QuestionAnswerAdvisor
+    │
+Retrieve Documents
+    │
+    ▼
+Prompt Augmentation
+    │
+    ▼
+GPT
+    │
+    ▼
+Accurate Response
+
+Advisor injects intelligence before LLM call.
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ SPRING AI ADVISOR EXECUTION FLOW                                                    █
+██████████████████████████████████████████████████████████████████████████████████████
+
+User Prompt
+
+     │
+
+     ▼
+
+┌──────────────────────┐
+│ Message Advisors     │
+└──────────┬───────────┘
+           │
+
+           ▼
+
+┌──────────────────────┐
+│ Prompt Modification  │
+└──────────┬───────────┘
+           │
+
+           ▼
+
+┌──────────────────────┐
+│ Retrieval Advisors   │
+└──────────┬───────────┘
+           │
+
+           ▼
+
+┌──────────────────────┐
+│ Logging Advisors     │
+└──────────┬───────────┘
+           │
+
+           ▼
+
+         GPT
+
+           │
+
+           ▼
+
+     Response
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ MOST COMMON SPRING AI ADVISORS                                                      █
+██████████████████████████████████████████████████████████████████████████████████████
+
+1. SimpleLoggerAdvisor
+
+Purpose:
+
+    Logs prompts and responses
+
+Used For:
+
+    Debugging
+
+Example:
+
+chatClient.prompt()
+        .user("Hi")
+        .advisors(new SimpleLoggerAdvisor())
+        .call();
+
+══════════════════════════════════════════════
+
+2. QuestionAnswerAdvisor
+
+Purpose:
+
+    RAG
+
+Retrieves documents from Vector Store.
+
+Most important advisor for RAG.
+
+══════════════════════════════════════════════
+
+3. MessageChatMemoryAdvisor
+
+Purpose:
+
+    Chat Memory
+
+Maintains conversation context.
+
+Example:
+
+User:
+    My name is Suprith
+
+User:
+    What's my name?
+
+Without Memory:
+
+    Don't know.
+
+With Memory:
+
+    Your name is Suprith.
+
+══════════════════════════════════════════════
+
+4. VectorStoreChatMemoryAdvisor
+
+Purpose:
+
+Store memory in Vector Database
+
+Useful for:
+
+✅ Long-term memory
+✅ Semantic search
+✅ Personalized AI
+
+══════════════════════════════════════════════
+
+5. PromptChatMemoryAdvisor
+
+Purpose:
+
+Inject previous messages directly into prompt
+
+══════════════════════════════════════════════
+
+6. Safe Guard Advisors
+
+Can be custom built
+
+Purpose:
+
+Filter harmful prompts
+
+══════════════════════════════════════════════
+
+7. Custom Advisors
+
+You can create your own
+
+Examples
+
+✅ Customer Context Advisor
+✅ Authentication Advisor
+✅ Tenant Advisor
+✅ Region Advisor
+✅ Logging Advisor
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ RAG USING QUESTIONANSWERADVISOR (RECOMMENDED)                                       █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Architecture
+
+                         User
+
+                           │
+
+                           ▼
+
+                      ChatClient
+
+                           │
+
+                           ▼
+
+                 QuestionAnswerAdvisor
+
+                           │
+
+                           ▼
+
+                      VectorStore
+
+                           │
+
+                           ▼
+
+                    Similar Chunks
+
+                           │
+
+                           ▼
+
+                     Augmentation
+
+                           │
+
+                           ▼
+
+                         GPT
+
+                           │
+
+                           ▼
+
+                        Answer
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+Code
+
+@RestController
+@RequiredArgsConstructor
+public class ChatController {
+
+    private final ChatClient chatClient;
+    private final VectorStore vectorStore;
+
+    @PostMapping("/chat")
+    public String chat(@RequestBody String question) {
+
+        return chatClient.prompt()
+                .user(question)
+
+                .advisors(
+                     new QuestionAnswerAdvisor(
+                              vectorStore
+                     )
+                 )
+
+                .call()
+                .content();
+    }
+}
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+INTERNAL FLOW
+
+Question
+
+    How many annual leaves?
+
+            │
+
+            ▼
+
+QuestionAnswerAdvisor
+
+            │
+
+            ▼
+
+Embedding Creation
+
+            │
+
+            ▼
+
+Vector Search
+
+            │
+
+            ▼
+
+Top Similar Chunks
+
+            │
+
+            ▼
+
+Prompt Enhancement
+
+            │
+
+            ▼
+
+GPT
+
+            │
+
+            ▼
+
+Answer
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ RAG WITHOUT ADVISOR (MANUAL IMPLEMENTATION)                                         █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Many companies do this for maximum control.
+
+Architecture
+
+User Question
+
+      │
+
+      ▼
+
+Application Code
+
+      │
+
+      ▼
+
+Vector Search
+
+      │
+
+      ▼
+
+Context Retrieval
+
+      │
+
+      ▼
+
+Manual Prompt Creation
+
+      │
+
+      ▼
+
+GPT
+
+      │
+
+      ▼
+
+Response
+
+══════════════════════════════════════════════
+
+Code
+
+@RestController
+@RequiredArgsConstructor
+public class ChatController {
+
+    private final ChatClient chatClient;
+    private final VectorStore vectorStore;
+
+    @PostMapping("/chat")
+    public String chat(@RequestBody String question) {
+
+        List<Document> documents =
+                vectorStore.similaritySearch(question);
+
+        String context =
+                documents.stream()
+                .map(Document::getText)
+                .collect(Collectors.joining("\n"));
+
+        String prompt = """
+
+            Use the following context.
+
+            Context:
+
+            %s
+
+            Question:
+
+            %s
+
+            """
+            .formatted(context, question);
+
+        return chatClient.prompt()
+                .user(prompt)
+                .call()
+                .content();
+    }
+}
+
+══════════════════════════════════════════════
+
+What are we manually doing?
+
+QuestionAnswerAdvisor automatically does:
+
+      SEARCH
+      AUGMENT
+      BUILD PROMPT
+
+We are manually doing the same things.
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ WHICH APPROACH IS BETTER?                                                           █
+██████████████████████████████████████████████████████████████████████████████████████
+
+QuestionAnswerAdvisor
+
+✅ Easy
+✅ Less Code
+✅ Recommended
+✅ Spring Managed
+
+Manual RAG
+
+✅ Full Control
+✅ Enterprise Customization
+✅ Multi Query Search
+✅ Re-ranking
+✅ Hybrid Search
+
+Most enterprise applications:
+
+    Begin with Advisor
+
+    Later move to
+
+    Customized Manual RAG
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ ADVANCED RAG WITH MULTIPLE ADVISORS                                                 █
+██████████████████████████████████████████████████████████████████████████████████████
+
+chatClient.prompt()
+
+    .user(question)
+
+    .advisors(
+
+        new SimpleLoggerAdvisor(),
+
+        MessageChatMemoryAdvisor.builder(
+                chatMemory
+        ).build(),
+
+        new QuestionAnswerAdvisor(
+                vectorStore
+        )
+
+    )
+
+    .call()
+    .content();
+
+Execution Order
+
+User Question
+      │
+      ▼
+
+Logger Advisor
+
+      │
+      ▼
+
+Chat Memory Advisor
+
+      │
+      ▼
+
+QuestionAnswerAdvisor
+
+      │
+      ▼
+
+LLM
+
+      │
+      ▼
+
+Response
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ CUSTOM ADVISOR IMPLEMENTATION                                                       █
+██████████████████████████████████████████████████████████████████████████████████████
+
+@Component
+public class CustomerAdvisor
+        implements CallAroundAdvisor {
+
+    @Override
+    public ChatClientResponse adviseCall(
+            ChatClientRequest request,
+            CallAroundAdvisorChain chain) {
+
+        String customerId = "12345";
+
+        request.context()
+               .put("customerId",
+                    customerId);
+
+        return chain.nextAroundCall(
+                        request);
+    }
+
+    @Override
+    public String getName() {
+        return "CustomerAdvisor";
+    }
+
+    @Override
+    public int getOrder() {
+        return 0;
+    }
+}
+
+Usage
+
+chatClient.prompt()
+    .user(question)
+    .advisors(
+            customerAdvisor
+    )
+    .call();
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ ENTERPRISE RAG PIPELINE                                                               █
+██████████████████████████████████████████████████████████████████████████████████████
+
+                         USER
+
+                           │
+
+                           ▼
+
+                  ChatController
+
+                           │
+
+                           ▼
+
+                 Logger Advisor
+
+                           │
+
+                           ▼
+
+              Chat Memory Advisor
+
+                           │
+
+                           ▼
+
+            QuestionAnswerAdvisor
+
+                           │
+
+                           ▼
+
+                    PGVector
+
+                           │
+
+                           ▼
+
+                 Similar Chunks
+
+                           │
+
+                           ▼
+
+                    Augmentation
+
+                           │
+
+                           ▼
+
+                     GPT-4o-mini
+
+                           │
+
+                           ▼
+
+                     Final Answer
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ REAL TELECOM EXAMPLE (INFOSYS PROJECT STYLE)                                        █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Imagine:
+
+User asks:
+
+    Why was my SIM blocked?
+
+System Flow:
+
+1. Memory Advisor
+      ↓
+   Understand customer context
+
+2. Customer Advisor
+      ↓
+   Fetch customer id
+
+3. QuestionAnswerAdvisor
+      ↓
+   Search telecom documents
+
+4. GPT
+      ↓
+   Generate answer
+
+Without advisors you must:
+
+    Fetch Customer Context
+    Fetch Conversation History
+    Run Vector Search
+    Create Prompt
+    Add Documents
+    Create Memory
+    Send to GPT
+
+everything manually.
+
+With Advisors:
+
+    Spring AI does most heavy lifting.
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+🎯 INTERVIEW ANSWERS
+
+Q. What is an Advisor?
+
+Answer:
+An Advisor is an interceptor-like component in Spring AI that can
+modify prompts, retrieve documents, manage memory, log interactions,
+or enrich requests before they are sent to the LLM.
+
+──────────────────────────────────────
+
+Q. Which Advisor is used for RAG?
+
+Answer:
+
+QuestionAnswerAdvisor
+
+──────────────────────────────────────
+
+Q. Can RAG be implemented without Advisors?
+
+Answer:
+
+Yes.
+
+1. Generate embedding
+2. Search vector store
+3. Retrieve documents
+4. Build augmented prompt
+5. Send prompt to LLM
+
+This is exactly what QuestionAnswerAdvisor automates.
+
+──────────────────────────────────────
+
+Q. Why use Advisors?
+
+Answer:
+
+✅ Separation of concerns
+✅ Reusable logic
+✅ Cleaner code
+✅ Interceptor-style architecture
+✅ Easy addition of memory, logging and RAG
+
+──────────────────────────────────────
+
+Q. Which Advisors are most important?
+
+✅ SimpleLoggerAdvisor
+✅ QuestionAnswerAdvisor
+✅ MessageChatMemoryAdvisor
+✅ PromptChatMemoryAdvisor
+✅ VectorStoreChatMemoryAdvisor
+✅ Custom Advisors
+
+These form the foundation of most enterprise-grade Spring AI
+applications built using Spring Boot + OpenAI + PGVector + RAG.
