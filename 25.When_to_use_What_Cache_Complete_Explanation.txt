@@ -1,0 +1,345 @@
+╔════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║                                      🚀 SPRING CACHE MANAGER COMPARISON 🚀                                            ║
+╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+ ──────────────────────┬─────────────────┬──────────────────┬───────────────────┬───────────────┐
+│ CacheManager         │ Storage         │ Use Case         │ Main Benefit      │ TTL/TTI       │
+├──────────────────────┼─────────────────┼──────────────────┼───────────────────┼───────────────┤
+│ ConcurrentMapCache   │ ConcurrentMap   │ Learning         │ Zero Setup        │ ❌ / ❌      │
+│ Manager              │                 │ Demos            │ Spring Default    │               │
+├──────────────────────┼─────────────────┼──────────────────┼───────────────────┼───────────────┤
+│ CaffeineCacheManager │ Caffeine        │ Single Server    │ Fast Local Cache  │ ✅ / ✅       │
+│                      │                 │ Production       │                   │               │
+├──────────────────────┼─────────────────┼──────────────────┼───────────────────┼───────────────┤
+│ RedisCacheManager    │ Redis           │ Cloud            │ Shared Cache      │ ✅ / ✅       │
+│                      │                 │ Microservices    │ Distributed       │               │
+├──────────────────────┼─────────────────┼──────────────────┼───────────────────┼───────────────┤
+│ SimpleCacheManager   │ List<Cache>     │ Manual Cache     │ Mix Cache Types   │ Depends       │
+│                      │                 │ Registration     │                   │               │
+├──────────────────────┼─────────────────┼──────────────────┼───────────────────┼───────────────┤
+│ CompositeCacheManager│ CacheManagers   │ L1 + L2 Cache    │ Fallback Search   │ Depends       │
+│                      │                 │ Architecture     │ Between Managers  │               │
+└──────────────────────┴─────────────────┴──────────────────┴───────────────────┴───────────────┘
+
+
+┌──────────────────────────┬─────────────────────────────────────────────────────────────────────────────────────────────┐
+│ Cache Manager            │ When To Use                                                                                │
+├──────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────┤
+│ ConcurrentMapCacheManager│ Learning Spring Cache                                                                     │
+│                          │ Small Local Applications                                                                   │
+│                          │ Testing                                                                                    │
+├──────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────┤
+│ CaffeineCacheManager     │ Single Spring Boot Server                                                                  │
+│                          │ Need TTL                                                                                   │
+│                          │ Need TTI                                                                                   │
+│                          │ Need High Performance                                                                      │
+├──────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────┤
+│ RedisCacheManager        │ Multiple App Servers                                                                       │
+│                          │ Load Balancers                                                                             │
+│                          │ Kubernetes                                                                                 │
+│                          │ Cloud / Distributed Systems                                                                │
+│                          │ Shared Cache                                                                               │
+├──────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────┤
+│ SimpleCacheManager       │ Want Full Manual Control                                                                   │
+│                          │ Want Different Cache Implementations Per Cache Name                                        │
+├──────────────────────────┼─────────────────────────────────────────────────────────────────────────────────────────────┤
+│ CompositeCacheManager    │ Want Multiple Cache Managers                                                               │
+│                          │ Need Cache Fallback                                                                        │
+│                          │ Need L1 + L2 Cache Strategy                                                                │
+└──────────────────────────┴─────────────────────────────────────────────────────────────────────────────────────────────┘
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🏗️ ConcurrentMapCacheManager
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+@Configuration
+@EnableCaching
+public class CacheConfig {
+
+    @Bean
+    public CacheManager cacheManager() {
+
+        return new ConcurrentMapCacheManager();
+    }
+}
+
+Architecture
+
+Application
+      │
+      ▼
+ConcurrentMapCacheManager
+      │
+      ▼
+ConcurrentMapCache
+      │
+      ▼
+ConcurrentHashMap
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+⚡ CaffeineCacheManager
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+@Configuration
+@EnableCaching
+public class CacheConfig {
+
+    @Bean
+    public CacheManager cacheManager() {
+
+        CaffeineCacheManager manager =
+                new CaffeineCacheManager();
+
+        manager.setCaffeine(
+                Caffeine.newBuilder()
+                        .maximumSize(1000)
+                        .expireAfterWrite(Duration.ofMinutes(5))
+                        .expireAfterAccess(Duration.ofMinutes(2))
+        );
+
+        return manager;
+    }
+}
+
+Architecture
+
+Application
+      │
+      ▼
+CaffeineCacheManager
+      │
+      ▼
+Caffeine
+      │
+      ▼
+JVM Memory
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+☁️ RedisCacheManager
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+@Configuration
+@EnableCaching
+@RequiredArgsConstructor
+public class CacheConfig {
+
+    private final RedisConnectionFactory factory;
+
+    @Bean
+    public CacheManager cacheManager() {
+
+        RedisCacheConfiguration config =
+                RedisCacheConfiguration.defaultCacheConfig()
+                        .entryTtl(Duration.ofMinutes(10));
+
+        return RedisCacheManager
+                .builder(factory)
+                .cacheDefaults(config)
+                .build();
+    }
+}
+
+Architecture
+
+App Server 1
+      │
+      ▼
+
+      Redis
+
+      ▲
+      │
+
+App Server 2
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🔧 SimpleCacheManager
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+@Configuration
+@EnableCaching
+public class CacheConfig {
+
+    @Bean
+    public CacheManager cacheManager() {
+
+        SimpleCacheManager manager =
+                new SimpleCacheManager();
+
+        manager.setCaches(
+                List.of(
+
+                        new ConcurrentMapCache(
+                                "CustomersCache"
+                        ),
+
+                        new CaffeineCache(
+                                "ProductsCache",
+                                Caffeine.newBuilder()
+                                        .maximumSize(1000)
+                                        .build()
+                        )
+                )
+        );
+
+        return manager;
+    }
+}
+
+Architecture
+
+SimpleCacheManager
+
+      │
+
+      ├────────────► CustomersCache
+      │                    │
+      │                    ▼
+      │            ConcurrentMapCache
+      │
+      │
+      └────────────► ProductsCache
+                           │
+                           ▼
+                         Caffeine
+
+IMPORTANT
+
+✅ Different Cache Names
+✅ Different Cache Types
+
+❌ Same Cache Name In Multiple Places
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🔥 CompositeCacheManager
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+@Configuration
+@EnableCaching
+@RequiredArgsConstructor
+public class CacheConfig {
+
+    private final RedisConnectionFactory factory;
+
+    @Bean
+    public CacheManager cacheManager() {
+
+        CaffeineCacheManager caffeine =
+                new CaffeineCacheManager();
+
+        RedisCacheManager redis =
+                RedisCacheManager.builder(factory)
+                        .build();
+
+        return new CompositeCacheManager(
+                caffeine,
+                redis
+        );
+    }
+}
+
+Architecture
+
+                       CompositeCacheManager
+
+                                  │
+
+                 ┌────────────────┴────────────────┐
+
+                 ▼                                 ▼
+
+        CaffeineCacheManager              RedisCacheManager
+
+                 │                                 │
+
+                 ▼                                 ▼
+
+         CustomersCache                   CustomersCache
+		 
+CompositeCacheManager searches CacheManagers sequentially in the order they are provided to the constructor. As soon as a CacheManager returns a Cache object for the requested cache name, the search stops and that cache is used. The search is based on cache existence, not cache-entry existence. Therefore CompositeCacheManager is not a true cache fallback or L1/L2 cache implementation.		 
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🔥 THE MOST IMPORTANT DIFFERENCE
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+SimpleCacheManager
+
+        CustomersCache
+                │
+                ▼
+        ONE CACHE ONLY
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+CompositeCacheManager
+
+        CustomersCache
+                │
+                ▼
+
+          Try Caffeine
+
+                │
+
+              Miss?
+
+                ▼
+
+            Try Redis
+
+                │
+
+              Miss?
+
+                ▼
+
+            Database
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+SimpleCacheManager
+    = Registry Of Cache Objects
+
+CompositeCacheManager
+    = Registry Of Cache Managers
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🏆 REAL WORLD RECOMMENDATION
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Learning Spring Cache
+        ▼
+ConcurrentMapCacheManager
+
+────────────────────────
+
+Single Server Production
+        ▼
+CaffeineCacheManager
+
+────────────────────────
+
+Microservices / Multiple Instances
+        ▼
+RedisCacheManager
+
+────────────────────────
+
+Need Different Cache Implementations
+For Different Cache Names
+        ▼
+SimpleCacheManager
+
+────────────────────────
+
+Need L1 Cache + L2 Cache
+(Caffeine + Redis)
+        ▼
+CompositeCacheManager
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════

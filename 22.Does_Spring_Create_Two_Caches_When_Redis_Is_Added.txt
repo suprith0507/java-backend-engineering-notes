@@ -1,0 +1,446 @@
+╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║          🤔 WHAT HAPPENS WHEN REDIS DEPENDENCY IS ADDED TO AN APP THAT WAS ALREADY USING                          ║
+║                    @Cacheable + @CachePut + @CacheEvict ?                                                         ║
+║                     DOES SPRING CREATE 2 CACHES OR SWITCH TO REDIS ?                                              ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+🎯 SHORT ANSWER
+
+In a normal Spring Boot application:
+
+❌ Spring does NOT create 2 cache managers.
+
+❌ Spring does NOT keep using ConcurrentMapCacheManager.
+
+✅ Spring switches to RedisCacheManager automatically.
+
+✅ Existing @Cacheable/@CachePut/@CacheEvict annotations continue to work without code changes.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🏗️ PHASE 1 - BEFORE ADDING REDIS
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Dependencies
+
+spring-boot-starter-cache
+
+Application Startup
+
+         Spring Boot
+               │
+               ▼
+
+     Cache Auto Configuration
+
+               │
+               ▼
+
+   No Redis Found
+   No Caffeine Found
+   No EhCache Found
+
+               │
+               ▼
+
+ Creates ConcurrentMapCacheManager
+
+               │
+               ▼
+
+    Uses ConcurrentHashMap
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Architecture
+
+                 JVM
+ ┌──────────────────────────────────────┐
+ │                                      │
+ │ Spring Boot Application              │
+ │                                      │
+ │  ConcurrentHashMap                   │
+ │  employees → EmployeeDTO             │
+ │                                      │
+ └──────────────────────────────────────┘
+
+Everything is stored inside JVM memory.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🚀 REQUEST FLOW BEFORE REDIS
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+GET /employees/1
+
+       │
+       ▼
+
+@Cacheable
+
+       │
+       ▼
+
+ConcurrentMapCacheManager
+
+       │
+       ▼
+
+Cache Hit?
+
+    ┌──┴──┐
+   YES   NO
+    │     │
+    ▼     ▼
+
+ Return   DB
+ Data     Hit
+             │
+             ▼
+      Store In HashMap
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🏗️ PHASE 2 - ADD REDIS DEPENDENCY
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+You Add
+
+spring-boot-starter-data-redis
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Application Startup Again
+
+Spring Boot
+      │
+      ▼
+
+Cache Auto Configuration
+
+      │
+      ▼
+
+Redis Dependency Found
+
+      │
+      ▼
+
+RedisConnectionFactory Created
+
+      │
+      ▼
+
+RedisCacheManager Created
+
+      │
+      ▼
+
+Registered As Primary CacheManager
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🔥 WHAT HAPPENS TO ConcurrentMapCacheManager?
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Most Developers Imagine
+
+        Spring
+           │
+           ▼
+
+ ┌───────────────────┐
+ │ ConcurrentMap     │
+ └───────────────────┘
+
+           +
+           +
+
+ ┌───────────────────┐
+ │ Redis             │
+ └───────────────────┘
+
+Two Caches Running
+
+❌ WRONG
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+What Actually Happens
+
+        Spring
+           │
+           ▼
+
+ ┌───────────────────┐
+ │ RedisCacheManager │
+ └───────────────────┘
+
+✅ Redis Becomes The Active Cache Provider
+
+✅ ConcurrentMapCacheManager Is No Longer Used
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 WHY DO YOUR ANNOTATIONS STILL WORK?
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Because
+
+@Cacheable
+
+@CachePut
+
+@CacheEvict
+
+DO NOT CARE ABOUT REDIS.
+
+DO NOT CARE ABOUT CONCURRENT HASH MAP.
+
+DO NOT CARE ABOUT EHCACHE.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Think Of Them Like This
+
+@Cacheable
+      │
+      ▼
+
+"Hey Cache Manager,
+please give me cached data."
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Before Redis
+
+@Cacheable
+      │
+      ▼
+
+CacheManager
+
+      │
+      ▼
+
+ConcurrentMapCacheManager
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+After Redis
+
+@Cacheable
+      │
+      ▼
+
+CacheManager
+
+      │
+      ▼
+
+RedisCacheManager
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Your Code Never Changed.
+
+Only The Cache Provider Changed.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🎬 COMPLETE EVOLUTION
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Stage 1
+
+@Cacheable
+      │
+      ▼
+
+ConcurrentMapCacheManager
+
+      │
+      ▼
+
+ConcurrentHashMap
+
+      │
+      ▼
+
+JVM Memory
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Stage 2
+
+Added Redis Dependency
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Stage 3
+
+@Cacheable
+      │
+      ▼
+
+RedisCacheManager
+
+      │
+      ▼
+
+Redis
+
+      │
+      ▼
+
+Redis Memory
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🔍 HOW DOES @CachePut CHANGE?
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Before Redis
+
+@CachePut
+      │
+      ▼
+
+Update ConcurrentHashMap
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+After Redis
+
+@CachePut
+      │
+      ▼
+
+Update Redis Entry
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🔍 HOW DOES @CacheEvict CHANGE?
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Before Redis
+
+@CacheEvict
+      │
+      ▼
+
+Remove Key From ConcurrentHashMap
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+After Redis
+
+@CacheEvict
+      │
+      ▼
+
+Delete Key From Redis
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+⚠️ WHEN CAN TWO CACHE MANAGERS EXIST?
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Only If YOU Explicitly Configure Them.
+
+Example
+
+@Bean
+CacheManager localCacheManager()
+
+@Bean
+CacheManager redisCacheManager()
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Then Spring Cannot Decide
+
+                 CacheManager ?
+                       │
+
+     ┌────────────┬─────────────┐
+     ▼            ▼             ▼
+
+ Local Cache     Redis      Error/Priority
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Or If You Create
+
+CompositeCacheManager
+
+                Spring
+                   │
+                   ▼
+
+         CompositeCacheManager
+
+                   │
+
+      ┌────────────┴────────────┐
+      ▼                         ▼
+
+ JVM Cache                Redis Cache
+
+This is an advanced multi-level cache architecture.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+💡 SOMETHING VERY IMPORTANT YOU MAY HAVE MISSED
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+When You Added Redis Dependency
+
+Spring DID NOT migrate old cache data.
+
+Example
+
+Before Restart
+
+ConcurrentHashMap
+
+employees::1
+employees::2
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Application Restart
+
+Add Redis Dependency
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+After Restart
+
+Redis
+
+(empty)
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+First Request
+
+Cache Miss
+
+      ▼
+
+Database
+
+      ▼
+
+Redis Populated
+
+Only New Requests Fill Redis.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🏆 FINAL INTERVIEW ANSWER
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+When a Spring Boot application is using the default ConcurrentMapCacheManager and we later add spring-boot-starter-data-redis, Spring Boot's cache auto-configuration typically switches from ConcurrentMapCacheManager to RedisCacheManager. The existing @Cacheable, @CachePut, and @CacheEvict annotations continue to work without modification because they interact only with Spring's Cache Abstraction. They do not know whether the underlying cache implementation is ConcurrentHashMap, Redis, Caffeine, EhCache, or any other provider. Therefore, in a normal setup, Spring does NOT create two caches. It replaces the active cache provider with Redis and all cache operations are redirected to Redis automatically.
+╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║ @Cacheable / @CachePut / @CacheEvict                                                       (UNCHANGED)          ║
+║                                      │                                                       ▲                  ║
+║                                      ▼                                                       │                  ║
+║                               Spring Cache Abstraction                                        │                  ║
+║                                      │                                                       │                  ║
+║                     Before Redis ───► ConcurrentMapCacheManager                               │                  ║
+║                                      │                                                       │                  ║
+║                     After Redis  ───► RedisCacheManager                                       │                  ║
+║                                                                                                                  ║
+║                                    ✅ Same Annotations                                    ✅ Different Backend ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝

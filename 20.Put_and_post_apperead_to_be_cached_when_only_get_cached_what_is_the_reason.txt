@@ -1,0 +1,434 @@
+╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║              🤔 WHY DID POST & PUT APPEAR TO SHOW CACHE BEHAVIOUR EVEN THOUGH                                    ║
+║                     I ONLY ADDED @Cacheable ON GET METHOD ?                                                       ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+⚠️ Based on what you described, one of two things happened.
+
+Either:
+
+✅ You are misunderstanding what is being cached
+
+OR
+
+✅ Your POST/PUT methods are indirectly affected by the cached GET
+
+Let's understand carefully.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 FIRST IMPORTANT CORRECTION
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+If only this exists:
+
+@Cacheable("employees")
+public EmployeeDTO getEmployee(Long id)
+
+Then ONLY THIS METHOD is cached.
+
+NOT:
+
+❌ saveEmployee()
+❌ updateEmployee()
+❌ deleteEmployee()
+
+Spring Cache NEVER automatically caches POST, PUT or DELETE methods.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🔍 WHAT MOST LIKELY HAPPENED
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Scenario
+
+POST /employees
+
+        │
+        ▼
+
+Employee Saved
+
+        │
+        ▼
+
+GET /employees/1
+
+        │
+        ▼
+
+@Cacheable
+
+        │
+        ▼
+
+Employee Cached
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Then
+
+PUT /employees/1
+
+        │
+        ▼
+
+Database Updated
+
+        │
+        ▼
+
+GET /employees/1
+
+        │
+        ▼
+
+Cache Hit
+
+        │
+        ▼
+
+Old Value Returned
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+You now see:
+
+❌ Database contains new value
+
+✅ API still returns old value
+
+This makes it LOOK like PUT is "using cache"
+
+But actually:
+
+PUT was never cached.
+
+GET was cached.
+
+The GET is returning stale data.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+📊 VISUALIZATION
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Initial State
+
+Database
+
+Employee #1
+Name = John
+
+
+GET /employee/1
+
+        │
+        ▼
+
+Cache Miss
+
+        │
+        ▼
+
+DB Hit
+
+        │
+        ▼
+
+Cache Store
+
+employees::1
+
+Name = John
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Now Update
+
+PUT /employee/1
+
+Name = Bob
+
+        │
+        ▼
+
+Database Updated
+
+Database:
+Name = Bob
+
+Cache:
+Name = John
+
+⚠️ Cache Not Updated
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Now GET Again
+
+GET /employee/1
+
+        │
+        ▼
+
+Cache Hit
+
+        │
+        ▼
+
+Return John
+
+NOT Bob
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🧠 THIS IS WHY WE HAVE @CachePut
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+PUT Method
+
+@CachePut(value="employees", key="#employee.id")
+public EmployeeDTO update(EmployeeDTO employee)
+
+Execution
+
+Update Request
+      │
+      ▼
+
+Method Executes
+      │
+      ▼
+
+Database Updated
+      │
+      ▼
+
+Cache Updated
+      │
+      ▼
+
+Return Updated Object
+
+Now:
+
+Database = Bob
+
+Cache    = Bob
+
+Consistent ✅
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🗑️ THIS IS WHY WE HAVE @CacheEvict
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+DELETE Method
+
+@CacheEvict(value="employees", key="#id")
+public void delete(Long id)
+
+Execution
+
+Delete Request
+      │
+      ▼
+
+Database Delete
+      │
+      ▼
+
+Cache Delete
+      │
+      ▼
+
+Done
+
+Without @CacheEvict
+
+Database:
+Employee Gone
+
+Cache:
+Employee Still Exists
+
+❌ Wrong Data Returned
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🤔 YOU SAID "I USED SPRING DEFAULT CACHE MANAGER, NOT REDIS"
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+This part needs clarification.
+
+There are two possibilities.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+CASE 1️⃣ - NO REDIS DEPENDENCY
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Dependencies
+
+spring-boot-starter-cache
+
+ONLY
+
+Spring Boot Creates
+
+ConcurrentMapCacheManager
+
+                     ┌──────────────┐
+                     │   Java Map   │
+                     └──────┬───────┘
+                            │
+                            ▼
+
+              ConcurrentHashMap
+
+Everything stored in JVM Memory.
+
+Application Restart
+
+      ▼
+
+Cache Lost
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+CASE 2️⃣ - REDIS DEPENDENCY EXISTS
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Dependencies
+
+spring-boot-starter-cache
+
+AND
+
+spring-boot-starter-data-redis
+
+Spring Boot Sees Redis
+
+        │
+        ▼
+
+Auto Configures
+
+        │
+        ▼
+
+RedisCacheManager
+
+        │
+        ▼
+
+Uses Redis Automatically
+
+Even if you never created:
+
+@Bean
+CacheManager
+
+yourself.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🔥 HOW TO CONFIRM WHICH CACHE MANAGER YOU ARE USING?
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Add:
+
+@Autowired
+private CacheManager cacheManager;
+
+@PostConstruct
+public void printCacheManager() {
+    System.out.println(cacheManager.getClass());
+}
+
+Possible Outputs
+
+────────────────────────────────────────
+
+org.springframework.cache.concurrent.
+ConcurrentMapCacheManager
+
+✅ In-Memory Cache
+
+────────────────────────────────────────
+
+org.springframework.data.redis.cache.
+RedisCacheManager
+
+✅ Redis Cache
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 ANOTHER POSSIBILITY YOU MAY HAVE OBSERVED
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Many developers test like this:
+
+POST Employee
+
+        │
+        ▼
+
+GET Employee
+
+        │
+        ▼
+
+Fast Response
+
+────────────────────────
+
+PUT Employee
+
+        │
+        ▼
+
+GET Employee
+
+        │
+        ▼
+
+Fast Response
+
+They conclude:
+
+"POST and PUT are also cached."
+
+Actually:
+
+No.
+
+POST and PUT executed normally.
+
+The FAST response came from the cached GET that ran afterwards.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🏆 MOST IMPORTANT TAKEAWAY
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+If you added only:
+
+@Cacheable
+
+Then Spring Cache caches ONLY that method.
+
+POST and PUT methods are NOT automatically cached.
+
+If POST/PUT appeared to be affected, it is usually because:
+
+✅ A later GET returned cached data
+
+OR
+
+✅ The cache was not evicted/updated and stale data was being served
+
+OR
+
+✅ You were looking at the behaviour of the cached GET endpoint after the update
+
+In a properly designed application:
+
+GET     → @Cacheable
+PUT     → @CachePut or @CacheEvict
+DELETE  → @CacheEvict
+
+This keeps Database ✅ and Cache ✅ synchronized.
+
+
+One thing I'd actually like to verify: can you paste your exact @Cacheable, POST, PUT methods, and whether you're using Redis or only spring-boot-starter-cache? I can then explain the exact runtime behavior step-by-step.

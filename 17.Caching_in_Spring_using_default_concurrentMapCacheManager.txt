@@ -1,0 +1,877 @@
+╔══════════════════════════════════════════════════════════════════════════════════════════════╗
+║ 🚀 SPRING BOOT CACHING - COMPLETE NOTES                                                    ║
+║ 💾 Faster Reads | 🎯 Reduced DB Calls | ⚡ Better Performance                              ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════╝
+
+🌟 CORE CONCEPTS & ANNOTATIONS
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+🎯 Abstraction
+------------
+✅ Spring Boot provides a Cache Abstraction API.
+
+Instead of implementing caching from scratch, we can simply switch between
+different cache providers while using the same annotations and API.
+
+Examples:
+   🔹 In-Memory Cache
+   🔹 Redis
+   🔹 EhCache
+   🔹 Hazelcast
+   🔹 Caffeine
+
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+🎯 AOP
+------
+Caching works through Annotation-Based AOP Interception.
+
+You could also build your own caching mechanism using Spring AOP.
+
+                    Request
+                       │
+                       ▼
+              🔍 AOP Interceptor
+                       │
+          ┌────────────┴────────────┐
+          │                         │
+          ▼                         ▼
+      Cache Hit                Cache Miss
+          │                         │
+          ▼                         ▼
+     Return Data            Execute Method
+                                      │
+                                      ▼
+                              Query Database
+                                      │
+                                      ▼
+                              Store In Cache
+                                      │
+                                      ▼
+                                Return Data
+
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+🎯 Cache Flow
+-------------
+1️⃣ Request arrives
+
+2️⃣ Spring checks cache first
+
+3️⃣ If data exists
+      ✅ Return from cache
+
+4️⃣ If data does not exist
+      ✅ Query Database
+      ✅ Store result in cache
+      ✅ Return response
+
+Subsequent requests:
+
+     Request
+        │
+        ▼
+   Cache Found
+        │
+        ▼
+   Response Returned
+
+(No Database Call)
+
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+🎯 Default Cache
+----------------
+By default Spring Boot provides:
+
+✅ In-Memory Cache
+
+Characteristics:
+
+✔ Stored inside Application RAM
+✔ Very Fast
+✔ Non-Persistent
+✔ Lost on Restart
+✔ Lost on Redeployment
+
+Application Stopped
+        │
+        ▼
+     Cache Gone ❌
+
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+🎯 Main Annotations Covered
+---------------------------
+✅ @EnableCaching
+✅ @Cacheable
+✅ @CachePut
+✅ @CacheEvict
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 @EnableCaching
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+--------
+Enables Spring Cache Support.
+
+Type:
+-----
+✅ Class-Level Annotation
+
+Responsibilities:
+-----------------
+✔ Creates Cache Manager
+✔ Enables Cache Infrastructure
+✔ Creates Default In-Memory Cache
+✔ Uses Thread-Safe ConcurrentHashMap
+
+Example:
+
+@EnableCaching
+@SpringBootApplication
+
+or
+
+@Configuration
+@EnableCaching
+public class CacheConfig {
+}
+
+Placement:
+----------
+✅ Main Application Class
+✅ Separate Configuration Class
+
+Spring Boot will detect it wherever it is placed.
+
+Internal Working:
+
+@EnableCaching
+      │
+      ▼
+Enable Cache Infrastructure
+      │
+      ▼
+Create CacheManager
+      │
+      ▼
+Use ConcurrentHashMap-Based Cache
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 @Cacheable
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+--------
+Caches method responses.
+
+Type:
+-----
+✅ Method-Level Annotation
+
+Important:
+----------
+Import from:
+
+org.springframework.cache.annotation.Cacheable
+
+❌ Not from jakarta.persistence
+
+Example:
+
+@Cacheable(
+    value = "employees",
+    key = "#id"
+)
+
+Working:
+--------
+
+First Request
+
+GET /employees/4
+       │
+       ▼
+Cache Check
+       │
+   Cache Miss
+       │
+       ▼
+Database Call
+       │
+       ▼
+Store Result
+       │
+       ▼
+Return Response
+
+Second Request
+
+GET /employees/4
+       │
+       ▼
+Cache Check
+       │
+   Cache Hit ✅
+       │
+       ▼
+Return Cached Response
+
+(No Database Call)
+
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+🎯 value / cacheNames
+---------------------
+Represents independent cache sections.
+
+Examples:
+
+cacheNames = "employees"
+
+cacheNames = "departments"
+
+cacheNames = "profiles"
+
+Think of these as separate cache chunks.
+
+Cache Manager
+      │
+      ├── employees
+      ├── departments
+      └── profiles
+
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+🎯 key
+-------
+Must uniquely identify cached data.
+
+Examples:
+
+✅ #id
+
+✅ #name
+
+✅ #id + #name
+
+✅ Composite Keys
+
+Keep keys simple.
+
+Too-specific keys reduce cache sharing and lower cache effectiveness.
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 @CachePut
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+--------
+Updates Cache After Method Execution.
+
+Type:
+-----
+✅ Method-Level Annotation
+
+Used For:
+----------
+✅ Create Operations
+✅ Update Operations
+
+Important Difference:
+
+@Cacheable
+      │
+      ▼
+Checks Cache First
+      │
+May Skip Method
+
+@CachePut
+      │
+      ▼
+Always Executes Method
+      │
+      ▼
+Updates Cache
+
+Flow:
+
+Request
+   │
+   ▼
+Execute Method
+   │
+   ▼
+Database Updated
+   │
+   ▼
+Update Cache
+   │
+   ▼
+Return Response
+
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+🎯 createEmployee Special Case
+------------------------------
+For createEmployee:
+
+The Employee ID does not exist before execution.
+
+Therefore we use:
+
+#result
+
+A reserved SpEL keyword representing the returned object.
+
+Example Concept:
+
+@CachePut(key = "#result.id")
+
+Execution:
+
+Create Employee
+       │
+       ▼
+Method Returns EmployeeDTO
+       │
+       ▼
+Read result.id
+       │
+       ▼
+Store In Cache
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 @CacheEvict
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+--------
+Removes entries from cache.
+
+Type:
+-----
+✅ Method-Level Annotation
+
+Flow:
+
+Delete Request
+      │
+      ▼
+Execute Method
+      │
+      ▼
+Delete From Database
+      │
+      ▼
+AOP After Method Advice
+      │
+      ▼
+Remove From Cache
+
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+🎯 allEntries
+-------------
+Default:
+
+allEntries = false
+
+Meaning:
+
+Only the targeted entry is removed.
+
+Example:
+
+Delete Employee 5
+
+Before:
+
+employees
+   ├── 1
+   ├── 2
+   ├── 3
+   ├── 5
+
+After:
+
+employees
+   ├── 1
+   ├── 2
+   └── 3
+
+Only Employee 5 removed ✅
+
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+If:
+
+allEntries = true
+
+Entire cache cleared ❌
+
+employees
+   ├── 1
+   ├── 2
+   ├── 3
+   ├── 4
+   └── 5
+
+        ▼
+
+employees
+   (empty)
+
+Instructor kept it FALSE because deleting one employee should not
+clear the entire cache.
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 WHERE TO PLACE CACHING
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Caching can be implemented in:
+
+✅ Controller Layer
+✅ Service Layer
+✅ Data Access Layer
+
+Instructor Opinion:
+-------------------
+❌ Avoid Controller-Level Caching
+
+Reason:
+-------
+Controller caching may not cover all application requests and
+comes with multiple trade-offs.
+
+Recommended Location:
+---------------------
+✅ Service Layer
+
+Why?
+
+All database retrieval flows through services.
+
+Service Layer typically contains:
+   ✔ Business Logic
+   ✔ Data Access Calls
+   ✔ Database Interactions
+
+Architecture:
+
+Controller
+     │
+     ▼
+Service  ← ✅ Caching Here
+     │
+     ▼
+Repository
+     │
+     ▼
+Database
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 DEMO - EMPLOYEE CRUD APPLICATION
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Setup:
+------
+
+Dummy Spring Boot Application
+
+Contains:
+
+✅ EmployeeController
+✅ EmployeeDTO
+✅ Exception Handling
+✅ GET API
+✅ POST API
+✅ PUT API
+✅ DELETE API
+
+No additional POM dependency required.
+
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+Cache Configuration
+-------------------
+
+cacheNames = "employees"
+
+Shared through a
+
+private final String constant
+
+Keys Used:
+
+✅ key = #id
+
+✅ key = #result.id (for creation)
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 STALE DATA PROBLEM
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Scenario:
+
+Employee 4 initially cached.
+
+Cache:
+
+4 → Shivam
+
+Now Update:
+
+Employee 4
+Name = YoYo
+
+Database updated ✅
+
+But Cache still contains:
+
+4 → Shivam
+
+Next GET:
+
+GET /employees/4
+
+Returned:
+
+❌ Shivam
+
+instead of
+
+✅ YoYo
+
+Problem:
+--------
+Cache became stale.
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 FIXING THE STALE DATA ISSUE
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Solution:
+
+✅ @CachePut on updateEmployee()
+
+✅ @CachePut on createEmployee()
+
+✅ @CacheEvict on deleteEmployee()
+
+Flow:
+
+Update Request
+      │
+      ▼
+Update Database
+      │
+      ▼
+Update Cache
+      │
+      ▼
+Future Reads Use Fresh Data
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 POST-FIX VERIFICATION
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+✅ Employee 4 name changed back to Shivam
+
+Next GET:
+
+Returned fresh data
+
+AND
+
+No Database Call
+
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+✅ Employee 5 Created
+
+Next GET:
+
+Returned in 8 ms
+
+AND
+
+No Database Call
+
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+✅ Employee 5 Deleted
+
+Removed from:
+
+✔ Database
+✔ Cache
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 RAW RESPONSE-TIME MEASUREMENTS
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Employee 4
+
+First GET:
+   🐌 119 ms
+   (Database)
+
+Second GET:
+   ⚡ 34 ms
+
+Third GET:
+   ⚡ 4-5 ms
+   (Cache)
+
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+Employee 3
+
+First GET:
+   🐌 53 ms
+   (Database)
+
+Second GET:
+   ⚡ 4-5 ms
+   (Cache)
+
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+After Application Restart
+
+GET Employee 4
+
+First Request:
+   🐌 177 ms
+   (Cache Lost)
+
+Later Requests:
+   ⚡ 4-5 ms
+   (Cache)
+
+──────────────────────────────────────────────────────────────────────────────────────────────
+
+Update Employee 4
+
+Response Time:
+   🐌 103 ms
+
+Reason:
+   @CachePut executes method first.
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 INTERNAL WORKING
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+AOP Interception
+────────────────
+
+Spring AOP intercepts:
+
+✅ @Cacheable
+✅ @CachePut
+✅ @CacheEvict
+
+Method Call
+      │
+      ▼
+Cache Interceptor
+      │
+      ▼
+Decide:
+   Hit / Miss / Update / Evict
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 CACHE LOOKUP PROCESS
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Method Call
+      │
+      ▼
+cacheManager.getCache(name)
+      │
+      ▼
+Locate Cache
+      │
+      ├── Hit ✅
+      │      │
+      │      ▼
+      │  Return Value
+      │
+      └── Miss ❌
+             │
+             ▼
+      Execute Method
+             │
+             ▼
+      Store Via put()
+             │
+             ▼
+      Return Response
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 DEFAULT IMPLEMENTATION DETAILS
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+ConcurrentMapCacheManager
+          │
+          ▼
+  ConcurrentMap
+   (Cache Names)
+          │
+ ┌────────┼────────┐
+ ▼        ▼        ▼
+employees profiles departments
+
+Each Cache:
+      │
+      ▼
+ConcurrentMapCache
+      │
+      ▼
+Another ConcurrentMap
+      │
+      ▼
+Actual Cached Entries
+
+Therefore:
+
+✅ One HashMap stores cache names
+
+AND
+
+✅ One HashMap stores cache entries
+
+Instructor Summary:
+
+"Basically it is nothing but using a hash map,
+or two hash maps."
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 DEBUG WALKTHROUGH
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Application Started
+        │
+        ▼
+Cache Map Empty
+        │
+        ▼
+First GET /employees/4
+        │
+        ▼
+employees Cache Does Not Exist
+        │
+        ▼
+Spring Creates Cache
+        │
+        ▼
+Database Called
+        │
+        ▼
+Result Stored
+        │
+        ▼
+Response Returned
+
+Second GET /employees/4
+        │
+        ▼
+Cache Hit
+        │
+        ▼
+Response Returned
+
+(No Database Call)
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 EXTENSIBILITY
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Current Implementation:
+
+ConcurrentMapCacheManager
+
+Future Alternative:
+
+RedisCacheManager
+
+Why Possible?
+
+Because both implement the same:
+
+✅ CacheManager Interface
+
+Application Code
+        │
+        ▼
+   CacheManager
+        │
+   ┌────┴────┐
+   ▼         ▼
+Concurrent  Redis
+MapCache    Cache
+
+No Business Logic Change Required ✅
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 LIMITATIONS OF DEFAULT CACHE
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+❌ Lost On Restart
+
+❌ Lost On Redeploy
+
+❌ Application RAM Usage
+
+❌ Database Must Be Hit Again After Restart
+
+Architecture:
+
+Application RAM
+      │
+      ▼
+In-Memory Cache
+      │
+      ▼
+Application Stops
+      │
+      ▼
+Cache Destroyed ❌
+
+════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 NEXT CLASS
+════════════════════════════════════════════════════════════════════════════════════════════════
+
+Current:
+--------
+✅ Default In-Memory Cache
+
+Next:
+-----
+✅ Redis Cache Provider
+
+Benefits:
+
+✔ Persistent Outside Application
+✔ Shared Across Multiple Instances
+✔ Less Pressure On Application RAM
+✔ Survives Application Restarts
+
+╔══════════════════════════════════════════════════════════════════════════════════════════════╗
+║ 🎯 FINAL INTERVIEW SUMMARY                                                                 ║
+╠══════════════════════════════════════════════════════════════════════════════════════════════╣
+║ @EnableCaching → Enables cache infrastructure and CacheManager                             ║
+║ @Cacheable     → Read from cache first; save on cache miss                                 ║
+║ @CachePut      → Always execute method; then update cache                                  ║
+║ @CacheEvict    → Remove cache entry after execution                                        ║
+║ Default Cache  → ConcurrentHashMap-based in-memory cache                                   ║
+║ Cache Storage  → Application RAM                                                           ║
+║ Lost On Restart → YES                                                                      ║
+║ Main Benefit   → Faster reads, fewer database calls, better performance                    ║
+║ Next Upgrade   → Redis Cache                                                               ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════╝

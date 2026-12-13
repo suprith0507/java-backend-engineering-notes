@@ -1,0 +1,637 @@
+╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║                                  🚀 REDIS CACHING WITH SPRING BOOT 🚀                                             ║
+║                          💾 Distributed Cache | ⚡ Performance | ☁️ Cloud Ready                                   ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🧠 WHY A DEDICATED REDIS SERVER?
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+❌ IN-MEMORY CACHE (Application RAM)
+
+      ┌─────────────────────┐
+      │  Spring Boot App    │
+      │                     │
+      │  Cache in JVM RAM   │
+      └──────────┬──────────┘
+                 │
+                 ▼
+         🔄 Application Restart
+                 │
+                 ▼
+          💥 CACHE LOST
+
+Problems:
+✅ Cache lives only inside application memory
+✅ Deploying a new feature on EC2 restarts application
+✅ All cache entries disappear
+✅ Every application instance maintains separate cache
+✅ Not usable efficiently behind load balancers
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+✅ DEDICATED REDIS SERVER
+
+                    ┌────────────────┐
+                    │ Spring App #1  │
+                    └───────┬────────┘
+                            │
+                    ┌───────▼────────┐
+                    │                │
+                    │     REDIS      │
+                    │  Cache Server  │
+                    │                │
+                    └───────▲────────┘
+                            │
+                    ┌───────┴────────┐
+                    │ Spring App #2  │
+                    └────────────────┘
+
+Benefits:
+✅ Cache survives application restarts
+✅ Shared across multiple application instances
+✅ Works perfectly behind Load Balancer
+✅ Supports Auto Scaling Groups
+✅ Centralized cache management
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🔥 REDIS IS MORE THAN CACHING
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+                   ┌────────────────────┐
+                   │       REDIS        │
+                   └─────────┬──────────┘
+                             │
+     ┌───────────────────────┼────────────────────────┐
+     │                       │                        │
+     ▼                       ▼                        ▼
+
+🗝️ Key Value Store      📡 Pub/Sub System      🗄️ Database
+
+Store Data             Similar Concept         Persistence
+By Key                 To Kafka                Options
+
+name → Anuj            Publisher → Topic       Data Storage
+id → 10               Subscriber ← Topic      Capabilities
+
+Although Redis supports all of the above,
+🏢 Most companies primarily use it as a CACHE because Redis memory is expensive.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+⚖️ REDIS LICENSING
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+📜 Earlier:
+       Redis = Open Source
+
+🔒 Later:
+       Redis Licensing Changed
+               │
+               ▼
+       Many companies purchase licenses
+
+✅ Despite licensing changes,
+   Redis remains one of the most widely used caching solutions.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🌱 SPRING CACHE ABSTRACTION
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+                      Spring Cache Abstraction
+                                   │
+       ┌───────────────┬───────────┼───────────┬───────────────┐
+       ▼               ▼           ▼           ▼               ▼
+
+     Redis         Hazelcast     Caffeine     EhCache      Others
+
+Important:
+✅ Spring application never directly depends on Redis APIs for basic caching
+✅ Redis is only one provider
+✅ Any provider with Spring Cache auto-configuration works
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🛠️ INSTALLING REDIS LOCALLY
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+🪟 WINDOWS
+
+     Windows
+         │
+         ▼
+  Install WSL2
+         │
+         ▼
+ Linux Bash
+         │
+         ▼
+ Install Redis
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+🍎 macOS
+
+brew install redis
+
+        │
+        ▼
+
+brew services start redis
+
+        │
+        ▼
+
+brew services list
+
+        │
+        ▼
+
+✅ Redis Running
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Verify Using CLI
+
+redis-cli
+
+        │
+        ▼
+
+Connected to:
+
+localhost:6379
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+CLI DEMO
+
+127.0.0.1:6379> set name Anuj
+OK
+
+127.0.0.1:6379> get name
+"Anuj"
+
+✅ Redis stores arbitrary key-value pairs.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🔌 WIRING REDIS INTO SPRING BOOT
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Step 1️⃣
+
+pom.xml
+
+spring-boot-starter-data-redis
+
+        │
+        ▼
+
+Reload Maven
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Step 2️⃣
+
+Spring Boot Auto Configuration
+
+        │
+        ▼
+
+Detects Redis Dependency
+
+        │
+        ▼
+
+Automatically Sets Cache Provider
+
+        │
+        ▼
+
+Redis Cache
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Step 3️⃣
+
+application.properties
+
+spring.data.redis.host=
+spring.data.redis.port=
+spring.data.redis.password=
+spring.data.redis.ssl-enabled=
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Step 4️⃣
+
+Problem Encountered
+
+GET /employee/1
+
+        │
+        ▼
+
+500 Internal Server Error
+
+        │
+        ▼
+
+Cannot Serialize Object
+
+        │
+        ▼
+
+Fix:
+
+EmployeeDTO implements Serializable
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Step 5️⃣
+
+First Request
+
+Request
+   │
+   ▼
+Database
+   │
+   ▼
+Store in Redis
+   │
+   ▼
+Response
+
+⏱️ Slower
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Second Request
+
+Request
+   │
+   ▼
+Redis Cache
+   │
+   ▼
+Response
+
+⏱️ 11-12 ms
+
+✅ Database not hit
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Default Redis Key Format
+
+employees::3
+
+           │
+           │
+           ├─ Cache Name
+           │
+           └─ Spring Default "::" Separator
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Cache Manager Used
+
+Spring Cache Abstraction
+        │
+        ▼
+RedisCacheManager
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+☁️ REDIS CLOUD SETUP
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Two Choices
+
+             Caching Infrastructure
+                       │
+           ┌───────────┴───────────┐
+           ▼                       ▼
+
+     Self Hosted           Managed Service
+
+                                │
+                                ▼
+
+                   Redis Cloud / AWS ElastiCache
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Chosen Setup
+
+✅ Redis Cloud
+✅ AWS India Region
+✅ Redis Stack
+✅ No Persistence
+✅ 30 MB Memory
+✅ 5 GB Bandwidth
+✅ $0 / Month
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Redis Insight
+
+        ┌────────────────────────────┐
+        │      Redis Insight         │
+        └─────────────┬──────────────┘
+                      │
+                      ▼
+
+            Browse Keys
+            Monitor Connections
+            View Logs
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Connection Configuration
+
+Host     = Public Endpoint
+Port     = 19138
+Password = Redis Cloud Password
+
+Paste into:
+
+application.properties
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Latency Observed
+
+First Request
+
+    1047 ms
+
+          ↓
+
+Subsequent Requests
+
+    42-50 ms
+
+Reason:
+
+Application
+      │
+      ▼
+Internet Network
+      │
+      ▼
+Redis Cloud
+      │
+      ▼
+Response
+
+✅ Additional network hop compared to local Redis
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+⚙️ CUSTOMIZING REDISCACHEMANAGER
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Custom Cache Configuration
+
+                 CacheConfig
+                       │
+                       ▼
+
+              @Bean CacheManager
+
+                       │
+                       ▼
+
+RedisCacheManager.builder(
+       RedisConnectionFactory
+)
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🏷️ CUSTOM PREFIX
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+prefixNamesWith("my redis")
+
+Before:
+
+employees:4
+
+After:
+
+my redis:employees:4
+
+✅ Verified in Redis Insight
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+⏳ TTL (TIME TO LIVE)
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Default TTL
+
+∞ Unlimited
+
+❌ Dangerous in Production
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Configured TTL
+
+60 Seconds
+
+         60
+          │
+          ▼
+         59
+          ▼
+         58
+          ▼
+         ...
+          ▼
+          0
+          ▼
+      💥 Deleted
+
+✅ Countdown visible in Redis Insight
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🔄 TIME TO IDLE (TTI)
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+enableTimeToIdle()
+
+Without TTI
+
+Access
+  │
+  ▼
+
+60 → 40 → 20 → 0
+
+Deleted
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+With TTI
+
+Access
+  │
+  ▼
+
+60 → 40
+
+User Reads Entry
+       │
+       ▼
+
+TTL Reset
+
+60 → 59 → 58 ...
+
+✅ Frequently accessed data stays alive
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+📦 SERIALIZATION
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+KEY SERIALIZER
+
+StringRedisSerializer
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+VALUE SERIALIZER
+
+GenericJackson2JsonRedisSerializer
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Storage Before
+
+Binary Java Objects
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Storage After
+
+{
+  "id": 1,
+  "name": "Anuj"
+}
+
+✅ Human Readable JSON
+✅ Easier Debugging
+✅ Better Interoperability
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+⚠️ Security Note
+
+Native Java Serialization
+
+        │
+        ▼
+
+Potential Injection Risks
+
+        │
+        ▼
+
+✅ Prefer JSON Serialization
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🔧 REMAINING CONFIGURATION OPTIONS
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Redis Clients
+
+       ┌─────────┐
+       │ Jedis   │
+       └─────────┘
+
+       ┌─────────┐
+       │ Lettuce │
+       └─────────┘
+
+       ┌─────────┐
+       │ Sentinel│
+       └─────────┘
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🔒 SSL CONFIGURATION
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Local Development
+
+spring.data.redis.ssl-enabled=false
+
+      App ───────────── Redis
+          Plain HTTP
+
+✅ Simpler for local machine
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Production
+
+spring.data.redis.ssl-enabled=true
+
+      App ════════🔐═══════ Redis
+
+✅ Secure Handshake
+✅ Encrypted Communication
+✅ Recommended for Production
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 COMPLETE REQUEST FLOW
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+                     Client Request
+                            │
+                            ▼
+                Spring Boot Controller
+                            │
+                            ▼
+                    @Cacheable Method
+                            │
+                 Cache Hit? ────────────► YES
+                      │                    │
+                      NO                   ▼
+                      │               Redis Cache
+                      ▼                    │
+                  Database                ▼
+                      │               Response
+                      ▼
+                 EmployeeDTO
+                      │
+                      ▼
+                 Serialize
+                      │
+                      ▼
+                Store In Redis
+                      │
+                      ▼
+                   Response
+
+🚀 Faster Responses
+🚀 Reduced Database Load
+🚀 Shared Across Instances
+🚀 Cloud Ready
+🚀 Production Friendly
+🚀 Fully Integrated With Spring Cache Abstraction
+
+╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║                                   ✅ REDIS + SPRING BOOT SUMMARY ✅                                                ║
+║                                                                                                                      ║
+║  Cache Abstraction → Redis Provider → RedisCacheManager → Redis Server/Cloud → Cached Responses                    ║
+║                                                                                                                      ║
+║  Features Used:                                                                                                     ║
+║  ✅ Cacheable                                                                                                       ║
+║  ✅ RedisCacheManager                                                                                                ║
+║  ✅ Redis Cloud                                                                                                     ║
+║  ✅ Redis Insight                                                                                                   ║
+║  ✅ TTL                                                                                                             ║
+║  ✅ Time To Idle                                                                                                    ║
+║  ✅ JSON Serialization                                                                                              ║
+║  ✅ SSL                                                                                                             ║
+║  ✅ Distributed Caching                                                                                             ║
+║                                                                                                                      ║
+║  Result: Faster APIs + Reduced DB Calls + Shared Distributed Cache Across All Instances                            ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝

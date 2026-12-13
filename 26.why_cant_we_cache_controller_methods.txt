@@ -1,0 +1,565 @@
+╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║                    🎯 WHY SHOULD CACHE BE PLACED ON SERVICE LAYER                                                 ║
+║                     AND NOT USUALLY ON CONTROLLER LAYER ?                                                         ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+🚨 SHORT ANSWER
+
+Can we put @Cacheable on Controller?
+
+✅ YES
+
+Should we put it there?
+
+❌ Usually NO
+
+Best Practice:
+
+✅ Cache Business Operations (Service Layer)
+❌ Cache HTTP Endpoints (Controller Layer)
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🏗️ LAYERED ARCHITECTURE
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Request
+   │
+   ▼
+
+Controller Layer
+   │
+   ▼
+
+Service Layer
+   │
+   ▼
+
+Repository Layer
+   │
+   ▼
+
+Database
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Responsibilities
+
+Controller
+    ✅ HTTP Handling
+    ✅ Request Mapping
+    ✅ Request Validation
+    ✅ Response Building
+
+────────────────────────
+
+Service
+    ✅ Business Logic
+    ✅ Business Rules
+    ✅ Data Retrieval
+    ✅ Expensive Computations
+
+────────────────────────
+
+Repository
+    ✅ Database Access
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 WHAT ARE WE REALLY TRYING TO CACHE?
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Consider
+
+GET /customers/10
+
+Eventually Calls
+
+customerService.getCustomer(10)
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+What Is Expensive?
+
+Controller?
+
+❌ No
+
+HTTP Mapping?
+
+❌ No
+
+@PathVariable Parsing?
+
+❌ No
+
+Database Call?
+
+✅ YES
+
+Business Logic?
+
+✅ YES
+
+Remote API Call?
+
+✅ YES
+
+Complex Calculation?
+
+✅ YES
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Therefore:
+
+Cache should be placed near:
+
+✅ Expensive Logic
+
+NOT
+
+❌ HTTP Layer
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+❌ CONTROLLER CACHING EXAMPLE
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+@RestController
+public class CustomerController {
+
+    @Cacheable("customers")
+    @GetMapping("/{id}")
+    public CustomerResponseDTO getCustomer(
+            @PathVariable Long id) {
+
+        return customerService
+                .getCustomer(id);
+    }
+}
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Looks Fine.
+
+But Creates Problems.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+❌ PROBLEM 1 - BUSINESS LOGIC REUSE IS LOST
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Imagine
+
+CustomerController
+      │
+      ▼
+
+customerService.getCustomer(10)
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Later
+
+AdminController
+      │
+      ▼
+
+customerService.getCustomer(10)
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Flow
+
+CustomerController
+      │
+      ▼
+Cache Hit
+
+────────────────────────
+
+AdminController
+      │
+      ▼
+Database Hit
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Why?
+
+Because Cache Exists On Controller Method.
+
+Not On Shared Business Method.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+✅ SERVICE LAYER CACHE
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+@RestController
+public class CustomerController {
+
+    public CustomerResponseDTO getCustomer(
+            Long id) {
+
+        return customerService
+                .getCustomer(id);
+    }
+}
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+@RestController
+public class AdminController {
+
+    public CustomerResponseDTO getCustomer(
+            Long id) {
+
+        return customerService
+                .getCustomer(id);
+    }
+}
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+@Service
+public class CustomerService {
+
+    @Cacheable("customers")
+    public CustomerResponseDTO getCustomer(
+            Long id) {
+
+        return repository
+                .findById(id);
+    }
+}
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Now
+
+CustomerController
+       │
+       ▼
+
+customerService.getCustomer(10)
+
+       │
+       ▼
+
+Cache
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+AdminController
+       │
+       ▼
+
+customerService.getCustomer(10)
+
+       │
+       ▼
+
+Same Cache
+
+✅ Reused Everywhere
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+❌ PROBLEM 2 - DIFFERENT ENTRY POINTS
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Imagine
+
+REST Controller
+      │
+      ▼
+
+getCustomer(1)
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Also
+
+GraphQL Endpoint
+      │
+      ▼
+
+getCustomer(1)
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Also
+
+Batch Job
+      │
+      ▼
+
+getCustomer(1)
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Also
+
+Scheduler
+      │
+      ▼
+
+getCustomer(1)
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Caching Controller Means
+
+Only REST Gets Cache.
+
+Everything Else Misses Cache.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Caching Service Means
+
+All Consumers Use Same Cache.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+❌ PROBLEM 3 - CONTROLLER NOT ALWAYS RETURNS SAME THING
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Controller Often Contains
+
+Headers
+Cookies
+Locale
+Authentication
+Request Metadata
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Example
+
+@GetMapping
+public CustomerResponseDTO getCustomer(
+        Long id,
+        Principal principal)
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Two Users
+
+User A
+
+GET /customers/1
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+User B
+
+GET /customers/1
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Same ID
+
+But Response Could Differ.
+
+Controller Cache Becomes Dangerous.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+✅ SERVICE METHOD IS PURE BUSINESS OPERATION
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+@GetCustomer(id)
+
+        │
+        ▼
+
+id = 10
+
+        │
+        ▼
+
+always returns
+
+Customer #10
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Perfect Cache Candidate.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🧠 PROBLEM 4 - CACHE KEYS BECOME MESSY
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Controller Method
+
+@GetMapping("/customers/{id}")
+
+ResponseEntity<CustomerDTO>
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Possible Factors
+
+URL
+
+Headers
+
+Auth User
+
+Language
+
+Content Type
+
+Query Params
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Service Layer
+
+getCustomer(Long id)
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Key
+
+customers::1
+
+Simple.
+
+Predictable.
+
+Clean.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🚀 HOW SPRING CACHE ACTUALLY WORKS
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Spring Creates AOP Proxies.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Controller
+
+HTTP Specific Component
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Service
+
+Business Component
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Spring's Cache Abstraction Was Primarily Designed Around
+
+@Service
+
+Methods.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+✅ REAL WORLD EXAMPLE
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Controller
+
+@GetMapping("/{id}")
+public CustomerResponseDTO getCustomer(
+        Long id) {
+
+    return customerService
+            .getCustomer(id);
+}
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Service
+
+@Service
+public class CustomerService {
+
+    @Cacheable("customers")
+    public CustomerResponseDTO getCustomer(
+            Long id) {
+
+        return repository
+                .findById(id)
+                .orElseThrow();
+    }
+}
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Flow
+
+HTTP Request
+      │
+      ▼
+
+Controller
+
+      │
+      ▼
+
+Service
+
+      │
+      ▼
+
+Cache Check
+
+      │
+   Hit? ────── YES ───► Return
+
+      NO
+      │
+      ▼
+
+Repository
+
+      │
+      ▼
+
+Database
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🏆 EXCEPTION: WHEN CONTROLLER CACHING CAN MAKE SENSE
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Rare Cases
+
+✅ Static Content
+
+✅ Public APIs
+
+✅ Weather Endpoint
+
+✅ Public Read-Only Data
+
+✅ API Gateway Layer
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Example
+
+@GetMapping("/countries")
+@Cacheable("countries")
+public List<CountryDTO> getCountries()
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Even Then
+
+Most Teams Still Cache At Service Layer.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 INTERVIEW ANSWER
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+We generally place @Cacheable, @CachePut, and @CacheEvict on the Service layer rather than the Controller layer because caching is a business concern, not an HTTP concern. The Service layer contains the expensive operations such as database access, remote API calls, and business computations that we want to avoid repeating. By caching at the Service layer, the same cached data can be reused by multiple controllers, schedulers, batch jobs, GraphQL endpoints, and other consumers. Caching at the Controller layer ties the cache to a specific HTTP endpoint and reduces reusability while also making cache keys more complicated due to request-specific details such as headers, authentication, locales, and query parameters.
+
+╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║ Controller = HTTP Layer                                                                                           ║
+║ Service    = Business Logic Layer                                                                                 ║
+║ Repository = Database Layer                                                                                       ║
+║                                                                                                                    ║
+║ ✅ Cache Expensive Business Operations                                                                             ║
+║ ✅ Cache Shared Service Methods                                                                                    ║
+║ ❌ Don't Usually Cache HTTP Endpoints                                                                             ║
+║                                                                                                                    ║
+║ BEST PRACTICE: @Cacheable → Service Layer                                                                         ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
