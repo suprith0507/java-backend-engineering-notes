@@ -1,0 +1,752 @@
+╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║ 🌟 LOCKING IN SPRING BOOT JPA - THE COMPLETE STORY 🌟                                                            ║
+║ (ISOLATION LEVELS vs LOCKS vs OPTIMISTIC LOCKING vs PESSIMISTIC LOCKING)                                         ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+This is one of the MOST CONFUSING topics in Spring Boot.
+
+Most students learn:
+
+✅ Isolation Levels
+✅ Transactions
+✅ Optimistic Locking
+✅ Pessimistic Locking
+
+But nobody explains:
+
+"Why do we need locks if isolation levels already exist?"
+
+That is exactly the right question.
+
+Let's build the picture from scratch.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+STEP 1 : THE BIG CONFUSION
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Most people think:
+
+┌────────────────────┐
+│ Isolation Levels   │
+└──────────┬─────────┘
+           │
+           ▼
+
+Already protect data
+
+           │
+
+So why need
+
+           │
+
+           ▼
+
+┌────────────────────┐
+│ Database Locks     │
+└────────────────────┘
+
+Looks redundant.
+
+But they solve DIFFERENT problems.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+THE SIMPLEST DIFFERENCE
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+ISOLATION LEVELS
+
+Answer:
+
+"How should my transaction SEE data?"
+
+═══════════════════════════════
+
+LOCKS
+
+Answer:
+
+"Who is ALLOWED to MODIFY data?"
+
+═══════════════════════════════
+
+Think:
+
+Isolation
+=
+Visibility Rules
+
+Locks
+=
+Access Control
+
+This distinction is extremely important.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+REAL EXAMPLE
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Bank Balance
+
+1000
+
+Two users open the same account.
+
+Diagram
+
+User A
+   │
+   ▼
+
+Balance=1000
+
+═══════════════════
+
+User B
+   │
+   ▼
+
+Balance=1000
+
+Both loaded same row.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+WHAT ISOLATION SOLVES
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Suppose:
+
+T1 reads account.
+
+T2 updates account.
+
+Question:
+
+What should T1 see?
+
+1000 ?
+
+2000 ?
+
+Same value every time ?
+
+Newest value ?
+
+Snapshot value ?
+
+Isolation Level answers this.
+
+Example
+
+READ_COMMITTED
+
+T1 sees committed values only.
+
+═══════════════════
+
+REPEATABLE_READ
+
+T1 keeps seeing same snapshot.
+
+═══════════════════
+
+SERIALIZABLE
+
+Transactions behave almost sequentially.
+
+═══════════════════
+
+Notice something:
+
+Isolation controls READING behavior.
+
+Not business conflicts.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+THE PROBLEM ISOLATION ALONE CANNOT SOLVE
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Initial Balance
+
+1000
+
+═══════════════════
+
+User A loads account.
+
+Balance=1000
+
+═══════════════════
+
+User B loads account.
+
+Balance=1000
+
+═══════════════════
+
+User A changes balance.
+
+1000 → 900
+
+Save
+
+═══════════════════
+
+User B changes balance.
+
+1000 → 800
+
+Save
+
+═══════════════════
+
+Final Balance
+
+800
+
+Expected
+
+700
+
+Problem !!!
+
+User A update disappeared.
+
+This is called:
+
+LOST UPDATE
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+WHY LOCKING EXISTS
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Locks exist to prevent these kinds of write conflicts.
+
+Think:
+
+Isolation
+=
+What you SEE
+
+Locks
+=
+What you can CHANGE
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+THERE ARE TWO MAJOR LOCKING STRATEGIES
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+1. Optimistic Locking
+
+2. Pessimistic Locking
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+OPTIMISTIC LOCKING
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+This is the most common in JPA applications.
+
+Core Idea:
+
+"Conflicts are rare."
+
+"Let everybody work."
+
+"We'll detect conflicts later."
+
+═══════════════════════════════════════
+
+Think:
+
+No lock initially.
+
+Everyone free to read.
+
+Everyone free to modify.
+
+Conflict checked during save.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+JPA IMPLEMENTATION
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+```java
+@Entity
+public class Account {
+
+    @Id
+    private Long id;
+
+    private Double balance;
+
+    @Version
+    private Long version;
+
+}
+```
+
+The magic is:
+
+```java
+@Version
+```
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+DATABASE ROW
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Initially
+
+```text
+id=1
+balance=1000
+version=1
+```
+
+═══════════════════════════════
+
+User A loads row
+
+version=1
+
+═══════════════════════════════
+
+User B loads row
+
+version=1
+
+═══════════════════════════════
+
+User A saves
+
+balance=900
+
+version becomes:
+
+2
+
+Database
+
+```text
+balance=900
+version=2
+```
+
+═══════════════════════════════
+
+User B tries saving
+
+Database checks:
+
+```text
+Expected Version = 1
+
+Actual Version = 2
+```
+
+Mismatch !
+
+═══════════════════════════════
+
+Exception thrown:
+
+```java
+OptimisticLockException
+```
+
+═══════════════════════════════
+
+Result
+
+User B update rejected.
+
+Lost update prevented.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+OPTIMISTIC LOCKING DIAGRAM
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+              Version=1
+
+                  │
+
+       ┌──────────┴──────────┐
+
+       ▼                     ▼
+
+    User A               User B
+
+       │                     │
+
+       ▼                     ▼
+
+ Save Version=2        Try Save Version=1
+
+       │                     │
+
+       ▼                     ▼
+
+   Success            OptimisticLockException
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+WHEN TO USE OPTIMISTIC LOCKING?
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Perfect for:
+
+✅ Normal CRUD Applications
+✅ Banking Dashboards
+✅ Employee Systems
+✅ Ecommerce Applications
+
+Because:
+
+Conflicts are relatively rare.
+
+Performance is excellent.
+
+No waiting.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+PESSIMISTIC LOCKING
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Core Idea:
+
+"Assume conflict WILL happen."
+
+Lock immediately.
+
+Prevent others from touching row.
+
+═══════════════════════════════════════
+
+Think:
+
+Rather than detecting conflict later,
+
+prevent conflict now.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+JPA EXAMPLE
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+```java
+@Lock(LockModeType.PESSIMISTIC_WRITE)
+@Query("""
+       select a
+       from Account a
+       where a.id=:id
+       """)
+Account findAccount(Long id);
+```
+
+═══════════════════════════════════════
+
+Behind the scenes
+
+Database generates something similar to:
+
+```sql
+SELECT *
+FROM account
+WHERE id=1
+FOR UPDATE
+```
+
+═══════════════════════════════════════
+
+FOR UPDATE means:
+
+🔒 Lock row.
+
+Nobody else can update.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+PESSIMISTIC LOCKING DIAGRAM
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+User A
+
+SELECT FOR UPDATE
+
+Account 🔒
+
+═══════════════════
+
+User B
+
+Update Account
+
+WAIT ⏳
+
+WAIT ⏳
+
+WAIT ⏳
+
+═══════════════════
+
+User A commits
+
+Lock released
+
+═══════════════════
+
+User B proceeds
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+WHEN TO USE PESSIMISTIC LOCKING?
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+High Contention Systems
+
+Examples:
+
+✅ Airline Seat Booking
+✅ Cinema Ticket Booking
+✅ Flash Sale Systems
+✅ Auction Platforms
+✅ Inventory Reservation
+
+═══════════════════════════════
+
+Why?
+
+Many users modifying same row.
+
+Conflict is highly likely.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+OPTIMISTIC VS PESSIMISTIC
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+OPTIMISTIC
+
+"Nobody will conflict."
+
+Work freely.
+
+Check later.
+
+═══════════════════
+
+PESSIMISTIC
+
+"Conflict is likely."
+
+Lock now.
+
+Prevent others.
+
+═══════════════════════════════
+
+OPTIMISTIC
+
+No waiting ✅
+
+Possible retries ✅
+
+High performance ✅
+
+═══════════════════════════════
+
+PESSIMISTIC
+
+Waiting possible ❌
+
+Deadlock risk ❌
+
+Lower concurrency ❌
+
+═══════════════════
+
+Safer for heavy contention ✅
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+SO WHY DO WE NEED BOTH ISOLATION AND LOCKING?
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+This is the heart of the answer.
+
+Isolation and Locking solve DIFFERENT problems.
+
+═══════════════════════════════
+
+ISOLATION LEVELS
+
+Prevent:
+
+✅ Dirty Reads
+✅ Non Repeatable Reads
+✅ Phantom Reads
+
+Concerned with:
+
+READ CONSISTENCY
+
+═══════════════════════════════
+
+LOCKING
+
+Prevent:
+
+✅ Lost Updates
+✅ Concurrent Modifications
+✅ Write Conflicts
+
+Concerned with:
+
+WRITE CONSISTENCY
+
+═══════════════════════════════
+
+Think:
+
+Isolation says:
+
+"What data version should I see?"
+
+═══════════════════
+
+Locking says:
+
+"Who can modify this row?"
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+FULL SPRING BOOT EXAMPLE
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+```java
+@Service
+@RequiredArgsConstructor
+public class BankService {
+
+    private final AccountRepository repository;
+
+    @Transactional(
+        isolation = Isolation.REPEATABLE_READ
+    )
+    public void transferMoney(
+            Long accountId,
+            Double amount) {
+
+        Account account =
+             repository.findById(accountId)
+                       .orElseThrow();
+
+        account.setBalance(
+             account.getBalance() - amount
+        );
+
+        repository.save(account);
+    }
+}
+```
+
+Isolation Meaning
+
+```java
+Isolation.REPEATABLE_READ
+```
+
+Guarantees consistent reads.
+
+═══════════════════
+
+Entity
+
+```java
+@Entity
+public class Account {
+
+    @Id
+    private Long id;
+
+    private Double balance;
+
+    @Version
+    private Long version;
+}
+```
+
+Locking Meaning
+
+```java
+@Version
+```
+
+Guarantees lost updates are detected.
+
+═══════════════════
+
+Working Together
+
+Isolation
+   │
+   ▼
+Read Consistency
+
+═══════════════════
+
+Optimistic Lock
+   │
+   ▼
+Write Consistency
+
+═══════════════════
+
+Together
+   │
+   ▼
+
+Correct Concurrent Application
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🏆 FINAL MEMORY TRICK
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+ISOLATION LEVELS
+
+Answer:
+
+"What should this transaction SEE?"
+
+Examples:
+
+READ_COMMITTED
+REPEATABLE_READ
+SERIALIZABLE
+
+------------------------------------------------------------
+
+OPTIMISTIC LOCKING
+
+Answer:
+
+"Let everyone work and detect conflicts at save time."
+
+Uses:
+
+@Version
+
+------------------------------------------------------------
+
+PESSIMISTIC LOCKING
+
+Answer:
+
+"Lock immediately and prevent conflicts from happening."
+
+Uses:
+
+LockModeType.PESSIMISTIC_WRITE
+
+------------------------------------------------------------
+
+THE ONE SENTENCE YOU SHOULD NEVER FORGET
+
+Isolation levels protect READS from seeing inconsistent data.
+
+Locking strategies protect WRITES from overwriting each other.
+
+They are complementary, not competing features, and modern JPA applications often use both together.

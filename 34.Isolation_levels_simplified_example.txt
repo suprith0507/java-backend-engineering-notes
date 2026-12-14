@@ -1,0 +1,480 @@
+╔════════════════════════════════════════════════════════════════════════╗
+║ 🌟 ISOLATION USING ONE SIMPLE BANK ACCOUNT EXAMPLE 🌟                ║
+╚════════════════════════════════════════════════════════════════════════╝
+
+Forget all the fancy terms.
+
+Let's use ONE example and understand EVERYTHING.
+
+══════════════════════════════════════════════════════════════════════════
+THE SETUP
+══════════════════════════════════════════════════════════════════════════
+
+Account Balance = 1000
+
+Two people are using the account at the same time.
+
+T1 = ATM Withdrawal of ₹100
+
+T2 = Mobile Banking Withdrawal of ₹200
+
+Both start simultaneously.
+
+══════════════════════════════════════════════════════════════════════════
+WITHOUT ISOLATION
+══════════════════════════════════════════════════════════════════════════
+
+Initial Balance
+
+Account = 1000
+
+                    Account
+                       │
+                       ▼
+                    1000
+
+------------------------------------------------
+
+T1 reads balance
+
+1000
+
+T2 reads balance
+
+1000
+
+------------------------------------------------
+
+T1 calculates
+
+1000 - 100 = 900
+
+T2 calculates
+
+1000 - 200 = 800
+
+------------------------------------------------
+
+T1 saves
+
+900
+
+Account = 900
+
+------------------------------------------------
+
+T2 saves
+
+800
+
+Account = 800
+
+══════════════════════════════════════════════════════════════════════════
+
+Final Result
+
+Account = 800
+
+Expected Result
+
+1000 - 100 - 200 = 700
+
+Correct Answer = 700
+
+Database Answer = 800
+
+❌ WRONG
+
+₹100 disappeared.
+
+This is exactly why Isolation exists.
+
+══════════════════════════════════════════════════════════════════════════
+WHAT IS ISOLATION ACTUALLY?
+══════════════════════════════════════════════════════════════════════════
+
+Isolation means:
+
+"Even though transactions run together, database should make them behave as if they ran one after another."
+
+Think:
+
+Reality
+
+T1 ═══════╗
+          ╠══ Running Together
+T2 ═══════╝
+
+Database wants result to look like:
+
+T1 ─────────► T2
+
+OR
+
+T2 ─────────► T1
+
+Only then data remains correct.
+
+══════════════════════════════════════════════════════════════════════════
+HOW LOCKS SOLVE THIS
+══════════════════════════════════════════════════════════════════════════
+
+T1 starts.
+
+Database puts lock.
+
+Account 🔒
+
+                    Account
+                       │
+                       ▼
+                     🔒
+
+------------------------------------------------
+
+T2 arrives.
+
+Database says:
+
+"Sorry."
+
+"Someone is already modifying this row."
+
+WAIT ⏳
+
+------------------------------------------------
+
+T1 completes.
+
+Balance
+
+1000 → 900
+
+------------------------------------------------
+
+Lock released.
+
+🔓
+
+------------------------------------------------
+
+T2 now starts.
+
+Reads:
+
+900
+
+Calculates:
+
+900 - 200 = 700
+
+Saves:
+
+700
+
+══════════════════════════════════════════════════════════════════════════
+
+Final Result
+
+700 ✅
+
+Correct.
+
+══════════════════════════════════════════════════════════════════════════
+SO WHY WAS MVCC INVENTED?
+══════════════════════════════════════════════════════════════════════════
+
+People noticed something.
+
+Locks are great for WRITES.
+
+But locks are terrible for READS.
+
+Example:
+
+T1 starts huge transaction.
+
+Duration:
+
+10 minutes
+
+Everything locked.
+
+------------------------------------------------
+
+T2 wants only to READ balance.
+
+Database says:
+
+WAIT.
+
+------------------------------------------------
+
+T3 wants only to READ balance.
+
+WAIT.
+
+------------------------------------------------
+
+Everybody waits.
+
+System becomes slow.
+
+══════════════════════════════════════════════════════════════════════════
+MVCC SOLUTION
+══════════════════════════════════════════════════════════════════════════
+
+MVCC means:
+
+Multi Version Concurrency Control
+
+Fancy name.
+
+Simple idea.
+
+Keep multiple versions.
+
+══════════════════════════════════════════════════════════════════════════
+
+Before Update
+
+Balance = 1000
+
+------------------------------------------------
+
+T1 updates
+
+Balance = 2000
+
+Database temporarily stores:
+
+Version 1 = 1000
+
+Version 2 = 2000
+
+                    Row
+                     │
+            ┌────────┴────────┐
+            ▼                 ▼
+
+       Old Version      New Version
+          1000             2000
+
+══════════════════════════════════════════════════════════════════════════
+
+Now another transaction arrives.
+
+Instead of waiting,
+
+Database shows:
+
+Old Version = 1000
+
+Meanwhile T1 continues.
+
+No blocking.
+
+No waiting.
+
+Everybody happy 😊
+
+══════════════════════════════════════════════════════════════════════════
+DO DATABASES USE LOCKS OR MVCC?
+══════════════════════════════════════════════════════════════════════════
+
+This is where most students get confused.
+
+Answer:
+
+BOTH.
+
+Not one.
+
+Not the other.
+
+BOTH.
+
+══════════════════════════════════════════════════════════════════════════
+
+Typical Modern Database
+
+READ
+ │
+ ▼
+MVCC Snapshot
+
+WRITE
+ │
+ ▼
+Locks
+
+══════════════════════════════════════════════════════════════════════════
+
+Very Simplified View
+
+SELECT
+  ↓
+MVCC
+
+UPDATE
+  ↓
+Exclusive Lock
+
+DELETE
+  ↓
+Exclusive Lock
+
+INSERT
+  ↓
+Exclusive Lock
+
+══════════════════════════════════════════════════════════════════════════
+NOW WHAT ARE ISOLATION LEVELS?
+══════════════════════════════════════════════════════════════════════════
+
+Imagine database asking:
+
+"How much protection do you need?"
+
+More protection
+=
+More waiting
+=
+Less performance
+
+Less protection
+=
+More speed
+=
+More risk
+
+══════════════════════════════════════════════════════════════════════════
+1. READ COMMITTED (Most Common)
+══════════════════════════════════════════════════════════════════════════
+
+Rule:
+
+Only committed data can be read.
+
+Example
+
+T1 updates balance.
+
+Not committed yet.
+
+T2 tries reading.
+
+T2 cannot see it.
+
+When T1 commits:
+
+T2 can see it.
+
+Good protection.
+
+Good performance.
+
+Most applications use this.
+
+══════════════════════════════════════════════════════════════════════════
+2. REPEATABLE READ
+══════════════════════════════════════════════════════════════════════════
+
+Rule:
+
+Once transaction reads something,
+it keeps seeing the same value.
+
+Example
+
+T1 reads:
+
+1000
+
+------------------------------------------------
+
+T2 changes:
+
+2000
+
+------------------------------------------------
+
+T1 reads again.
+
+Still sees:
+
+1000
+
+Database gives a stable snapshot.
+
+══════════════════════════════════════════════════════════════════════════
+3. SERIALIZABLE
+══════════════════════════════════════════════════════════════════════════
+
+Highest protection.
+
+Database behaves almost like:
+
+Only one transaction at a time.
+
+Real
+
+T1 ═══════╗
+          ╠══ Concurrent
+T2 ═══════╝
+
+Database Logic
+
+T1 ─────────► T2
+
+Result:
+
+Maximum correctness.
+
+Minimum concurrency.
+
+Most expensive.
+
+══════════════════════════════════════════════════════════════════════════
+THE SIMPLEST INTERVIEW ANSWER
+══════════════════════════════════════════════════════════════════════════
+
+Question:
+
+What is Isolation?
+
+Answer:
+
+Isolation ensures concurrent transactions do not interfere with each other and behave as if each transaction is running alone.
+
+Question:
+
+How is it implemented?
+
+Answer:
+
+Using:
+
+✅ Locks
+✅ MVCC
+✅ Snapshots
+✅ Transaction IDs
+
+Question:
+
+Do databases use locks or MVCC?
+
+Answer:
+
+✅ Modern databases use BOTH.
+
+Locks protect writes.
+
+MVCC allows readers to avoid waiting.
+
+══════════════════════════════════════════════════════════════════════════
+THE ONE SENTENCE YOU SHOULD NEVER FORGET
+══════════════════════════════════════════════════════════════════════════
+
+Isolation is simply the database's ability to let thousands of users work at the same time while making the final result look exactly as if those users had executed one after another.
+══════════════════════════════════════════════════════════════════════════

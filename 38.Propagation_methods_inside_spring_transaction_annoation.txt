@@ -1,0 +1,729 @@
+╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║ 🌟 SPRING TRANSACTION PROPAGATION - THE COMPLETE STORY 🌟                                                        ║
+║ (WHY IT EXISTS, WHAT PROBLEM IT SOLVES, AND ALL PROPAGATION LEVELS)                                              ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+Before learning Propagation, understand ONE THING:
+
+Most developers mistakenly think:
+
+❌ Propagation is a database concept
+
+It is NOT.
+
+Propagation is a SPRING concept.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+STEP 1 : THE PROBLEM PROPAGATION SOLVES
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Imagine:
+
+placeOrder()
+
+calls
+
+saveOrder()
+
+calls
+
+updateInventory()
+
+calls
+
+saveAudit()
+
+Diagram
+
+placeOrder()
+     │
+     ▼
+saveOrder()
+     │
+     ▼
+updateInventory()
+     │
+     ▼
+saveAudit()
+
+Now the question becomes:
+
+How many transactions should exist?
+
+Should there be:
+
+ONE transaction?
+
+Or
+
+T1 -> saveOrder()
+T2 -> updateInventory()
+T3 -> saveAudit()
+
+The database has NO IDEA.
+
+Database only sees SQL.
+
+Spring sees your method calls.
+
+Therefore Spring needs rules.
+
+Those rules are called:
+
+PROPAGATION
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+THE EASIEST DEFINITION
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Propagation answers ONLY ONE QUESTION:
+
+"When a transactional method calls another transactional method,
+what should happen to the transaction?"
+
+Read that again.
+
+That is literally the entire purpose.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+MASTER EXAMPLE
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+```java
+@Service
+public class OrderService {
+
+    @Transactional
+    public void placeOrder() {
+
+        inventoryService.updateInventory();
+
+        paymentService.processPayment();
+
+        auditService.saveAudit();
+    }
+}
+```
+
+When placeOrder() calls another method:
+
+Should it:
+
+1. Join existing transaction?
+2. Create new transaction?
+3. Fail?
+4. Execute without transaction?
+
+Propagation decides.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+1. REQUIRED (DEFAULT)
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Most important.
+
+Most used.
+
+Default propagation.
+
+```java
+@Transactional(
+    propagation = Propagation.REQUIRED
+)
+```
+
+Meaning:
+
+"If transaction exists, join it."
+
+"If transaction doesn't exist, create one."
+
+═══════════════════════════════
+
+Example
+
+```java
+@Transactional
+public void placeOrder() {
+
+    saveOrder();
+}
+```
+
+```java
+@Transactional
+public void saveOrder() {
+}
+```
+
+Diagram
+
+placeOrder()
+      │
+      ▼
+saveOrder()
+
+═══════════════════
+
+Transaction Flow
+
+T1
+ │
+ ▼
+placeOrder()
+ │
+ ▼
+saveOrder()
+
+Same Transaction
+
+═══════════════════
+
+Result
+
+Only ONE transaction.
+
+Most common behavior.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+2. REQUIRES_NEW
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Meaning:
+
+"Always create a NEW transaction."
+
+"Pause existing transaction."
+
+═══════════════════════════════
+
+Example
+
+```java
+@Transactional
+public void placeOrder() {
+
+    saveOrder();
+
+    auditService.saveAudit();
+}
+```
+
+```java
+@Transactional(
+    propagation = Propagation.REQUIRES_NEW
+)
+public void saveAudit() {
+}
+```
+
+Diagram
+
+T1
+ │
+ ▼
+placeOrder()
+
+ ║
+ ║ suspended
+ ▼
+
+T2
+ │
+ ▼
+saveAudit()
+
+T2 commits
+
+ ║
+ ▼
+
+Resume T1
+
+═══════════════════
+
+Very Important
+
+Even if T1 fails later,
+
+T2 already committed.
+
+═══════════════════
+
+Use Case
+
+Audit Logs
+
+```java
+audit log should survive
+even if business transaction fails
+```
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+REAL EXAMPLE
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+```java
+@Transactional
+public void transferMoney() {
+
+    transfer();
+
+    auditService.saveLog(); // REQUIRES_NEW
+
+    throw new RuntimeException();
+}
+```
+
+Result
+
+Transfer -> Rollback
+
+Audit Log -> Committed
+
+═══════════════════
+
+Why?
+
+Audit uses separate transaction.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+3. SUPPORTS
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Meaning:
+
+"If transaction exists, join it."
+
+"If transaction doesn't exist, run without transaction."
+
+═══════════════════════════════
+
+Example
+
+```java
+@Transactional(
+    propagation = Propagation.SUPPORTS
+)
+public Product findProduct() {
+    return repository.findById(id);
+}
+```
+
+Diagram
+
+Caller Has Transaction ?
+
+      │
+      ▼
+
+ YES ─────────► Join Transaction
+
+ NO ──────────► Execute Normally
+
+═══════════════════
+
+Common Usage
+
+Read-only methods.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+4. MANDATORY
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Meaning:
+
+"Transaction MUST already exist."
+
+"If not, throw exception."
+
+═══════════════════════════════
+
+Example
+
+```java
+@Transactional(
+    propagation = Propagation.MANDATORY
+)
+public void debitAccount() {
+}
+```
+
+Diagram
+
+Transaction Exists?
+
+       │
+       ▼
+
+YES ─────────► Continue
+
+NO ──────────► Exception
+
+═══════════════════
+
+Use Case
+
+Methods that should NEVER execute independently.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+5. NEVER
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Meaning:
+
+"There must NOT be a transaction."
+
+"If transaction exists -> exception."
+
+═══════════════════════════════
+
+Example
+
+```java
+@Transactional(
+    propagation = Propagation.NEVER
+)
+public void exportReport() {
+}
+```
+
+Diagram
+
+Transaction Exists?
+
+        │
+        ▼
+
+YES ───────► Exception
+
+NO ────────► Execute
+
+═══════════════════
+
+Rarely used.
+
+Usually for operations that should never participate in transactions.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+6. NOT_SUPPORTED
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Meaning:
+
+"Don't use transaction."
+
+"If transaction exists, suspend it."
+
+═══════════════════════════════
+
+Diagram
+
+T1 Running
+
+      ▼
+
+Suspend T1
+
+      ▼
+
+Method Executes
+
+Without Transaction
+
+      ▼
+
+Resume T1
+
+═══════════════════
+
+Example
+
+```java
+@Transactional(
+    propagation =
+    Propagation.NOT_SUPPORTED
+)
+public void generateHugeReport() {
+}
+```
+
+═══════════════════
+
+Why?
+
+Long-running reports can hold locks.
+
+We don't want that.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+7. NESTED
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Most misunderstood.
+
+Meaning:
+
+Create child transaction inside parent transaction.
+
+Uses Savepoints.
+
+═══════════════════════════════
+
+Diagram
+
+T1
+ │
+ ▼
+Parent Transaction
+
+      │
+      ▼
+
+Savepoint
+
+      │
+      ▼
+
+Nested Transaction
+
+═══════════════════
+
+Example
+
+```java
+@Transactional
+public void placeOrder() {
+
+    saveOrder();
+
+    processPayment();
+}
+```
+
+```java
+@Transactional(
+   propagation = Propagation.NESTED
+)
+public void processPayment() {
+}
+```
+
+═══════════════════
+
+If nested part fails:
+
+Rollback to savepoint.
+
+Parent can continue.
+
+═══════════════════
+
+Conceptual Diagram
+
+Parent Transaction
+      │
+      ▼
+
+Savepoint A
+
+      │
+      ▼
+
+Nested Fails
+
+      │
+      ▼
+
+Rollback To Savepoint
+
+      │
+      ▼
+
+Parent Continues
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+NESTED VS REQUIRES_NEW
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+This is interview favorite.
+
+REQUIRES_NEW
+
+```text
+Parent Transaction (T1)
+
+Paused
+
+Child Transaction (T2)
+
+Independent
+```
+
+Different transaction.
+
+Different commit.
+
+Different rollback.
+
+═══════════════════
+
+NESTED
+
+```text
+Parent Transaction (T1)
+
+  Savepoint
+
+Child Work
+
+Rollback Possible
+
+Still Same Transaction
+```
+
+Not a separate transaction.
+
+Uses savepoints.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+THE COMPLETE COMPARISON
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+REQUIRED
+
+Transaction Exists?
+→ Join
+
+No Transaction?
+→ Create
+
+═══════════════════
+
+REQUIRES_NEW
+
+Transaction Exists?
+→ Suspend and create new
+
+No Transaction?
+→ Create new
+
+═══════════════════
+
+SUPPORTS
+
+Transaction Exists?
+→ Join
+
+No Transaction?
+→ No transaction
+
+═══════════════════
+
+MANDATORY
+
+Transaction Exists?
+→ Join
+
+No Transaction?
+→ Exception
+
+═══════════════════
+
+NEVER
+
+Transaction Exists?
+→ Exception
+
+No Transaction?
+→ Execute
+
+═══════════════════
+
+NOT_SUPPORTED
+
+Transaction Exists?
+→ Suspend it
+
+No Transaction?
+→ Execute
+
+═══════════════════
+
+NESTED
+
+Transaction Exists?
+→ Create savepoint
+
+No Transaction?
+→ Behaves similar to REQUIRED
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+THE 95% REAL WORLD USAGE
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Most applications use:
+
+✅ REQUIRED
+
+Almost everywhere.
+
+═══════════════════
+
+✅ REQUIRES_NEW
+
+Audit Logs
+Notifications
+Error Logging
+
+═══════════════════
+
+✅ SUPPORTS
+
+Read-only operations
+
+═══════════════════
+
+Everything else is relatively rare.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🏆 FINAL MEMORY TRICK
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Propagation is NOT about database isolation.
+
+Propagation is NOT about ACID.
+
+Propagation is NOT about locking.
+
+Propagation answers one simple Spring question:
+
+"When one transactional method calls another transactional method,
+how should the transaction behave?"
+
+REQUIRED
+→ Join existing transaction or create one.
+
+REQUIRES_NEW
+→ Always create new transaction.
+
+SUPPORTS
+→ Join if available, otherwise no transaction.
+
+MANDATORY
+→ Must already have transaction.
+
+NEVER
+→ Must not have transaction.
+
+NOT_SUPPORTED
+→ Suspend transaction and execute without one.
+
+NESTED
+→ Create savepoint inside existing transaction.
+
+If you remember only one thing:
+
+ISOLATION = How transactions interact with other transactions in the database.
+
+PROPAGATION = How Spring transactional methods interact with other transactional methods in Java.
