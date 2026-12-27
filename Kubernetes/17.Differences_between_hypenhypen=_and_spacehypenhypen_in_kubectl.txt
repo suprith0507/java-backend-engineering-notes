@@ -1,0 +1,89 @@
+🟦 KUBERNETES: --flag=value vs --flag value vs -- SEPARATOR
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟩 01. INTRODUCTION
+01. kubectl accepts flags, values, commands, and arguments.
+02. Understanding their syntax prevents command errors.
+03. Three important formats are explained below.
+04. Format A: --namespace=abc
+05. Format B: --namespace abc
+06. Format C: -- sleep 3600
+07. These formats have different purposes.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟨 02. FORMAT A: --flag=value
+08. Example: kubectl get pods --namespace=abc
+09. --namespace is a kubectl flag.
+10. abc is the value assigned to that flag.
+11. The = symbol connects the flag and its value.
+12. Kubernetes searches for Pods in namespace abc.
+13. Another example: --image=nginx:latest
+14. Here, nginx:latest is the image value.
+15. Another example: --replicas=3
+16. Here, 3 is the requested replica count.
+17. This format is commonly used with kubectl.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟩 03. FORMAT B: --flag value
+18. Example: kubectl get pods --namespace abc
+19. This also specifies namespace abc.
+20. The flag and value are separated by a space.
+21. Both namespace formats are valid.
+22. kubectl get pods --namespace=abc
+23. kubectl get pods --namespace abc
+24. Both commands produce equivalent requests.
+25. This applies to flags that accept values.
+26. Boolean flags behave differently.
+27. Example: --command is a Boolean flag.
+28. It does not require a separate value.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟦 04. FORMAT C: STANDALONE --
+29. A standalone -- is called an end-of-options separator.
+30. It contains exactly two hyphens.
+31. It has no flag name or assigned value.
+32. It tells the parser to stop interpreting later flags.
+33. Arguments after -- are treated as positional arguments.
+34. Their meaning depends on the kubectl subcommand.
+35. It is commonly used with kubectl run and exec.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟪 05. VISUAL COMPARISON
+36. --namespace=abc → Flag + Value
+37. --namespace abc → Flag + Space + Value
+38. --             → End-of-options separator
+39. --command      → Boolean flag
+40. sleep 3600     → Command + Argument
+41. Diagram:
+42. kubectl → Flags → -- → Command → Arguments
+43.          ↑        ↑       ↑          ↑
+44.       Options  Separator Program   Parameters
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟩 06. EXAMPLE: CREATE A CURL POD
+45. kubectl run curlpod --image=curlimages/curl --restart=Never --command -- sleep 3600
+46. kubectl run → Creates a Pod.
+47. curlpod → Name of the Pod.
+48. --image=curlimages/curl → Container image.
+49. --restart=Never → Pod restart policy.
+50. --command → Override the image's default command.
+51. -- → End kubectl flag parsing.
+52. sleep → Program executed inside the container.
+53. 3600 → Argument passed to sleep.
+54. The container sleeps for 3600 seconds.
+55. This is equivalent to one hour.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟨 07. INTERNAL COMMAND FLOW
+56. Windows Terminal
+57.       ↓
+58. kubectl run curlpod
+59.       ↓
+60. kubectl processes its flags.
+61.       ↓
+62. --image=curlimages/curl
+63.       ↓
+64. --restart=Never
+65.       ↓
+66. --command
+67.       ↓
+68. -- separates flags from positional arguments.
+69.       ↓
+70. sleep 3600 becomes the container command.
+71.       ↓
+72. Kubernetes creates the Pod.
+73.       ↓
+74. 

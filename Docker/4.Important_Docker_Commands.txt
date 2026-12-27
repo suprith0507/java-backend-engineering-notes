@@ -551,7 +551,7 @@ Hello Docker
 
 🔵 WRITE THROUGH NGINX CONTAINER
 
-docker exec mynginxcontainer2 sh -c "echo Hello Docker > /usr/shared/test.txt"
+docker exec mynginxcontainer2 sh -c "echo Hello Docker > /usr/shared/test.txt"   //if the container is already running
 
 Read using Alpine:
 
