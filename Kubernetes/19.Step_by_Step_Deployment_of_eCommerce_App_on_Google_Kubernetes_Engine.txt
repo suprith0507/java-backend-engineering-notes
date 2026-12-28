@@ -1,0 +1,922 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║ 🚀 COMPLETE GKE + SPRING BOOT MICROSERVICES DEPLOYMENT JOURNEY              ║
+║ ☸️ From Windows Minikube → Google Kubernetes Engine → Working Application  ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+🎯 PROJECT: eCommerce Microservices
+👨‍💻 Technologies: Java 25, Spring Boot 4.2.0, Spring Cloud, Kubernetes, GKE
+🛠️ Tools: Windows 11, PowerShell, IntelliJ, Maven, Docker, Jib, kubectl, gcloud
+🗄️ Infrastructure: MySQL 8.4, Kafka, Zipkin, Spring Cloud Config Server
+🔐 Security: JWT Authentication + Role-Based Authorization
+🔗 Communication: Spring Cloud Gateway + OpenFeign
+🛡️ Resilience: Resilience4j
+✅ FINAL RESULT: Order Service successfully communicated with Inventory Service.
+
+══════════════════════════════════════════════════════════════════════════════
+🟦 STAGE 1: FROM MINIKUBE TO GOOGLE KUBERNETES ENGINE
+══════════════════════════════════════════════════════════════════════════════
+📌 ORIGINAL ENVIRONMENT
+Windows 11 → Hyper-V → Minikube VM → Kubernetes Node → Pods
+Minikube was running Kubernetes locally using your computer's resources.
+We wanted to deploy the eCommerce project into Google Cloud instead.
+
+📌 INSTALLED
+✅ Google Cloud CLI (gcloud)
+✅ GKE authentication plugin (gke-gcloud-auth-plugin)
+✅ kubectl already available
+
+📌 IMPORTANT DIFFERENCES
+gcloud                 → Manages Google Cloud resources.
+kubectl                → Communicates with Kubernetes API servers.
+gke-gcloud-auth-plugin → Authenticates kubectl requests to GKE.
+Minikube               → Runs a local Kubernetes cluster.
+GKE                    → Runs a managed Kubernetes cluster in Google Cloud.
+
+📌 YOUR GKE ENVIRONMENT
+Project ID : kubernetes-project-519016
+Cluster    : ecommercecluster
+Region     : europe-west2
+Namespace  : default
+Context    : gke_kubernetes-project-519016_europe-west2_ecommercecluster
+
+📌 COMMANDS
+gcloud container clusters get-credentials ecommercecluster --region=europe-west2
+kubectl config get-contexts
+kubectl config current-context
+kubectl get nodes
+kubectl get namespaces
+
+🔴 PROBLEM: You thought Minikube disappeared after connecting to GKE.
+✅ REASON: gcloud changed the active kubeconfig context.
+✅ Minikube was still running; kubectl was simply pointing to GKE.
+
+📌 SWITCH BETWEEN CLUSTERS
+kubectl config use-context minikube
+kubectl config use-context gke_kubernetes-project-519016_europe-west2_ecommercecluster
+
+💡 LESSON: kubectl can manage multiple clusters through kubeconfig contexts.
+
+══════════════════════════════════════════════════════════════════════════════
+🟩 STAGE 2: OUR MOST IMPORTANT ARCHITECTURE DECISION
+══════════════════════════════════════════════════════════════════════════════
+🎯 DECISION: Do not deploy Eureka Discovery Service in GKE.
+Instead, use Kubernetes-native Services and DNS.
+
+🏠 LOCAL ARCHITECTURE
+Client → API Gateway → Spring Cloud LoadBalancer → Eureka → Order Service
+Order Service → OpenFeign → Eureka/LoadBalancer → Inventory Service
+
+☸️ GKE ARCHITECTURE
+Client → GKE LoadBalancer → API Gateway → Order Service (ClusterIP) → Order Pod
+Order Pod → OpenFeign → Inventory Service (ClusterIP) → Inventory Pod
+
+📌 WHY REMOVE EUREKA FROM GKE?
+✅ Kubernetes already provides Service discovery through DNS.
+✅ Kubernetes Services provide stable addresses.
+✅ ClusterIP Services distribute connections across eligible backend Pods.
+✅ No separate Eureka server is required for this architecture.
+
+📌 FINAL DECISION
+Local → Eureka + Spring Cloud LoadBalancer
+GKE   → Kubernetes DNS + ClusterIP Service load balancing
+
+💡 IMPORTANT: We removed Eureka-based discovery in GKE, not load balancing.
+
+══════════════════════════════════════════════════════════════════════════════
+🟨 STAGE 3: MYSQL STATEFULSET + PERSISTENT STORAGE
+══════════════════════════════════════════════════════════════════════════════
+🎯 GOAL: Run MySQL 8.4 with persistent storage in GKE.
+
+📌 CREATED RESOURCES
+StatefulSet      : mystatefulset
+MySQL Pod        : mystatefulset-0
+Headless Service : ecommerceheadlessservice
+PVC              : mysqldata
+PVC Size         : 100Mi
+MySQL Port       : 3306
+Image            : mysql:8.4
+
+📌 STORAGE FLOW
+MySQL Pod → Volume Mount → PVC → PV → Persistent Storage
+
+📌 NETWORK FLOW
+Order/Inventory Pod → ecommerceheadlessservice → MySQL Pod:3306
+
+📄 MYSQL SERVICE YAML (REFERENCE)
+apiVersion: v1
+kind: Service
+metadata:
+  name: ecommerceheadlessservice
+  namespace: default
+spec:
+  clusterIP: None
+  selector:
+    app: mysql
+  ports:
+    - port: 3306
+      targetPort: 3306
+
+📄 MYSQL STATEFULSET YAML (REFERENCE)
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mystatefulset
+  namespace: default
+spec:
+  serviceName: ecommerceheadlessservice
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mysql
+  template:
+    metadata:
+      labels:
+        app: mysql
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.4
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-secret
+                  key: root-password
+          ports:
+            - containerPort: 3306
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          volumeMounts:
+            - name: mysqldata
+              mountPath: /var/lib/mysql
+      volumes:
+        - name: mysqldata
+          persistentVolumeClaim:
+            claimName: mysqldata
+
+⚠️ Reference manifest assumes the PVC and Secret already exist.
+⚠️ 100Mi is very small for MySQL; increase storage for serious workloads.
+
+🔴 MISTAKES WE MADE
+❌ resources placed at the wrong YAML level.
+❌ Incorrect clusterIP capitalization.
+❌ Headless Service name mismatch.
+❌ Missing MYSQL_ROOT_PASSWORD.
+❌ Incorrect YAML indentation.
+
+✅ CORRECTIONS
+✔️ resources placed inside the container definition.
+✔️ Used clusterIP: None for the headless Service.
+✔️ Matched StatefulSet serviceName with the headless Service name.
+✔️ Configured MySQL root password.
+✔️ Corrected YAML structure.
+
+💡 LESSON: Kubernetes YAML hierarchy is strict.
+
+══════════════════════════════════════════════════════════════════════════════
+🟪 STAGE 4: ZIPKIN DEPLOYMENT
+══════════════════════════════════════════════════════════════════════════════
+🎯 GOAL: Deploy Zipkin for distributed tracing.
+
+📌 RESOURCES
+Deployment : zipkin
+Service    : zipkin
+Port       : 9411
+Type       : ClusterIP
+
+📌 RESOURCE SETTINGS
+Memory Request : 64Mi
+Memory Limit   : 128Mi
+CPU Request    : 250m
+CPU Limit      : 500m
+
+📌 TRACE FLOW
+Spring Boot Services → Micrometer/Tracing Exporter → zipkin:9411
+
+🔴 MISTAKE
+❌ Service spec was accidentally nested under metadata.
+✅ CORRECTION: Moved spec to the correct root level.
+
+⚠️ These memory values may be insufficient.
+⚠️ Zipkin deployment alone does not prove successful trace export.
+
+══════════════════════════════════════════════════════════════════════════════
+🟦 STAGE 5: THREE METHODS OF BUILDING JAVA CONTAINER IMAGES
+══════════════════════════════════════════════════════════════════════════════
+🎯 We compared Dockerfile, Google Jib and Spring Boot Buildpacks.
+
+🔵 METHOD 1: DOCKERFILE
+Java Source → Maven Build → JAR/WAR → Dockerfile → Docker Image → Docker Hub
+
+COMMANDS:
+docker build -t suprith0507/order-service:latest .
+docker push suprith0507/order-service:latest
+
+✅ Familiar Docker workflow.
+❌ Requires Docker daemon for docker build.
+
+🟢 METHOD 2: GOOGLE JIB MAVEN PLUGIN
+Java Source → Maven + Jib → Container Image → Docker Registry
+
+PLUGIN:
+<plugin>
+    <groupId>com.google.cloud.tools</groupId>
+    <artifactId>jib-maven-plugin</artifactId>
+    <version>3.5.4</version>
+    <configuration>
+        <to>
+            <image>suprith0507/order-service:latest</image>
+        </to>
+    </configuration>
+</plugin>
+
+COMMANDS:
+mvn jib:build
+mvn jib:dockerBuild
+
+jib:build       → Builds and pushes directly to registry; no Docker daemon.
+jib:dockerBuild → Builds into local Docker; Docker daemon required.
+
+✅ No Dockerfile required.
+✅ Can push images without Docker running.
+✅ Supports layered Java application images.
+
+🟣 METHOD 3: SPRING BOOT BUILDPACKS
+Java Source → Spring Boot Maven Plugin → Buildpacks → Container Image
+
+COMMAND:
+mvn spring-boot:build-image
+
+✅ No custom Dockerfile required.
+✅ Uses Cloud Native Buildpacks.
+⚠️ Normally requires a local Docker daemon.
+
+📌 COMPARISON
+Method                Dockerfile   Docker Daemon   Pushes Directly
+Docker build          YES          YES             NO
+Docker push           N/A          YES             YES
+Jib jib:build         NO           NO              YES
+Jib jib:dockerBuild   NO           YES             NO
+Spring Boot Buildpack NO           YES             NO
+
+🔴 IMPORTANT PROBLEM: WAR PACKAGING WITH JIB
+Our Config Server Maven project used WAR packaging.
+Jib created a Jetty-based image.
+The runtime logs showed:
+Jetty 12.1.16
+Listening on 0.0.0.0:8080
+
+But the Kubernetes Config Server Service expected targetPort 8888.
+
+💡 LESSON: A running container does not guarantee that the application
+is listening on the port expected by its Kubernetes Service.
+For standalone Spring Boot applications, JAR packaging is often simpler.
+
+══════════════════════════════════════════════════════════════════════════════
+🟧 STAGE 6: IMAGE TAGS, DIGESTS AND ROLLOUTS
+══════════════════════════════════════════════════════════════════════════════
+🎯 GOAL: Ensure GKE runs the newly built container image.
+
+🔴 PROBLEM: Config Server initially appeared to use an older image digest.
+
+OLD IMAGE DIGEST:
+sha256:6fb21155ba5797b17213f7180e04b6b1a5ee4dfae0706f9086a1e256517e8934
+
+NEW IMAGE DIGEST:
+sha256:d2409060476366757d848ebe7b481beb31df35689952fe93f01eac127694b901
+
+📌 COMMANDS
+kubectl describe pod <pod-name>
+kubectl rollout restart deployment/config-server
+kubectl rollout status deployment/config-server
+
+✅ After a restart, the new Pod used the updated image digest.
+⚠️ The precise reason for the earlier stale image was not conclusively proven.
+
+📌 IMPORTANT DISTINCTION
+kubectl rollout restart → Starts a new Deployment rollout.
+kubectl rollout status  → Monitors an existing rollout.
+
+📌 IMAGE PULL POLICY
+imagePullPolicy: Always
+
+This requests registry resolution when starting a container.
+It does not automatically restart already-running containers.
+
+💡 LESSON: Reusing latest makes deployments harder to track.
+Versioned tags such as v2 and v3 are easier to identify.
+You preferred tags rather than digest-pinned image references.
+
+══════════════════════════════════════════════════════════════════════════════
+🟩 STAGE 7: SPRING CLOUD CONFIG SERVER + GITHUB
+══════════════════════════════════════════════════════════════════════════════
+🎯 GOAL: Centralize application configuration in Git.
+
+📌 CONFIG SERVER
+Application : config-server
+Port        : 8888 (Spring Boot configuration)
+Profile     : k8s
+Service     : config-server
+Git Branch  : main
+
+📌 GITHUB REPOSITORY
+github.com/suprith0507/config-server-repo
+
+📌 CONFIGURATION FILES
+application.properties
+application-k8s.properties
+inventory-service.properties
+order-service.properties (application-specific configuration)
+Other service-specific files as applicable.
+
+📌 CONFIGURATION FLOW
+GitHub → Config Server → Spring Cloud Config Client → Spring Boot Application
+
+📄 CONFIG SERVER DEPLOYMENT SETTINGS
+env:
+  - name: SPRING_PROFILES_ACTIVE
+    value: "k8s"
+
+📄 INITIAL CONFIG SERVER SERVICE PORT MAPPING
+ports:
+  - port: 80
+    targetPort: 8888
+
+⚠️ The WAR/Jetty image later exposed a port mismatch concern.
+The Service targetPort must match the actual running application port.
+
+🔴 PROBLEM: Config Server attempted Eureka registration.
+Error included connection attempts to localhost:8761.
+
+✅ GKE PROFILE CORRECTION
+eureka.client.enabled=false
+eureka.client.register-with-eureka=false
+eureka.client.fetch-registry=false
+
+📌 LOCAL VERSUS GKE
+Local → Eureka can remain enabled.
+GKE   → Eureka disabled; Kubernetes DNS handles discovery.
+
+📌 IMPORTANT DISCOVERY
+Config Server's own startup configuration is different from the
+configuration that Config Server serves to its clients.
+
+✅ A successful Config Server response proves configuration was served.
+❌ It does not automatically prove every Config Server startup setting.
+
+══════════════════════════════════════════════════════════════════════════════
+🟥 STAGE 8: ORDER SERVICE DEPLOYMENT
+══════════════════════════════════════════════════════════════════════════════
+🎯 GOAL: Deploy Order Service and connect it to MySQL.
+
+📌 APPLICATION
+Name     : order-service
+Port     : 9020
+Profile  : k8s
+Database : ordersdb
+
+📌 CONFIG SERVER LOG
+Located environment: name=order-service, profiles=[k8s]
+
+✅ Order Service successfully retrieved its remote configuration.
+
+🔴 ERROR 1: MYSQL DATABASE DID NOT EXIST
+ErrorCode: 1049
+SQLState: 42000
+
+REASON:
+Order Service expected ordersdb, but MySQL did not contain that database.
+
+✅ FIX:
+CREATE DATABASE IF NOT EXISTS ordersdb;
+
+🔴 ERROR 2: OOMKilled
+Pod Status: 0/1 OOMKilled
+
+REASON:
+The container exceeded its available memory limit.
+
+✅ PROPOSED RESOURCE INCREASE:
+resources:
+  requests:
+    memory: "256Mi"
+    cpu: "250m"
+  limits:
+    memory: "512Mi"
+    cpu: "500m"
+
+💡 LESSON: Java microservices need realistic memory allocation.
+⚠️ These were suggested starting values, not measured optimal settings.
+
+══════════════════════════════════════════════════════════════════════════════
+🟨 STAGE 9: INVENTORY SERVICE AND MYSQL CONNECTION FAILURE
+══════════════════════════════════════════════════════════════════════════════
+🎯 GOAL: Deploy Inventory Service and connect it to inventorydb.
+
+📌 APPLICATION
+Name     : inventory-service
+Port     : 9010
+Profile  : k8s
+Database : inventorydb
+
+🔴 INITIAL ERRORS
+ImagePullBackOff
+Application run failed
+CrashLoopBackOff
+SQLState: 08S01
+Communications link failure
+Unable to determine Dialect without JDBC metadata
+
+📌 IMPORTANT: These errors represented different failure stages.
+ImagePullBackOff → Image download problem.
+CrashLoopBackOff → Repeated container startup failures.
+08S01           → JDBC communication failure.
+Dialect error   → Hibernate could not obtain database metadata.
+
+🔍 WE TESTED MYSQL NETWORKING
+kubectl exec dns-test -n default -- nc -vz -w 5 ecommerceheadlessservice 3306
+
+OUTPUT:
+ecommerceheadlessservice (10.40.128.10:3306) open
+
+✅ DNS resolved.
+✅ TCP connection succeeded from dns-test.
+❌ This did not yet prove Inventory Service used the correct JDBC hostname.
+
+🔴 ROOT CAUSE: PROPERTY NAME MISMATCH
+
+application-k8s.properties:
+K8SQlDBURI=ecommerceheadlessservice
+
+inventory-service.properties originally:
+spring.datasource.url=jdbc:mysql://${K8SQLDBURI:mysqlcontainer}:3306/inventorydb
+
+COMPARE:
+K8SQlDBURI   ← lowercase l
+K8SQLDBURI   ← uppercase L
+
+❌ Property names did not match.
+❌ Spring used fallback hostname mysqlcontainer.
+❌ mysqlcontainer belonged to the local Docker configuration.
+
+✅ FINAL CORRECTION
+application-k8s.properties:
+K8SQlDBURI=ecommerceheadlessservice
+
+inventory-service.properties:
+spring.datasource.url=jdbc:mysql://${K8SQlDBURI:mysqlcontainer}:3306/inventorydb
+
+✅ RESOLVED JDBC URL
+jdbc:mysql://ecommerceheadlessservice:3306/inventorydb
+
+📌 CONFIG SERVER NEW GIT VERSION
+762e5b1bb3af3f214d2860e5c80408fd93ec032b
+
+💡 LESSON: One mismatched character can silently activate a fallback
+property and redirect an application to the wrong environment.
+
+══════════════════════════════════════════════════════════════════════════════
+🟦 STAGE 10: API GATEWAY DEPLOYMENT + LOADBALANCER
+══════════════════════════════════════════════════════════════════════════════
+🎯 GOAL: Expose the application externally through Spring Cloud Gateway.
+
+📌 APPLICATION NAME
+APIGateWayService
+
+📌 KUBERNETES NAME
+api-gateway-service
+
+📌 IMAGE
+suprith0507/apigatewayservice:v3
+
+🔴 PROBLEM 1: UPPERCASE KUBERNETES RESOURCE NAME
+metadata:
+  name: APIGateWayService
+
+❌ Invalid Kubernetes resource name.
+✅ Changed Kubernetes resource names to lowercase.
+✅ Preserved the Spring Boot application name.
+
+🔴 PROBLEM 2: INVALID DOCKER IMAGE REPOSITORY
+<image>suprith0507/${project.artifactId}:v3</image>
+
+Maven resolved:
+suprith0507/APIGateWayService:v3
+
+❌ Docker repository path contained uppercase letters.
+✅ Corrected:
+<image>suprith0507/apigatewayservice:v3</image>
+
+📄 FINAL API GATEWAY DEPLOYMENT YAML
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway-service
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: APIGateWayService
+  template:
+    metadata:
+      labels:
+        app: APIGateWayService
+    spec:
+      containers:
+        - name: api-gateway-service
+          image: suprith0507/apigatewayservice:v3
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: "k8s"
+          ports:
+            - containerPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway-service
+  namespace: default
+spec:
+  type: LoadBalancer
+  selector:
+    app: APIGateWayService
+  ports:
+    - port: 8080
+      targetPort: 8080
+      protocol: TCP
+
+📌 REQUEST FLOW
+Internet → GKE External LB → Gateway Service:8080 → Gateway Pod:8080
+
+⚠️ External LoadBalancer resources may incur Google Cloud charges.
+
+══════════════════════════════════════════════════════════════════════════════
+🟪 STAGE 11: SPRING CLOUD LOADBALANCER VS KUBERNETES LOAD BALANCING
+══════════════════════════════════════════════════════════════════════════════
+🎯 YOU ASKED: Are we bypassing Spring Cloud LoadBalancer in GKE?
+
+📄 GATEWAY ROUTE
+uri: ${K8ORDERSERVICEURI:lb://ORDER-SERVICE}
+
+📄 GKE PROPERTY
+K8ORDERSERVICEURI=http://order-service:9020
+
+🏠 LOCAL RESOLUTION
+lb://ORDER-SERVICE
+    ↓
+Spring Cloud LoadBalancer → Eureka → Order instance
+
+☸️ GKE RESOLUTION
+http://order-service:9020
+    ↓
+Kubernetes DNS → ClusterIP → Order Pod
+
+✅ Spring Cloud LoadBalancer instance selection is bypassed in GKE.
+✅ Kubernetes Service load balancing remains available.
+
+📌 GATEWAY FILTERS STILL EXECUTE
+Path Predicate
+StripPrefix
+CustomGateWayFilter
+Authentication
+Authorization
+
+📌 REQUEST EXAMPLE
+Client: /api/v1/orders/core/allOrders
+   → Path predicate matches
+   → StripPrefix=2 removes /api/v1
+   → Downstream path: /orders/core/allOrders
+   → Kubernetes Service: order-service:9020
+
+💡 LESSON: Spring Cloud Gateway filters do not require lb://.
+Only Spring's load-balancer-specific routing is bypassed.
+
+══════════════════════════════════════════════════════════════════════════════
+🟥 STAGE 12: JWT AUTHENTICATION AND AUTHORIZATION
+══════════════════════════════════════════════════════════════════════════════
+🎯 GOAL: Secure Gateway routes with JWT and role-based authorization.
+
+📌 FILTER ORDER
+AuthenticationGatewayFilterFactory → order 5
+AuthorizationGatewayFilterFactory  → order 6
+
+📌 AUTHENTICATION FLOW
+Request → Authorization Header → Bearer JWT → Validate Signature
+        → Extract Subject → Add X-UserId → Continue Filter Chain
+
+📌 AUTHORIZATION FLOW
+JWT → Extract Roles → Compare allowedRoles → Match → Forward
+                                           → No Match → 403
+
+🔴 FIRST ERROR: 401 UNAUTHORIZED
+Logs:
+Completed 401 UNAUTHORIZED
+
+Authentication filter rejected the request.
+
+🔴 SECOND ERROR: 403 FORBIDDEN
+After using a signed test JWT, the request reached authorization.
+
+📌 ORIGINAL JWT CLAIM
+"roles": ["ADMIN", "DEVELOPER"]
+
+📌 JAVA CODE EXPECTED
+claims.get("Roles", List.class)
+
+❌ roles != Roles
+JWT claim names are case-sensitive.
+
+✅ CORRECTED JWT PAYLOAD
+{
+  "sub": "suprith",
+  "Roles": ["ADMIN", "DEVELOPER"]
+}
+
+✅ Matched the Java implementation.
+✅ No Java rebuild required for this test-token correction.
+
+📌 REACTOR NETTY DEBUG MESSAGE
+Dropped HTTP content, since response has been sent already
+
+REASON:
+Gateway had already completed the HTTP response.
+Additional request-body chunks arrived and were discarded.
+
+💡 LESSON: The repeated DEBUG logs were a consequence of the early response.
+The meaningful diagnostic was the actual HTTP status: 401 or 403.
+
+⚠️ Rotate the JWT signing secret before production use.
+⚠️ Never log raw JWTs or signing keys.
+
+══════════════════════════════════════════════════════════════════════════════
+🟩 STAGE 13: MYSQL DATABASES AND SAMPLE DATA
+══════════════════════════════════════════════════════════════════════════════
+🎯 GOAL: Populate Inventory and Order databases.
+
+📌 DATABASES
+inventorydb
+ordersdb
+
+📌 TABLES
+inventorydb.products_table
+ordersdb.orders_table
+ordersdb.order_item
+
+📌 RELATIONSHIP
+orders_table.order_id → order_item.order_id (Foreign Key)
+
+📌 INSERT ORDER
+1. Insert products.
+2. Insert parent orders.
+3. Capture generated order IDs.
+4. Insert child order items.
+5. Verify joins.
+
+📄 SAMPLE ORDER INSERT
+INSERT INTO ordersdb.orders_table
+(total_amount, order_date, order_status)
+VALUES
+(788.00, NOW(), 'CONFIRMED');
+
+SET @order1 = LAST_INSERT_ID();
+
+INSERT INTO ordersdb.order_item
+(order_id, quantity, unit_price, sub_total)
+VALUES
+(@order1, 1, 699.00, 699.00),
+(@order1, 1, 89.00, 89.00);
+
+🔴 SQL ERROR 1064
+The original script failed near an INSERT statement.
+
+✅ We separated SQL statements correctly.
+✅ Used fully qualified database.table names.
+✅ Distinguished executing one statement from executing a full script.
+
+📌 VERIFY DATA
+SELECT * FROM inventorydb.products_table;
+SELECT * FROM ordersdb.orders_table;
+SELECT * FROM ordersdb.order_item;
+
+⚠️ IMPORTANT CONFIGURATION
+spring.jpa.hibernate.ddl-auto=create-drop
+
+This can drop tables during application shutdown.
+For persistent development data, we recommended:
+spring.jpa.hibernate.ddl-auto=update
+
+══════════════════════════════════════════════════════════════════════════════
+🟧 STAGE 14: ALL-NULL ORDER RESPONSE
+══════════════════════════════════════════════════════════════════════════════
+🔴 PROBLEM
+The Order API returned:
+[
+  {
+    "orderId": null,
+    "orderDate": null,
+    "totalAmount": null,
+    "orderStatus": null,
+    "orderItemList": null
+  }
+]
+
+📌 INITIAL SUSPICION
+Entity-to-DTO mapping might have been incorrect.
+
+🔍 LATER LOG EVIDENCE
+getAllOrdersFallback {} Product service down
+
+✅ This showed the Resilience4j fallback was executing.
+✅ The null response was consistent with an empty fallback DTO.
+⚠️ The fallback implementation itself was not shown, so the exact
+construction of that response was not independently verified.
+
+💡 LESSON: Before blaming DTO mapping, check whether the normal service
+method or a fallback method actually generated the response.
+
+══════════════════════════════════════════════════════════════════════════════
+🟦 STAGE 15: OPENFEIGN AND THE FINAL BREAKTHROUGH
+══════════════════════════════════════════════════════════════════════════════
+🎯 GOAL: Make Order Service communicate with Inventory Service in GKE.
+
+🔴 PROBLEM
+Resilience4j fallback executed:
+getAllOrdersFallback {} Product service down
+
+📌 POSSIBLE EARLIER CONFIGURATION
+@FeignClient(name="inventory-service", path="/products/core")
+
+Without an explicit URL, Feign required a suitable mechanism to
+resolve Inventory Service instances.
+
+Since Eureka was disabled in GKE, service-instance resolution
+could fail if no Kubernetes-aware alternative was configured.
+
+✅ YOU ADDED AN EXPLICIT KUBERNETES SERVICE URL.
+
+📄 FINAL OPENFEIGN CLIENT
+@FeignClient(
+    name = "inventory-service",
+    path = "/products/core",
+    url = "http://inventory-service:9010"
+)
+public interface ProductsOpenFeignClient {
+    @GetMapping("/getAllProducts")
+    List<ProductResponseDTO> getAllProducts();
+}
+
+📌 FINAL FEIGN REQUEST
+Order Service
+   → OpenFeign
+   → inventory-service:9010
+   → Kubernetes ClusterIP
+   → Inventory Service Pod
+   → GET /products/core/getAllProducts
+
+📌 COMPLETE DOWNSTREAM URL
+http://inventory-service:9010/products/core/getAllProducts
+
+✅ This explicitly targeted the Kubernetes Service.
+✅ It avoided relying on Eureka for this Feign call.
+✅ You rebuilt/redeployed the updated Order Service.
+✅ You confirmed: "it worked finally"
+
+🏆 THIS WAS OUR FINAL MAJOR BREAKTHROUGH.
+
+══════════════════════════════════════════════════════════════════════════════
+🏆 FINAL WORKING ARCHITECTURE
+══════════════════════════════════════════════════════════════════════════════
+🌍 INTERNET
+   → ☁️ GKE External LoadBalancer
+   → 🔐 Spring Cloud API Gateway :8080
+   → 🛡️ Authentication + Authorization + Custom Filters
+   → 📦 Order Service :9020
+   → 🔗 OpenFeign
+   → 📦 Inventory Service :9010
+   → 🗄️ MySQL StatefulSet :3306
+
+SUPPORTING SERVICES
+⚙️ Config Server → GitHub configuration repository
+📊 Zipkin → Distributed tracing destination
+📨 Kafka → Messaging configuration
+💾 PVC → Persistent MySQL storage
+
+SERVICE DISCOVERY
+❌ Eureka in GKE
+✅ Kubernetes DNS + ClusterIP Services
+
+══════════════════════════════════════════════════════════════════════════════
+🔧 ESSENTIAL COMMAND CHEAT SHEET
+══════════════════════════════════════════════════════════════════════════════
+# CLUSTER
+kubectl config get-contexts
+kubectl config current-context
+kubectl get nodes
+kubectl get namespaces
+
+# RESOURCES
+kubectl get pods -n default
+kubectl get deployments -n default
+kubectl get services -n default
+kubectl get statefulsets -n default
+kubectl get pvc -n default
+
+# DEBUGGING
+kubectl describe pod <pod-name> -n default
+kubectl logs deployment/order-service -n default --tail=100
+kubectl logs deployment/inventory-service -n default --tail=100
+kubectl logs deployment/api-gateway-service -n default --tail=100
+kubectl logs deployment/config-server -n default --tail=100
+kubectl logs <pod-name> --previous -n default
+
+# DEPLOYMENTS
+kubectl apply -f <filename>.yaml
+kubectl rollout restart deployment/order-service -n default
+kubectl rollout status deployment/order-service -n default
+
+# MYSQL
+kubectl exec dns-test -n default -- nc -vz -w 5 ecommerceheadlessservice 3306
+kubectl port-forward svc/ecommerceheadlessservice 3307:3306 -n default
+
+# GATEWAY
+kubectl get svc api-gateway-service -n default
+
+# CONTAINER IMAGES
+mvn jib:build
+mvn jib:dockerBuild
+mvn spring-boot:build-image
+
+══════════════════════════════════════════════════════════════════════════════
+⚠️ IMPORTANT IMPROVEMENTS BEFORE PRODUCTION
+══════════════════════════════════════════════════════════════════════════════
+1. 🔐 Move passwords and JWT signing keys into Kubernetes Secrets.
+2. 🗄️ Replace Hibernate create-drop with a migration strategy.
+3. 📊 Monitor JVM memory before tuning requests and limits.
+4. 💾 Increase MySQL PVC capacity beyond the original 100Mi.
+5. 🐳 Use versioned container image tags for repeatable deployments.
+6. ❤️ Add readiness and liveness probes.
+7. 🔑 Rotate the JWT secret exposed during testing.
+8. 🌐 Secure the public Gateway with HTTPS.
+9. 🛡️ Log original exceptions before Resilience4j fallback execution.
+10. 📨 Verify Kafka message delivery separately.
+11. 📈 Verify Zipkin trace export separately.
+12. 💰 Monitor GKE Autopilot and LoadBalancer costs.
+
+══════════════════════════════════════════════════════════════════════════════
+🎓 FINAL LESSONS FROM OUR JOURNEY
+══════════════════════════════════════════════════════════════════════════════
+✅ Kubernetes context decides which cluster kubectl controls.
+✅ Kubernetes YAML structure and naming rules matter.
+✅ StatefulSets provide stable identities for stateful workloads.
+✅ PVCs provide persistent storage independent of Pod restarts.
+✅ Kubernetes DNS replaces Eureka discovery in our GKE architecture.
+✅ ClusterIP Services provide internal service access and load balancing.
+✅ Spring Cloud Gateway custom filters still work without lb://.
+✅ Config Server profiles let us separate local and GKE configuration.
+✅ Property placeholder names must match exactly.
+✅ A running container does not prove application readiness.
+✅ OOMKilled requires memory investigation.
+✅ ImagePullBackOff and CrashLoopBackOff are different problems.
+✅ JWT signature validation and role authorization are separate checks.
+✅ JWT claim names are case-sensitive.
+✅ Resilience4j fallback responses can hide original failures.
+✅ OpenFeign must resolve its destination correctly in each environment.
+✅ Logs + networking tests + configuration inspection reveal root causes.
+
+══════════════════════════════════════════════════════════════════════════════
+🚀 COMPLETE EVOLUTION
+══════════════════════════════════════════════════════════════════════════════
+🏠 Windows + Minikube
+   → ☁️ Google Cloud CLI + GKE
+   → ☸️ Kubernetes StatefulSet + Services + PVC
+   → 🐳 Java Container Images + Jib
+   → ⚙️ Spring Cloud Config Server + GitHub
+   → 📦 Order Service + Inventory Service
+   → 🌐 API Gateway + External LoadBalancer
+   → 🔐 JWT Authentication + Authorization
+   → 🗄️ MySQL Database Connectivity
+   → 🛡️ Resilience4j Debugging
+   → 🔗 OpenFeign + Kubernetes DNS
+   → ✅ WORKING ECOMMERCE MICROSERVICES APPLICATION
+
+🏆 FINAL ACHIEVEMENT:
+We moved from a local Docker/Eureka-based application to a working
+GKE-hosted Spring Boot microservices system using Kubernetes-native
+service discovery, persistent storage, centralized configuration,
+API Gateway routing, JWT security and OpenFeign communication.
+
+The most important achievement was understanding WHY each problem
+occurred, not simply copying commands until the application worked.
+══════════════════════════════════════════════════════════════════════════════
