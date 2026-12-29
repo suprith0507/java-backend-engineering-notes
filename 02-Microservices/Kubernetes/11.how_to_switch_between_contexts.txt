@@ -1,0 +1,129 @@
+╔════════════════════════════════════════════════════════════════════╗
+║ 🔵 KUBERNETES: CREATE & SWITCH KUBECTL CONTEXTS                    ║
+╚════════════════════════════════════════════════════════════════════╝
+🔵 1. WHAT IS A KUBECTL CONTEXT?
+✅ Context = Cluster + User + Namespace
+✅ Determines which cluster, credentials and default namespace
+   kubectl uses.
+✅ Multiple contexts can point to the SAME Kubernetes cluster.
+✅ Contexts are stored in kubeconfig.
+🟢 2. YOUR CURRENT CONFIGURATION
+Command:
+   kubectl config get-contexts
+Output:
+   CURRENT   NAME       CLUSTER    AUTHINFO   NAMESPACE
+   *         minikube   minikube   minikube   default
+Meaning:
+   Context   = minikube
+   Cluster   = minikube
+   User      = minikube
+   Namespace = default
+   *         = Currently active context
+🟡 3. CREATE A NEW CONTEXT FOR YOUR NAMESPACE
+Existing namespace: mynamespace
+New context name:   mycontext
+Command:
+   kubectl config set-context mycontext --cluster=minikube --user=minikube --namespace=mynamespace
+✅ Creates a new context named mycontext.
+✅ Uses the existing Minikube cluster.
+✅ Uses existing Minikube authentication credentials.
+✅ Sets mynamespace as the default namespace.
+❌ Does NOT create another Kubernetes cluster.
+❌ Does NOT create the namespace itself.
+⚠️ Ensure mynamespace already exists:
+   kubectl get namespaces
+   kubectl create namespace mynamespace
+   (Run create only if the namespace does not exist.)
+🟢 4. SWITCH TO THE NEW CONTEXT
+Command:
+   kubectl config use-context mycontext
+Verify:
+   kubectl config get-contexts
+Expected output:
+   CURRENT   NAME        CLUSTER    AUTHINFO   NAMESPACE
+             minikube    minikube   minikube   default
+   *         mycontext   minikube   minikube   mynamespace
+✅ * indicates mycontext is currently active.
+🔵 5. EXECUTE COMMANDS USING THE NEW CONTEXT
+   kubectl get pods
+   kubectl get deployments
+   kubectl get services
+✅ These commands now use mynamespace automatically.
+✅ No need to specify -n mynamespace every time.
+Override namespace for one command:
+   kubectl get pods -n default
+✅ Queries default without changing the active context.
+🟣 6. SWITCH BACK TO THE ORIGINAL CONTEXT
+Command:
+   kubectl config use-context minikube
+Verify:
+   kubectl config current-context
+Expected output:
+   minikube
+✅ kubectl now uses the default namespace again.
+🔵 7. INTERNAL FLOW / DIAGRAM
+                       💻 WINDOWS 11
+                            │
+                          kubectl
+                            │
+                      KUBECONFIG
+                            │
+              ┌─────────────┴─────────────┐
+              │                           │
+       🔵 CONTEXT: minikube        🟢 CONTEXT: mycontext
+              │                           │
+       Cluster: minikube           Cluster: minikube
+       User: minikube              User: minikube
+       Namespace: default          Namespace: mynamespace
+              │                           │
+              └─────────────┬─────────────┘
+                            │
+                  SAME MINIKUBE CLUSTER
+                            │
+              ┌─────────────┴─────────────┐
+              │                           │
+       Namespace: default          Namespace: mynamespace
+              │                           │
+       Deployment: mydeployment    Deployment: mydeploy
+              │                           │
+             Pods                        Pods
+✅ Both contexts access the SAME Kubernetes cluster.
+✅ Only the default namespace differs.
+✅ Switching contexts does not move existing resources.
+🟡 8. IMPORTANT CONTEXT COMMANDS
+List all contexts:
+   kubectl config get-contexts
+Show current context:
+   kubectl config current-context
+Create or update a context:
+   kubectl config set-context mycontext --cluster=minikube --user=minikube --namespace=mynamespace
+Switch context:
+   kubectl config use-context mycontext
+Execute using a specific context without switching:
+   kubectl --context=mycontext get pods
+Change namespace of current context:
+   kubectl config set-context --current --namespace=default
+Delete a context:
+   kubectl config delete-context mycontext
+⚠️ Deleting a context does NOT delete the Kubernetes cluster.
+⚠️ Deleting a context does NOT delete Pods or Deployments.
+🔴 9. CONTEXT vs NAMESPACE vs MINIKUBE PROFILE
+┌──────────────────┬──────────────────────────────────────────┐
+│ COMPONENT        │ PURPOSE                                  │
+├──────────────────┼──────────────────────────────────────────┤
+│ Minikube Profile │ Identifies a Minikube-managed cluster    │
+│ Kubectl Context  │ Cluster + User + Default Namespace       │
+│ Namespace        │ Logical grouping of Kubernetes resources│
+│ Kubeconfig       │ Stores cluster/user/context information  │
+└──────────────────┴──────────────────────────────────────────┘
+🎯 10. FINAL MEMORY TRICK
+🔵 PROFILE   = Which Minikube cluster am I managing?
+🟢 CONTEXT   = Which cluster, user and namespace is kubectl using?
+🟡 NAMESPACE = Which logical resource group am I targeting?
+🟣 KUBECONFIG = Where are connection settings stored?
+════════════════════════════════════════════════════════════════════
+✅ ONE CLUSTER CAN HAVE MULTIPLE CONTEXTS.
+✅ MULTIPLE CONTEXTS CAN USE DIFFERENT NAMESPACES.
+✅ SWITCHING CONTEXTS DOES NOT MOVE OR RESTART PODS.
+✅ SWITCHING CONTEXTS DOES NOT CREATE ANOTHER CLUSTER.
+════════════════════════════════════════════════════════════════════

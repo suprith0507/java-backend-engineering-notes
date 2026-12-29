@@ -1,0 +1,492 @@
+Yes, Suprith! ✅ You can send a 5 MB XML document asynchronously through Apache Kafka, just as you would send an XML message through IBM MQ.
+
+However, Kafka's default message-size limits normally need adjustment. Also, Kafka and IBM MQ differ in how they store and deliver messages.
+
+Let's use your familiar IBM MQ concepts to understand the complete process.
+
+╔══════════════════════════════════════════════════════════════╗
+║    🚀 SENDING A 5 MB XML USING KAFKA VS IBM MQ               ║
+╚══════════════════════════════════════════════════════════════╝
+
+🟢 1. CAN KAFKA HANDLE A 5 MB XML?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+✅ YES!
+
+Kafka can transport XML, JSON, plain text, and binary data.
+
+Kafka does not need to understand the XML structure.
+It simply stores the serialized message bytes.
+
+EXAMPLE:
+
+   File: CustomerOrder.xml
+   Size: 5 MB
+
+   ┌────────────┐   5 MB XML   ┌────────────┐
+   │ Spring Boot│─────────────▶│   KAFKA    │
+   └────────────┘              └────────────┘
+
+   Kafka stores the XML as a record value.
+
+   Another application can read the complete XML.
+
+IMPORTANT:
+   Kafka's default message-size configuration normally
+   does not permit an uncompressed 5 MB record batch.
+
+   We must configure the producer, broker/topic,
+   and consumer appropriately.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 2. HOW WOULD YOU DO THIS USING IBM MQ?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Suppose you have:
+
+   Application A
+   Application B
+   IBM MQ Queue Manager
+
+IBM MQ FLOW:
+
+   ┌────────┐ MQPUT ┌────────────┐ MQGET ┌────────┐
+   │ App A  │──────▶│  IBM MQ    │──────▶│ App B  │
+   └────────┘       └────────────┘       └────────┘
+
+STEP 1:
+   App A creates a 5 MB XML.
+
+STEP 2:
+   App A performs MQPUT.
+
+STEP 3:
+   IBM MQ stores the message in a queue.
+
+STEP 4:
+   App A can continue without waiting for App B
+   to finish processing.
+
+STEP 5:
+   App B performs MQGET.
+
+STEP 6:
+   App B processes the XML.
+
+NOTE:
+   IBM MQ commonly defaults to a 4 MiB maximum message
+   length, configurable up to 100 MiB on supported platforms.
+
+   Therefore, 5 MB also requires appropriate MQ settings.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 3. HOW DOES THE SAME THING WORK IN KAFKA?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+KAFKA FLOW:
+
+   ┌────────┐ send() ┌────────────┐ poll() ┌────────┐
+   │ App A  │───────▶│   KAFKA    │───────▶│ App B  │
+   └────────┘        └────────────┘        └────────┘
+
+STEP 1:
+   App A generates a 5 MB XML.
+
+STEP 2:
+   App A publishes the XML using KafkaProducer
+   or Spring KafkaTemplate.
+
+STEP 3:
+   Kafka stores the XML in a topic partition.
+
+STEP 4:
+   Kafka acknowledges the write according to
+   producer and broker configuration.
+
+STEP 5:
+   App B polls the topic.
+
+STEP 6:
+   App B receives the XML.
+
+STEP 7:
+   App B processes the XML.
+
+STEP 8:
+   Consumer progress is committed.
+
+💡 Both technologies support asynchronous communication.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟡 4. IMPORTANT DIFFERENCE: IBM MQ VS KAFKA
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+IBM MQ:
+   Message → Queue → Consumer
+
+Kafka:
+   Event → Topic Partition → Consumer
+
+IBM MQ:
+   A successfully consumed message is normally removed
+   from the queue after the relevant acknowledgment/commit.
+
+Kafka:
+   Reading a record does not remove it from the topic.
+
+   Records remain according to Kafka retention policies.
+
+EXAMPLE:
+
+   Kafka receives XML #101.
+
+   Consumer A reads XML #101.
+
+   Consumer B, in another consumer group,
+   can independently read XML #101.
+
+   Consumer A can replay XML #101 later,
+   provided Kafka still retains it.
+
+This is one of Kafka's major differences from IBM MQ.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 5. WHAT CONFIGURATION IS REQUIRED FOR 5 MB?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+For a straightforward local example, we will configure
+a 10 MiB limit to provide headroom for a 5 MB XML.
+
+10 MiB = 10,485,760 bytes.
+
+NOTE:
+   These are example settings, not universal
+   production recommendations.
+
+A. KAFKA BROKER
+──────────────────────────────────────────────────────────────
+server.properties:
+
+message.max.bytes=10485760
+
+This increases the maximum accepted record-batch size
+for topics using the broker default.
+
+B. KAFKA PRODUCER
+──────────────────────────────────────────────────────────────
+application.properties:
+
+spring.kafka.producer.properties.max.request.size=10485760
+
+This increases the producer's request-size limit.
+
+C. KAFKA CONSUMER
+──────────────────────────────────────────────────────────────
+application.properties:
+
+spring.kafka.consumer.properties.max.partition.fetch.bytes=10485760
+spring.kafka.consumer.properties.fetch.max.bytes=20971520
+
+These settings allow the consumer to fetch large batches.
+
+IMPORTANT:
+   Kafka can make progress even when the first batch
+   exceeds certain fetch limits.
+
+   Nevertheless, configure suitable limits and memory
+   for predictable large-message processing.
+
+D. OPTIONAL TOPIC OVERRIDE
+──────────────────────────────────────────────────────────────
+If your topic has its own max.message.bytes override,
+that setting must also accommodate the message.
+
+Example topic configuration:
+
+max.message.bytes=10485760
+
+NOTE:
+   message.max.bytes is the broker configuration.
+
+   max.message.bytes is the topic configuration.
+
+   max.request.size is the producer configuration.
+
+   max.partition.fetch.bytes is the consumer configuration.
+
+Do not confuse these four properties.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 6. SPRING BOOT PRODUCER - SEND 5 MB XML
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Suppose your XML is stored in:
+
+   C:/data/CustomerOrder.xml
+
+SPRING BOOT PRODUCER CONFIGURATION:
+
+spring.kafka.bootstrap-servers=localhost:9092
+spring.kafka.producer.key-serializer=org.apache.kafka.common.serialization.StringSerializer
+spring.kafka.producer.value-serializer=org.apache.kafka.common.serialization.StringSerializer
+spring.kafka.producer.properties.max.request.size=10485760
+spring.kafka.producer.properties.acks=all
+spring.kafka.producer.properties.enable.idempotence=true
+
+JAVA:
+
+@Service
+public class XmlProducer {
+
+    private final KafkaTemplate<String, String> kafkaTemplate;
+
+    public XmlProducer(
+            KafkaTemplate<String, String> kafkaTemplate) {
+        this.kafkaTemplate = kafkaTemplate;
+    }
+
+    public CompletableFuture<SendResult<String, String>>
+            sendXml(Path xmlPath) throws IOException {
+
+        String xml = Files.readString(
+                xmlPath,
+                StandardCharsets.UTF_8
+        );
+
+        return kafkaTemplate.send(
+                "xml-documents",
+                xmlPath.getFileName().toString(),
+                xml
+        );
+    }
+}
+
+EXPLANATION:
+
+1. Files.readString()
+   Reads the complete XML into memory.
+
+2. KafkaTemplate.send()
+   Sends the XML asynchronously.
+
+3. Kafka producer serializes the XML into UTF-8 bytes.
+
+4. Kafka stores the record in the topic.
+
+5. CompletableFuture represents asynchronous completion.
+
+IMPORTANT:
+   The future should be observed for success/failure.
+
+   Calling send() alone does not guarantee delivery.
+
+   This example assumes UTF-8 XML.
+
+   If exact original file bytes must be preserved,
+   use ByteArraySerializer and send byte[] instead.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 7. SPRING BOOT CONSUMER - RECEIVE XML
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CONSUMER CONFIGURATION:
+
+spring.kafka.bootstrap-servers=localhost:9092
+spring.kafka.consumer.group-id=xml-processing-group
+spring.kafka.consumer.key-deserializer=org.apache.kafka.common.serialization.StringDeserializer
+spring.kafka.consumer.value-deserializer=org.apache.kafka.common.serialization.StringDeserializer
+spring.kafka.consumer.properties.max.partition.fetch.bytes=10485760
+spring.kafka.consumer.properties.fetch.max.bytes=20971520
+
+JAVA:
+
+@Service
+public class XmlConsumer {
+
+    @KafkaListener(
+        topics = "xml-documents",
+        groupId = "xml-processing-group"
+    )
+    public void receiveXml(String xml) {
+
+        System.out.println(
+            "XML received. Length: " + xml.length()
+        );
+
+        // Validate and process the XML here.
+    }
+}
+
+WHAT HAPPENS?
+
+   ┌───────────┐  ┌──────────┐  ┌────────────┐
+   │ Producer  │─▶│  Kafka   │─▶│  Consumer  │
+   └───────────┘  └──────────┘  └────────────┘
+
+   Producer sends 5 MB XML.
+   Kafka stores the record.
+   Consumer retrieves the record.
+   Application processes the XML.
+
+NOTE:
+   xml.length() returns Java string length,
+   not the original XML file size in bytes.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 8. IS SENDING LARGE XML DIRECTLY A GOOD IDEA?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+It depends on the workload.
+
+SCENARIO A:
+   5 MB XML
+   10 messages per minute
+
+   Logical traffic:
+      50 MB/minute
+
+SCENARIO B:
+   5 MB XML
+   1,000 messages per second
+
+   Logical traffic:
+      5,000 MB/second
+
+   Approximately 5 GB/second before replication
+   and other overhead.
+
+Both scenarios use the same message size.
+
+But their infrastructure requirements are dramatically
+different.
+
+POTENTIAL LARGE-MESSAGE PROBLEMS:
+
+1. Higher network bandwidth consumption.
+2. More broker storage usage.
+3. Increased producer and consumer memory usage.
+4. Larger fetch and request operations.
+5. Greater replication traffic.
+6. Potential latency increases.
+7. More expensive retries and reprocessing.
+
+IMPORTANT:
+   Kafka can transport 5 MB records.
+
+   That does not mean sending millions of large XML
+   documents is automatically efficient.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 9. BETTER ALTERNATIVE: CLAIM-CHECK PATTERN
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+For large documents, consider storing the XML externally.
+
+Example:
+   Amazon S3
+   Azure Blob Storage
+   Shared object storage
+
+Instead of publishing the entire XML,
+publish a small event containing a document reference.
+
+EXAMPLE EVENT:
+
+{
+  "documentId": "XML-101",
+  "location": "orders/XML-101.xml",
+  "sizeBytes": 5242880,
+  "status": "READY"
+}
+
+WORKFLOW:
+
+   ┌────────┐ Upload ┌──────────┐
+   │ App A  │───────▶│ Storage  │
+   └────────┘        └──────────┘
+
+   ┌────────┐ Event ┌────────┐ Event ┌────────┐
+   │ App A  │──────▶│ Kafka  │───────▶│ App B  │
+   └────────┘       └────────┘        └────────┘
+
+   App B downloads the XML from storage.
+
+ADVANTAGES:
+   ✅ Small Kafka records.
+   ✅ Reduced Kafka storage pressure.
+   ✅ Less replication traffic.
+   ✅ Large documents remain outside Kafka.
+   ✅ Consumers can retrieve documents when required.
+
+TRADEOFFS:
+   • Additional storage infrastructure.
+   • Object permissions and access control.
+   • Storage availability dependencies.
+   • Document lifecycle management.
+   • Coordination between upload and event publication.
+
+IMPORTANT:
+   Keep the referenced XML available until all required
+   consumers have finished processing it.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 10. WHICH APPROACH SHOULD YOU CHOOSE?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+OPTION A: SEND XML DIRECTLY THROUGH KAFKA
+
+Best when:
+   • Documents are moderately sized.
+   • Message volume is manageable.
+   • Consumers need the complete XML.
+   • You want self-contained event records.
+
+OPTION B: CLAIM-CHECK PATTERN
+
+Best when:
+   • XML files are frequently large.
+   • Message volume is high.
+   • Many consumers need the same document.
+   • Object storage is already available.
+
+OPTION C: CONTINUE USING IBM MQ
+
+Consider when:
+   • Existing applications already depend on IBM MQ.
+   • Point-to-point enterprise messaging is the main need.
+   • Existing MQ transaction and delivery behavior matters.
+   • There is no strong need for event replay or streaming.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🏆 11. FINAL COMPARISON
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FEATURE                 IBM MQ           KAFKA
+──────────────────────────────────────────────────────────────
+Asynchronous messaging  ✅ Yes           ✅ Yes
+5 MB XML                ✅ Yes*          ✅ Yes*
+Persistent storage      ✅ Supported     ✅ Supported
+Message replay          Queue-dependent  ✅ Retained events
+Multiple subscribers    ✅ Pub/Sub       ✅ Consumer groups
+Ordering                Queue semantics  Partition ordering
+Large message handling  ✅ Supported     ✅ Configurable
+Stream processing       External logic   ✅ Kafka Streams
+
+* Requires suitable message-size configuration.
+
+🎯 FINAL CONCLUSION:
+
+YES! Kafka can asynchronously transport your 5 MB XML.
+
+IBM MQ:
+   MQPUT → Queue → MQGET
+
+Kafka:
+   Producer.send() → Topic Partition → Consumer.poll()
+
+The biggest difference:
+
+IBM MQ is primarily a messaging/queuing system.
+
+Kafka is a durable distributed event-streaming platform.
+
+For occasional 5 MB XML messages, direct Kafka transport
+is a reasonable option after configuration and testing.
+
+For large-scale document transfer, consider publishing
+document references using the claim-check pattern.
+══════════════════════════════════════════════════════════════
+
+
+One important practical recommendation: For your Spring Boot project, start by sending the 5 MB XML directly through Kafka. Measure throughput, memory consumption, and consumer lag before deciding whether you need the claim-check pattern.
+
+Official references: Kafka producer configuration · Kafka consumer configuration · Kafka topic size configuration · IBM MQ large-message handling

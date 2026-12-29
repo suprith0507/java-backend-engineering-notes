@@ -1,0 +1,1791 @@
+Suprith, since you're learning Kubernetes with Minikube for deploying your Spring Boot eCommerce microservices, let's understand storage from the basics to practical implementation.
+
+We'll cover PV, PVC, StorageClass, static provisioning, dynamic provisioning, access modes, reclaim policies, and StatefulSet volumeClaimTemplates, with YAML configurations and commands you can execute on Minikube.
+
+The explanation follows the official Kubernetes PersistentVolume documentation and Minikube storage documentation.
+
+ ═══════════════════════════════════════════════════════════════════════
+ ☸️ KUBERNETES STORAGE: PV, PVC, STORAGECLASS & dd
+ ═══════════════════════════════════════════════════════════════════════
+
+ 🟢 01. WHY DO WE NEED PERSISTENT STORAGE?
+ ───────────────────────────────────────────────────────────────────────
+
+ Imagine your Spring Boot eCommerce application uses MySQL.
+
+ MySQL stores:
+   ✅ Customers
+   ✅ Products
+   ✅ Orders
+   ✅ Payments
+
+ Suppose MySQL runs inside a Kubernetes Pod.
+
+   ┌──────────────────────────────────────────┐
+   │ Pod: mysql-pod                           │
+   │                                          │
+   │ Container: MySQL                         │
+   │                                          │
+   │ /var/lib/mysql                           │
+   │                                          │
+   │ customers → 100 records                  │
+   │ orders    → 500 records                  │
+   └──────────────────────────────────────────┘
+
+ ❌ PROBLEM:
+
+ A Pod is deleted.
+ Kubernetes creates a replacement Pod.
+
+   Old Pod ❌ → New Pod ✅
+
+ The new container starts with its own writable filesystem.
+
+ Data stored only in the old container's writable layer is lost.
+
+ This is dangerous for databases!
+
+ 🟢 SOLUTION: PERSISTENT STORAGE
+
+ Store database files outside the container's writable layer.
+
+   ┌───────────────────┐
+   │ MySQL Pod         │
+   │ /var/lib/mysql    │
+   └─────────┬─────────┘
+             │
+             ▼
+   ┌───────────────────┐
+   │ Persistent Storage│
+   │ orders.db         │
+   │ customers.db      │
+   └───────────────────┘
+
+ Pod deleted       → Storage remains.
+ New Pod created   → Storage can be mounted again.
+ MySQL starts      → Existing database files can be reused.
+
+ ⚠️ Important:
+ Persistence depends on the underlying storage surviving.
+ Persistent storage is NOT automatically a backup.
+
+ ═══════════════════════════════════════════════════════════════════════
+ 🔵 02. WHAT IS A KUBERNETES VOLUME?
+ ═══════════════════════════════════════════════════════════════════════
+
+ A Volume provides storage accessible to containers inside a Pod.
+
+ Example:
+
+   Pod
+    │
+    ├── Container A ──┐
+    │                 ├── Shared Volume
+    └── Container B ──┘
+
+ Containers mount volumes using volumeMounts.
+
+ Kubernetes supports different volume types:
+
+ 1. emptyDir
+    Temporary storage associated with a Pod.
+    Survives container restarts.
+    Deleted when the Pod is removed from its node.
+
+ 2. configMap
+    Exposes ConfigMap data as files.
+    Not intended for storing database data.
+
+ 3. secret
+    Exposes Secret data as files.
+    Not intended for storing database data.
+
+ 4. hostPath
+    Mounts a directory/file from the Kubernetes node.
+    Useful for controlled local experiments.
+    Usually unsuitable for portable production workloads.
+
+ 5. persistentVolumeClaim
+    Mounts persistent storage obtained through a PVC.
+
+ ⚠️ A Volume is not necessarily persistent.
+ A PV is specifically a Kubernetes persistent-storage resource.
+
+ ═══════════════════════════════════════════════════════════════════════
+ 🟣 03. WHAT IS A PERSISTENT VOLUME (PV)?
+ ═══════════════════════════════════════════════════════════════════════
+
+ PV = PersistentVolume
+
+ A PV represents storage made available to Kubernetes.
+
+ Think of a PV as:
+
+   "A storage resource that Kubernetes can allocate to a claim."
+
+ Example:
+
+   PV Name: mysql-pv
+   Capacity: 5Gi
+   Access Mode: ReadWriteOnce
+   Storage Backend: Node directory
+
+ A PV describes storage properties such as:
+
+   ✅ Capacity
+   ✅ Access modes
+   ✅ Storage class
+   ✅ Reclaim policy
+   ✅ Storage backend
+   ✅ Volume mode
+
+ A PV may represent:
+
+   Local disk
+   NFS storage
+   AWS EBS volume
+   Azure Disk
+   Other CSI-supported storage
+
+ IMPORTANT:
+
+ PV is a cluster-scoped Kubernetes resource.
+
+ It does NOT belong to any namespace.
+
+ Command:
+
+ kubectl get pv
+
+ ═══════════════════════════════════════════════════════════════════════
+ 🟡 04. WHAT IS A PERSISTENT VOLUME CLAIM (PVC)?
+ ═══════════════════════════════════════════════════════════════════════
+
+ PVC = PersistentVolumeClaim
+
+ A PVC is a request for persistent storage.
+
+ Example:
+
+   PVC Name: mysql-pvc
+   Requested Storage: 2Gi
+   Access Mode: ReadWriteOnce
+
+ Think of a PVC as:
+
+   "I need 2Gi of storage with these properties."
+
+ Kubernetes attempts to satisfy this request using a PV.
+
+   ┌───────────────────────┐
+   │ PVC: mysql-pvc        │
+   │ Request: 2Gi          │
+   │ Access: RWO           │
+   └───────────┬───────────┘
+               │ Binding
+               ▼
+   ┌───────────────────────┐
+   │ PV: mysql-pv          │
+   │ Capacity: 5Gi         │
+   │ Access: RWO           │
+   └───────────────────────┘
+
+ The PV has enough capacity to satisfy the claim.
+
+ ⚠️ Important:
+ A 2Gi claim bound to a 5Gi PV reserves the whole PV.
+ The remaining 3Gi does not become another independent PV.
+
+ PVC is namespace-scoped.
+
+ Example:
+
+ kubectl get pvc -n default
+ kubectl get pvc -n mynamespace
+
+ Pods reference PVCs in their own namespace.
+
+ ═══════════════════════════════════════════════════════════════════════
+ 🟢 05. RELATIONSHIP BETWEEN POD, PVC AND PV
+ ═══════════════════════════════════════════════════════════════════════
+
+              APPLICATION LAYER
+
+   ┌────────────────────────────┐
+   │ Pod: mysql-pod             │
+   │                            │
+   │ MySQL Container            │
+   │ /var/lib/mysql             │
+   └─────────────┬──────────────┘
+                 │ Uses
+                 ▼
+              CLAIM LAYER
+
+   ┌────────────────────────────┐
+   │ PVC: mysql-pvc             │
+   │ Request: 2Gi               │
+   │ Access: ReadWriteOnce      │
+   └─────────────┬──────────────┘
+                 │ Bound to
+                 ▼
+             STORAGE LAYER
+
+   ┌────────────────────────────┐
+   │ PV: mysql-pv               │
+   │ Capacity: 5Gi              │
+   │ Backend: /data/mysql       │
+   └─────────────┬──────────────┘
+                 │ References
+                 ▼
+   ┌────────────────────────────┐
+   │ Actual storage             │
+   │ Disk / NFS / Cloud Volume  │
+   └────────────────────────────┘
+
+ REMEMBER:
+
+ Pod → PVC → PV → Actual Storage
+
+ The application normally references a PVC, not a PV directly.
+
+ ═══════════════════════════════════════════════════════════════════════
+ 🔴 06. WHAT ARE THE TYPES OF PV AND PVC?
+ ═══════════════════════════════════════════════════════════════════════
+
+ Important clarification:
+
+ Kubernetes does not define separate resource kinds called
+ "StaticPVC", "DynamicPVC", "NFSPVC", or "CloudPVC".
+
+ PV and PVC are Kubernetes resource kinds.
+
+ They are classified by:
+
+ A. Provisioning method
+ B. Storage backend
+ C. Access mode
+ D. Volume mode
+
+ ───────────────────────────────────────────────────────────────────────
+ A. PROVISIONING METHODS
+ ───────────────────────────────────────────────────────────────────────
+
+ 1. STATIC PROVISIONING
+
+ Administrator creates PV manually.
+ Developer creates PVC.
+ Kubernetes binds a matching PV and PVC.
+
+   Administrator → PV
+                     ▲
+                     │
+   Developer → PVC ───┘
+                 │
+                 ▼
+                Pod
+
+ Use when:
+   ✅ Existing storage must be reused.
+   ✅ Administrator controls storage allocation.
+   ✅ You need a specific existing volume.
+
+ 2. DYNAMIC PROVISIONING
+
+ Administrator configures a StorageClass and provisioner.
+ Developer creates PVC.
+ Provisioner creates storage and PV automatically.
+
+   PVC → StorageClass → Provisioner → New PV
+    │                                    │
+    └────────────── Binding ─────────────┘
+
+ Use when:
+   ✅ Applications need storage on demand.
+   ✅ Multiple teams deploy applications.
+   ✅ Automated deployments are required.
+   ✅ StatefulSets need separate storage per replica.
+
+ ───────────────────────────────────────────────────────────────────────
+ B. STORAGE BACKENDS
+ ───────────────────────────────────────────────────────────────────────
+
+ 1. hostPath
+    Storage from a directory on a Kubernetes node.
+    Common for local Minikube demonstrations.
+
+ 2. local
+    Storage physically attached to a particular node.
+    Requires node affinity in the PV.
+
+ 3. NFS
+    Network filesystem.
+    Can support shared access across nodes.
+
+ 4. CSI-backed storage
+    Storage integrated using Container Storage Interface.
+    Examples include cloud disks and network storage systems.
+
+ Backend choice determines portability and available features.
+
+ ═══════════════════════════════════════════════════════════════════════
+ 🟠 07. PV AND PVC ACCESS MODES
+ ═══════════════════════════════════════════════════════════════════════
+
+ Kubernetes defines these access modes:
+
+ 1. ReadWriteOnce (RWO)
+
+    Read/write mounting from one node.
+
+    Node A → PV ✅
+    Node B → Same PV simultaneously ❌ (normally)
+
+    Multiple Pods on the same node may use the volume,
+    depending on the storage implementation.
+
+    Typical use:
+       MySQL database
+       PostgreSQL database
+
+ 2. ReadOnlyMany (ROX)
+
+    Multiple nodes may mount the volume read-only.
+
+    Node A → Read ✅
+    Node B → Read ✅
+    Writes       ❌
+
+    Typical use:
+       Shared reference files
+       Read-only datasets
+
+ 3. ReadWriteMany (RWX)
+
+    Multiple nodes may mount read/write.
+
+    Node A → Read/Write ✅
+    Node B → Read/Write ✅
+
+    Typical use:
+       Shared uploaded files
+       Shared filesystem workloads
+
+    Example backend: suitably configured NFS.
+
+ 4. ReadWriteOncePod (RWOP)
+
+    Read/write mounting by only one Pod cluster-wide.
+
+    Pod A → PV ✅
+    Pod B → Same PV ❌
+
+    Useful for enforcing exclusive Pod access.
+    Supported for CSI volumes with required driver components.
+
+ ⚠️ IMPORTANT:
+
+ Access modes are not universal filesystem permission controls.
+ They describe supported mounting arrangements.
+
+ Not every storage backend supports every access mode.
+
+ ═══════════════════════════════════════════════════════════════════════
+ 🔵 08. PV VOLUME MODES
+ ═══════════════════════════════════════════════════════════════════════
+
+ There are two volume modes:
+
+ 1. Filesystem
+
+    Storage is mounted as a filesystem directory.
+
+    Example:
+       /var/lib/mysql
+
+    Most common for applications.
+
+ 2. Block
+
+    Raw block device exposed to the container.
+
+    Used by applications that manage raw block devices.
+
+ Example:
+
+ volumeMode: Filesystem
+
+ Or:
+
+ volumeMode: Block
+
+ Default volumeMode is Filesystem.
+
+ ═══════════════════════════════════════════════════════════════════════
+ 🟢 09. PV RECLAIM POLICIES
+ ═══════════════════════════════════════════════════════════════════════
+
+ Reclaim policy controls what happens to a PV/backend after
+ its bound PVC is deleted.
+
+ 1. Retain
+
+    PVC deleted
+       ↓
+    PV becomes Released
+       ↓
+    Storage data is retained
+
+    Administrator must handle recovery and reuse.
+
+    Useful for:
+       Important database storage
+       Manual recovery workflows
+
+ 2. Delete
+
+    PVC deleted
+       ↓
+    PV and underlying storage are deleted
+    when the provisioner supports the operation.
+
+    Useful for:
+       Disposable environments
+       Automatically managed storage
+
+    ⚠️ Data-loss risk!
+
+ 3. Recycle
+
+    Historical reclaim policy.
+    Deprecated and not a current provisioning choice.
+
+ Example:
+
+ persistentVolumeReclaimPolicy: Retain
+
+ NOTE:
+ Deleting a Pod alone does not trigger PV reclaim.
+ The reclaim policy matters when the PVC is deleted.
+
+ ═══════════════════════════════════════════════════════════════════════
+ 🟣 10. PRACTICAL EXAMPLE 1: STATIC PV + PVC + POD
+ ═══════════════════════════════════════════════════════════════════════
+
+ Environment:
+   Windows 11
+   Minikube
+   kubectl
+
+ Goal:
+   Create storage manually.
+   Bind a PVC.
+   Mount it inside an Nginx Pod.
+   Verify persistence after Pod recreation.
+
+ ───────────────────────────────────────────────────────────────────────
+ STEP 1: VERIFY MINIKUBE
+ ───────────────────────────────────────────────────────────────────────
+
+ PowerShell:
+
+ minikube status
+ kubectl get nodes
+ kubectl config current-context
+
+ Check existing storage:
+
+ kubectl get pv
+ kubectl get pvc -A
+ kubectl get storageclass
+
+ ───────────────────────────────────────────────────────────────────────
+ STEP 2: CREATE A DIRECTORY INSIDE MINIKUBE
+ ───────────────────────────────────────────────────────────────────────
+
+ minikube ssh -- "sudo mkdir -p /data/static-demo"
+
+ This directory is inside the Minikube node.
+
+ It is NOT automatically C:\data\static-demo on Windows.
+
+ ───────────────────────────────────────────────────────────────────────
+ STEP 3: CREATE PV
+ ───────────────────────────────────────────────────────────────────────
+
+ File: static-pv.yaml
+
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: static-pv
+spec:
+  capacity:
+    storage: 2Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  hostPath:
+    path: /data/static-demo
+    type: DirectoryOrCreate
+
+ EXPLANATION:
+
+ kind: PersistentVolume
+   Creates a PV resource.
+
+ metadata.name
+   Unique PV name within the cluster.
+
+ capacity.storage: 2Gi
+   Declares the PV's capacity.
+
+ volumeMode: Filesystem
+   Mount as a filesystem.
+
+ accessModes: ReadWriteOnce
+   Allows read/write mounting from one node.
+
+ persistentVolumeReclaimPolicy: Retain
+   Keep the underlying data after claim deletion.
+
+ storageClassName: ""
+   No StorageClass.
+   Useful for this manual static provisioning example.
+
+ hostPath.path
+   Node directory backing the PV.
+
+ hostPath.type: DirectoryOrCreate
+   Creates the directory if it does not exist.
+
+ ⚠️ hostPath is for local learning here.
+ A declared capacity is not a hard disk quota for hostPath.
+
+ Apply:
+
+ kubectl apply -f static-pv.yaml
+
+ Verify:
+
+ kubectl get pv
+
+ Expected:
+
+ NAME        CAPACITY   ACCESS MODES   STATUS
+ static-pv   2Gi        RWO            Available
+
+ ───────────────────────────────────────────────────────────────────────
+ STEP 4: CREATE PVC
+ ───────────────────────────────────────────────────────────────────────
+
+ File: static-pvc.yaml
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: static-pvc
+  namespace: default
+spec:
+  accessModes:
+    - ReadWriteOnce
+  volumeMode: Filesystem
+  storageClassName: ""
+  volumeName: static-pv
+  resources:
+    requests:
+      storage: 1Gi
+
+ EXPLANATION:
+
+ metadata.name: static-pvc
+   Name of storage claim.
+
+ namespace: default
+   PVC belongs to the default namespace.
+
+ accessModes
+   Requested access mode.
+
+ storageClassName: ""
+   Do not use the default StorageClass.
+
+ volumeName: static-pv
+   Explicitly request this particular PV.
+
+ resources.requests.storage: 1Gi
+   Request at least 1Gi.
+
+ Kubernetes checks whether the PV satisfies the claim.
+
+ 1Gi requested <= 2Gi available.
+
+ Compatible access mode, volume mode and class.
+
+ Binding:
+
+   static-pvc ──Bound──► static-pv
+
+ Apply:
+
+ kubectl apply -f static-pvc.yaml
+
+ Verify:
+
+ kubectl get pvc
+ kubectl get pv
+
+ Expected:
+
+ PVC: static-pvc → Bound
+ PV:  static-pv  → Bound
+
+ ───────────────────────────────────────────────────────────────────────
+ STEP 5: CREATE POD USING PVC
+ ───────────────────────────────────────────────────────────────────────
+
+ File: static-pod.yaml
+
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: static-pod
+spec:
+  containers:
+    - name: nginx
+      image: nginx:stable
+      ports:
+        - containerPort: 80
+      volumeMounts:
+        - name: web-storage
+          mountPath: /usr/share/nginx/html
+  volumes:
+    - name: web-storage
+      persistentVolumeClaim:
+        claimName: static-pvc
+
+ EXPLANATION:
+
+ volumeMounts:
+   Specifies where storage appears inside the container.
+
+ mountPath:
+   /usr/share/nginx/html
+
+ volumes:
+   Defines the Pod's storage source.
+
+ persistentVolumeClaim.claimName:
+   References the PVC.
+
+ IMPORTANT:
+
+ volumeMounts.name and volumes.name must match.
+
+ The Pod does not specify the PV name.
+
+ Apply:
+
+ kubectl apply -f static-pod.yaml
+
+ Wait:
+
+ kubectl wait --for=condition=Ready pod/static-pod --timeout=120s
+
+ ───────────────────────────────────────────────────────────────────────
+ STEP 6: WRITE DATA
+ ───────────────────────────────────────────────────────────────────────
+
+ kubectl exec static-pod -- sh -c "echo Persistent-Data > /usr/share/nginx/html/index.html"
+
+ Read:
+
+ kubectl exec static-pod -- cat /usr/share/nginx/html/index.html
+
+ Expected:
+
+ Persistent-Data
+
+ ───────────────────────────────────────────────────────────────────────
+ STEP 7: DELETE POD
+ ───────────────────────────────────────────────────────────────────────
+
+ kubectl delete pod static-pod
+
+ PVC still exists.
+ PV still exists.
+ Stored data still exists.
+
+ ───────────────────────────────────────────────────────────────────────
+ STEP 8: RECREATE POD
+ ───────────────────────────────────────────────────────────────────────
+
+ kubectl apply -f static-pod.yaml
+
+ kubectl wait --for=condition=Ready pod/static-pod --timeout=120s
+
+ kubectl exec static-pod -- cat /usr/share/nginx/html/index.html
+
+ Expected:
+
+ Persistent-Data
+
+ 🎉 SUCCESS!
+
+ You deleted and recreated the Pod.
+ The new Pod accessed the same persistent storage.
+
+ ═══════════════════════════════════════════════════════════════════════
+ 🟡 11. WHAT IS A STORAGECLASS?
+ ═══════════════════════════════════════════════════════════════════════
+
+ StorageClass = A Kubernetes storage provisioning configuration.
+
+ It describes how storage should be provisioned.
+
+ Think of it as a storage plan or storage profile.
+
+ Example:
+
+   StorageClass: fast-storage
+
+   Provisioner: CSI storage driver
+   Reclaim Policy: Delete
+   Volume Binding: WaitForFirstConsumer
+   Expansion: Enabled if supported
+
+ A StorageClass does not itself contain application data.
+
+ It tells the provisioner how to create storage.
+
+ ───────────────────────────────────────────────────────────────────────
+ WITHOUT STORAGECLASS: STATIC
+ ───────────────────────────────────────────────────────────────────────
+
+ Administrator creates PV.
+
+   PV ─────────► PVC ─────────► Pod
+        Binding       Mounting
+
+ ───────────────────────────────────────────────────────────────────────
+ WITH STORAGECLASS: DYNAMIC
+ ───────────────────────────────────────────────────────────────────────
+
+   ┌──────────────────────┐
+   │ Developer creates PVC│
+   └──────────┬───────────┘
+              │
+              ▼
+   ┌──────────────────────┐
+   │ StorageClass         │
+   │ Provisioner settings │
+   └──────────┬───────────┘
+              │
+              ▼
+   ┌──────────────────────┐
+   │ Storage Provisioner  │
+   └──────────┬───────────┘
+              │ Creates
+              ▼
+   ┌──────────────────────┐
+   │ Storage + PV         │
+   └──────────┬───────────┘
+              │ Bound to PVC
+              ▼
+   ┌──────────────────────┐
+   │ Application Pod      │
+   └──────────────────────┘
+
+ IMPORTANT:
+
+ StorageClass does not create PVs by itself.
+
+ A compatible provisioner performs the provisioning.
+
+ ═══════════════════════════════════════════════════════════════════════
+ 🔵 12. STORAGECLASS IMPORTANT PROPERTIES
+ ═══════════════════════════════════════════════════════════════════════
+
+ provisioner:
+   Identifies the storage provisioner.
+
+ parameters:
+   Driver-specific storage configuration.
+
+ reclaimPolicy:
+   Delete or Retain for dynamically created PVs.
+
+ allowVolumeExpansion:
+   Whether PVC expansion is allowed.
+   Actual expansion also depends on the driver.
+
+ volumeBindingMode:
+   Controls when provisioning/binding occurs.
+
+ ───────────────────────────────────────────────────────────────────────
+ VOLUME BINDING MODES
+ ───────────────────────────────────────────────────────────────────────
+
+ 1. Immediate
+
+    PVC created
+        ↓
+    Storage provisioned/bound immediately
+
+ 2. WaitForFirstConsumer
+
+    PVC created
+        ↓
+    Wait for a consuming Pod
+        ↓
+    Scheduler considers Pod placement
+        ↓
+    Storage provisioned/bound accordingly
+
+ Useful for topology-constrained storage.
+
+ Example:
+
+ A Pod must run in availability zone A.
+ Its disk should also be provisioned in zone A.
+
+ ═══════════════════════════════════════════════════════════════════════
+ 🟢 13. PRACTICAL EXAMPLE 2: DYNAMIC PVC IN MINIKUBE
+ ═══════════════════════════════════════════════════════════════════════
+
+ Minikube commonly includes:
+
+   StorageClass: standard
+   Provisioner: k8s.io/minikube-hostpath
+
+ Verify your actual cluster configuration:
+
+ kubectl get storageclass
+ kubectl describe storageclass standard
+
+ Do not assume every Minikube profile has identical settings.
+
+ ───────────────────────────────────────────────────────────────────────
+ STEP 1: CHECK STORAGE PROVISIONER
+ ───────────────────────────────────────────────────────────────────────
+
+ minikube addons list
+ kubectl get storageclass
+
+ If necessary, enable Minikube's standard storage addons:
+
+ minikube addons enable storage-provisioner
+ minikube addons enable default-storageclass
+
+ Check again:
+
+ kubectl get storageclass
+
+ ───────────────────────────────────────────────────────────────────────
+ STEP 2: CREATE PVC ONLY
+ ───────────────────────────────────────────────────────────────────────
+
+ File: dynamic-pvc.yaml
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: dynamic-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: standard
+  resources:
+    requests:
+      storage: 2Gi
+
+ Notice:
+
+ We did NOT manually create a PV.
+
+ We only created a PVC.
+
+ storageClassName: standard
+
+ tells Kubernetes which StorageClass to use.
+
+ Apply:
+
+ kubectl apply -f dynamic-pvc.yaml
+
+ Verify:
+
+ kubectl get pvc dynamic-pvc
+ kubectl get pv
+
+ On a working Minikube standard provisioner:
+
+ PVC → Bound
+ New PV → Created automatically
+
+ ───────────────────────────────────────────────────────────────────────
+ STEP 3: CREATE POD
+ ───────────────────────────────────────────────────────────────────────
+
+ File: dynamic-pod.yaml
+
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: dynamic-pod
+spec:
+  containers:
+    - name: nginx
+      image: nginx:stable
+      volumeMounts:
+        - name: dynamic-storage
+          mountPath: /usr/share/nginx/html
+  volumes:
+    - name: dynamic-storage
+      persistentVolumeClaim:
+        claimName: dynamic-pvc
+
+ Apply:
+
+ kubectl apply -f dynamic-pod.yaml
+
+ Verify:
+
+ kubectl get pod dynamic-pod
+ kubectl get pvc dynamic-pvc
+ kubectl get pv
+
+ Write:
+
+ kubectl exec dynamic-pod -- sh -c "echo Dynamic-Storage > /usr/share/nginx/html/index.html"
+
+ Read:
+
+ kubectl exec dynamic-pod -- cat /usr/share/nginx/html/index.html
+
+ Expected:
+
+ Dynamic-Storage
+
+ ───────────────────────────────────────────────────────────────────────
+ STEP 4: UNDERSTAND WHAT HAPPENED INTERNALLY
+ ───────────────────────────────────────────────────────────────────────
+
+ 1. Kubernetes received the PVC.
+
+ 2. PVC requested StorageClass "standard".
+
+ 3. Kubernetes identified the configured provisioner.
+
+ 4. Minikube's provisioner created a hostPath-backed PV.
+
+ 5. Kubernetes bound the PV to the PVC.
+
+ 6. The Pod referenced the PVC.
+
+ 7. Kubelet mounted the volume inside the container.
+
+ 8. Nginx accessed the mounted directory.
+
+ KEY DIFFERENCE:
+
+ STATIC:
+   You create PV + PVC.
+
+ DYNAMIC:
+   You create PVC.
+   Provisioner creates PV automatically.
+
+ ═══════════════════════════════════════════════════════════════════════
+ 🟣 14. HOW TO CREATE A CUSTOM STORAGECLASS
+ ═══════════════════════════════════════════════════════════════════════
+
+ For Minikube, you can create another StorageClass using
+ the same provisioner as the standard StorageClass.
+
+ First verify:
+
+ kubectl get sc standard -o yaml
+
+ The example below assumes its provisioner is:
+
+ k8s.io/minikube-hostpath
+
+ File: custom-storageclass.yaml
+
+---
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: my-storageclass
+provisioner: k8s.io/minikube-hostpath
+reclaimPolicy: Delete
+volumeBindingMode: Immediate
+
+ EXPLANATION:
+
+ metadata.name:
+   StorageClass name.
+
+ provisioner:
+   Existing Minikube storage provisioner.
+
+ reclaimPolicy:
+   Delete dynamically provisioned storage after PVC deletion.
+
+ volumeBindingMode:
+   Immediate provisioning/binding.
+
+ ⚠️ This is a local learning example.
+ Creating a new StorageClass does not install a provisioner.
+ Do not assume this StorageClass supports expansion or CSI.
+
+ Apply:
+
+ kubectl apply -f custom-storageclass.yaml
+
+ Verify:
+
+ kubectl get storageclass
+
+ ───────────────────────────────────────────────────────────────────────
+ CREATE PVC USING CUSTOM STORAGECLASS
+ ───────────────────────────────────────────────────────────────────────
+
+ File: custom-pvc.yaml
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: custom-pvc
+spec:
+  storageClassName: my-storageclass
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 3Gi
+
+ Apply:
+
+ kubectl apply -f custom-pvc.yaml
+
+ Verify:
+
+ kubectl get pvc custom-pvc
+ kubectl get pv
+
+ Kubernetes asks the configured provisioner to create
+ storage for this claim.
+
+ ═══════════════════════════════════════════════════════════════════════
+ 🟠 15. WHAT IS THE DEFAULT STORAGECLASS?
+ ═══════════════════════════════════════════════════════════════════════
+
+ A cluster may have a default StorageClass.
+
+ Check:
+
+ kubectl get storageclass
+
+ Example:
+
+ NAME                 PROVISIONER
+ standard (default)   k8s.io/minikube-hostpath
+
+ Consider this PVC:
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: default-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+
+ Notice:
+
+ No storageClassName specified.
+
+ Kubernetes uses the default StorageClass if one applies.
+
+ IMPORTANT DISTINCTION:
+
+ storageClassName omitted:
+   Eligible for default StorageClass assignment.
+
+ storageClassName: ""
+   Explicitly requests no StorageClass.
+   Disables dynamic provisioning for that claim.
+
+ storageClassName: standard
+   Explicitly requests the standard StorageClass.
+
+ ═══════════════════════════════════════════════════════════════════════
+ 🔴 16. WHAT IS A VOLUME CLAIM TEMPLATE?
+ ═══════════════════════════════════════════════════════════════════════
+
+ volumeClaimTemplates is a field used by StatefulSets.
+
+ It defines a template for creating PVCs for StatefulSet Pods.
+
+ WHY IS IT NEEDED?
+
+ Imagine you deploy three MySQL replicas.
+
+ Each MySQL Pod needs its own persistent storage.
+
+ You generally should not make independent MySQL instances
+ write to the same data directory.
+
+ Without volumeClaimTemplates:
+
+ You would need to manage separate PVCs manually.
+
+ With volumeClaimTemplates:
+
+ StatefulSet automatically creates a PVC for each Pod.
+
+ Example:
+
+   StatefulSet: mysql
+   Replicas: 3
+
+   ┌─────────────────┐
+   │ mysql-0         │
+   └────────┬────────┘
+            │
+            ▼
+   PVC: data-mysql-0
+            │
+            ▼
+          PV-0
+
+   ┌─────────────────┐
+   │ mysql-1         │
+   └────────┬────────┘
+            │
+            ▼
+   PVC: data-mysql-1
+            │
+            ▼
+          PV-1
+
+   ┌─────────────────┐
+   │ mysql-2         │
+   └────────┬────────┘
+            │
+            ▼
+   PVC: data-mysql-2
+            │
+            ▼
+          PV-2
+
+ Each Pod receives its own PVC.
+
+ PVC names follow:
+
+ <template-name>-<statefulset-pod-name>
+
+ Example:
+
+ Template: data
+ Pod: mysql-0
+ PVC: data-mysql-0
+
+ ═══════════════════════════════════════════════════════════════════════
+ 🔵 17. WHY STATEFULSET INSTEAD OF DEPLOYMENT?
+ ═══════════════════════════════════════════════════════════════════════
+
+ Deployment:
+
+   Intended for interchangeable Pods.
+   Pod identities are not stable.
+   Common for stateless Spring Boot services.
+
+ StatefulSet:
+
+   Provides stable Pod identities.
+   Provides stable ordinal names.
+   Supports volumeClaimTemplates.
+   Common for stateful applications.
+
+ Example:
+
+ Deployment Pods:
+
+   order-service-7c8d-abc
+   order-service-7c8d-xyz
+
+ StatefulSet Pods:
+
+   mysql-0
+   mysql-1
+   mysql-2
+
+ StatefulSet does not automatically configure database
+ replication, clustering or data consistency.
+
+ It manages Pod identity and storage association.
+
+ ═══════════════════════════════════════════════════════════════════════
+ 🟢 18. PRACTICAL EXAMPLE 3: STATEFULSET + VOLUMECLAIMTEMPLATES
+ ═══════════════════════════════════════════════════════════════════════
+
+ We'll use Nginx to focus on Kubernetes storage behavior.
+
+ Goal:
+
+   3 StatefulSet Pods
+   3 PVCs
+   3 dynamically provisioned PVs
+
+ ───────────────────────────────────────────────────────────────────────
+ STEP 1: CREATE HEADLESS SERVICE
+ ───────────────────────────────────────────────────────────────────────
+
+ File: nginx-headless.yaml
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nginx-headless
+spec:
+  clusterIP: None
+  selector:
+    app: nginx-stateful
+  ports:
+    - port: 80
+      targetPort: 80
+
+ Headless Service supports StatefulSet network identity.
+
+ Apply:
+
+ kubectl apply -f nginx-headless.yaml
+
+ ───────────────────────────────────────────────────────────────────────
+ STEP 2: CREATE STATEFULSET
+ ───────────────────────────────────────────────────────────────────────
+
+ File: nginx-statefulset.yaml
+
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: nginx-stateful
+spec:
+  serviceName: nginx-headless
+  replicas: 3
+  selector:
+    matchLabels:
+      app: nginx-stateful
+  template:
+    metadata:
+      labels:
+        app: nginx-stateful
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:stable
+          ports:
+            - containerPort: 80
+          volumeMounts:
+            - name: data
+              mountPath: /usr/share/nginx/html
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        storageClassName: standard
+        resources:
+          requests:
+            storage: 1Gi
+
+ EXPLANATION:
+
+ kind: StatefulSet
+   Creates a StatefulSet.
+
+ replicas: 3
+   Requests three Pods.
+
+ serviceName:
+   References the headless Service.
+
+ volumeClaimTemplates:
+   Defines the PVC template.
+
+ metadata.name: data
+   Name of the claim template.
+
+ storageClassName: standard
+   Uses Minikube's standard StorageClass.
+
+ storage: 1Gi
+   Each Pod requests 1Gi.
+
+ volumeMounts.name: data
+   Matches the volumeClaimTemplates name.
+
+ Kubernetes automatically creates:
+
+   Pod nginx-stateful-0
+   PVC data-nginx-stateful-0
+
+   Pod nginx-stateful-1
+   PVC data-nginx-stateful-1
+
+   Pod nginx-stateful-2
+   PVC data-nginx-stateful-2
+
+ Each PVC gets a separate PV when dynamically provisioned.
+
+ Apply:
+
+ kubectl apply -f nginx-statefulset.yaml
+
+ ───────────────────────────────────────────────────────────────────────
+ STEP 3: VERIFY
+ ───────────────────────────────────────────────────────────────────────
+
+ kubectl get statefulsets
+ kubectl get pods
+ kubectl get pvc
+ kubectl get pv
+
+ Expected Pod names:
+
+ nginx-stateful-0
+ nginx-stateful-1
+ nginx-stateful-2
+
+ Expected PVC names:
+
+ data-nginx-stateful-0
+ data-nginx-stateful-1
+ data-nginx-stateful-2
+
+ ───────────────────────────────────────────────────────────────────────
+ STEP 4: WRITE DIFFERENT DATA TO EACH POD
+ ───────────────────────────────────────────────────────────────────────
+
+ kubectl exec nginx-stateful-0 -- sh -c "echo POD-0 > /usr/share/nginx/html/index.html"
+
+ kubectl exec nginx-stateful-1 -- sh -c "echo POD-1 > /usr/share/nginx/html/index.html"
+
+ kubectl exec nginx-stateful-2 -- sh -c "echo POD-2 > /usr/share/nginx/html/index.html"
+
+ Read:
+
+ kubectl exec nginx-stateful-0 -- cat /usr/share/nginx/html/index.html
+
+ kubectl exec nginx-stateful-1 -- cat /usr/share/nginx/html/index.html
+
+ kubectl exec nginx-stateful-2 -- cat /usr/share/nginx/html/index.html
+
+ Expected:
+
+ nginx-stateful-0 → POD-0
+ nginx-stateful-1 → POD-1
+ nginx-stateful-2 → POD-2
+
+ Each Pod has independent persistent storage.
+
+ ───────────────────────────────────────────────────────────────────────
+ STEP 5: DELETE ONE POD
+ ───────────────────────────────────────────────────────────────────────
+
+ kubectl delete pod nginx-stateful-1
+
+ StatefulSet recreates nginx-stateful-1.
+
+ Wait:
+
+ kubectl wait --for=condition=Ready pod/nginx-stateful-1 --timeout=120s
+
+ Read:
+
+ kubectl exec nginx-stateful-1 -- cat /usr/share/nginx/html/index.html
+
+ Expected:
+
+ POD-1
+
+ Why?
+
+ The recreated Pod uses its existing PVC:
+
+ data-nginx-stateful-1
+
+ ───────────────────────────────────────────────────────────────────────
+ STEP 6: SCALE STATEFULSET
+ ───────────────────────────────────────────────────────────────────────
+
+ kubectl scale statefulset nginx-stateful --replicas=4
+
+ Kubernetes creates:
+
+   nginx-stateful-3
+   data-nginx-stateful-3
+   New PV for the PVC
+
+ Scale down:
+
+ kubectl scale statefulset nginx-stateful --replicas=2
+
+ Pods 2 and 3 are removed.
+
+ By default, their StatefulSet PVCs are retained.
+
+ Scaling back up can reuse those claims.
+
+ ⚠️ StatefulSet PVC retention policies can change this behavior.
+
+ ═══════════════════════════════════════════════════════════════════════
+ 🟡 19. STORAGECLASS VS PV VS PVC VS VOLUMECLAIMTEMPLATES
+ ═══════════════════════════════════════════════════════════════════════
+
+ StorageClass:
+   HOW storage should be provisioned.
+
+ PV:
+   WHAT storage resource exists.
+
+ PVC:
+   WHAT storage an application requests.
+
+ volumeClaimTemplates:
+   HOW a StatefulSet generates PVCs for its Pods.
+
+ Simple analogy:
+
+ StorageClass         → House construction plan
+ PV                   → Actual house
+ PVC                  → Request for a house
+ volumeClaimTemplates → Template for requesting multiple houses
+
+ STATIC:
+
+   PV + PVC + Pod
+
+ DYNAMIC:
+
+   StorageClass + PVC + Pod
+                  │
+                  └── PV created automatically
+
+ STATEFULSET:
+
+   StorageClass + StatefulSet
+                       │
+                       ▼
+               volumeClaimTemplates
+                       │
+                       ▼
+                 PVC per Pod
+                       │
+                       ▼
+                 PV per PVC
+
+ ═══════════════════════════════════════════════════════════════════════
+ 🟣 20. PV AND PVC LIFECYCLE
+ ═══════════════════════════════════════════════════════════════════════
+
+ PV STATES:
+
+ Available:
+   PV exists and is not bound to a PVC.
+
+ Bound:
+   PV is bound to a PVC.
+
+ Released:
+   PVC was deleted, but PV has not been reclaimed.
+
+ Failed:
+   Automatic reclamation failed.
+
+ PVC STATES:
+
+ Pending:
+   Claim has not been bound.
+
+ Bound:
+   Claim is bound to a PV.
+
+ Lost:
+   Claim's underlying bound volume is no longer available.
+
+ Typical static lifecycle:
+
+ PV Available
+      │
+      ▼
+ PVC Created
+      │
+      ▼
+ PV Bound ←→ PVC Bound
+      │
+      ▼
+ Pod mounts storage
+      │
+      ▼
+ Pod deleted
+      │
+      ▼
+ PVC and PV remain
+      │
+      ▼
+ PVC deleted
+      │
+      ▼
+ Reclaim policy determines subsequent handling
+
+ ═══════════════════════════════════════════════════════════════════════
+ 🔴 21. COMMON PROBLEMS AND TROUBLESHOOTING
+ ═══════════════════════════════════════════════════════════════════════
+
+ PROBLEM 1: PVC STUCK IN PENDING
+
+ Check:
+
+ kubectl describe pvc static-pvc
+ kubectl get pv
+ kubectl get storageclass
+
+ Possible causes:
+
+   No matching PV.
+   Requested capacity exceeds available PV capacity.
+   Access modes do not match.
+   StorageClass mismatch.
+   Provisioner unavailable.
+   WaitForFirstConsumer awaiting a consuming Pod.
+
+ ───────────────────────────────────────────────────────────────────────
+ PROBLEM 2: POD STUCK IN PENDING
+ ───────────────────────────────────────────────────────────────────────
+
+ kubectl describe pod static-pod
+ kubectl get pvc
+ kubectl get events --sort-by=.metadata.creationTimestamp
+
+ Possible causes:
+
+   PVC not bound.
+   Storage topology restrictions.
+   Volume attachment or mounting problems.
+   Other Pod scheduling constraints.
+
+ ───────────────────────────────────────────────────────────────────────
+ PROBLEM 3: PERMISSION DENIED
+ ───────────────────────────────────────────────────────────────────────
+
+ Container cannot write to mounted directory.
+
+ Possible causes:
+
+   Filesystem permissions.
+   Container user identity.
+   Read-only mount.
+   Storage backend restrictions.
+
+ Check:
+
+ kubectl describe pod static-pod
+ kubectl exec static-pod -- id
+
+ Possible solutions depend on the storage driver.
+
+ Examples:
+   Appropriate directory ownership.
+   Pod securityContext / fsGroup where supported.
+
+ ───────────────────────────────────────────────────────────────────────
+ PROBLEM 4: DATA DISAPPEARS
+ ───────────────────────────────────────────────────────────────────────
+
+ Check:
+
+   Did you mount the expected PVC?
+   Did you write to the mounted path?
+   Was the PVC deleted?
+   Is reclaimPolicy Delete?
+   Did the underlying node/storage disappear?
+
+ Remember:
+
+ A PV is a Kubernetes storage abstraction.
+ It does not guarantee protection against disk failure.
+
+ ═══════════════════════════════════════════════════════════════════════
+ 🟢 22. CLEANUP COMMANDS
+ ═══════════════════════════════════════════════════════════════════════
+
+ ⚠️ These commands delete demo resources.
+ Some PVC deletions may also delete underlying storage.
+ Run only after confirming you no longer need the data.
+
+ Delete demo Pods:
+
+ kubectl delete pod static-pod dynamic-pod
+
+ Delete StatefulSet and Service:
+
+ kubectl delete statefulset nginx-stateful
+ kubectl delete service nginx-headless
+
+ StatefulSet PVCs are retained by default.
+
+ List:
+
+ kubectl get pvc
+
+ Delete the example StatefulSet PVCs:
+
+ kubectl delete pvc data-nginx-stateful-0 data-nginx-stateful-1 data-nginx-stateful-2 data-nginx-stateful-3
+
+ Delete example PVCs:
+
+ kubectl delete pvc static-pvc dynamic-pvc custom-pvc default-pvc
+
+ Delete static PV:
+
+ kubectl delete pv static-pv
+
+ Retain does not automatically erase the hostPath data.
+
+ Delete custom StorageClass:
+
+ kubectl delete storageclass my-storageclass
+
+ ═══════════════════════════════════════════════════════════════════════
+ 🏆 23. WHEN SHOULD YOU USE EACH?
+ ═══════════════════════════════════════════════════════════════════════
+
+ CASE 1: Spring Boot Order Service
+
+ Stateless application.
+
+ Usually:
+   Deployment
+   Service
+   ConfigMap / Secret
+
+ No database PV needed inside the Order Service Pod.
+
+ CASE 2: MySQL Database
+
+ Stateful application.
+
+ Usually:
+   StatefulSet or database operator
+   PVC
+   PV
+   StorageClass
+
+ Database replication/backups must be configured separately.
+
+ CASE 3: Existing NFS Storage
+
+ Existing shared storage.
+
+ Possible approach:
+   Static NFS PV
+   PVC
+   Application Pod
+
+ CASE 4: Cloud Kubernetes
+
+ Managed storage provisioning.
+
+ Common approach:
+   CSI Driver
+   StorageClass
+   PVC
+   PV created automatically
+
+ CASE 5: Multiple Stateful Pods
+
+ Each Pod needs independent storage.
+
+ Use:
+   StatefulSet
+   volumeClaimTemplates
+   StorageClass
+
+ CASE 6: Temporary Cache
+
+ Data does not need to survive Pod removal.
+
+ Use:
+   emptyDir
+
+ PersistentVolume may not be necessary.
+
+ ═══════════════════════════════════════════════════════════════════════
+ 🎯 24. FINAL SUMMARY FOR YOUR ECOMMERCE PROJECT
+ ═══════════════════════════════════════════════════════════════════════
+
+                 SPRING BOOT MICROSERVICES
+
+   Order Service   Product Service   API Gateway
+         │               │
+         └───────┬───────┘
+                 │
+                 ▼
+              MySQL
+                 │
+                 ▼
+          StatefulSet Pod
+                 │
+                 ▼
+          MySQL PVC
+                 │
+                 ▼
+          MySQL PV
+                 │
+                 ▼
+          Persistent Disk
+
+ Dynamic provisioning adds:
+
+   PVC → StorageClass → Provisioner → PV
+
+ StatefulSet adds:
+
+   volumeClaimTemplates → PVC for each Pod
+
+ REMEMBER THESE 7 RULES:
+
+ 1. Pod uses PVC.
+ 2. PVC binds to PV.
+ 3. PV represents actual storage.
+ 4. StorageClass defines provisioning behavior.
+ 5. Dynamic provisioning creates PVs automatically.
+ 6. volumeClaimTemplates creates PVCs for StatefulSet Pods.
+ 7. Persistence does not replace backups or replication.
+
+ ═══════════════════════════════════════════════════════════════════════
+ ✅ END OF KUBERNETES PERSISTENT STORAGE GUIDE
+ ═══════════════════════════════════════════════════════════════════════
+
+
+One important recommendation for your Minikube practice: Start with the static PV/PVC example, then dynamic provisioning, and finally the StatefulSet example. That sequence will help you understand exactly which component creates and manages storage.
+
+Official references: PersistentVolumes, StorageClasses, Dynamic Provisioning, and Minikube Persistent Volumes.

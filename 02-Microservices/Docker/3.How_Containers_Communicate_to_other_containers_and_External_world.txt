@@ -1,0 +1,364 @@
+Here is your consolidated Docker networking reference, covering inbound traffic, outbound NAT, same-host and cross-host communication, AWS connectivity, firewalls, and networking modes.
+
+🐳 DOCKER NETWORKING: COMPLETE END-TO-END SUMMARY
+════════════════════════════════════════════════════════════════════
+🟢 1. BASIC DOCKER NETWORKING ARCHITECTURE
+════════════════════════════════════════════════════════════════════
+Docker Host IP: 10.10.1.20
+Docker Network: 172.20.0.0/16
+Order Container: 172.20.0.2
+Inventory Container: 172.20.0.3
+
+🟦 [Container] ↔ [Docker Bridge] ↔ [Host Network] ↔ [External Network]
+
+✅ Each container has its own network namespace.
+✅ Each bridge-connected container receives a private IP.
+✅ Docker provides virtual networking between containers.
+✅ Containers use the host's external network connectivity.
+✅ Docker does not bypass corporate routing or firewalls.
+⚠️ Examples assume native Linux Docker Engine unless specified.
+
+════════════════════════════════════════════════════════════════════
+🔵 2. INBOUND CONNECTIVITY: EXTERNAL CLIENT → CONTAINER
+════════════════════════════════════════════════════════════════════
+Example: Client wants to access Spring Boot on port 8080.
+
+🟦 [Client] → [Host:9020] → [DNAT/Port Forwarding] → [Container:8080]
+
+Command:
+docker run -d --name order -p 9020:8080 order-image
+
+✅ -p publishes the container's port through the Docker host.
+✅ Host port 9020 maps to container port 8080.
+✅ External firewall must permit access to host port 9020.
+✅ Docker normally configures NAT/firewall rules automatically.
+⚠️ Published ports may be reachable on all host interfaces.
+✅ Use -p 127.0.0.1:9020:8080 for host-local access.
+
+════════════════════════════════════════════════════════════════════
+🟣 3. OUTBOUND CONNECTIVITY: CONTAINER → EXTERNAL DATABASE
+════════════════════════════════════════════════════════════════════
+Example:
+Container IP: 172.20.0.2
+Host IP: 10.10.1.20
+Database IP: 10.50.2.100
+Database Port: 5432
+
+🟩 [Container] → [Bridge] → [SNAT] → [Host IP]
+       → [Firewall] → [Database:5432]
+
+Before NAT:
+Source: 172.20.0.2
+Destination: 10.50.2.100:5432
+
+After SNAT:
+Source: 10.10.1.20
+Destination: 10.50.2.100:5432
+
+✅ Docker normally performs SNAT/MASQUERADE.
+✅ Database usually sees the host's outgoing IP.
+✅ No -p port publishing required.
+✅ Firewall must permit outbound TCP 5432.
+✅ Return traffic is handled using connection tracking/reverse NAT.
+⚠️ Actual source IP may differ if additional NAT/proxies exist.
+
+════════════════════════════════════════════════════════════════════
+🟠 4. CONTAINER → AWS VAULT WITHOUT INTERNET ACCESS
+════════════════════════════════════════════════════════════════════
+Example: Spring Boot needs secrets from AWS Secrets Manager.
+
+🟦 [Spring Boot] → [Docker Bridge] → [Host NAT]
+       → [Datacentre Firewall] → [Private AWS Connection]
+       → [VPC Endpoint] → [AWS Secrets Manager]
+
+Possible private connectivity:
+✅ AWS Direct Connect
+✅ AWS Site-to-Site VPN
+✅ Existing enterprise private WAN connectivity
+
+For AWS Secrets Manager:
+✅ Interface VPC Endpoint provides private API access.
+✅ Datacentre still needs connectivity to the AWS VPC.
+✅ DNS must resolve the endpoint correctly.
+✅ AWS authentication/IAM permissions are required.
+✅ HTTPS/TLS must work.
+
+⚠️ If there is no permitted network path, Docker cannot connect.
+⚠️ AWS Vault may mean HashiCorp Vault hosted on AWS.
+   Its endpoint and authentication configuration will differ.
+
+════════════════════════════════════════════════════════════════════
+🟡 5. CONTAINER → CONTAINER ON THE SAME HOST
+════════════════════════════════════════════════════════════════════
+Both containers connected to the SAME custom bridge network.
+
+🟦 [Order:172.20.0.2] → [Docker Bridge] → [Inventory:172.20.0.3]
+
+✅ No SNAT required.
+✅ No host port publishing required.
+✅ Containers communicate directly using their internal IPs.
+✅ Custom bridge provides container-name DNS resolution.
+
+Commands:
+docker network create ecommerce-network
+
+docker run -d --name order \
+  --network ecommerce-network order-image
+
+docker run -d --name inventory \
+  --network ecommerce-network inventory-image
+
+Order Service calls:
+http://inventory:8080
+
+⭐ Container names work as DNS names on user-defined bridges.
+
+════════════════════════════════════════════════════════════════════
+🔴 6. CONTAINER → CONTAINER ON DIFFERENT MACHINES
+════════════════════════════════════════════════════════════════════
+Machine A:
+Host IP: 10.10.1.20
+Order Container: 172.20.0.2
+
+Machine B:
+Host IP: 10.10.1.30
+Inventory Container: 172.21.0.2
+
+NORMAL BRIDGE NETWORKING:
+
+🟦 [Order] → [Bridge A] → [SNAT:Host A]
+       → [Firewall] → [Host B:9030]
+       → [DNAT] → [Inventory:8080]
+
+Machine B:
+docker run -d --name inventory -p 9030:8080 inventory-image
+
+Machine A calls:
+http://10.10.1.30:9030
+
+✅ Source host normally performs SNAT.
+✅ Destination host performs DNAT/port forwarding.
+✅ Firewall must permit connectivity between machines.
+✅ Normal bridge networks do not automatically span hosts.
+⚠️ Direct routing can be configured as an alternative.
+
+════════════════════════════════════════════════════════════════════
+🟢 7. DOCKER OVERLAY NETWORK: MULTIPLE HOSTS
+════════════════════════════════════════════════════════════════════
+🟦 [Container A: Host A] → [Overlay Network] → [Container B: Host B]
+
+✅ Provides cross-host container communication.
+✅ Docker manages distributed container networking.
+✅ Internal communication does not require published app ports.
+✅ Requires suitable Swarm networking configuration.
+✅ Underlying hosts must have permitted network connectivity.
+⚠️ Overlay data traffic is not automatically encrypted.
+   Enable overlay encryption where required.
+
+════════════════════════════════════════════════════════════════════
+🔵 8. DOCKER NETWORKING MODES
+════════════════════════════════════════════════════════════════════
+🟢 BRIDGE:
+[Container] → [Bridge] → [NAT] → [External Network]
+✅ Default Docker network driver.
+✅ Best for containers on the same Docker host.
+
+🟣 CUSTOM BRIDGE:
+[Order] ↔ [Custom Bridge] ↔ [Inventory]
+✅ Container-name DNS resolution.
+✅ Same-host container communication without NAT.
+✅ External outbound traffic normally uses NAT.
+
+🟡 HOST:
+[Container Process] → [Host Network Stack] → [External Network]
+✅ Shares host network namespace on native Linux.
+❌ No separate Docker bridge NAT.
+⚠️ Reduced network isolation.
+
+🔴 NONE:
+[Container] → ❌ [External Network]
+✅ Network isolation with loopback only.
+
+🟠 MACVLAN:
+[Container LAN IP] → [Physical Network]
+✅ Container appears as a separate LAN device.
+✅ Usually no Docker bridge masquerading.
+⚠️ Requires suitable physical network configuration.
+
+🔵 IPVLAN:
+[Container IP] → [Parent Network Interface] → [Network]
+✅ Integrates containers with the underlying IP network.
+✅ No default bridge NAT requirement.
+⚠️ Requires appropriate routing/network configuration.
+
+🟪 OVERLAY:
+[Container Host A] → [Overlay] → [Container Host B]
+✅ Multi-host container networking.
+✅ Useful for Docker Swarm deployments.
+
+⚪ CONTAINER:
+[Container A] ↔ [Shared Network Namespace] ↔ [Container B]
+✅ Two containers share one network namespace.
+✅ They share IP addresses and port space.
+
+════════════════════════════════════════════════════════════════════
+🟣 9. HOW TO SELECT NETWORK MODE
+════════════════════════════════════════════════════════════════════
+DEFAULT BRIDGE:
+docker run -d --network bridge myimage
+
+CUSTOM BRIDGE:
+docker network create mynetwork
+docker run -d --network mynetwork myimage
+
+HOST:
+docker run -d --network host myimage
+
+NONE:
+docker run -d --network none myimage
+
+OVERLAY:
+docker network create -d overlay --attachable myoverlay
+
+⚠️ Overlay creation requires an appropriately configured Swarm.
+
+════════════════════════════════════════════════════════════════════
+🟠 10. HOW TO CONTROL OUTBOUND CONNECTIVITY
+════════════════════════════════════════════════════════════════════
+Example security requirement:
+✅ Allow AWS Vault TCP 443.
+✅ Allow PostgreSQL TCP 5432.
+❌ Block unauthorized destinations.
+
+🟦 [Container] → [Firewall Policy] → [Vault:443] ✅
+                                  → [Database:5432] ✅
+                                  → [Other Destinations] ❌
+
+On native Linux Docker Engine:
+✅ Use host firewall rules.
+✅ With iptables backend, DOCKER-USER can filter forwarded traffic.
+✅ With nftables backend, use suitable nftables policies.
+✅ Corporate firewalls can restrict external destinations.
+✅ Use least-privilege allowlists.
+
+⚠️ Firewall rules must preserve required return traffic.
+⚠️ Avoid blindly flushing Docker-managed firewall rules.
+
+════════════════════════════════════════════════════════════════════
+🟡 11. IMPORTANT NETWORKING COMMANDS
+════════════════════════════════════════════════════════════════════
+docker network ls
+→ List Docker networks.
+
+docker network inspect mynetwork
+→ Inspect network configuration.
+
+docker network create mynetwork
+→ Create custom bridge network.
+
+docker network connect mynetwork mycontainer
+→ Connect existing container to another network.
+
+docker network disconnect mynetwork mycontainer
+→ Disconnect container from network.
+
+docker inspect mycontainer
+→ Inspect container networking and configuration.
+
+docker port mycontainer
+→ Display published port mappings.
+
+docker exec -it mycontainer sh
+→ Open a shell if available.
+
+════════════════════════════════════════════════════════════════════
+🔴 12. IMPORTANT DISTINCTIONS
+════════════════════════════════════════════════════════════════════
+INBOUND:
+✅ Usually requires -p when accessed externally via bridge.
+✅ Docker performs port forwarding/DNAT.
+✅ Firewall permissions still apply.
+
+OUTBOUND:
+✅ Normally uses bridge + SNAT for external destinations.
+✅ Does not require -p.
+✅ Host routing and firewall permissions still apply.
+
+SAME-HOST CONTAINERS:
+✅ Same bridge → Direct communication without NAT.
+✅ Container names can be used for service discovery.
+
+DIFFERENT-HOST CONTAINERS:
+✅ Normal bridge → Host networking + NAT + published port.
+✅ Overlay → Distributed container networking.
+✅ Direct routing → Alternative with explicit routing setup.
+
+EXTERNAL DATABASE:
+✅ Treated as an external network destination.
+✅ Normal bridge outbound traffic generally uses SNAT.
+
+AWS VAULT:
+✅ Same general outbound network mechanism.
+✅ Private AWS connectivity or approved proxy required.
+✅ IAM/TLS authentication is separate from network connectivity.
+
+════════════════════════════════════════════════════════════════════
+🏆 13. COMPLETE NETWORKING DECISION GUIDE
+════════════════════════════════════════════════════════════════════
+Client accessing container?
+→ Use published host port (-p) for normal bridge networking.
+
+Container accessing external DB?
+→ Bridge + SNAT + host routing + firewall.
+
+Container accessing AWS privately?
+→ Bridge + NAT + private AWS connectivity + IAM.
+
+Container accessing another container on same bridge?
+→ Direct container-to-container communication; no NAT.
+
+Container accessing another container on different host?
+→ Published host port + NAT, or overlay/direct routing.
+
+Need containers to share host networking?
+→ Host network mode.
+
+Need no external network connectivity?
+→ None network mode.
+
+Need separate LAN-level container identities?
+→ Consider Macvlan or IPvlan.
+
+Need cross-host Docker-managed networking?
+→ Consider Overlay networking.
+
+════════════════════════════════════════════════════════════════════
+🔥 FINAL MEMORY DIAGRAM
+════════════════════════════════════════════════════════════════════
+🟢 INBOUND:
+[Client] → [Host Port] → [DNAT] → [Container]
+
+🔵 OUTBOUND:
+[Container] → [Bridge] → [SNAT] → [Host] → [External DB]
+
+🟣 SAME-HOST:
+[Container A] → [Bridge] → [Container B]
+
+🟠 CROSS-HOST:
+[Container A] → [SNAT] → [Network] → [DNAT] → [Container B]
+
+🟡 OVERLAY:
+[Container A] → [Overlay Network] → [Container B]
+
+🔴 NO NETWORK:
+[Container] → [NONE] → ❌
+
+⭐ GOLDEN RULE:
+"Docker networking determines how container traffic reaches
+the host, other containers, and external networks.
+Actual connectivity still depends on routing, firewalls,
+DNS, and application-level authentication."
+════════════════════════════════════════════════════════════════════
+
+
+Official references: Docker bridge networking, Docker port publishing, and Docker overlay networking.

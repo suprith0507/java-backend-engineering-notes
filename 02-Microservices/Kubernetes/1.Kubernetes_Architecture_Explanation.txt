@@ -1,0 +1,1875 @@
+╔══════════════════════════════════════════════════════════════════════╗
+║          ☸️ KUBERNETES (K8s) - COMPLETE BEGINNER NOTES             ║
+║       Architecture | Components | Working | Examples | Usage         ║
+╚══════════════════════════════════════════════════════════════════════╝
+
+🟢 1. WHAT IS KUBERNETES?
+═══════════════════════════════════════════════════════════════════════
+
+Kubernetes (also called K8s) is an open-source container
+orchestration platform.
+
+Container orchestration means automatically managing containers
+across one or more machines.
+
+Kubernetes helps us:
+✅ Deploy applications
+✅ Run multiple containers
+✅ Distribute applications across machines
+✅ Automatically restart failed containers
+✅ Replace failed application instances
+✅ Scale applications up or down
+✅ Distribute network traffic
+✅ Update applications with minimal downtime
+✅ Manage application configuration and secrets
+✅ Manage storage and networking
+✅ Maintain the desired number of application instances
+
+IMPORTANT:
+Kubernetes does not build Docker images.
+It runs container images using a compatible container runtime.
+
+Kubernetes is not a replacement for Docker images.
+It is a platform for managing containerized applications.
+
+
+🟢 2. WHY DO WE NEED KUBERNETES?
+═══════════════════════════════════════════════════════════════════════
+
+Imagine your Spring Boot eCommerce application.
+
+You have five microservices:
+
+1. API Gateway
+2. Order Service
+3. Inventory Service
+4. Eureka Server
+5. Config Server
+
+You also use:
+6. MySQL
+7. Kafka
+
+WITHOUT KUBERNETES
+───────────────────────────────────────────────────────────────────────
+
+You manually create containers.
+
+                    🖥️ SERVER
+                        │
+         ┌──────────────┼───────────────┐
+         │              │               │
+    API Gateway     Order Service   Inventory Service
+         │              │               │
+         ├──────────────┼───────────────┤
+         │              │               │
+       Eureka       Config Server      MySQL
+                                        │
+                                       Kafka
+
+Now imagine:
+
+❌ Order Service crashes.
+   Someone must restart it or configure separate restart automation.
+
+❌ Order Service receives heavy traffic.
+   Someone must create additional instances.
+
+❌ Server crashes.
+   All containers on that server become unavailable.
+
+❌ You want to deploy a new version.
+   You must coordinate replacing containers.
+
+❌ You have 10 servers.
+   You must decide where containers should run.
+
+❌ Container IP addresses change.
+   Service communication becomes difficult without discovery.
+
+Docker and Docker Compose provide some solutions, including
+restart policies and networking.
+
+However, managing large distributed applications across many
+machines requires additional coordination.
+
+WITH KUBERNETES
+───────────────────────────────────────────────────────────────────────
+
+You tell Kubernetes:
+
+"I want three instances of Order Service running."
+
+Kubernetes continuously works to maintain that desired state.
+
+              👨‍💻 DEVELOPER
+                    │
+                    ▼
+          ☸️ KUBERNETES CLUSTER
+                    │
+          Desired Order Pods = 3
+                    │
+       ┌────────────┼────────────┐
+       ▼            ▼            ▼
+    Order-1      Order-2      Order-3
+       ✅           ✅           ✅
+
+If Order-2 disappears:
+
+       ✅           ❌           ✅
+                    │
+                    ▼
+           Kubernetes notices
+                    │
+                    ▼
+           Creates replacement
+                    │
+                    ▼
+       ✅           ✅           ✅
+
+This is called SELF-HEALING.
+
+IMPORTANT:
+Self-healing is not magic.
+
+Kubernetes replaces or restarts failed workloads based on
+their configuration.
+
+It cannot automatically repair application bugs, database
+corruption, or every infrastructure failure.
+
+
+🟢 3. DOCKER VS DOCKER COMPOSE VS KUBERNETES
+═══════════════════════════════════════════════════════════════════════
+
+🐳 DOCKER
+Purpose:
+Build and run containers.
+
+Example:
+docker run -d -p 8080:8080 myorderimage
+
+Result:
+One container runs on a Docker host.
+
+
+🐳 DOCKER COMPOSE
+Purpose:
+Define and manage multiple containers together.
+
+Example:
+docker compose up -d
+
+Result:
+Multiple services start according to compose.yaml.
+
+Commonly used for:
+Local development and multi-container environments.
+
+
+☸️ KUBERNETES
+Purpose:
+Orchestrate containerized applications across a cluster.
+
+Example:
+kubectl apply -f deployment.yaml
+
+Result:
+Kubernetes creates and maintains the declared resources.
+
+Commonly used for:
+Distributed applications, production deployments,
+scaling, service discovery and automated recovery.
+
+
+🟢 4. IMPORTANT KUBERNETES TERMINOLOGY
+═══════════════════════════════════════════════════════════════════════
+
+TERM                 MEANING
+───────────────────────────────────────────────────────────────────────
+Cluster              Collection of machines managed by Kubernetes
+
+Node                 A physical or virtual machine in a cluster
+
+Control Plane        Components managing the cluster
+
+Worker Node          Machine running application workloads
+
+Pod                  Smallest deployable computing unit
+
+Container            Running instance of a container image
+
+Deployment           Manages application replicas and updates
+
+ReplicaSet           Maintains the desired number of Pods
+
+Service              Stable network endpoint for accessing Pods
+
+Namespace            Logical grouping of Kubernetes resources
+
+ConfigMap            Stores non-sensitive configuration
+
+Secret               Stores sensitive configuration
+
+Volume               Storage accessible to containers in a Pod
+
+PV                   PersistentVolume: storage resource
+
+PVC                  PersistentVolumeClaim: request for storage
+
+Ingress              HTTP/HTTPS routing into cluster services
+
+Gateway API          Modern API for defining network traffic routing
+
+kubectl              Command-line tool for Kubernetes
+
+YAML                 Common format for declaring Kubernetes resources
+
+etcd                 Database storing Kubernetes cluster state
+
+Scheduler            Decides which node should run a Pod
+
+Kubelet              Node agent responsible for running Pods
+
+
+🟢 5. KUBERNETES ARCHITECTURE
+═══════════════════════════════════════════════════════════════════════
+
+A Kubernetes cluster contains two major parts:
+
+1️⃣ CONTROL PLANE
+2️⃣ WORKER NODES
+
+                   👨‍💻 DEVELOPER
+                         │
+                         │ kubectl apply
+                         ▼
+╔═══════════════════════════════════════════════════════════════════╗
+║                    ☸️ KUBERNETES CLUSTER                          ║
+║                                                                   ║
+║  🔵 CONTROL PLANE                                                 ║
+║  ┌─────────────────────────────────────────────────────────────┐  ║
+║  │                                                             │  ║
+║  │                  🌐 API SERVER                              │  ║
+║  │                       │                                     │  ║
+║  │          ┌────────────┼────────────┐                        │  ║
+║  │          │            │            │                        │  ║
+║  │          ▼            ▼            ▼                        │  ║
+║  │       📦 etcd     🧠 Scheduler   🔄 Controller Manager      │  ║
+║  │                                                             │  ║
+║  │           ☁️ Cloud Controller Manager (optional)           │  ║
+║  └─────────────────────────────────────────────────────────────┘  ║
+║                                                                   ║
+║                           │                                       ║
+║                           ▼                                       ║
+║  🟢 WORKER NODES                                                  ║
+║                                                                   ║
+║  ┌──────────────────┐ ┌──────────────────┐ ┌──────────────────┐   ║
+║  │     NODE 1       │ │     NODE 2       │ │     NODE 3       │   ║
+║  │                  │ │                  │ │                  │   ║
+║  │ ┌──────────────┐ │ │ ┌──────────────┐ │ │ ┌──────────────┐ │   ║
+║  │ │ Order Pod    │ │ │ │ Order Pod    │ │ │ │ Inventory Pod│ │   ║
+║  │ └──────────────┘ │ │ └──────────────┘ │ │ └──────────────┘ │   ║
+║  │                  │ │                  │ │                  │   ║
+║  │ ┌──────────────┐ │ │ ┌──────────────┐ │ │ ┌──────────────┐ │   ║
+║  │ │ Gateway Pod  │ │ │ │ Config Pod   │ │ │ │ Eureka Pod   │ │   ║
+║  │ └──────────────┘ │ │ └──────────────┘ │ │ └──────────────┘ │   ║
+║  │                  │ │                  │ │                  │   ║
+║  │ Kubelet          │ │ Kubelet          │ │ Kubelet          │   ║
+║  │ Container Runtime│ │ Container Runtime│ │ Container Runtime│   ║
+║  │ Network Proxy*   │ │ Network Proxy*   │ │ Network Proxy*   │   ║
+║  └──────────────────┘ └──────────────────┘ └──────────────────┘   ║
+║                                                                   ║
+╚═══════════════════════════════════════════════════════════════════╝
+
+* Network proxy functionality may be provided by kube-proxy
+  or by a compatible network implementation.
+
+IMPORTANT:
+This is a conceptual architecture.
+
+Control plane components communicate primarily through the API
+server, rather than forming a simple sequential processing chain.
+
+In production, control plane components can be distributed across
+multiple machines for high availability.
+
+
+🔵 6. CONTROL PLANE COMPONENTS
+═══════════════════════════════════════════════════════════════════════
+
+The Control Plane is the management system of Kubernetes.
+
+It decides:
+✅ What should run
+✅ Where workloads should run
+✅ How many replicas are needed
+✅ What changes are required
+✅ How the cluster should respond to failures
+
+It consists of the following components.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+6.1 🌐 KUBE-API-SERVER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+The API Server is the main entry point to Kubernetes.
+
+When you execute:
+
+kubectl get pods
+
+Your command communicates with the Kubernetes API Server.
+
+When you execute:
+
+kubectl apply -f deployment.yaml
+
+The API Server receives and processes the request.
+
+Responsibilities:
+✅ Exposes Kubernetes API
+✅ Authenticates and authorizes requests
+✅ Validates API resources
+✅ Processes resource creation and updates
+✅ Provides access to cluster state
+✅ Coordinates communication through the API
+
+Example:
+
+Developer
+    │
+    ▼
+kubectl
+    │
+    ▼
+API Server
+    │
+    ▼
+Kubernetes resources
+
+IMPORTANT:
+kubectl does not directly create containers.
+
+It communicates with the API Server.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+6.2 📦 ETCD
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+etcd is a distributed key-value database.
+
+It stores Kubernetes cluster state.
+
+Examples:
+✅ Nodes registered in the cluster
+✅ Deployment definitions
+✅ Pod definitions and status
+✅ Service configurations
+✅ ConfigMaps
+✅ Secrets
+✅ Other Kubernetes API resource data
+
+Example:
+
+Deployment:
+name = order-service
+replicas = 3
+
+This desired configuration is persisted in cluster state.
+
+Think of etcd as Kubernetes' memory.
+
+IMPORTANT:
+etcd does NOT store your application's MySQL business data.
+
+MySQL stores your application data.
+
+etcd stores Kubernetes cluster information.
+
+Backups of etcd are important for cluster recovery.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+6.3 🧠 KUBE-SCHEDULER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+The Scheduler decides which node should run a Pod.
+
+Example:
+
+You request three Order Service Pods.
+
+Available nodes:
+
+Node 1: 2 GB available memory
+Node 2: 4 GB available memory
+Node 3: 1 GB available memory
+
+The scheduler evaluates available nodes and scheduling constraints.
+
+It considers:
+✅ CPU and memory requests
+✅ Node availability
+✅ Node selectors
+✅ Affinity and anti-affinity rules
+✅ Taints and tolerations
+✅ Scheduling policies
+✅ Other resource and placement constraints
+
+It then assigns each unscheduled Pod to a suitable node.
+
+IMPORTANT:
+The Scheduler does not start containers.
+
+It selects the node.
+
+The kubelet on that node handles Pod execution.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+6.4 🔄 KUBE-CONTROLLER-MANAGER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+The Controller Manager runs controllers.
+
+Controllers continuously compare:
+
+DESIRED STATE vs ACTUAL STATE
+
+Example:
+
+Desired Pods = 3
+Actual Pods  = 2
+
+Controller notices the difference.
+
+It requests creation of another Pod.
+
+Desired Pods = 3
+Actual Pods  = 3
+
+Examples of controllers:
+✅ Deployment-related controllers
+✅ ReplicaSet Controller
+✅ Node Controller
+✅ Job Controller
+✅ ServiceAccount Controller
+
+Think of controllers as supervisors.
+
+They continuously try to maintain the requested configuration.
+
+This process is called RECONCILIATION.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+6.5 ☁️ CLOUD-CONTROLLER-MANAGER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+This component integrates Kubernetes with cloud providers.
+
+Examples:
+AWS
+Azure
+Google Cloud
+
+Depending on the provider and configuration, it can help manage:
+✅ Cloud load balancers
+✅ Cloud node information
+✅ Node lifecycle
+✅ Cloud-specific networking information
+
+It is optional.
+
+A local Kubernetes cluster does not necessarily need it.
+
+
+🟢 7. WORKER NODE COMPONENTS
+═══════════════════════════════════════════════════════════════════════
+
+Worker Nodes are machines where application Pods execute.
+
+A worker node can be:
+✅ Physical server
+✅ Virtual machine
+✅ Cloud virtual machine
+
+Each node contains important components.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+7.1 🟢 KUBELET
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Kubelet is the Kubernetes agent running on a node.
+
+Responsibilities:
+✅ Watches Pod specifications assigned to its node
+✅ Coordinates container creation using the runtime
+✅ Monitors Pod and container status
+✅ Reports node and Pod information
+✅ Performs configured health checks
+✅ Restarts failed containers according to restart policies
+
+Example:
+
+API Server
+    │
+    │ Pod assigned to Node 1
+    ▼
+Kubelet on Node 1
+    │
+    ▼
+Container Runtime
+    │
+    ▼
+Application Container
+
+IMPORTANT:
+Kubelet does not decide which node should receive a Pod.
+
+That is the Scheduler's responsibility.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+7.2 🐳 CONTAINER RUNTIME
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+The Container Runtime actually runs containers.
+
+Examples:
+✅ containerd
+✅ CRI-O
+
+The runtime:
+✅ Pulls container images
+✅ Creates containers
+✅ Starts and stops containers
+✅ Manages container execution
+
+Example:
+
+Kubelet
+   │
+   ▼
+Container Runtime
+   │
+   ▼
+Pull image: suprith0507/order-service:1.0
+   │
+   ▼
+Create container
+   │
+   ▼
+Start Spring Boot application
+
+IMPORTANT:
+Kubernetes uses the Container Runtime Interface (CRI).
+
+Modern Kubernetes does not require Docker Engine.
+
+Docker-built OCI-compatible images can still be used.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+7.3 🌐 KUBE-PROXY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+kube-proxy is a networking component.
+
+It helps implement Kubernetes Services by maintaining
+network traffic forwarding rules.
+
+Example:
+
+Order Service has three Pods:
+
+Order Pod 1
+Order Pod 2
+Order Pod 3
+
+A Service provides one stable endpoint.
+
+Traffic can be forwarded to suitable backend Pods.
+
+IMPORTANT:
+kube-proxy is optional when another compatible implementation
+provides the required Service networking functionality.
+
+Also, Kubernetes needs a Pod networking implementation,
+usually installed using a CNI-based networking plugin.
+
+Examples:
+Calico
+Cilium
+Flannel
+
+The exact features depend on the plugin.
+
+
+🟢 8. WHAT IS A POD?
+═══════════════════════════════════════════════════════════════════════
+
+A Pod is the smallest deployable computing unit in Kubernetes.
+
+A Pod contains one or more containers.
+
+Most application Pods contain one main application container.
+
+Example:
+
+              📦 ORDER SERVICE POD
+           ┌─────────────────────────┐
+           │                         │
+           │  Spring Boot Container  │
+           │                         │
+           │  order-service:1.0      │
+           │                         │
+           └─────────────────────────┘
+
+A Pod can also contain multiple containers.
+
+Example:
+
+                 📦 POD
+        ┌─────────────────────────────┐
+        │                             │
+        │  Spring Boot Container      │
+        │                             │
+        │  Logging Sidecar Container  │
+        │                             │
+        └─────────────────────────────┘
+
+Containers in the same Pod:
+✅ Share the Pod network namespace
+✅ Can communicate through localhost
+✅ Can share configured volumes
+✅ Are scheduled together on one node
+
+Each Pod normally receives its own cluster IP address.
+
+IMPORTANT:
+Pod is not the same as Container.
+
+Pod = Kubernetes execution unit.
+Container = Application execution environment.
+
+Pods are generally replaceable.
+
+When a Pod is replaced, its IP address may change.
+
+That is why Services are important.
+
+
+🟢 9. DEPLOYMENT AND REPLICASET
+═══════════════════════════════════════════════════════════════════════
+
+Imagine you want three Order Service Pods.
+
+You should generally create a Deployment rather than
+manually creating three independent Pods.
+
+              📘 DEPLOYMENT
+             replicas = 3
+                   │
+                   ▼
+              📋 REPLICASET
+                   │
+         ┌─────────┼─────────┐
+         ▼         ▼         ▼
+       POD 1     POD 2     POD 3
+         │         │         │
+         ▼         ▼         ▼
+      Order      Order      Order
+     Container  Container  Container
+
+DEPLOYMENT:
+Manages application updates and desired replicas.
+
+REPLICASET:
+Ensures the requested number of matching Pods exists.
+
+POD:
+Hosts application containers.
+
+CONTAINER:
+Runs your Spring Boot application.
+
+IMPORTANT:
+A Deployment normally manages ReplicaSets.
+
+A ReplicaSet manages Pods.
+
+When updating an application, a Deployment can create a new
+ReplicaSet and gradually replace old Pods.
+
+This is called a ROLLING UPDATE.
+
+
+🟢 10. WHAT IS A SERVICE?
+═══════════════════════════════════════════════════════════════════════
+
+Pods are temporary.
+
+Their IP addresses can change when they are replaced.
+
+Imagine:
+
+Order Pod 1 = 10.1.1.10
+Order Pod 2 = 10.1.1.11
+Order Pod 3 = 10.1.1.12
+
+Your API Gateway should not depend on these Pod IP addresses.
+
+Instead, Kubernetes provides a Service.
+
+                  API GATEWAY
+                       │
+                       ▼
+              ORDER-SERVICE
+              Stable DNS name
+                       │
+              ┌────────┼────────┐
+              ▼        ▼        ▼
+            POD 1    POD 2    POD 3
+
+A Service:
+✅ Provides a stable network endpoint
+✅ Selects matching Pods using labels
+✅ Enables service discovery
+✅ Routes traffic to available backends
+✅ Supports communication between microservices
+
+Example internal DNS:
+
+http://order-service:8080
+
+This works when the caller and Service are in the same namespace
+and the application listens on the configured target port.
+
+Across namespaces, a common form is:
+
+order-service.production.svc.cluster.local
+
+Kubernetes DNS resolves the Service name.
+
+The Service networking implementation forwards traffic
+to the appropriate backend Pods.
+
+
+🟢 11. TYPES OF KUBERNETES SERVICES
+═══════════════════════════════════════════════════════════════════════
+
+1️⃣ ClusterIP
+   Default Service type.
+
+   Accessible inside the cluster.
+
+   Example:
+   Order Service communicating with Inventory Service.
+
+2️⃣ NodePort
+   Exposes a Service on a port of each eligible node.
+
+   Example:
+   NodeIP:30080
+
+   Useful for simple external access and learning.
+
+3️⃣ LoadBalancer
+   Requests an external load balancer when supported
+   by the cluster environment.
+
+   Commonly used in cloud environments.
+
+4️⃣ ExternalName
+   Maps a Kubernetes Service name to an external DNS name.
+
+IMPORTANT:
+Ingress and Gateway API are separate networking resources,
+not Service types.
+
+Ingress/Gateway can route external HTTP traffic to Services.
+
+
+🟢 12. CONFIGMAP AND SECRET
+═══════════════════════════════════════════════════════════════════════
+
+Applications need configuration.
+
+Example:
+SPRING_PROFILES_ACTIVE=production
+
+Kubernetes provides ConfigMaps and Secrets.
+
+📘 CONFIGMAP
+Used for non-sensitive configuration.
+
+Examples:
+Application environment
+Feature flags
+Configuration values
+Service-specific settings
+
+🔐 SECRET
+Used for sensitive information.
+
+Examples:
+Database passwords
+API keys
+Authentication tokens
+Certificates
+
+Example:
+
+             📘 CONFIGMAP
+                    │
+                    ▼
+               ORDER POD
+                    ▲
+                    │
+                🔐 SECRET
+
+IMPORTANT SECURITY NOTE:
+Kubernetes Secrets are not automatically a complete security
+solution.
+
+By default, Secret values can be stored unencrypted in etcd.
+
+Use:
+✅ Encryption at rest
+✅ Role-Based Access Control (RBAC)
+✅ Least-privilege access
+✅ Appropriate external secret management where needed
+
+Avoid storing production credentials directly in Git.
+
+
+🟢 13. KUBERNETES STORAGE
+═══════════════════════════════════════════════════════════════════════
+
+Containers and Pods can be replaced.
+
+Application data sometimes needs to survive replacement.
+
+Example:
+MySQL stores customer and order information.
+
+If the database Pod is replaced, we do not want its data
+to disappear.
+
+Kubernetes provides storage abstractions.
+
+VOLUME:
+Storage made available to containers in a Pod.
+
+PERSISTENT VOLUME (PV):
+Represents persistent storage available to the cluster.
+
+PERSISTENT VOLUME CLAIM (PVC):
+A request for persistent storage.
+
+STORAGE CLASS:
+Defines a class of storage and can enable dynamic provisioning.
+
+Example:
+
+             MYSQL POD
+                 │
+                 ▼
+                PVC
+                 │
+                 ▼
+                 PV
+                 │
+                 ▼
+          PERSISTENT STORAGE
+
+IMPORTANT:
+Not every Kubernetes volume is persistent.
+
+An emptyDir volume, for example, has the lifetime of its Pod.
+
+Also, persistent storage does not automatically guarantee
+database backups, replication or high availability.
+
+
+🟢 14. NAMESPACE
+═══════════════════════════════════════════════════════════════════════
+
+Namespaces logically organize Kubernetes resources.
+
+Example:
+
+             ☸️ KUBERNETES CLUSTER
+                        │
+          ┌─────────────┼─────────────┐
+          ▼             ▼             ▼
+      DEVELOPMENT     TESTING      PRODUCTION
+          │             │             │
+       Order Pod     Order Pod     Order Pod
+       Gateway       Gateway       Gateway
+
+Benefits:
+✅ Logical organization
+✅ Separate resource names within namespaces
+✅ Resource quotas
+✅ Namespace-scoped access controls
+✅ Easier management of environments
+
+IMPORTANT:
+Namespaces do not automatically provide complete network
+or security isolation.
+
+NetworkPolicies, RBAC and other controls may be needed.
+
+
+🟢 15. HOW KUBERNETES WORKS INTERNALLY
+═══════════════════════════════════════════════════════════════════════
+
+Example:
+
+You want three replicas of Order Service.
+
+STEP 1:
+Developer creates deployment.yaml.
+
+STEP 2:
+Developer executes:
+
+kubectl apply -f deployment.yaml
+
+STEP 3:
+kubectl sends the request to the API Server.
+
+STEP 4:
+API Server validates and processes the request.
+
+STEP 5:
+The Deployment resource is persisted in cluster state.
+
+STEP 6:
+Deployment Controller observes the new Deployment.
+
+STEP 7:
+Deployment Controller creates or updates a ReplicaSet.
+
+STEP 8:
+ReplicaSet Controller creates the required Pod objects.
+
+STEP 9:
+Scheduler notices Pods without assigned nodes.
+
+STEP 10:
+Scheduler selects suitable worker nodes.
+
+STEP 11:
+Kubelets on selected nodes observe their assigned Pods.
+
+STEP 12:
+Kubelets coordinate with container runtimes.
+
+STEP 13:
+Container runtimes pull images and start containers.
+
+STEP 14:
+Kubelets report Pod status.
+
+STEP 15:
+Controllers continue reconciling desired and actual state.
+
+OVERALL FLOW:
+
+👨‍💻 Developer
+      │
+      ▼
+📄 deployment.yaml
+      │
+      ▼
+⌨️ kubectl
+      │
+      ▼
+🌐 API Server
+      │
+      ├──────────────► 📦 etcd
+      │
+      ▼
+🔄 Deployment Controller
+      │
+      ▼
+📋 ReplicaSet
+      │
+      ▼
+📦 Pod Objects
+      │
+      ▼
+🧠 Scheduler
+      │
+      ▼
+🖥️ Selected Worker Nodes
+      │
+      ▼
+🟢 Kubelets
+      │
+      ▼
+🐳 Container Runtimes
+      │
+      ▼
+🚀 Running Application Containers
+
+IMPORTANT:
+This diagram represents the logical workflow.
+
+Controllers, scheduler and kubelets independently watch and
+interact with the API Server.
+
+They are not one synchronous chain of function calls.
+
+
+🟢 16. DESIRED STATE VS ACTUAL STATE
+═══════════════════════════════════════════════════════════════════════
+
+This is the MOST IMPORTANT Kubernetes concept.
+
+You declare what you want.
+
+Kubernetes continuously works to achieve it.
+
+Example:
+
+DESIRED STATE:
+Order Service replicas = 3
+
+ACTUAL STATE:
+Order Service replicas = 2
+
+Kubernetes observes the difference.
+
+It creates a replacement Pod.
+
+This is called DECLARATIVE MANAGEMENT.
+
+IMPERATIVE:
+"Start this container."
+
+DECLARATIVE:
+"Maintain three replicas of this application."
+
+Kubernetes uses controllers to reconcile actual state
+toward desired state.
+
+Think of a thermostat:
+
+Desired temperature = 22°C
+Actual temperature  = 19°C
+
+Thermostat activates heating.
+
+Likewise:
+
+Desired Pods = 3
+Actual Pods  = 2
+
+Controller requests another Pod.
+
+
+🟢 17. SCALING IN KUBERNETES
+═══════════════════════════════════════════════════════════════════════
+
+VERTICAL SCALING:
+Increase CPU or memory allocated to a workload.
+
+HORIZONTAL SCALING:
+Increase the number of application instances.
+
+Example:
+
+Before scaling:
+
+Order Pod 1
+
+After scaling:
+
+Order Pod 1
+Order Pod 2
+Order Pod 3
+
+Manual scaling:
+
+kubectl scale deployment order-service --replicas=3
+
+AUTOMATIC SCALING:
+
+HPA = Horizontal Pod Autoscaler
+
+It adjusts replica counts based on configured metrics.
+
+Example:
+If workload demand increases, HPA may increase replicas.
+
+IMPORTANT:
+HPA requires appropriate metrics and configuration.
+
+Increasing Pods does not automatically increase cluster nodes.
+
+Node autoscaling is a separate capability.
+
+
+🟢 18. SELF-HEALING AND HEALTH CHECKS
+═══════════════════════════════════════════════════════════════════════
+
+Kubernetes can detect and respond to workload failures.
+
+There are three important probes.
+
+1️⃣ LIVENESS PROBE
+Checks whether the container needs restarting.
+
+Example:
+Application becomes permanently unresponsive.
+
+A failed liveness probe can trigger a container restart.
+
+
+2️⃣ READINESS PROBE
+Checks whether the application is ready to receive traffic.
+
+Example:
+Spring Boot application is starting.
+
+Readiness = false
+
+The Pod is excluded from normal Service traffic.
+
+When ready:
+Readiness = true
+
+The Pod becomes eligible for Service traffic.
+
+
+3️⃣ STARTUP PROBE
+Allows slow-starting applications time to initialize.
+
+Useful when:
+Spring Boot startup takes significant time.
+
+IMPORTANT:
+A readiness failure does not itself restart the container.
+
+A liveness failure can cause a restart.
+
+A startup probe prevents liveness/readiness probes from
+running until startup succeeds.
+
+
+🟢 19. ROLLING UPDATES AND ROLLBACKS
+═══════════════════════════════════════════════════════════════════════
+
+Imagine:
+
+Order Service v1 is running.
+
+You want to deploy Order Service v2.
+
+Kubernetes Deployments support rolling updates.
+
+OLD VERSION:
+v1    v1    v1
+
+DURING UPDATE:
+v1    v1    v2
+
+NEXT:
+v1    v2    v2
+
+FINAL:
+v2    v2    v2
+
+The replacement happens gradually according to
+Deployment update settings.
+
+If the new version is faulty, you can initiate a rollback.
+
+Example:
+
+kubectl rollout undo deployment/order-service
+
+IMPORTANT:
+Rolling updates reduce disruption but do not guarantee
+zero downtime.
+
+Correct readiness probes, application behavior and
+Deployment configuration are important.
+
+
+🟢 20. IMPORTANT KUBERNETES WORKLOAD TYPES
+═══════════════════════════════════════════════════════════════════════
+
+DEPLOYMENT
+Used for stateless applications.
+
+Examples:
+Spring Boot REST APIs
+API Gateway
+Frontend applications
+
+STATEFULSET
+Used for applications needing stable identity or storage.
+
+Examples:
+Some database and messaging deployments
+
+DAEMONSET
+Runs a Pod on every eligible node or selected nodes.
+
+Examples:
+Log collectors
+Monitoring agents
+Networking agents
+
+JOB
+Runs a task until completion.
+
+Example:
+Database migration task
+
+CRONJOB
+Runs Jobs according to a schedule.
+
+Example:
+Daily report generation
+
+REPLICASET
+Maintains a desired number of matching Pods.
+
+Usually managed through Deployments.
+
+IMPORTANT:
+StatefulSet does not automatically make a database highly
+available or handle application-level replication.
+
+
+🟢 21. NETWORKING IN KUBERNETES
+═══════════════════════════════════════════════════════════════════════
+
+Kubernetes networking involves several layers.
+
+1. Container-to-container communication inside a Pod
+2. Pod-to-Pod communication
+3. Pod-to-Service communication
+4. External-to-Service communication
+
+EXAMPLE:
+
+                  🌍 INTERNET
+                       │
+                       ▼
+               LOAD BALANCER
+                       │
+                       ▼
+               INGRESS / GATEWAY
+                       │
+                       ▼
+                 API GATEWAY
+                       │
+                       ▼
+                 ORDER SERVICE
+                       │
+                       ▼
+               INVENTORY SERVICE
+
+Inside the cluster:
+
+Service DNS name
+       │
+       ▼
+Service networking
+       │
+       ▼
+Matching backend Pods
+
+IMPORTANT:
+Kubernetes networking requires a compatible network
+implementation.
+
+Services do not replace the Pod network.
+
+NetworkPolicy resources can control permitted traffic
+when supported by the network plugin.
+
+
+🟢 22. PRACTICAL EXAMPLE: DEPLOY SPRING BOOT
+═══════════════════════════════════════════════════════════════════════
+
+Assume you already pushed this image to Docker Hub:
+
+suprith0507/order-service:1.0
+
+We want:
+✅ Three Order Service replicas
+✅ Container port 8080
+✅ Internal Service access
+
+FILE: order-deployment.yaml
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order-service
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: order-service
+  template:
+    metadata:
+      labels:
+        app: order-service
+    spec:
+      containers:
+        - name: order-service
+          image: suprith0507/order-service:1.0
+          ports:
+            - containerPort: 8080
+
+EXPLANATION:
+
+apiVersion:
+Kubernetes API version used by this resource.
+
+kind:
+Type of Kubernetes resource.
+
+metadata.name:
+Name of the Deployment.
+
+replicas:
+Number of desired Pods.
+
+selector.matchLabels:
+Labels identifying Pods managed by the Deployment.
+
+template:
+Template used to create Pods.
+
+containers:
+List of containers inside each Pod.
+
+image:
+Container image to run.
+
+containerPort:
+Documents the port used by the application.
+It does not publish that port externally.
+
+
+FILE: order-service.yaml
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: order-service
+spec:
+  type: ClusterIP
+  selector:
+    app: order-service
+  ports:
+    - port: 8080
+      targetPort: 8080
+
+EXPLANATION:
+
+type: ClusterIP
+Creates an internal Service.
+
+selector:
+Selects Pods with app=order-service.
+
+port:
+Port exposed by the Service.
+
+targetPort:
+Port receiving traffic inside the selected Pods.
+
+
+DEPLOY:
+
+kubectl apply -f order-deployment.yaml
+kubectl apply -f order-service.yaml
+
+VERIFY:
+
+kubectl get deployments
+kubectl get replicasets
+kubectl get pods
+kubectl get services
+
+EXPECTED LOGICAL RESULT:
+
+Deployment: order-service
+       │
+       ▼
+ReplicaSet
+       │
+       ├── Order Pod 1
+       ├── Order Pod 2
+       └── Order Pod 3
+
+Service: order-service
+       │
+       └── Routes traffic to matching ready Pods
+
+IMPORTANT:
+This is a basic learning example.
+
+Your actual Spring Boot image must exist and be accessible.
+
+The application must listen on port 8080.
+
+Your real application may also require ConfigMaps, Secrets,
+database connectivity, health probes and other configuration.
+
+
+🟢 23. IMPORTANT KUBECTL COMMANDS
+═══════════════════════════════════════════════════════════════════════
+
+CLUSTER INFORMATION
+───────────────────────────────────────────────────────────────────────
+kubectl cluster-info
+kubectl get nodes
+kubectl get namespaces
+
+VIEW RESOURCES
+───────────────────────────────────────────────────────────────────────
+kubectl get pods
+kubectl get pods -o wide
+kubectl get deployments
+kubectl get replicasets
+kubectl get services
+kubectl get all
+
+NOTE:
+kubectl get all does not literally show every Kubernetes
+resource type.
+
+DEPLOY APPLICATIONS
+───────────────────────────────────────────────────────────────────────
+kubectl apply -f deployment.yaml
+kubectl apply -f service.yaml
+
+INSPECT RESOURCES
+───────────────────────────────────────────────────────────────────────
+kubectl describe pod <pod-name>
+kubectl describe deployment <deployment-name>
+
+VIEW LOGS
+───────────────────────────────────────────────────────────────────────
+kubectl logs <pod-name>
+kubectl logs -f <pod-name>
+
+EXECUTE COMMANDS
+───────────────────────────────────────────────────────────────────────
+kubectl exec -it <pod-name> -- sh
+
+SCALE APPLICATIONS
+───────────────────────────────────────────────────────────────────────
+kubectl scale deployment order-service --replicas=3
+
+ROLLING UPDATES
+───────────────────────────────────────────────────────────────────────
+kubectl rollout status deployment/order-service
+kubectl rollout history deployment/order-service
+kubectl rollout undo deployment/order-service
+
+ACCESS AN APPLICATION LOCALLY
+───────────────────────────────────────────────────────────────────────
+kubectl port-forward service/order-service 8080:8080
+
+DELETE RESOURCES
+───────────────────────────────────────────────────────────────────────
+kubectl delete -f deployment.yaml
+kubectl delete -f service.yaml
+
+VIEW RESOURCE USAGE
+───────────────────────────────────────────────────────────────────────
+kubectl top nodes
+kubectl top pods
+
+NOTE:
+kubectl top requires a working metrics API,
+commonly provided by Metrics Server.
+
+
+🟢 24. KUBERNETES VS YOUR EXISTING DOCKER PROJECT
+═══════════════════════════════════════════════════════════════════════
+
+YOUR CURRENT DOCKER SETUP
+───────────────────────────────────────────────────────────────────────
+
+Docker images
+     │
+     ▼
+Docker containers
+     │
+     ▼
+Custom Docker network
+     │
+     ▼
+Spring Boot microservices communicate
+
+You manually configure:
+Container names
+Networks
+Environment variables
+Ports
+Volumes
+Container startup
+
+
+WITH KUBERNETES
+───────────────────────────────────────────────────────────────────────
+
+Docker images
+     │
+     ▼
+Kubernetes Deployments
+     │
+     ▼
+ReplicaSets
+     │
+     ▼
+Pods
+     │
+     ▼
+Containers running Spring Boot
+     │
+     ▼
+Kubernetes Services provide stable communication
+
+You declare:
+Desired replicas
+Container images
+Ports
+Configuration
+Storage
+Networking
+Resource requirements
+Health checks
+
+Kubernetes continuously manages the declared workloads.
+
+
+🟢 25. HOW YOUR ECOMMERCE APPLICATION COULD LOOK
+═══════════════════════════════════════════════════════════════════════
+
+                         🌍 USER
+                            │
+                            ▼
+                    EXTERNAL ENDPOINT
+                            │
+                            ▼
+                     API GATEWAY
+                            │
+               ┌────────────┴────────────┐
+               ▼                         ▼
+          ORDER SERVICE            INVENTORY SERVICE
+               │                         │
+               └────────────┬────────────┘
+                            │
+                  Supporting Services
+                            │
+               ┌────────────┼────────────┐
+               ▼            ▼            ▼
+             MySQL        Kafka      Config Server
+
+Possible supporting component:
+Eureka Server
+
+All application workloads can run as Pods inside Kubernetes.
+
+Kubernetes Services provide stable DNS-based discovery.
+
+IMPORTANT FOR YOUR PROJECT:
+
+You currently use Eureka for service discovery.
+
+Kubernetes already provides service discovery through
+Services and DNS.
+
+Therefore, you may choose to simplify your architecture
+and use Kubernetes-native discovery instead of Eureka.
+
+However, removing Eureka requires changes to your
+Spring Cloud configuration and service communication.
+
+It is not an automatic migration.
+
+Similarly, Spring Cloud Config Server can remain if you
+need its centralized configuration capabilities.
+
+Kubernetes ConfigMaps and Secrets offer another approach.
+
+MySQL and Kafka require additional consideration for:
+✅ Persistent storage
+✅ Backups
+✅ Replication
+✅ Availability
+✅ Resource management
+
+Managed database and messaging services are also options.
+
+
+🟢 26. KUBERNETES DOES NOT AUTOMATICALLY SOLVE EVERYTHING
+═══════════════════════════════════════════════════════════════════════
+
+Kubernetes provides orchestration.
+
+It does NOT automatically guarantee:
+
+❌ Zero downtime
+❌ Database high availability
+❌ Data backups
+❌ Application security
+❌ Unlimited computing resources
+❌ Correct application configuration
+❌ Automatic recovery from application logic bugs
+❌ Working metrics without monitoring components
+❌ Automatic scaling without appropriate configuration
+
+You still need to design and configure these capabilities.
+
+
+🟢 27. WHERE CAN KUBERNETES RUN?
+═══════════════════════════════════════════════════════════════════════
+
+LOCAL DEVELOPMENT
+───────────────────────────────────────────────────────────────────────
+Minikube
+kind
+Docker Desktop Kubernetes
+
+CLOUD ENVIRONMENTS
+───────────────────────────────────────────────────────────────────────
+Amazon EKS
+Azure AKS
+Google GKE
+
+SELF-MANAGED ENVIRONMENTS
+───────────────────────────────────────────────────────────────────────
+On-premises servers
+Virtual machines
+Private cloud infrastructure
+
+Managed Kubernetes services reduce the work required to
+operate parts of the Kubernetes infrastructure.
+
+They do not eliminate application management responsibilities.
+
+
+🟢 28. OTHER IMPORTANT KUBERNETES CONCEPTS
+═══════════════════════════════════════════════════════════════════════
+
+🔐 RBAC
+Role-Based Access Control.
+
+Controls who can perform actions on Kubernetes resources.
+
+📊 RESOURCE REQUESTS
+CPU and memory resources requested by a container.
+
+Used in scheduling decisions.
+
+📊 RESOURCE LIMITS
+Maximum resource constraints configured for containers.
+
+CPU limits can throttle CPU usage.
+Memory limits can result in container termination when exceeded.
+
+🛡️ NETWORKPOLICY
+Defines allowed network traffic when supported by the
+cluster's networking implementation.
+
+📦 HELM
+Package manager for Kubernetes applications.
+
+Helm Charts bundle Kubernetes resource definitions.
+
+🧩 KUSTOMIZE
+Customizes Kubernetes resource configurations.
+
+🔄 OPERATOR
+Extends Kubernetes using custom resources and controllers.
+
+📘 CRD
+CustomResourceDefinition.
+
+Allows Kubernetes API extensions with custom resource types.
+
+📈 MONITORING
+Prometheus and Grafana are commonly used tools.
+
+📋 LOGGING
+Centralized logging solutions collect application logs.
+
+🔍 OBSERVABILITY
+Metrics, logs and traces help understand application behavior.
+
+🛠️ TROUBLESHOOTING
+kubectl describe, logs and events help investigate failures.
+
+
+🟢 29. SUGGESTED LEARNING ORDER
+═══════════════════════════════════════════════════════════════════════
+
+Since you already know Docker, follow this sequence:
+
+STEP 1
+Understand Kubernetes architecture.
+
+STEP 2
+Understand Control Plane and Worker Nodes.
+
+STEP 3
+Understand Pods and Containers.
+
+STEP 4
+Understand Deployments and ReplicaSets.
+
+STEP 5
+Understand Services and Kubernetes DNS.
+
+STEP 6
+Learn kubectl commands.
+
+STEP 7
+Write Deployment and Service YAML files.
+
+STEP 8
+Learn ConfigMaps and Secrets.
+
+STEP 9
+Learn PersistentVolumes and PVCs.
+
+STEP 10
+Learn health probes and resource management.
+
+STEP 11
+Learn scaling, rolling updates and rollbacks.
+
+STEP 12
+Learn Ingress, Gateway API and networking.
+
+STEP 13
+Learn RBAC, monitoring and troubleshooting.
+
+STEP 14
+Deploy your existing Spring Boot microservices.
+
+STEP 15
+Explore Helm and managed Kubernetes platforms.
+
+
+🟢 30. FINAL MENTAL MODEL
+═══════════════════════════════════════════════════════════════════════
+
+🐳 DOCKER IMAGE
+    |
+    | Contains packaged application
+    ▼
+📦 CONTAINER
+    |
+    | Runs application
+    ▼
+☸️ POD
+    |
+    | Kubernetes execution unit
+    ▼
+📋 REPLICASET
+    |
+    | Maintains desired Pod count
+    ▼
+📘 DEPLOYMENT
+    |
+    | Manages replicas and updates
+
+NOTE:
+The diagram above explains management relationships
+from the application upward.
+
+Actual ownership flows:
+Deployment → ReplicaSet → Pods → Containers.
+
+
+KUBERNETES INFRASTRUCTURE:
+
+☸️ CLUSTER
+    |
+    ├── 🔵 CONTROL PLANE
+    |       |
+    |       ├── API Server
+    |       ├── etcd
+    |       ├── Scheduler
+    |       ├── Controller Manager
+    |       └── Cloud Controller Manager (optional)
+    |
+    └── 🟢 WORKER NODES
+            |
+            ├── Kubelet
+            ├── Container Runtime
+            ├── Network Proxy Implementation
+            └── Application Pods
+
+
+KUBERNETES NETWORKING:
+
+External User
+     |
+     ▼
+LoadBalancer / Gateway / Ingress
+     |
+     ▼
+Service
+     |
+     ▼
+Pods
+     |
+     ▼
+Application Containers
+
+
+═══════════════════════════════════════════════════════════════════════
+🏆 REMEMBER THESE 10 GOLDEN RULES
+═══════════════════════════════════════════════════════════════════════
+
+1. Kubernetes manages containerized applications.
+
+2. A Cluster contains a Control Plane and Nodes.
+
+3. Control Plane manages the desired cluster state.
+
+4. Worker Nodes execute application workloads.
+
+5. Pods are the smallest deployable units.
+
+6. Deployments manage Pods through ReplicaSets.
+
+7. Services provide stable network access to Pods.
+
+8. Scheduler selects nodes; kubelet runs assigned workloads.
+
+9. Controllers continuously reconcile desired and actual state.
+
+10. Kubernetes provides orchestration, not automatic perfection.
+
+═══════════════════════════════════════════════════════════════════════
+🎯 ONE-LINE DEFINITION
+═══════════════════════════════════════════════════════════════════════
+
+Kubernetes is a container orchestration platform that
+automatically deploys, schedules, scales, connects and
+maintains containerized applications across a cluster of machines.
+
+═══════════════════════════════════════════════════════════════════════

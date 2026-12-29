@@ -1,0 +1,1006 @@
+The easiest way to understand Kafka is to separate what Spring Boot does, what the Kafka broker does, and how consumers retrieve messages. Let's follow one order from your e-commerce application, from KafkaTemplate.send() all the way to @KafkaListener.
+
+╔══════════════════════════════════════════════════════════════════════╗
+║ 🚀 KAFKA + SPRING BOOT: COMPLETE INTERNAL WORKING                     ║
+║ Producer → Kafka Broker → Consumer → @KafkaListener                  ║
+╚══════════════════════════════════════════════════════════════════════╝
+
+🟢 1. FIRST UNDERSTAND THE BIG PICTURE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Imagine your eCommerce application has three microservices:
+
+🛒 Order Service     → Produces order events.
+💳 Payment Service   → Consumes order events.
+📦 Inventory Service → Consumes order events.
+
+When an order is created, Order Service publishes an event.
+
+Example:
+Topic   = orders
+Key     = ORDER-101
+Message = "Order 101 created"
+
+✅ COMPLETE FLOW
+
+[🛒 Order Service] → [📤 KafkaTemplate] → [🟠 Kafka Broker]
+                                                   ↓
+[💳 Payment Service] ← [📥 KafkaConsumer] ← [orders topic]
+
+The Inventory Service can independently consume the same event.
+
+IMPORTANT:
+KafkaTemplate does not directly communicate with Payment Service.
+KafkaTemplate communicates with the Kafka broker.
+
+The consumer application communicates with the Kafka broker.
+
+Kafka is the middleman between producers and consumers.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 2. WHAT COMPONENTS EXIST INTERNALLY?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+PRODUCER SIDE:
+[Your Code] → [KafkaTemplate] → [KafkaProducer] → [Kafka Broker]
+
+CONSUMER SIDE:
+[Kafka Broker] ← [KafkaConsumer.poll()] → [Listener Container] → [@KafkaListener]
+
+Let's understand their responsibilities.
+
+COMPONENT                 RESPONSIBILITY
+──────────────────────────────────────────────────────────────────────
+KafkaTemplate             Spring abstraction for publishing records.
+ProducerFactory           Creates/manages KafkaProducer instances.
+KafkaProducer             Actual Kafka client that sends records.
+Serializer                Converts Java data into bytes.
+Partitioner               Determines the destination partition.
+RecordAccumulator         Buffers records for efficient batching.
+Sender Thread             Sends batches to Kafka brokers.
+Kafka Broker              Server storing and serving Kafka records.
+Topic                     Logical name for a stream of records.
+Partition                 Ordered append-only log within a topic.
+Offset                    Position of a record within a partition.
+KafkaConsumer             Actual Kafka client retrieving records.
+Listener Container        Spring component managing consumer polling.
+@KafkaListener            Your method that processes received records.
+
+REMEMBER:
+KafkaTemplate and @KafkaListener are Spring Kafka features.
+KafkaProducer and KafkaConsumer come from Apache Kafka clients.
+
+Spring Kafka simplifies working with the Kafka client library.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 3. WHAT HAPPENS WHEN THE PRODUCER APPLICATION STARTS?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Assume you have configured:
+
+spring.kafka.bootstrap-servers=localhost:9092
+spring.kafka.producer.key-serializer=org.apache.kafka.common.serialization.StringSerializer
+spring.kafka.producer.value-serializer=org.apache.kafka.common.serialization.StringSerializer
+
+When Spring Boot starts:
+
+STEP 1:
+Spring Boot reads the spring.kafka.* properties.
+
+STEP 2:
+Spring Boot auto-configuration creates the required Kafka infrastructure,
+provided the relevant dependencies and auto-configuration are available.
+
+STEP 3:
+A ProducerFactory is configured.
+
+STEP 4:
+A KafkaTemplate is created using that ProducerFactory.
+
+STEP 5:
+Your service receives KafkaTemplate through dependency injection.
+
+Example:
+
+@Service
+public class OrderProducer {
+
+    private final KafkaTemplate<String, String> kafkaTemplate;
+
+    public OrderProducer(KafkaTemplate<String, String> kafkaTemplate) {
+        this.kafkaTemplate = kafkaTemplate;
+    }
+
+    public void publishOrder() {
+        kafkaTemplate.send("orders", "ORDER-101", "Order created");
+    }
+}
+
+INTERNAL RELATIONSHIP:
+
+[Spring Boot] → [ProducerFactory] → [KafkaTemplate] → [KafkaProducer]
+
+NOTE:
+The KafkaProducer may be created lazily when it is first needed.
+KafkaTemplate generally reuses a producer managed by its factory.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 4. WHAT EXACTLY HAPPENS WHEN kafkaTemplate.send() IS CALLED?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Your code:
+
+kafkaTemplate.send("orders", "ORDER-101", "Order created");
+
+Let's break down the complete execution.
+
+🟢 STEP 1: KafkaTemplate receives your request.
+
+It receives:
+Topic = orders
+Key   = ORDER-101
+Value = Order created
+
+KafkaTemplate prepares a ProducerRecord.
+
+Conceptually:
+
+ProducerRecord(
+    topic = "orders",
+    key = "ORDER-101",
+    value = "Order created"
+)
+
+A ProducerRecord represents one Kafka message.
+
+🟢 STEP 2: KafkaTemplate delegates to KafkaProducer.
+
+[Your Method] → [KafkaTemplate] → [KafkaProducer.send()]
+
+KafkaTemplate itself does not implement Kafka's network protocol.
+
+The KafkaProducer performs the actual publishing operations.
+
+🟢 STEP 3: KafkaProducer obtains broker metadata.
+
+KafkaProducer needs information such as:
+
+• Which partitions exist for the orders topic?
+• Which broker is the leader for each partition?
+
+Example:
+
+Topic: orders
+Partitions: P0, P1, P2
+
+Broker 1 → Leader for P0
+Broker 2 → Leader for P1
+Broker 3 → Leader for P2
+
+The producer obtains metadata from the Kafka cluster.
+
+It caches this metadata and refreshes it when necessary.
+
+IMPORTANT:
+bootstrap.servers provides initial broker addresses.
+It is not necessarily the final destination for every record.
+
+🟢 STEP 4: Serializer converts Java values into bytes.
+
+Kafka sends serialized records over the network.
+
+Example:
+
+Java String:
+"Order created"
+
+StringSerializer:
+"Order created" → UTF-8 bytes
+
+The key is also serialized.
+
+[Java Key + Value] → [Serializers] → [Serialized Record]
+
+Why?
+
+Kafka brokers do not need to understand your Java objects.
+They store record data in serialized form.
+
+If you send a Java object, you need an appropriate serializer,
+such as a configured JSON serializer.
+
+🟢 STEP 5: KafkaProducer determines the partition.
+
+Suppose the orders topic has three partitions:
+
+P0, P1, P2
+
+You supplied:
+
+Key = ORDER-101
+
+With Kafka's standard key-based partitioning behavior,
+the serialized key is hashed to select a partition.
+
+Example:
+ORDER-101 → Partition 1
+
+This is an illustrative partition assignment.
+
+Why use a key?
+
+Records with the same key normally go to the same partition,
+provided the partitioning configuration and partition count
+remain unchanged.
+
+Example:
+
+ORDER-101 CREATED → P1
+ORDER-101 PAID    → P1
+ORDER-101 SHIPPED → P1
+
+This allows Kafka to preserve their order within that partition.
+
+IMPORTANT:
+Kafka guarantees record ordering within a partition,
+not across the entire topic.
+
+🟢 STEP 6: RecordAccumulator buffers the record.
+
+The KafkaProducer contains an internal RecordAccumulator.
+
+Its responsibility is to collect records into batches.
+
+Example:
+
+Partition 1:
+[Order101] [Order102] [Order103]
+
+Instead of sending every record in a separate network request,
+Kafka can send multiple records together.
+
+Relevant configurations:
+
+batch.size  → Target batch capacity in bytes.
+linger.ms   → Maximum intentional batching delay.
+
+A batch can be sent before linger.ms expires.
+
+🟢 STEP 7: Background Sender Thread sends the batch.
+
+KafkaProducer has a background network I/O thread.
+
+It takes ready batches and sends ProduceRequests
+to the appropriate partition leaders.
+
+[RecordAccumulator] → [Sender Thread] → [Broker Partition Leader]
+
+The application thread generally does not wait for the
+entire broker acknowledgment process during send().
+
+KafkaTemplate.send() returns a CompletableFuture.
+
+However, metadata lookup, serialization, or buffer availability
+can cause the send call itself to block or fail.
+
+🟢 STEP 8: Kafka broker receives the ProduceRequest.
+
+Assume Partition 1 is led by Broker 2.
+
+[KafkaProducer] → [Broker 2] → [orders / Partition 1]
+
+Broker 2 receives the batch and validates the request.
+
+The partition leader appends accepted records to its log.
+
+Example:
+
+Partition 1:
+Offset 0 → Order100
+Offset 1 → Order101
+Offset 2 → Order102
+
+An offset is the position of a record within a partition.
+
+Offsets are NOT globally unique across all partitions.
+
+For example:
+P0 offset 5 and P1 offset 5 refer to different records.
+
+🟢 STEP 9: Kafka handles replication.
+
+Suppose:
+
+Replication Factor = 3
+
+Partition 1:
+Leader   = Broker 2
+Follower = Broker 1
+Follower = Broker 3
+
+Followers fetch data from the partition leader.
+
+[Broker 2 Leader] → [Broker 1 Replica]
+[Broker 2 Leader] → [Broker 3 Replica]
+
+Replication improves fault tolerance.
+
+IMPORTANT:
+Replication factor 3 means three copies of the partition,
+not three copies delivered to three consumer applications.
+
+🟢 STEP 10: Broker sends an acknowledgment.
+
+The behavior depends on acks.
+
+acks=0:
+Producer does not wait for broker acknowledgment.
+
+acks=1:
+Partition leader acknowledges after accepting the write.
+
+acks=all:
+Leader waits for the required in-sync replicas to acknowledge,
+subject to the minimum in-sync replica configuration.
+
+For stronger durability, acks=all is generally preferred.
+
+🟢 STEP 11: Producer completes the CompletableFuture.
+
+Example:
+
+kafkaTemplate.send("orders", "ORDER-101", "Order created")
+    .whenComplete((result, exception) -> {
+
+        if (exception != null) {
+            System.out.println("Publishing failed");
+        } else {
+            System.out.println(
+                "Partition: " + result.getRecordMetadata().partition()
+            );
+            System.out.println(
+                "Offset: " + result.getRecordMetadata().offset()
+            );
+        }
+    });
+
+If publishing succeeds, the future completes with send metadata.
+
+IMPORTANT:
+A successful producer acknowledgment means Kafka accepted
+the record according to the configured acknowledgment policy.
+
+It does NOT mean a consumer has processed the record.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 5. WHAT HAPPENS WHEN THE CONSUMER APPLICATION STARTS?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Now let's examine the Payment Service.
+
+Configuration:
+
+spring.kafka.bootstrap-servers=localhost:9092
+spring.kafka.consumer.group-id=payment-group
+spring.kafka.consumer.key-deserializer=org.apache.kafka.common.serialization.StringDeserializer
+spring.kafka.consumer.value-deserializer=org.apache.kafka.common.serialization.StringDeserializer
+
+Consumer code:
+
+@Service
+public class PaymentConsumer {
+
+    @KafkaListener(topics = "orders", groupId = "payment-group")
+    public void processOrder(String message) {
+
+        System.out.println("Received: " + message);
+
+    }
+}
+
+WHAT HAPPENS INTERNALLY?
+
+STEP 1:
+Spring Boot configures a ConsumerFactory.
+
+STEP 2:
+Spring Kafka configures a KafkaListenerContainerFactory.
+
+STEP 3:
+Spring detects the @KafkaListener annotation.
+
+STEP 4:
+Spring registers the listener endpoint.
+
+STEP 5:
+A Kafka message listener container is created and started.
+
+STEP 6:
+The container creates/manages KafkaConsumer instances.
+
+STEP 7:
+KafkaConsumer subscribes to the orders topic.
+
+INTERNAL FLOW:
+
+[@KafkaListener] ← [Listener Container] → [KafkaConsumer]
+
+The listener container is extremely important.
+
+It performs the background work that your code does not show.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 6. HOW DOES KAFKA KNOW WHICH CONSUMER RECEIVES A RECORD?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Kafka uses CONSUMER GROUPS.
+
+A consumer group is identified by group.id.
+
+Example:
+
+payment-group
+inventory-group
+
+Each group independently consumes the orders topic.
+
+Suppose:
+
+Topic = orders
+Partitions = 3
+
+Payment Group:
+Consumer A → P0
+Consumer B → P1
+Consumer C → P2
+
+Inventory Group:
+Consumer D → P0, P1, P2
+
+Both groups can receive all the records independently.
+
+WHY?
+
+Kafka tracks consumption separately for each consumer group.
+
+IMPORTANT RULE:
+
+Within a normal Kafka consumer group, each partition is
+assigned to only one consumer at a time.
+
+Therefore:
+
+Same group  → Consumers share partition assignments.
+Different groups → Each group independently reads the topic.
+
+Example:
+
+Payment Service group   = payment-group
+Inventory Service group = inventory-group
+
+Both applications can process Order101.
+
+But if two Payment Service instances share payment-group,
+Kafka distributes partitions between those instances.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 7. HOW DOES THE CONSUMER ACTUALLY RECEIVE THE MESSAGE?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+THIS IS THE MOST IMPORTANT PART.
+
+Many beginners imagine:
+
+"Kafka broker automatically pushes messages into @KafkaListener."
+
+❌ THAT IS NOT HOW THE NORMAL KAFKA CONSUMER WORKS.
+
+Kafka consumers use a PULL model.
+
+The consumer requests records from Kafka.
+
+Spring Kafka hides this polling mechanism.
+
+🟢 STEP 1: Consumer joins the group.
+
+KafkaConsumer joins payment-group.
+
+Kafka's group coordination mechanism manages group membership
+and partition assignments.
+
+Example:
+
+Payment Consumer A → Partition 1
+
+🟢 STEP 2: Consumer starts polling.
+
+Internally, the Spring listener container repeatedly calls:
+
+consumer.poll(Duration.ofMillis(...));
+
+Conceptual pseudocode:
+
+while (containerIsRunning) {
+
+    ConsumerRecords<String, String> records = consumer.poll(timeout);
+
+    for (ConsumerRecord<String, String> record : records) {
+
+        invokeYourKafkaListener(record);
+
+    }
+}
+
+This is simplified pseudocode, not Spring Kafka source code.
+
+IMPORTANT:
+You do not need to write this loop yourself.
+
+Spring Kafka's listener container manages it.
+
+🟢 STEP 3: KafkaConsumer fetches records.
+
+The consumer sends fetch requests to brokers responsible
+for its assigned partitions.
+
+[KafkaConsumer] → [Fetch Request] → [Partition Leader]
+
+Kafka returns available records according to fetch settings.
+
+[Partition Leader] → [Fetched Records] → [KafkaConsumer]
+
+The consumer client can buffer fetched records internally.
+
+poll() returns records from the consumer client's available data.
+
+🟢 STEP 4: KafkaConsumer deserializes records.
+
+Producer serialized:
+Java String → Bytes
+
+Consumer deserializes:
+Bytes → Java String
+
+Example:
+
+Stored bytes → StringDeserializer → "Order created"
+
+The consumer must use compatible deserialization settings.
+
+Otherwise, deserialization can fail.
+
+🟢 STEP 5: Listener container invokes your method.
+
+Once records are returned by poll(), Spring Kafka dispatches
+them to the registered listener.
+
+[KafkaConsumer] → [Listener Container] → [@KafkaListener]
+
+Your method executes:
+
+public void processOrder(String message) {
+
+    System.out.println("Received: " + message);
+
+}
+
+Output:
+
+Received: Order created
+
+Your method is invoked by Spring Kafka's listener infrastructure.
+
+The broker does not directly invoke your Java method.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 8. WHAT HAPPENS TO THE OFFSET AFTER PROCESSING?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+This is another very important concept.
+
+Suppose Partition 1 contains:
+
+Offset 0 → Order100
+Offset 1 → Order101
+Offset 2 → Order102
+
+Your consumer successfully processes offset 1.
+
+Kafka needs a way to remember the consumer group's progress.
+
+That is where COMMITTED OFFSETS come in.
+
+A committed offset represents the next position from which
+the group should resume for that partition.
+
+Example:
+
+Processed offset = 1
+Committed offset = 2
+
+Meaning:
+On restart or reassignment, resume from offset 2.
+
+Kafka stores consumer group offset information in its
+internal __consumer_offsets topic.
+
+TWO DIFFERENT POSITIONS:
+
+Current consumer position:
+Where the consumer will read next in its current session.
+
+Committed offset:
+The checkpoint stored for recovery or reassignment.
+
+These are not always identical.
+
+SPRING KAFKA ACKNOWLEDGMENT:
+
+With the typical Spring Kafka configuration:
+
+enable.auto.commit=false
+
+Spring Kafka's listener container manages offset commits.
+
+Common acknowledgment modes:
+
+RECORD:
+Commit eligible offsets after each record is processed.
+
+BATCH:
+Commit eligible offsets after records returned by a poll
+have been processed.
+
+MANUAL:
+Your listener explicitly acknowledges processing.
+The container subsequently manages commits.
+
+MANUAL_IMMEDIATE:
+Acknowledgment can trigger an immediate commit when called
+on the consumer thread.
+
+IMPORTANT:
+Spring Kafka's usual default listener acknowledgment mode
+is BATCH, not RECORD.
+
+A successful listener method does not always mean
+the offset was committed immediately.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 9. WHAT IF THE CONSUMER CRASHES?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Suppose:
+
+Offset 10 → Processed and committed.
+Offset 11 → Processed but not committed.
+Offset 12 → Not processed.
+
+Now the Payment Service crashes.
+
+When it restarts, it can resume from committed offset 11.
+
+Therefore:
+
+Offset 11 may be processed again.
+
+This is called REDELIVERY.
+
+Kafka can provide at-least-once processing behavior,
+depending on your configuration.
+
+IMPORTANT:
+Your application should handle duplicate processing safely.
+
+Example:
+
+Payment Service receives ORDER-101 twice.
+
+You must not charge the customer twice.
+
+Possible solution:
+Store a unique event ID or order-processing ID in the database
+and enforce idempotency.
+
+IDEMPOTENCY means:
+Processing the same event repeatedly should not produce
+unwanted duplicate business effects.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 10. WHAT IF THE @KafkaListener METHOD THROWS AN EXCEPTION?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Example:
+
+@KafkaListener(topics = "orders", groupId = "payment-group")
+public void processOrder(String message) {
+
+    throw new RuntimeException("Payment processing failed");
+
+}
+
+The listener container detects the exception.
+
+Spring Kafka's configured error handler determines what happens.
+
+Possible behaviors:
+
+1. Retry processing.
+2. Retry with backoff.
+3. Recover the failed record.
+4. Publish it to a Dead Letter Topic.
+5. Stop or continue according to error-handling configuration.
+
+A Dead Letter Topic (DLT) stores records that could not be
+successfully handled according to the recovery policy.
+
+Example:
+
+orders → PaymentConsumer → Failure → orders.DLT
+
+IMPORTANT:
+A DLT is not automatically guaranteed just because
+your listener throws an exception.
+
+You must configure the appropriate recovery behavior.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 11. WHAT IF THE CONSUMER IS OFFLINE WHEN THE EVENT IS SENT?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Suppose:
+
+10:00 → Order Service publishes Order101.
+10:01 → Payment Service is still offline.
+10:05 → Payment Service starts.
+
+Will it receive Order101?
+
+POSSIBLY YES.
+
+Kafka stores records independently of whether consumers
+are currently running.
+
+Records remain available according to topic retention policies.
+
+When the consumer starts, its position is determined by:
+
+1. An existing committed offset, if available.
+2. auto.offset.reset when no valid committed position exists.
+
+Common auto.offset.reset values:
+
+earliest:
+Start from the earliest available record.
+
+latest:
+Start from the end of the partition.
+
+Example:
+
+spring.kafka.consumer.auto-offset-reset=earliest
+
+This is useful for a new consumer group that needs to read
+existing retained records.
+
+IMPORTANT:
+earliest does not force an existing consumer group to
+replay everything if it already has valid committed offsets.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 12. WHAT IF MULTIPLE CONSUMER INSTANCES ARE RUNNING?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Suppose the orders topic has three partitions.
+
+Payment Service has three instances.
+
+All use:
+
+group.id=payment-group
+
+Kafka can assign:
+
+Instance 1 → Partition 0
+Instance 2 → Partition 1
+Instance 3 → Partition 2
+
+Each instance processes records from its assigned partition.
+
+Now suppose Instance 2 crashes.
+
+Kafka detects the membership change and reassigns partitions.
+
+This process is called REBALANCING.
+
+The remaining consumers take responsibility for the partitions
+according to the group's assignment strategy.
+
+If you start four consumers but have only three partitions,
+at most three normal group consumers can actively own
+partitions of that topic at the same time.
+
+The extra consumer may remain idle.
+
+WHY?
+
+A partition cannot be assigned to two normal consumers
+simultaneously within the same consumer group.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 13. WHAT DOES KAFKA STORE ON DISK?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Kafka topics are divided into partitions.
+
+Partitions are append-only logs.
+
+Example:
+
+orders / Partition 1
+
+Offset 0 → Order100
+Offset 1 → Order101
+Offset 2 → Order102
+Offset 3 → Order103
+
+Internally, Kafka stores partition logs in segment files.
+
+A partition may have:
+
+• Log segment files containing record batches.
+• Offset indexes supporting efficient lookup.
+• Time indexes supporting timestamp-based lookup.
+
+Kafka does not normally delete a record immediately
+after a consumer reads it.
+
+Retention policies determine when records can be removed.
+
+Common retention controls:
+
+retention.ms
+retention.bytes
+
+Log compaction is another cleanup strategy.
+
+IMPORTANT DIFFERENCE FROM A TRADITIONAL QUEUE:
+
+Reading a Kafka record does not remove that record.
+
+Multiple consumer groups can independently read it.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 14. COMPLETE END-TO-END EXAMPLE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+SCENARIO:
+Customer creates ORDER-101 in your eCommerce application.
+
+PRODUCER:
+
+kafkaTemplate.send(
+    "orders",
+    "ORDER-101",
+    "Order created"
+);
+
+CONSUMER:
+
+@KafkaListener(topics = "orders", groupId = "payment-group")
+public void processOrder(String message) {
+    System.out.println(message);
+}
+
+EXECUTION STORY:
+
+01. Customer places an order.
+02. Order Service executes kafkaTemplate.send().
+03. KafkaTemplate prepares a ProducerRecord.
+04. KafkaProducer obtains topic metadata if necessary.
+05. Key and value are serialized.
+06. Producer determines the destination partition.
+07. Record is placed into the producer's accumulator.
+08. Background sender transmits a ProduceRequest.
+09. Partition leader appends the record.
+10. Followers replicate the record.
+11. Broker acknowledges according to acks configuration.
+12. Producer's CompletableFuture completes.
+13. Payment consumer polls its assigned partition.
+14. Kafka returns available records.
+15. KafkaConsumer deserializes the record.
+16. Spring listener container invokes @KafkaListener.
+17. Your payment-processing method executes.
+18. Spring Kafka manages offset commits according to ack mode.
+19. Consumer continues polling for additional records.
+
+IMPORTANT:
+Steps 11–12 and steps 13–18 are not necessarily sequential.
+
+The consumer can process the record before the producer's
+application-level completion callback runs.
+
+Kafka publishing and consumption are asynchronous activities.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 15. MOST IMPORTANT CONFUSIONS CLEARED
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Q1. Does KafkaTemplate send messages directly to consumers?
+NO. It publishes records to Kafka brokers.
+
+Q2. Does Kafka broker call @KafkaListener?
+NO. Spring's listener container invokes the method.
+
+Q3. Who actually sends the network request?
+KafkaProducer's background network I/O thread.
+
+Q4. Who continuously checks Kafka for messages?
+KafkaConsumer, managed by Spring Kafka's listener container.
+
+Q5. Does Kafka push messages to normal consumers?
+NO. Consumers fetch records using the poll-based model.
+
+Q6. Does @KafkaListener create a Kafka topic?
+Not inherently. Topic creation requires Kafka administration
+or broker auto-creation settings.
+
+Q7. Does one topic mean one partition?
+NO. A topic can contain multiple partitions.
+
+Q8. Does one partition mean one broker?
+NO. A partition can have replicas on multiple brokers.
+
+Q9. Does each consumer receive every message?
+NO. It depends on consumer groups and partition assignments.
+
+Q10. Is an offset the message ID?
+NO. It identifies a position within a particular partition.
+
+Q11. Is the offset committed when KafkaTemplate.send() succeeds?
+NO. Producer acknowledgment and consumer offset commits
+are completely separate operations.
+
+Q12. Is the record deleted after consumption?
+NO. Kafka retention and cleanup policies control removal.
+
+Q13. Does Kafka guarantee that business logic runs only once?
+NO. Duplicate processing must be considered.
+
+Q14. Does KafkaTemplate.send() wait for consumer processing?
+NO. It publishes asynchronously and returns a future.
+
+Q15. Is KafkaTemplate itself the Kafka producer?
+It is a Spring abstraction backed by KafkaProducer.
+
+Q16. Is @KafkaListener itself the Kafka consumer?
+It is a Spring listener declaration.
+The listener container manages the underlying KafkaConsumer.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🏆 16. FINAL MENTAL MODEL: REMEMBER THESE THREE LAYERS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟢 SPRING BOOT PRODUCER LAYER
+Your Code → KafkaTemplate → KafkaProducer
+
+🟠 KAFKA SERVER LAYER
+Broker → Topic → Partition → Stored Records
+
+🔵 SPRING BOOT CONSUMER LAYER
+KafkaConsumer → Listener Container → @KafkaListener
+
+THE MOST IMPORTANT THREE SENTENCES:
+
+1️⃣ KafkaTemplate is your convenient Spring API for publishing.
+2️⃣ Kafka brokers store records in topic partitions.
+3️⃣ KafkaConsumer fetches records, and Spring invokes @KafkaListener.
+
+🎯 FINAL TAKEAWAY:
+
+Producer publishes → Kafka stores → Consumer polls → Listener processes.
+
+Once you understand these four actions, the entire Kafka
+producer-consumer architecture becomes much easier to follow.
+
+
+Official references: Apache Kafka Producer API and Spring Kafka Reference Documentation.

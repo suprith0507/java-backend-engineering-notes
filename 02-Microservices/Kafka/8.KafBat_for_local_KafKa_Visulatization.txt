@@ -1,0 +1,633 @@
+╔══════════════════════════════════════════════════════════════╗
+║       🚀 KAFBAT UI - WINDOWS 11 INSTALLATION GUIDE          ║
+║         MANUAL INSTALLATION | NO DOCKER | NO WSL             ║
+╚══════════════════════════════════════════════════════════════╝
+
+🎯 1. WHAT ARE WE GOING TO BUILD?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Your existing Kafka environment:
+
+   Kafka Version : 4.4.0
+   Broker 1      : localhost:9092
+   Broker 2      : localhost:9094
+   Controller    : localhost:9093
+   Topic         : orders
+   Partitions    : 5
+   Replication   : 2
+   GroupA        : 3 consumers
+   GroupB        : 1 consumer
+
+We will add:
+
+   Kafbat UI → localhost:8080
+
+FINAL ARCHITECTURE:
+
+   ┌────────────┐  ┌──────────────┐  ┌──────────────┐
+   │  Browser   │─▶│  Kafbat UI   │─▶│ Kafka Brokers│
+   └────────────┘  └──────────────┘  └──────────────┘
+
+Kafbat UI connects to your existing Kafka cluster.
+
+IMPORTANT:
+   Kafbat UI does not replace Kafka.
+
+   Kafka continues running independently.
+
+   Kafbat UI provides a graphical interface
+   for observing and managing Kafka.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 2. WHAT CAN YOU SEE IN KAFBAT UI?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+✅ Kafka brokers and cluster information.
+✅ Topics and partitions.
+✅ Partition leaders and replicas.
+✅ Consumer groups.
+✅ Consumer offsets and lag.
+✅ Messages stored in topics.
+✅ Topic configurations.
+✅ Kafka Connect information, when configured.
+
+For your orders topic:
+
+   Topic: orders
+
+   Partition 0 → Leader Broker 1
+   Partition 1 → Leader Broker 2
+   Partition 2 → Leader Broker 2
+   Partition 3 → Leader Broker 1
+   Partition 4 → Leader Broker 1
+
+These were your previously verified leader assignments.
+
+Actual leaders may change after failover.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 3. VERIFY JAVA INSTALLATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell.
+
+Execute:
+
+java -version
+
+You already have Java installed for Spring Boot.
+
+IMPORTANT:
+   Verify that the selected Kafbat UI release
+   supports your installed Java version.
+
+   Kafbat UI's Java requirements may differ
+   between releases.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 4. CREATE THE KAFBAT DIRECTORY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell.
+
+Execute:
+
+New-Item -ItemType Directory -Force C:\kafbat
+
+cd C:\kafbat
+
+Recommended directory structure:
+
+   C:\kafbat
+      |
+      +-- kafbat-ui.jar
+      |
+      +-- application-local.yml
+
+We will keep Kafbat separate from Kafka.
+
+Kafka:
+   C:\kafka
+
+Kafbat:
+   C:\kafbat
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟡 5. DOWNLOAD KAFBAT UI
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open the official Kafbat UI GitHub repository.
+
+Navigate to:
+
+   Releases
+
+Choose a published release with a downloadable
+runnable JAR asset.
+
+Download the runnable JAR.
+
+Rename the downloaded file to:
+
+   kafbat-ui.jar
+
+Place it in:
+
+   C:\kafbat\kafbat-ui.jar
+
+IMPORTANT:
+   Download the actual executable application JAR.
+
+   Do not download the GitHub source-code ZIP
+   and rename it to .jar.
+
+   The release asset name and availability may vary.
+
+   If your chosen release does not provide a runnable
+   JAR, use a release that does or follow the official
+   build-from-source instructions.
+
+VERIFY:
+
+Test-Path C:\kafbat\kafbat-ui.jar
+
+Expected:
+
+   True
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟡 6. CREATE THE KAFBAT CONFIGURATION FILE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell.
+
+Execute:
+
+notepad C:\kafbat\application-local.yml
+
+Paste:
+
+server:
+  port: 8080
+
+kafka:
+  clusters:
+    - name: local-kafka
+      bootstrapServers: localhost:9092,localhost:9094
+
+Save the file.
+
+EXPLANATION:
+
+server.port=8080
+   Kafbat web application listens on port 8080.
+
+name: local-kafka
+   Display name for your Kafka cluster.
+
+bootstrapServers:
+   Kafka broker addresses.
+
+IMPORTANT:
+   We specify both brokers.
+
+   Broker 1 → localhost:9092
+   Broker 2 → localhost:9094
+
+   We do not use controller port 9093.
+
+WHY?
+
+   Kafka clients connect through broker listeners.
+
+   The controller manages cluster metadata.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 7. START YOUR EXISTING KAFKA CLUSTER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Before starting Kafbat UI, ensure Kafka is running.
+
+TERMINAL 1: CONTROLLER
+
+cd C:\kafka
+
+.\bin\windows\kafka-server-start.bat .\config\controller.properties
+
+TERMINAL 2: BROKER 1
+
+cd C:\kafka
+
+.\bin\windows\kafka-server-start.bat .\config\broker1.properties
+
+TERMINAL 3: BROKER 2
+
+cd C:\kafka
+
+.\bin\windows\kafka-server-start.bat .\config\broker2.properties
+
+IMPORTANT:
+   Run these in three separate terminals.
+
+   If you still depend on the WMIC workaround,
+   set KAFKA_HEAP_OPTS before starting each process.
+
+   Do not format Kafka storage again.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 8. VERIFY KAFKA IS RUNNING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open a new PowerShell terminal.
+
+Execute:
+
+Test-NetConnection localhost -Port 9092
+
+Test-NetConnection localhost -Port 9094
+
+Expected:
+
+   TcpTestSucceeded : True
+
+Verify your orders topic:
+
+cd C:\kafka
+
+.\bin\windows\kafka-topics.bat --describe --topic orders --bootstrap-server localhost:9092,localhost:9094
+
+Expected:
+
+   PartitionCount: 5
+   ReplicationFactor: 2
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 9. START KAFBAT UI
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open a NEW PowerShell terminal.
+
+Execute:
+
+cd C:\kafbat
+
+java "-Dspring.config.additional-location=file:///C:/kafbat/application-local.yml" --add-opens java.rmi/javax.rmi.ssl=ALL-UNNAMED -jar .\kafbat-ui.jar
+
+EXPLANATION:
+
+java
+   Starts the Java application.
+
+-Dspring.config.additional-location
+   Loads your custom YAML configuration.
+
+--add-opens
+   JVM option included in the documented
+   standalone startup approach.
+
+-jar
+   Executes the Kafbat UI application.
+
+Keep this terminal running.
+
+IMPORTANT:
+   Kafbat UI is a separate Java application.
+
+   Closing its terminal stops the UI.
+
+   Kafka brokers remain independent.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 10. OPEN THE KAFBAT WEB INTERFACE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open your browser.
+
+Navigate to:
+
+   localhost:8080
+
+Expected:
+
+   Kafbat UI dashboard.
+
+Look for the cluster:
+
+   local-kafka
+
+Select the cluster.
+
+You should be able to inspect its Kafka resources.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 11. VISUALIZE YOUR TWO KAFKA BROKERS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open the Brokers section.
+
+Expected:
+
+   Broker 1
+   Broker 2
+
+Your brokers use:
+
+   Broker 1 → localhost:9092
+   Broker 2 → localhost:9094
+
+You can inspect available broker information,
+including partition leadership.
+
+IMPORTANT:
+   Kafbat UI displays Kafka metadata.
+
+   It does not create additional brokers.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 12. VISUALIZE YOUR ORDERS TOPIC
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Navigate to:
+
+   Topics → orders
+
+Inspect:
+
+   Topic name
+   Partition count
+   Replication factor
+   Partition leaders
+   Replicas
+   ISR
+
+EXPECTED:
+
+   Partitions = 5
+   Replication factor = 2
+
+Example:
+
+   P0 → Leader 1 → Replicas 1,2
+   P1 → Leader 2 → Replicas 2,1
+   P2 → Leader 2 → Replicas 2,1
+   P3 → Leader 1 → Replicas 1,2
+   P4 → Leader 1 → Replicas 1,2
+
+Your live assignments may differ.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 13. VISUALIZE CONSUMER GROUPS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Start your GroupA consumers.
+
+Then open:
+
+   Consumer Groups → GroupA
+
+You should see:
+
+   Three active consumers.
+
+Your previously verified assignments were:
+
+   Consumer A1 → P4
+   Consumer A2 → P2, P3
+   Consumer A3 → P0, P1
+
+Assignments may change after restarting consumers.
+
+Now start GroupB.
+
+Open:
+
+   Consumer Groups → GroupB
+
+Expected:
+
+   One active consumer.
+   Five assigned partitions.
+
+IMPORTANT:
+   Active membership requires running consumers.
+
+   A stopped group may still have committed offsets,
+   but no active consumer members.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 14. VISUALIZE MESSAGES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Navigate to:
+
+   Topics → orders → Messages
+
+Kafbat provides a message browser.
+
+You can inspect:
+
+   Message keys
+   Message values
+   Partition numbers
+   Offsets
+   Available timestamps
+
+EXAMPLE:
+
+   Order-101
+   Order-102
+   Order-103
+
+This is especially useful for investigating why
+one consumer receives more messages than another.
+
+IMPORTANT:
+   Kafka guarantees ordering within a partition.
+
+   It does not guarantee global ordering
+   across all five partitions.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 15. VISUALIZE CONSUMER LAG
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open:
+
+   Consumer Groups → GroupA
+
+Inspect consumer lag.
+
+EXAMPLE:
+
+   Partition 0:
+      Log end offset = 100
+      Committed offset = 90
+
+      Lag = 10 records
+
+Repeat for GroupB.
+
+IMPORTANT:
+   GroupA and GroupB maintain independent offsets.
+
+   One group can be caught up while another
+   is still processing older records.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 16. COMMON INSTALLATION PROBLEMS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+PROBLEM 1:
+   Browser cannot open localhost:8080.
+
+CHECK:
+
+Test-NetConnection localhost -Port 8080
+
+Also inspect the Kafbat startup terminal.
+
+PROBLEM 2:
+   Port 8080 is already in use.
+
+SOLUTION:
+
+Change application-local.yml:
+
+server:
+  port: 8081
+
+Restart Kafbat UI.
+
+Then open localhost:8081.
+
+PROBLEM 3:
+   Kafka cluster is disconnected.
+
+CHECK:
+
+   Broker 1 running?
+   Broker 2 running?
+   Correct bootstrap servers?
+   Correct advertised.listeners?
+
+Your Kafka configuration uses:
+
+   localhost:9092
+   localhost:9094
+
+These addresses work when Kafbat runs
+on the same Windows machine.
+
+PROBLEM 4:
+   Topic orders is missing.
+
+CHECK:
+
+   Correct Kafka cluster selected?
+   Brokers connected?
+   Topic still exists?
+
+Verify using Kafka CLI.
+
+PROBLEM 5:
+   GroupA consumers are not visible.
+
+CHECK:
+
+   Are all three consumers currently running?
+   Are they using group ID GroupA?
+   Are they connected to the same cluster?
+
+PROBLEM 6:
+   Invalid or incompatible JAR.
+
+CHECK:
+
+   Did you download a runnable JAR?
+   Does the release support your Java version?
+   Is the file actually a JAR archive?
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 17. DAILY STARTUP PROCEDURE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+EVERY TIME WINDOWS RESTARTS:
+
+1. Start Kafka Controller.
+2. Start Kafka Broker 1.
+3. Start Kafka Broker 2.
+4. Verify the orders topic.
+5. Start Kafbat UI.
+6. Open the browser.
+7. Start producers and consumers when required.
+
+IMPORTANT:
+   You do not need to reinstall Kafbat UI.
+
+   You do not need to recreate the orders topic.
+
+   You do not need to reformat Kafka storage.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🏆 FINAL ARCHITECTURE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+   ┌───────────┐  HTTP  ┌────────────┐  Kafka  ┌─────────┐
+   │  Browser  │───────▶│ Kafbat UI  │────────▶│ Brokers │
+   └───────────┘        └────────────┘        └─────────┘
+
+   Browser:
+      localhost:8080
+
+   Kafbat:
+      C:\kafbat
+
+   Kafka:
+      C:\kafka
+
+   Brokers:
+      localhost:9092
+      localhost:9094
+
+   Controller:
+      localhost:9093
+
+   Topic:
+      orders
+
+   Partitions:
+      5
+
+   Replication:
+      2
+
+   Consumer Groups:
+      GroupA → 3 consumers
+      GroupB → 1 consumer
+
+══════════════════════════════════════════════════════════════
+🎯 FINAL TAKEAWAY
+══════════════════════════════════════════════════════════════
+
+Kafka:
+   Stores and distributes events.
+
+Kafbat UI:
+   Visualizes and manages Kafka resources.
+
+Kafka Producer:
+   Publishes events.
+
+Kafka Consumer:
+   Reads events.
+
+Kafka Controller:
+   Manages cluster metadata.
+
+Kafka Brokers:
+   Store partition data.
+
+Kafbat connects to Kafka brokers.
+It does not need a separate ZooKeeper installation.
+
+══════════════════════════════════════════════════════════════

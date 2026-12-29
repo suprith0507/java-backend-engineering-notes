@@ -1,0 +1,825 @@
+This guide uses your Spring Boot 4.x microservices setup with API Gateway, Order Service, Product Service, Eureka, OpenFeign, Micrometer Tracing and Zipkin. It includes the dependencies, .properties configuration, Docker setup, internal flow, testing and troubleshooting.
+
+The dependency and configuration approach follows the official Spring Boot 4.2 tracing documentation. The Docker command follows OpenZipkin's quickstart.
+
+🟩 ZIPKIN + MICROMETER DISTRIBUTED TRACING
+=============================================
+Spring Boot 4.x | Maven | Docker | Microservices
+=============================================
+
+🟦 1. WHY DO WE NEED DISTRIBUTED TRACING?
+---------------------------------------------
+Imagine your request travels through:
+
+👤 Client
+   |
+   v
+🟪 API Gateway : 9000
+   |
+   v
+🟦 Order Service : 9020
+   |
+   |--- OpenFeign ---> 🟩 Product Service : 9030
+   |
+   v
+✅ Response to Client
+
+Suppose the entire request takes 3 seconds.
+
+❓ Which service caused the delay?
+❓ How long did Product Service take?
+❓ Which service generated an exception?
+❓ How can we connect logs from different services?
+
+Normal logging alone makes this difficult because every
+microservice writes its own logs.
+
+✅ Distributed tracing helps us follow the complete
+request across multiple services.
+
+🟦 2. WHAT DOES EACH COMPONENT DO?
+---------------------------------------------
+🟢 Micrometer Observation
+   -> Observes operations like HTTP requests.
+
+🟢 Micrometer Tracing
+   -> Provides a common tracing API.
+   -> Manages trace/span context through a tracer.
+
+🟡 Brave
+   -> Implements the Micrometer tracing API.
+   -> Generates and propagates trace/span context.
+
+🟠 Zipkin Reporter
+   -> Exports completed spans to Zipkin.
+
+🟣 Zipkin Server
+   -> Receives and stores tracing data.
+   -> Provides a dashboard to investigate traces.
+
+ARCHITECTURE:
+
+Spring Boot HTTP Request
+        |
+        v
+Micrometer Observation
+        |
+        v
+Micrometer Tracing
+        |
+        v
+Brave Tracer
+        |
+        +----> Trace ID + Span ID
+        |
+        v
+Zipkin Reporter
+        |
+        v
+Zipkin Server : 9411
+        |
+        v
+Zipkin Dashboard
+
+⚠️ Zipkin does not intercept your HTTP requests.
+The applications capture and export tracing data.
+
+🟦 3. ADD MAVEN DEPENDENCIES
+---------------------------------------------
+Add the following to the pom.xml of every service
+you want to trace.
+
+This includes:
+✅ API Gateway
+✅ Order Service
+✅ Product Service
+
+DEPENDENCY 1: ZIPKIN STARTER
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-zipkin</artifactId>
+</dependency>
+
+This Spring Boot 4 starter provides the integration
+for Micrometer Tracing, Brave and Zipkin reporting.
+
+DEPENDENCY 2: ACTUATOR
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-actuator</artifactId>
+</dependency>
+
+Actuator is useful for health and observability
+endpoints, although Zipkin tracing itself uses
+the dedicated Zipkin starter.
+
+✅ You do not need to separately declare
+micrometer-tracing-bridge-brave and the reporter
+when the starter already supplies them.
+
+✅ You previously found:
+micrometer.version = 1.18.0
+micrometer-tracing.version = 1.8.0
+
+Those are the managed versions in Spring Boot 4.2.0.
+
+MAVEN VERIFICATION (Windows PowerShell):
+
+.\mvnw.cmd dependency:tree
+
+Check that the tracing bridge, Brave and Zipkin
+dependencies are resolved successfully.
+
+🟦 4. CONFIGURE APPLICATION.PROPERTIES
+---------------------------------------------
+📁 API GATEWAY
+application.properties
+
+spring.application.name=api-gateway
+server.port=9000
+
+management.tracing.sampling.probability=1.0
+management.tracing.export.zipkin.endpoint=http://localhost:9411/api/v2/spans
+
+📁 ORDER SERVICE
+application.properties
+
+spring.application.name=order-service
+server.port=9020
+
+management.tracing.sampling.probability=1.0
+management.tracing.export.zipkin.endpoint=http://localhost:9411/api/v2/spans
+
+📁 PRODUCT SERVICE
+application.properties
+
+spring.application.name=product-service
+server.port=9030
+
+management.tracing.sampling.probability=1.0
+management.tracing.export.zipkin.endpoint=http://localhost:9411/api/v2/spans
+
+⚠️ Preserve your existing Eureka, Gateway,
+database and other application properties.
+
+These are the tracing-related settings to add.
+
+WHAT DO THESE PROPERTIES MEAN?
+
+🟢 spring.application.name
+   -> Identifies the service in trace data.
+
+🟢 management.tracing.sampling.probability
+   -> Controls how many traces are sampled.
+
+      1.0 = 100%
+      0.5 = 50%
+      0.1 = 10%
+      0.0 = 0%
+
+   -> Use 1.0 while learning/testing.
+   -> Use a suitable lower value in production.
+
+🟢 management.tracing.export.zipkin.endpoint
+   -> Destination for exported spans.
+   -> /api/v2/spans is Zipkin's ingestion API.
+
+⚠️ localhost:9411 assumes your Spring Boot apps
+run on Windows and Zipkin runs in Docker with
+port 9411 published to the host.
+
+If a microservice also runs inside Docker,
+localhost refers to that container itself.
+Use a reachable Zipkin container/service address.
+
+🟦 5. START ZIPKIN USING DOCKER
+---------------------------------------------
+You've already used Docker Desktop, so this is
+the easiest setup for your project.
+
+STEP 1:
+Start Docker Desktop.
+
+STEP 2:
+Open PowerShell.
+
+STEP 3:
+Download and launch Zipkin:
+
+docker run -d --name zipkin -p 9411:9411 openzipkin/zipkin
+
+STEP 4:
+Check the running container:
+
+docker ps
+
+Expected:
+NAME      PORTS
+zipkin    0.0.0.0:9411->9411/tcp
+
+STEP 5:
+Open the Zipkin dashboard:
+
+http://localhost:9411
+
+Useful Docker commands:
+
+docker logs zipkin
+docker stop zipkin
+docker start zipkin
+docker rm -f zipkin
+
+⚠️ docker run creates a new container.
+If you already created it, use docker start zipkin.
+
+For local development, the default Zipkin setup
+commonly uses in-memory trace storage.
+Do not depend on it for permanent trace history.
+
+🟦 6. START YOUR MICROSERVICES
+---------------------------------------------
+Start these applications:
+
+1️⃣ Eureka Server (if your project uses it)
+2️⃣ Product Service
+3️⃣ Order Service
+4️⃣ API Gateway
+
+Zipkin should already be running.
+
+You can start Eureka independently of the tracing
+example. Eureka performs service discovery;
+Zipkin performs distributed tracing.
+
+🟦 7. CREATE A TEST REQUEST
+---------------------------------------------
+Let's demonstrate the real tracing flow using
+Order Service -> Product Service.
+
+This working baseline uses RestClient.
+
+PRODUCT SERVICE:
+
+File: ProductController.java
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/products")
+public class ProductController {
+
+    private static final Logger log =
+        LoggerFactory.getLogger(ProductController.class);
+
+    @GetMapping("/{id}")
+    public String getProduct(@PathVariable Long id) {
+
+        log.info("Getting product {}", id);
+
+        return "Laptop";
+    }
+}
+
+ORDER SERVICE:
+
+File: OrderController.java
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.RestClient;
+
+@RestController
+@RequestMapping("/orders")
+public class OrderController {
+
+    private static final Logger log =
+        LoggerFactory.getLogger(OrderController.class);
+
+    private final RestClient restClient;
+
+    public OrderController(RestClient.Builder builder) {
+        this.restClient = builder
+            .baseUrl("http://localhost:9030")
+            .build();
+    }
+
+    @GetMapping("/{id}")
+    public String getOrder(@PathVariable Long id) {
+
+        log.info("Getting order {}", id);
+
+        String product = restClient.get()
+            .uri("/products/{id}", id)
+            .retrieve()
+            .body(String.class);
+
+        return "Order " + id + ": " + product;
+    }
+}
+
+✅ The important detail:
+
+Use Spring Boot's injected RestClient.Builder.
+
+Spring Boot configures that builder with
+observability support.
+
+Avoid RestClient.create() for this example
+because you can lose automatic trace propagation.
+
+🟦 8. TEST THE COMPLETE FLOW
+---------------------------------------------
+STEP 1:
+Call the Order Service:
+
+GET http://localhost:9020/orders/1
+
+Expected response:
+
+Order 1: Laptop
+
+STEP 2:
+Open Zipkin:
+
+http://localhost:9411
+
+STEP 3:
+Click Run Query / Find Traces.
+
+STEP 4:
+Select the new trace.
+
+You should see related spans from:
+- order-service
+- product-service
+
+When calling through an instrumented API Gateway,
+its spans can also join the same trace.
+
+🟦 9. UNDERSTAND TRACE ID AND SPAN ID
+---------------------------------------------
+Imagine the request has this trace ID:
+
+TRACE ID = abc123 (illustrative only)
+
+REQUEST JOURNEY:
+
+👤 Client
+   |
+   v
+🟪 API Gateway
+   Trace ID : abc123
+   Span ID  : span-A
+   |
+   v
+🟦 Order Service
+   Trace ID : abc123
+   Span ID  : span-B
+   |
+   v
+🟩 Product Service
+   Trace ID : abc123
+   Span ID  : span-C
+   |
+   v
+✅ Response
+
+TRACING CONCEPTS:
+
+🟢 TRACE
+   Entire logical journey of one request.
+
+🟢 TRACE ID
+   Common identifier connecting the related spans.
+
+🟢 SPAN
+   One timed operation.
+
+🟢 SPAN ID
+   Unique identifier for an individual span.
+
+🟢 PARENT SPAN
+   The span from which another operation originates.
+
+🟢 CHILD SPAN
+   An operation that belongs beneath another span.
+
+⚠️ A real HTTP call can generate more spans than
+this simplified diagram. For example, HTTP client
+and HTTP server operations may be distinct spans.
+
+🟦 10. HOW DOES TRACE PROPAGATION WORK?
+---------------------------------------------
+This is the MOST important concept.
+
+When Order Service calls Product Service,
+the trace context must travel with the HTTP request.
+
+EXAMPLE USING W3C TRACE CONTEXT:
+
+Order Service
+   |
+   | HTTP request
+   | Header: traceparent
+   |
+   v
+Product Service
+   |
+   | Reads incoming tracing context
+   | Creates related server span
+   |
+   v
+Controller executes
+
+The traceparent header carries information such as:
+- Trace ID
+- Parent span identifier
+- Trace flags
+
+Example structure:
+
+traceparent: 00-<trace-id>-<span-id>-<flags>
+
+Brave and Spring's HTTP instrumentation take care
+of this when the client is correctly instrumented.
+
+You normally do not have to manually create or
+forward these headers with RestClient.Builder.
+
+🟦 11. HOW DOES THIS WORK WITH OPENFEIGN?
+---------------------------------------------
+You already use OpenFeign, so this matters.
+
+Your real project may have:
+
+Order Controller
+   |
+   v
+Order Service
+   |
+   v
+@FeignClient
+   |
+   v
+Product Service
+
+The tracing dependency must be present in both
+participating applications.
+
+But there is one additional requirement:
+
+✅ Feign must propagate the trace context.
+
+For Feign-based integrations, check the compatible
+Micrometer instrumentation for your Spring Cloud
+OpenFeign version.
+
+A commonly used module is:
+
+<dependency>
+    <groupId>io.github.openfeign</groupId>
+    <artifactId>feign-micrometer</artifactId>
+</dependency>
+
+Whether you need to add it separately depends on
+your Spring Cloud dependencies and version.
+
+Use your existing Feign client interface.
+
+Example:
+
+@FeignClient(name = "product-service")
+public interface ProductClient {
+
+    @GetMapping("/products/{id}")
+    String getProduct(@PathVariable("id") Long id);
+}
+
+Order Service calls:
+
+String product = productClient.getProduct(id);
+
+Keep your Eureka and LoadBalancer configuration.
+
+⚠️ Don't assume propagation is working merely
+because both applications send spans to Zipkin.
+
+VERIFY:
+Order Service trace ID = Product Service trace ID
+
+If they differ for the same request, investigate
+Feign tracing instrumentation and propagation.
+
+For the initial setup, first verify distributed
+tracing using the RestClient example from Step 7.
+
+🟦 12. INTERNAL WORKING OF MICROMETER + ZIPKIN
+---------------------------------------------
+COMPLETE REQUEST FLOW:
+
+👤 HTTP Client
+      |
+      v
+🟪 Gateway HTTP instrumentation
+      |
+      | Create/continue trace
+      v
+🟦 Order Service HTTP instrumentation
+      |
+      | Start server span
+      v
+🟦 Order Controller
+      |
+      v
+🟦 Order Service business logic
+      |
+      | Instrumented HTTP client
+      | Propagates tracing headers
+      v
+🟩 Product Service HTTP instrumentation
+      |
+      | Continue incoming trace
+      | Start child server span
+      v
+🟩 Product Controller
+      |
+      v
+🟩 Product Service returns
+      |
+      v
+🟦 Order Service returns
+      |
+      v
+👤 Client receives response
+
+Meanwhile the relevant services export
+completed, sampled spans:
+
+Gateway -------\
+                \
+Order Service -----> 🟣 Zipkin Server
+                /           |
+Product Service/            v
+                         Trace storage
+                              |
+                              v
+                         Zipkin UI
+
+IMPORTANT DISTINCTION:
+
+❌ Your business request does not go through Zipkin.
+
+✅ Your business request goes through your services.
+✅ Trace context travels with the request.
+✅ Completed spans are exported separately to Zipkin.
+
+Zipkin is therefore not a proxy, gateway,
+discovery server or load balancer.
+
+🟦 13. READ THE LOGS
+---------------------------------------------
+With Micrometer Tracing configured, Spring Boot
+can include trace/span correlation IDs in logs.
+
+Illustrative example:
+
+ORDER SERVICE:
+[abc123-spanB] Getting order 1
+
+PRODUCT SERVICE:
+[abc123-spanC] Getting product 1
+
+Notice:
+
+Trace ID = abc123 in both services.
+Span ID differs.
+
+Actual values are hexadecimal and the default
+logging format depends on Boot configuration.
+
+You can use the trace ID to correlate log entries
+and search for the same trace in Zipkin.
+
+🟦 14. OPTIONAL: CREATE CUSTOM SPANS
+---------------------------------------------
+Automatic HTTP tracing tells you how long the
+HTTP operations take.
+
+But imagine the Order Service contains:
+- Validate order
+- Calculate discount
+- Save order
+
+You may want to measure each operation separately.
+
+Micrometer provides the Tracer API for this.
+
+Example:
+
+import io.micrometer.tracing.Span;
+import io.micrometer.tracing.Tracer;
+import org.springframework.stereotype.Service;
+
+@Service
+public class OrderProcessingService {
+
+    private final Tracer tracer;
+
+    public OrderProcessingService(Tracer tracer) {
+        this.tracer = tracer;
+    }
+
+    public void processOrder() {
+
+        Span span = tracer.nextSpan()
+            .name("process-order")
+            .start();
+
+        try (Tracer.SpanInScope scope =
+                 tracer.withSpan(span)) {
+
+            // Your order-processing business logic.
+
+        } catch (RuntimeException ex) {
+
+            span.error(ex);
+            throw ex;
+
+        } finally {
+            span.end();
+        }
+    }
+}
+
+HOW IT WORKS:
+
+Existing Request Trace
+        |
+        v
+Custom span: process-order
+        |
+        v
+Business logic executes
+        |
+        v
+span.end()
+        |
+        v
+Reporter -> Zipkin
+
+✅ Custom spans are optional.
+Use them for important internal operations,
+not for every line of code.
+
+🟦 15. HOW TO INVESTIGATE SLOW REQUESTS
+---------------------------------------------
+Suppose Zipkin shows this example timeline:
+
+API Gateway          350 ms
+    |
+    +-- Order Service       300 ms
+           |
+           +-- Product HTTP call   240 ms
+
+These times are illustrative.
+
+Notice:
+Product HTTP call occupies a large part of the
+Order Service execution.
+
+You can inspect:
+- Request duration
+- Service involved
+- Span hierarchy
+- Timing relationships
+- Error information when recorded
+
+⚠️ Spans can overlap.
+
+Do not simply add all displayed span durations
+to determine total request latency.
+
+And Zipkin does not automatically tell you the
+precise SQL query or Java statement causing delay
+unless that operation is instrumented.
+
+🟦 16. TROUBLESHOOTING
+---------------------------------------------
+❌ PROBLEM: ZIPKIN DASHBOARD DOESN'T OPEN
+
+Check:
+
+docker ps
+docker logs zipkin
+
+Ensure port 9411 is mapped correctly.
+
+---------------------------------------------
+❌ PROBLEM: NO TRACES APPEAR
+
+Check:
+
+1. spring-boot-starter-zipkin is installed.
+2. Zipkin is running.
+3. Endpoint is correct.
+4. Sampling probability is 1.0.
+5. You have actually called the API.
+6. Exporter errors in the application logs.
+7. Allow a short time for asynchronous export.
+
+---------------------------------------------
+❌ PROBLEM: SERVICES HAVE DIFFERENT TRACE IDS
+
+Check:
+
+1. Both apps have tracing enabled.
+2. The outbound HTTP client is instrumented.
+3. Trace headers reach the target service.
+4. Intermediaries don't remove tracing headers.
+5. Both ends use compatible propagation formats.
+6. Feign instrumentation is working, if using Feign.
+
+---------------------------------------------
+❌ PROBLEM: ONLY ONE SERVICE APPEARS IN ZIPKIN
+
+Possible causes:
+- Other services have not exported spans.
+- Tracing dependency missing in another service.
+- Client-to-client propagation not working.
+- A different trace ID was generated downstream.
+
+---------------------------------------------
+❌ PROBLEM: ZIPKIN WORKS BUT LOGS HAVE NO TRACE ID
+
+Check:
+- The logging framework and correlation pattern.
+- That tracing is actually enabled.
+- Whether the log executes inside a traced context.
+- Context propagation for asynchronous execution.
+
+🟦 17. WHAT TO KEEP IN PRODUCTION?
+---------------------------------------------
+✅ Use an appropriate sampling rate.
+✅ Keep service names distinct.
+✅ Secure access to the tracing backend.
+✅ Configure suitable trace retention/storage.
+✅ Monitor failed span exports.
+✅ Avoid sensitive personal information in tags.
+✅ Instrument relevant HTTP and async boundaries.
+✅ Use stable, compatible dependency versions.
+
+A lower sampling rate reduces how many traces
+are exported, but it also means some individual
+requests will have no recorded trace.
+
+🟩 18. FINAL REVISION: THE COMPLETE STORY
+---------------------------------------------
+STEP 1: Add spring-boot-starter-zipkin.
+                 |
+                 v
+STEP 2: Configure application.properties.
+                 |
+                 v
+STEP 3: Start Zipkin in Docker.
+                 |
+                 v
+STEP 4: Start your Spring Boot microservices.
+                 |
+                 v
+STEP 5: Send a request through your Gateway
+        or directly to Order Service.
+                 |
+                 v
+STEP 6: Micrometer + Brave create/continue spans.
+                 |
+                 v
+STEP 7: Propagate trace context between services.
+                 |
+                 v
+STEP 8: Export completed sampled spans to Zipkin.
+                 |
+                 v
+STEP 9: Open Zipkin and inspect request timings.
+                 |
+                 v
+STEP 10: Correlate trace IDs with application logs.
+
+🎯 REMEMBER THESE FOUR THINGS:
+
+🟢 MICROMETER = Tracing API / instrumentation
+🟡 BRAVE      = Tracer implementation
+🟣 ZIPKIN     = Trace collection and visualization
+🔵 TRACE ID   = Connects one distributed request
+
+✅ Once tracing and HTTP context propagation are
+correctly configured, ordinary service-to-service
+requests can be traced without adding manual
+tracing code in each controller.
+
+
+Official references: Spring Boot tracing guide and Zipkin Docker quickstart.

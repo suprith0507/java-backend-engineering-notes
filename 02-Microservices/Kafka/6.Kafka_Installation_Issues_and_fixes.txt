@@ -1,0 +1,989 @@
+Suprith, you've successfully worked through several real Kafka installation problems, and the most important result is that your two brokers, five partitions, replication, and GroupA partition assignments have all been verified.
+
+Let's consolidate everything into one set of notes. I'll also distinguish one-time installation commands from commands you run every time you restart Windows, so you never accidentally reformat your Kafka cluster.
+
+╔══════════════════════════════════════════════════════════════════╗
+║       🚀 APACHE KAFKA 4.4 - WINDOWS 11 COMPLETE NOTES            ║
+║     Installation Issues | Fixes | Daily Startup | Verification    ║
+╚══════════════════════════════════════════════════════════════════╝
+🎯 OUR FINAL ARCHITECTURE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Installation : C:\kafka
+Kafka Version: 4.4.0
+Architecture : KRaft (No ZooKeeper)
+Controller   : Node 3 → localhost:9093
+Broker 1     : Node 1 → localhost:9092
+Broker 2     : Node 2 → localhost:9094
+Topic        : orders
+Partitions   : 5
+Replication  : 2 (one leader + one follower replica)
+Producer     : 1
+GroupA       : 3 consumers
+GroupB       : 1 consumer
+Cluster ID   : kXNY25LnS7WpHt9Ur6LJdw
+
+🟢 MAIN ARCHITECTURE
+   ┌──────────┐  ┌───────────────┐  ┌──────────────┐
+   │ Producer │─▶│ Kafka Brokers │─▶│ Consumer Apps│
+   └──────────┘  └───────────────┘  └──────────────┘
+
+   Controller 3 manages cluster metadata.
+   Brokers 1 and 2 store topic partitions.
+   GroupA and GroupB independently consume events.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 ISSUE 1: STATIC VS DYNAMIC KRAFT QUORUM CONFLICT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ERROR:
+
+You cannot specify controller.quorum.voters and format
+the node with --initial-controllers or --standalone.
+
+❓ WHY DID THIS HAPPEN?
+
+Initially, our controller.properties contained:
+
+controller.quorum.voters=3@localhost:9093
+
+But we executed:
+
+kafka-storage.bat format --standalone ...
+
+These belong to different controller quorum initialization
+approaches.
+
+STATIC QUORUM:
+   Uses controller.quorum.voters.
+
+DYNAMIC QUORUM:
+   Uses controller.quorum.bootstrap.servers.
+
+We accidentally mixed both approaches.
+
+✅ HOW WE FIXED IT:
+
+Removed:
+
+controller.quorum.voters=3@localhost:9093
+
+Added:
+
+controller.quorum.bootstrap.servers=localhost:9093
+
+We made the same correction in both broker configurations.
+
+FINAL CONTROLLER CONFIGURATION:
+
+File: C:\kafka\config\controller.properties
+
+process.roles=controller
+node.id=3
+listeners=CONTROLLER://localhost:9093
+controller.listener.names=CONTROLLER
+listener.security.protocol.map=CONTROLLER:PLAINTEXT
+controller.quorum.bootstrap.servers=localhost:9093
+log.dirs=C:/kafka/data/controller
+
+💡 LESSON:
+   Do not mix static and dynamic quorum initialization.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 ISSUE 2: LOG4J RECONFIGURATION ERROR
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ERROR:
+
+main ERROR Reconfiguration failed:
+No configuration found for '14dad5dc' at 'null' in 'null'
+
+❓ WHAT HAPPENED?
+
+Kafka uses Log4j2 for logging.
+
+Its Windows startup scripts can have problems resolving
+the logging configuration file.
+
+The error indicates that Log4j2 could not complete
+logging configuration initialization.
+
+IMPORTANT:
+   14dad5dc is not your Kafka cluster ID.
+   It is not a broker ID.
+   It is not a partition number.
+
+✅ WORKAROUND DISCUSSED:
+
+Explicitly provide the Log4j2 configuration location.
+
+PowerShell:
+
+$env:KAFKA_LOG4J_OPTS='-Dlog4j2.configurationFile=file:///C:/kafka/config/tools-log4j2.yaml'
+
+NOTE:
+   Use the actual filename that exists in C:\kafka\config.
+   Some Kafka distributions use tool-log4j2.yaml instead.
+
+VERIFY:
+
+Get-ChildItem C:\kafka\config\*log4j2*
+
+IMPORTANT:
+   We did not conclusively verify that this warning
+   disappeared permanently.
+
+   Later Kafka commands still printed it.
+
+   However, Kafka storage formatting and consumer-group
+   administration proceeded successfully.
+
+💡 LESSON:
+   A logging initialization error does not automatically
+   mean Kafka's business functionality has failed.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 ISSUE 3: LOG4J 1.X DEPRECATION WARNING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+WARNING:
+
+DEPRECATED: A Log4j 1.x configuration file has been detected.
+
+❓ WHAT DOES IT MEAN?
+
+Kafka detected legacy Log4j configuration settings.
+
+This warning concerns the logging configuration format.
+
+It does not mean:
+   ❌ Topic corruption.
+   ❌ Broker replication failure.
+   ❌ Consumer-group failure.
+   ❌ Controller election failure.
+
+✅ WHAT WE DID:
+
+We continued the Kafka setup because the warning
+did not prevent successful storage formatting.
+
+OPTIONAL CLEANUP:
+
+1. Inspect KAFKA_LOG4J_OPTS.
+2. Check the available Log4j2 YAML configuration.
+3. Configure the correct Log4j2 configuration file.
+4. Restart the affected Kafka process.
+
+Do not delete Kafka storage directories to fix logging.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 ISSUE 4: WINDOWS 11 WMIC NOT RECOGNIZED
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ERROR:
+
+'wmic' is not recognized as an internal or external command.
+
+❓ WHY DID THIS HAPPEN?
+
+Kafka's Windows startup script attempted to execute WMIC
+to determine Windows operating-system architecture.
+
+WMIC is a legacy Windows command-line utility.
+
+It has been removed from supported Windows 11 versions.
+
+Original startup logic:
+
+   ┌──────────────┐  ┌────────┐  ┌──────────────┐
+   │ Kafka Script │─▶│ WMIC   │─▶│ JVM Heap Size│
+   └──────────────┘  └────────┘  └──────────────┘
+
+Since WMIC was unavailable, this startup step failed.
+
+✅ FIX:
+
+Instead of detecting the architecture through WMIC,
+configure the JVM heap size explicitly.
+
+PowerShell:
+
+$env:KAFKA_HEAP_OPTS="-Xmx1G -Xms1G"
+
+Then:
+
+.\bin\windows\kafka-server-start.bat .\config\controller.properties
+
+ALTERNATIVE PERMANENT FIX:
+
+File:
+C:\kafka\bin\windows\kafka-server-start.bat
+
+Replace the WMIC-dependent heap-detection block with:
+
+IF ["%KAFKA_HEAP_OPTS%"] EQU [""] (
+    set KAFKA_HEAP_OPTS=-Xmx1G -Xms1G
+)
+
+Back up the batch file before modifying it.
+
+EXPLANATION:
+
+-Xmx1G → Maximum Java heap = 1 GB.
+-Xms1G → Initial Java heap = 1 GB.
+
+💡 LESSON:
+   The error came from Windows compatibility,
+   not from the Kafka controller configuration.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟡 ISSUE 5: EMPTY METADATA LOG WARNING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+WARNING:
+
+[QuorumController id=3]
+Performing controller activation.
+The metadata log appears to be empty.
+Appending 6 bootstrap records.
+
+❓ WHAT HAPPENED?
+
+We were initializing a new Kafka cluster.
+
+The controller's metadata log was initially empty.
+
+Kafka initialized its metadata log using bootstrap records.
+
+These records establish initial cluster metadata features.
+
+The output showed:
+
+metadata.version 4.4-IV2
+
+✅ RESULT:
+
+Controller storage was formatted successfully.
+
+This warning was consistent with first-time initialization.
+
+IMPORTANT:
+   It was not a reason to delete or reformat storage.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟡 ISSUE 6: METADATA LOADER WAITING FOR HIGH WATERMARK
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+LOGS:
+
+[MetadataLoader id=2]
+The loader is still catching up because we still
+don't know the high water mark yet.
+
+[RaftManager id=2]
+Connection to localhost:9094 could not be established.
+
+❓ WHAT DOES THIS MEAN?
+
+The metadata loader had not yet established the metadata
+high watermark needed to finish initialization.
+
+The connection warning showed an unsuccessful attempt
+to connect to localhost:9094.
+
+Possible causes included:
+   • Incorrect listener configuration.
+   • Incorrect controller bootstrap address.
+   • A process not yet listening.
+   • Temporary startup connectivity problems.
+
+✅ CHECKS WE IDENTIFIED:
+
+Controller bootstrap address:
+
+controller.quorum.bootstrap.servers=localhost:9093
+
+Controller listener:
+
+listeners=CONTROLLER://localhost:9093
+
+Broker 2 listener:
+
+listeners=PLAINTEXT://localhost:9094
+
+Port checks:
+
+Test-NetConnection localhost -Port 9093
+Test-NetConnection localhost -Port 9092
+Test-NetConnection localhost -Port 9094
+
+IMPORTANT:
+   We did not establish the exact cause of that
+   temporary connection warning.
+
+   Later successful topic and consumer-group commands
+   demonstrated that the cluster became operational.
+
+💡 LESSON:
+   A transient startup warning is not sufficient
+   evidence that a broker is permanently broken.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 ISSUE 7: CONSUMER COMMAND DEPRECATION WARNINGS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+WARNINGS:
+
+--consumer-property is deprecated.
+Use --command-property instead.
+
+--property is deprecated.
+Use --formatter-property instead.
+
+❓ WHY?
+
+Kafka 4.4 reports newer command-line option names.
+
+✅ CORRECTION:
+
+OLD:
+--consumer-property auto.offset.reset=earliest
+
+NEW:
+--command-property auto.offset.reset=earliest
+
+OLD:
+--property print.partition=true
+
+NEW:
+--formatter-property print.partition=true
+
+OLD:
+--property print.offset=true
+
+NEW:
+--formatter-property print.offset=true
+
+IMPORTANT:
+   These warnings did not prove a consumer-group failure.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 ISSUE 8: KIP-848 REBALANCE PROTOCOL MESSAGE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+MESSAGE:
+
+The consumer rebalance protocol (KIP-848)
+is production-ready!
+
+Set group.protocol=consumer to try it out.
+
+❓ WHAT DOES IT MEAN?
+
+Kafka 4.x supports a newer consumer-group protocol.
+
+Two protocol families exist:
+
+   classic
+   consumer
+
+The newer protocol supports improved incremental
+consumer-group rebalancing.
+
+✅ WHAT WE LEARNED:
+
+This message is informational.
+
+It does not mean GroupA is malfunctioning.
+
+Our existing consumers successfully joined GroupA.
+
+Therefore, changing the protocol is not required
+to solve the observed message-distribution behavior.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 ISSUE 9: MESSAGES APPEARED ONLY IN THE FIRST CONSUMER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+OUR INITIAL OBSERVATION:
+
+   Consumer A1 received messages.
+
+   Consumer A2 received few or no messages.
+
+   Consumer A3 received few or no messages.
+
+We initially suspected consumer-group balancing.
+
+However, we verified the actual assignments.
+
+YOUR REAL GROUPA OUTPUT:
+
+CONSUMER     PARTITIONS      COUNT
+────────────────────────────────────────────
+Consumer 1   P4              1
+Consumer 2   P2, P3          2
+Consumer 3   P0, P1          2
+
+✅ Three consumers registered.
+✅ All five partitions assigned.
+✅ No duplicate partition ownership.
+
+THIS PROVED:
+   Consumer-group partition assignment was working.
+
+❓ THEN WHY UNEQUAL MESSAGE COUNTS?
+
+Kafka balances partition ownership.
+
+It does not guarantee equal message counts.
+
+EXAMPLE:
+
+   Producer publishes 100 records to P0.
+
+   Consumer A3 owns P0.
+
+   Consumer A3 receives those 100 records.
+
+   Other consumers may receive none.
+
+   This does not mean rebalancing failed.
+
+IMPORTANT:
+   We confirmed partition assignments.
+
+   We did not yet measure the actual distribution
+   of produced records across all five partitions.
+
+💡 LESSON:
+   Partition balancing ≠ Message-count balancing.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 ISSUE 10: VERIFYING BROKER REPLICATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+YOUR ACTUAL TOPIC OUTPUT:
+
+PARTITION   LEADER   REPLICAS   ISR
+────────────────────────────────────────
+P0          1        1,2        1,2
+P1          2        2,1        2,1
+P2          2        2,1        2,1
+P3          1        1,2        1,2
+P4          1        1,2        1,2
+
+✅ Five partitions exist.
+✅ Replication factor is 2.
+✅ Both brokers store replicas.
+✅ All replicas were in sync at verification time.
+
+EXPLANATION:
+
+P0:
+   Broker 1 = Leader
+   Broker 2 = Follower
+
+P1:
+   Broker 2 = Leader
+   Broker 1 = Follower
+
+P2:
+   Broker 2 = Leader
+   Broker 1 = Follower
+
+P3:
+   Broker 1 = Leader
+   Broker 2 = Follower
+
+P4:
+   Broker 1 = Leader
+   Broker 2 = Follower
+
+IMPORTANT:
+   Both brokers contain replicas of all five partitions.
+
+   This is different from consumer-group assignments.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🏆 PART 2: YOUR FINAL CONFIGURATION FILES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟢 CONTROLLER
+File: C:\kafka\config\controller.properties
+
+process.roles=controller
+node.id=3
+listeners=CONTROLLER://localhost:9093
+controller.listener.names=CONTROLLER
+listener.security.protocol.map=CONTROLLER:PLAINTEXT
+controller.quorum.bootstrap.servers=localhost:9093
+log.dirs=C:/kafka/data/controller
+
+🟢 BROKER 1
+File: C:\kafka\config\broker1.properties
+
+process.roles=broker
+node.id=1
+listeners=PLAINTEXT://localhost:9092
+advertised.listeners=PLAINTEXT://localhost:9092
+listener.security.protocol.map=PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+inter.broker.listener.name=PLAINTEXT
+controller.listener.names=CONTROLLER
+controller.quorum.bootstrap.servers=localhost:9093
+log.dirs=C:/kafka/data/broker1
+num.partitions=5
+offsets.topic.replication.factor=2
+transaction.state.log.replication.factor=2
+transaction.state.log.min.isr=1
+group.initial.rebalance.delay.ms=0
+
+🟢 BROKER 2
+File: C:\kafka\config\broker2.properties
+
+process.roles=broker
+node.id=2
+listeners=PLAINTEXT://localhost:9094
+advertised.listeners=PLAINTEXT://localhost:9094
+listener.security.protocol.map=PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+inter.broker.listener.name=PLAINTEXT
+controller.listener.names=CONTROLLER
+controller.quorum.bootstrap.servers=localhost:9093
+log.dirs=C:/kafka/data/broker2
+num.partitions=5
+offsets.topic.replication.factor=2
+transaction.state.log.replication.factor=2
+transaction.state.log.min.isr=1
+group.initial.rebalance.delay.ms=0
+
+NOTE:
+   These configurations are for local development.
+
+   They use PLAINTEXT without authentication or TLS.
+
+   Do not expose these listeners to untrusted networks.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🚀 PART 3: DAILY KAFKA STARTUP - AFTER RESTARTING WINDOWS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+THIS IS THE MOST IMPORTANT SECTION TO SAVE.
+
+YOU DO NOT NEED TO:
+   ❌ Download Kafka again.
+   ❌ Generate another cluster ID.
+   ❌ Format the controller again.
+   ❌ Format the brokers again.
+   ❌ Recreate the orders topic.
+   ❌ Reconfigure replication.
+
+Kafka retains its existing data in:
+
+   C:\kafka\data\controller
+   C:\kafka\data\broker1
+   C:\kafka\data\broker2
+
+Provided those directories remain intact.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 DAILY STEP 1: START CONTROLLER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell Terminal 1.
+
+cd C:\kafka
+
+If you did not permanently fix the WMIC startup script:
+
+$env:KAFKA_HEAP_OPTS="-Xmx1G -Xms1G"
+
+Start:
+
+.\bin\windows\kafka-server-start.bat .\config\controller.properties
+
+Keep Terminal 1 running.
+
+Controller:
+   localhost:9093
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 DAILY STEP 2: START BROKER 1
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell Terminal 2.
+
+cd C:\kafka
+
+If required:
+
+$env:KAFKA_HEAP_OPTS="-Xmx1G -Xms1G"
+
+Start:
+
+.\bin\windows\kafka-server-start.bat .\config\broker1.properties
+
+Keep Terminal 2 running.
+
+Broker 1:
+   localhost:9092
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 DAILY STEP 3: START BROKER 2
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell Terminal 3.
+
+cd C:\kafka
+
+If required:
+
+$env:KAFKA_HEAP_OPTS="-Xmx1G -Xms1G"
+
+Start:
+
+.\bin\windows\kafka-server-start.bat .\config\broker2.properties
+
+Keep Terminal 3 running.
+
+Broker 2:
+   localhost:9094
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 DAILY STEP 4: VERIFY THE CONTROLLER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell Terminal 4.
+
+cd C:\kafka
+
+.\bin\windows\kafka-metadata-quorum.bat --bootstrap-controller localhost:9093 describe --status
+
+CHECK:
+
+   ClusterId
+   LeaderId
+   CurrentVoters
+   HighWatermark
+
+EXPECTED CONTROLLER LEADER:
+
+   LeaderId: 3
+
+If the controller is not ready, inspect Terminal 1.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 DAILY STEP 5: VERIFY BOTH BROKERS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Execute:
+
+Test-NetConnection localhost -Port 9092
+
+Test-NetConnection localhost -Port 9094
+
+Expected:
+   TcpTestSucceeded : True
+
+These checks confirm TCP connectivity.
+
+For Kafka-level verification, continue to the topic command.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 DAILY STEP 6: VERIFY THE EXISTING ORDERS TOPIC
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Execute:
+
+.\bin\windows\kafka-topics.bat --describe --topic orders --bootstrap-server localhost:9092,localhost:9094
+
+EXPECTED:
+
+   PartitionCount: 5
+   ReplicationFactor: 2
+
+   P0 → Replicas 1,2
+   P1 → Replicas 2,1
+   P2 → Replicas 2,1
+   P3 → Replicas 1,2
+   P4 → Replicas 1,2
+
+Leader placement may change after failover.
+
+Check that both replicas appear in ISR.
+
+IMPORTANT:
+   DO NOT run --create again.
+
+   Your orders topic already exists.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 DAILY STEP 7: START GROUPA CONSUMER 1
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell Terminal 5.
+
+cd C:\kafka
+
+.\bin\windows\kafka-console-consumer.bat --bootstrap-server localhost:9092,localhost:9094 --topic orders --group GroupA --command-property auto.offset.reset=earliest --formatter-property print.partition=true --formatter-property print.offset=true
+
+Keep Terminal 5 running.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 DAILY STEP 8: START GROUPA CONSUMER 2
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell Terminal 6.
+
+cd C:\kafka
+
+.\bin\windows\kafka-console-consumer.bat --bootstrap-server localhost:9092,localhost:9094 --topic orders --group GroupA --command-property auto.offset.reset=earliest --formatter-property print.partition=true --formatter-property print.offset=true
+
+Keep Terminal 6 running.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 DAILY STEP 9: START GROUPA CONSUMER 3
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell Terminal 7.
+
+cd C:\kafka
+
+.\bin\windows\kafka-console-consumer.bat --bootstrap-server localhost:9092,localhost:9094 --topic orders --group GroupA --command-property auto.offset.reset=earliest --formatter-property print.partition=true --formatter-property print.offset=true
+
+Keep Terminal 7 running.
+
+IMPORTANT:
+   All three consumers use the SAME group ID.
+
+   GroupA
+
+Kafka distributes the five partitions among them.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 DAILY STEP 10: START GROUPB CONSUMER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell Terminal 8.
+
+cd C:\kafka
+
+.\bin\windows\kafka-console-consumer.bat --bootstrap-server localhost:9092,localhost:9094 --topic orders --group GroupB --command-property auto.offset.reset=earliest --formatter-property print.partition=true --formatter-property print.offset=true
+
+Keep Terminal 8 running.
+
+GroupB:
+   One consumer.
+   Five partitions.
+
+IMPORTANT:
+   GroupB reads independently of GroupA.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 DAILY STEP 11: START THE PRODUCER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell Terminal 9.
+
+cd C:\kafka
+
+.\bin\windows\kafka-console-producer.bat --bootstrap-server localhost:9092,localhost:9094 --topic orders
+
+Type:
+
+Order-201
+Order-202
+Order-203
+Order-204
+Order-205
+Order-206
+Order-207
+Order-208
+Order-209
+Order-210
+
+Press Enter after each message.
+
+Observe:
+   GroupA consumer terminals.
+   GroupB consumer terminal.
+
+IMPORTANT:
+   GroupA consumers divide partition ownership.
+
+   GroupB independently receives the event stream.
+
+   The producer does not guarantee equal message
+   distribution across all five partitions.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 DAILY STEP 12: VERIFY CONSUMER GROUP ASSIGNMENTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell Terminal 10.
+
+cd C:\kafka
+
+GROUP A:
+
+.\bin\windows\kafka-consumer-groups.bat --bootstrap-server localhost:9092,localhost:9094 --describe --group GroupA --members --verbose
+
+EXPECTED:
+   Three active consumers.
+   Five assigned partitions.
+
+GROUP B:
+
+.\bin\windows\kafka-consumer-groups.bat --bootstrap-server localhost:9092,localhost:9094 --describe --group GroupB --members --verbose
+
+EXPECTED:
+   One active consumer.
+   Five assigned partitions.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 DAILY STEP 13: CHECK CONSUMER LAG
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+GROUP A:
+
+.\bin\windows\kafka-consumer-groups.bat --bootstrap-server localhost:9092,localhost:9094 --describe --group GroupA
+
+GROUP B:
+
+.\bin\windows\kafka-consumer-groups.bat --bootstrap-server localhost:9092,localhost:9094 --describe --group GroupB
+
+CHECK:
+
+   CURRENT-OFFSET
+   LOG-END-OFFSET
+   LAG
+
+EXAMPLE:
+
+   Current Offset = 90
+   Log End Offset = 100
+
+   Lag = 10 records
+
+IMPORTANT:
+   Consumer lag is tracked independently for each group.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 PART 4: IMPORTANT RULES ABOUT RESTARTING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+RULE 1:
+   Storage formatting is a one-time initialization step.
+
+RULE 2:
+   Kafka topic creation is normally a one-time step.
+
+RULE 3:
+   Broker restarts do not automatically delete topic data.
+
+RULE 4:
+   Consumer group offsets are stored by Kafka.
+
+RULE 5:
+   auto.offset.reset=earliest does not force replay
+   from the beginning on every restart.
+
+   It applies when the group has no valid committed offset.
+
+RULE 6:
+   A consumer normally resumes from its committed offset.
+
+RULE 7:
+   To replay old records, use a separate group ID
+   or carefully reset existing group offsets.
+
+RULE 8:
+   Do not delete the Kafka data directories.
+
+RULE 9:
+   Do not regenerate the cluster ID.
+
+RULE 10:
+   Do not reformat an existing cluster during daily startup.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 PART 5: HOW TO STOP KAFKA SAFELY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+RECOMMENDED LOCAL SHUTDOWN ORDER:
+
+1. Stop Producer using Ctrl+C.
+2. Stop GroupA consumers using Ctrl+C.
+3. Stop GroupB consumer using Ctrl+C.
+4. Stop Broker 1 using Ctrl+C.
+5. Stop Broker 2 using Ctrl+C.
+6. Stop Controller using Ctrl+C.
+
+Wait for processes to terminate.
+
+Avoid forcibly killing Java processes unless necessary.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🏆 PART 6: FINAL QUICK-REFERENCE CHEAT SHEET
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+EVERY TIME WINDOWS RESTARTS:
+
+1️⃣ CONTROLLER
+.\bin\windows\kafka-server-start.bat .\config\controller.properties
+
+2️⃣ BROKER 1
+.\bin\windows\kafka-server-start.bat .\config\broker1.properties
+
+3️⃣ BROKER 2
+.\bin\windows\kafka-server-start.bat .\config\broker2.properties
+
+4️⃣ VERIFY TOPIC
+.\bin\windows\kafka-topics.bat --describe --topic orders --bootstrap-server localhost:9092,localhost:9094
+
+5️⃣ START GROUPA
+Run three console consumers using:
+   --group GroupA
+
+6️⃣ START GROUPB
+Run one console consumer using:
+   --group GroupB
+
+7️⃣ START PRODUCER
+.\bin\windows\kafka-console-producer.bat --bootstrap-server localhost:9092,localhost:9094 --topic orders
+
+8️⃣ VERIFY GROUPA
+.\bin\windows\kafka-consumer-groups.bat --bootstrap-server localhost:9092,localhost:9094 --describe --group GroupA --members --verbose
+
+9️⃣ VERIFY GROUPB
+.\bin\windows\kafka-consumer-groups.bat --bootstrap-server localhost:9092,localhost:9094 --describe --group GroupB --members --verbose
+
+══════════════════════════════════════════════════════════════════
+🎯 FINAL LESSONS FROM OUR TROUBLESHOOTING
+══════════════════════════════════════════════════════════════════
+
+🔴 Static quorum + --standalone = Configuration conflict.
+
+🟡 Log4j warning = Logging configuration issue.
+
+🔴 WMIC error = Windows startup-script compatibility issue.
+
+🟢 Empty metadata log = Expected during initial bootstrap.
+
+🟡 Metadata loader waiting = Investigate quorum connectivity
+   if the condition persists.
+
+🟡 Deprecated CLI flags = Use updated option names.
+
+🟢 Five partitions = Five independently ordered logs.
+
+🟢 Replication factor 2 = Two copies of each partition.
+
+🟢 Three GroupA consumers = Shared partition processing.
+
+🟢 One GroupB consumer = Independent full-topic consumption.
+
+🟢 Unequal messages ≠ Failed consumer-group balancing.
+
+🟢 Restart Kafka ≠ Reinstall Kafka.
+
+🟢 Restart Kafka ≠ Reformat Kafka storage.
+
+══════════════════════════════════════════════════════════════════
+              ✅ YOUR KAFKA LEARNING LAB IS READY
+══════════════════════════════════════════════════════════════════
+
+📚 Official references
+Kafka 4.4 KRaft configuration
+Kafka topic and cluster operations
+Kafka consumer rebalance protocol
+
+The most important change in these notes: We separated installation, troubleshooting, and daily startup. You can now restart your existing Kafka cluster without repeating the initialization steps or losing your orders topic.

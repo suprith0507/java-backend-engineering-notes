@@ -1,0 +1,373 @@
+🟩 DISTRIBUTED TRACING ISSUE: OPENFEIGN + MICROMETER + ZIPKIN
+=========================================================
+Project: Spring Boot 4.x Microservices
+Services: Order Service (9020) + Inventory Service (9010)
+
+🟦 1. WHAT IS HAPPENING IN YOUR APPLICATION?
+---------------------------------------------------------
+Your application makes this request:
+
+👤 Client
+    |
+    v
+🟪 API Gateway
+    |
+    v
+🟦 Order Service : 9020
+    |
+    |--- OpenFeign HTTP Request --->
+    |
+    v
+🟩 Inventory Service : 9010
+    |
+    v
+✅ Product data returned successfully
+
+Your logs confirm:
+✅ Order Controller executes.
+✅ Order Service executes.
+✅ Repository fetches orders.
+✅ OpenFeign calls Inventory Service.
+✅ Inventory Service returns HTTP 200.
+✅ Order Service receives product information.
+
+Therefore, the OpenFeign HTTP call is working.
+
+However, distributed trace correlation is not working
+as expected between these two services.
+
+
+🟦 2. WHAT PROBLEM DID WE FIND IN YOUR LOGS?
+---------------------------------------------------------
+ORDER SERVICE LOG:
+
+Trace ID:
+6b258a1a3c0b5290bf4ae2c42baea2ee
+
+Span ID:
+bf4ae2c42baea2ee
+
+INVENTORY SERVICE LOG (FIRST REQUEST):
+
+Trace ID:
+6b258a1a362a8b11b4d5969d85d25a21
+
+Span ID:
+b4d5969d85d25a21
+
+🚨 Notice:
+
+Order Trace ID     : 6b258a1a3c0b5290...
+Inventory Trace ID : 6b258a1a362a8b11...
+
+❌ THEY ARE DIFFERENT!
+
+For a correctly propagated distributed request,
+the participating services should share one Trace ID.
+
+Their Span IDs will normally differ.
+
+
+🟦 3. EXPECTED BEHAVIOUR VS CURRENT BEHAVIOUR
+---------------------------------------------------------
+🔴 CURRENT OBSERVED BEHAVIOUR:
+
+🟦 Order Service
+   Trace ID: AAA
+         |
+         | OpenFeign executes HTTP request
+         v
+🟩 Inventory Service
+   Trace ID: BBB
+
+❌ Different trace IDs.
+❌ The displayed logs are not correlated into one trace.
+
+🟢 EXPECTED BEHAVIOUR:
+
+🟦 Order Service
+   Trace ID: AAA
+   Span ID : 111
+         |
+         | Feign propagates tracing headers
+         v
+🟩 Inventory Service
+   Trace ID: AAA
+   Span ID : 222
+
+✅ Same Trace ID
+✅ Different Span IDs
+✅ Related spans in one distributed trace
+
+Remember:
+
+TRACE ID = Identifies the entire distributed request.
+SPAN ID  = Identifies an individual operation.
+
+
+🟦 4. WHY CAN TRACE IDS DIFFER?
+---------------------------------------------------------
+A possible cause is missing or inactive tracing
+instrumentation on the outgoing OpenFeign client.
+
+To understand:
+
+STEP 1:
+An HTTP request enters Order Service.
+
+Micrometer Tracing / Brave creates or continues a trace.
+
+STEP 2:
+Order Service calls ProductsOpenFeignClient.
+
+STEP 3:
+An instrumented Feign client should propagate the
+current trace context through HTTP headers.
+
+STEP 4:
+Inventory Service reads the incoming trace context.
+
+STEP 5:
+Inventory Service creates its own server span,
+associated with the existing trace.
+
+If Feign does not propagate context, Inventory Service
+may create a completely new trace.
+
+Other possible causes:
+- Different propagation formats.
+- A custom HTTP client without instrumentation.
+- Context lost before the Feign invocation.
+- An intermediary removing tracing headers.
+
+⚠️ Your logs establish mismatched trace IDs.
+They do not, by themselves, establish the exact cause.
+
+
+🟦 5. HOW TO FIX IT IN YOUR PROJECT
+---------------------------------------------------------
+STEP 1: CHECK ORDER SERVICE pom.xml
+
+Ensure you have:
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-zipkin</artifactId>
+</dependency>
+
+Also verify that Feign Micrometer support exists.
+
+If missing, add:
+
+<dependency>
+    <groupId>io.github.openfeign</groupId>
+    <artifactId>feign-micrometer</artifactId>
+</dependency>
+
+💡 feign-micrometer provides the integration needed
+to observe Feign HTTP calls using Micrometer.
+
+Do not declare another version if your BOM manages it.
+
+
+STEP 2: CHECK ORDER SERVICE application.properties
+
+spring.application.name=order-service
+management.tracing.sampling.probability=1.0
+management.tracing.export.zipkin.endpoint=http://localhost:9411/api/v2/spans
+
+spring.cloud.openfeign.micrometer.enabled=true
+
+This enables Spring Cloud OpenFeign's Micrometer
+integration when the required capabilities are present.
+
+
+STEP 3: CHECK INVENTORY SERVICE
+
+Ensure Zipkin tracing is configured here too:
+
+spring.application.name=inventory-service
+management.tracing.sampling.probability=1.0
+management.tracing.export.zipkin.endpoint=http://localhost:9411/api/v2/spans
+
+Both applications must have compatible tracing setup.
+
+STEP 4: RESTART BOTH MICROSERVICES
+
+STEP 5: EXECUTE ONE REQUEST THROUGH ORDER SERVICE
+
+STEP 6: COMPARE TRACE IDS AGAIN
+
+Expected:
+
+Order Service      -> Trace ID: AAA
+Inventory Service  -> Trace ID: AAA
+
+✅ Matching IDs indicate that trace context was
+successfully propagated for that request.
+
+
+🟦 6. WHAT HAPPENS INTERNALLY AFTER THE FIX?
+---------------------------------------------------------
+👤 Client
+     |
+     v
+🟦 ORDER SERVICE
+     |
+     | Micrometer Observation
+     |        |
+     |        v
+     | Brave Tracer
+     |        |
+     |        v
+     | Trace ID = AAA
+     | Span ID  = 111
+     |
+     v
+🟡 OPENFEIGN CLIENT
+     |
+     | MicrometerObservationCapability
+     | instruments the outbound HTTP call
+     |
+     | HTTP headers carry trace context
+     |
+     v
+🟩 INVENTORY SERVICE
+     |
+     | Reads incoming tracing headers
+     |        |
+     |        v
+     | Brave continues Trace AAA
+     |        |
+     |        v
+     | Creates server span
+     | Trace ID = AAA
+     | Span ID  = 222
+     |
+     v
+🟩 InventoryController
+     |
+     v
+🟩 InventoryService
+     |
+     v
+🟩 Repository
+     |
+     v
+✅ HTTP 200 Response
+
+Meanwhile:
+
+Order completed spans --------\
+                               \
+                                -> 🟣 ZIPKIN
+                               /
+Inventory completed spans ----/
+
+Zipkin combines related spans using their trace
+and parent-child relationships.
+
+
+🟦 7. ANOTHER ISSUE VISIBLE IN YOUR LOGS
+---------------------------------------------------------
+Look carefully at your Order Service logs.
+
+19:31:38.396 -> OrdersController.findAllOrders()
+19:31:38.397 -> OrdersService.getAllOrders()
+19:31:38.411 -> Repository completed
+19:31:38.435 -> Feign getAllProducts()
+19:31:38.452 -> OrdersService completed
+
+Then again:
+
+19:31:38.452 -> OrdersService.getAllOrders()
+19:31:38.452 -> Repository.findAll()
+19:31:38.484 -> Feign getAllProducts()
+19:31:38.501 -> OrdersService completed
+
+⚠️ OrdersService.getAllOrders() executed twice.
+
+Your Inventory Service also received several
+HTTP GET requests in the same short time interval.
+
+Possible reasons:
+1. Controller intentionally makes repeated calls.
+2. Retry configuration triggers repeated execution.
+3. Custom AOP or proxy logic invokes a method again.
+4. Additional application requests occur.
+
+You previously worked with Resilience4j Retry,
+so that is worth checking.
+
+However, successful/repeated requests alone do not
+prove that Resilience4j caused the extra executions.
+
+Check the controller, aspects, retry annotations
+and any other callers before concluding.
+
+
+🟦 8. HOW TO VERIFY THE TRACING IN ZIPKIN
+---------------------------------------------------------
+1️⃣ Start Zipkin.
+2️⃣ Restart Order Service + Inventory Service.
+3️⃣ Execute one Order Service request.
+4️⃣ Open http://localhost:9411
+5️⃣ Find the trace corresponding to your request.
+
+EXPECTED TRACE STRUCTURE:
+
+Trace ID: AAA
+   |
+   +-- 🟦 Order Service HTTP server span
+         |
+         +-- 🟡 Feign HTTP client span
+               |
+               +-- 🟩 Inventory HTTP server span
+
+The actual span hierarchy can contain additional
+spans depending on instrumentation.
+
+✅ The important result is that the Order and
+Inventory spans belong to the same Trace ID.
+
+
+🟩 9. FINAL SUMMARY
+---------------------------------------------------------
+✅ OpenFeign communication is working.
+✅ Inventory Service returns successful responses.
+✅ Micrometer tracing is active in both applications.
+❌ The shared trace context is not evident in your logs.
+⚠️ Repeated service execution also needs investigation.
+
+PRIMARY CHECK:
+
+Verify feign-micrometer and whether Feign's
+MicrometerObservationCapability is active.
+
+THEN:
+
+Check that the outbound HTTP request forwards
+traceparent (for W3C propagation) or the configured
+equivalent tracing headers.
+
+REMEMBER:
+
+🟢 Micrometer = Observability/tracing API
+🟡 Brave      = Tracer implementation
+🟠 OpenFeign  = HTTP client
+🟣 Zipkin     = Trace collection and visualization
+
+🎯 GOAL:
+
+ONE DISTRIBUTED REQUEST
+       |
+       v
+ONE TRACE ID
+       |
+       +-- Multiple services
+       |
+       +-- Multiple spans
+       |
+       v
+ONE CORRELATED TRACE IN ZIPKIN
+=========================================================

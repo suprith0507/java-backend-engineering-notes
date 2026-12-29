@@ -1,0 +1,803 @@
+🌈 SPRING CLOUD CONFIG: OUR COMPLETE DEBUGGING JOURNEY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📌 PROJECT: eCommerce Microservices
+Spring Boot: 4.2.0
+Spring Cloud: 5.1.0
+Config Server: 8888
+Eureka Server: 8761
+Order Service: 9020
+Inventory Service: 9010
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 1. WHAT WE WANTED TO ACHIEVE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+We wanted to store microservice configurations in a
+separate GitHub repository.
+
+✅ CORRECT ARCHITECTURE
+
+📁 config-repo (GitHub) → ⚙️ Config Server:8888 → 🛒 Order Service
+
+📁 config-repo (GitHub) → ⚙️ Config Server:8888 → 📦 Inventory Service
+
+The purpose:
+
+✅ Centralize configuration.
+✅ Support different Spring profiles.
+✅ Reduce duplicated configuration.
+✅ Allow changing configuration independently of application code.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 2. YOUR TWO GITHUB REPOSITORIES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+REPOSITORY 1: MICROSERVICES SOURCE CODE
+
+MicroServicesBasedECommerceApp
+Contains:
+- config-server
+- discovery-service
+- order-service
+- inventory-service
+- APIGateWayService
+
+Purpose:
+Store application source code.
+
+REPOSITORY 2: CENTRALIZED CONFIGURATION
+
+config-repo
+Contains:
+- application.properties
+- order-service.properties
+- order-service-dev.properties
+- inventory-service.properties
+- discovery-service.properties
+
+Purpose:
+Store configuration for your microservices.
+
+IMPORTANT:
+These are two completely separate repositories.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 3. MISTAKE #1: WRONG GIT REPOSITORY URL
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+THIS WAS THE MAIN ROOT CAUSE.
+
+You configured Config Server with:
+
+spring.cloud.config.server.git.uri=
+https://github.com/suprith0507/MicroServicesBasedECommerceApp/
+
+❌ PROBLEM:
+
+That URL points to your source-code repository.
+
+But your configuration files are stored in a separate
+repository called config-repo.
+
+SO WHAT HAPPENED?
+
+🛒 Order → Config Server → MicroServicesBasedECommerceApp
+
+Config Server successfully contacted GitHub.
+
+But it searched the wrong repository for:
+
+application.properties
+order-service.properties
+order-service-dev.properties
+
+Those remote configuration files were not present in the
+expected search locations of that repository.
+
+THEREFORE:
+
+Config Server returned:
+
+"propertySources": []
+
+✅ CORRECT APPROACH:
+
+Set spring.cloud.config.server.git.uri to the actual
+Git clone URL of your separate config-repo repository.
+
+Example structure:
+
+spring:
+  cloud:
+    config:
+      server:
+        git:
+          uri: ${CONFIG_REPO_URL}
+          default-label: main
+          clone-on-start: true
+          refresh-rate: 0
+
+CONFIG_REPO_URL must contain the URL of your configuration
+repository, not the application source-code repository.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 4. WHY DID CONFIG SERVER START WITHOUT ERRORS?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+This was the most confusing part.
+
+You expected Config Server to fail because it was
+reading the wrong repository.
+
+But it started:
+
+Tomcat started on port 8888
+Started ConfigServerApplication
+
+WHY?
+
+Because the configured Git repository was valid.
+
+Config Server could access it.
+
+It was simply the wrong repository for your purpose.
+
+IMPORTANT DISTINCTION:
+
+✅ Git connection successful
+DOES NOT MEAN
+✅ Correct configuration files found
+
+Your situation:
+
+Config Server → GitHub → Valid repository → No matching config
+
+RESULT:
+
+{
+  "name": "order-service",
+  "profiles": ["dev"],
+  "propertySources": []
+}
+
+This is why checking only application startup logs is
+insufficient when troubleshooting Config Server.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 5. MISTAKE #2: CONFUSION BETWEEN main AND master
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+You initially configured:
+
+default-label: main
+
+But Config Server was pointing to your source-code repository.
+
+Its logs showed:
+
+Could not checkout default label main
+
+Ref main cannot be resolved
+
+Will try to checkout master label instead.
+
+Later, you executed:
+
+git ls-remote --heads origin
+
+OUTPUT:
+
+967aebb... refs/heads/master
+
+WHAT DID THIS PROVE?
+
+The source-code repository configured as origin exposed
+a branch named master.
+
+It did NOT prove that your separate config-repo
+also used master.
+
+You later clarified that the GitHub configuration repository
+uses main.
+
+SO THE REAL PROBLEM WAS:
+
+❌ Wrong repository + wrong branch assumptions.
+
+CORRECT RULE:
+
+The default-label must identify a branch in the repository
+specified by Config Server's git.uri.
+
+Example:
+
+Repository: config-repo
+Branch: main
+
+Then:
+
+default-label: main
+
+Repository: MicroServicesBasedECommerceApp
+Branch: master
+
+Then:
+
+default-label: master
+
+IMPORTANT:
+Config Server should use the branch of config-repo,
+not the branch of your eCommerce source-code repository.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 6. MISTAKE #3: CONFUSION ABOUT LOCAL AND REMOTE FILES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+YOUR LOCAL ORDER SERVICE FILE:
+
+order-service/src/main/resources/application.properties
+
+spring.application.name=order-service
+spring.config.import=configserver:http://localhost:8888
+spring.profiles.active=dev
+my.variable=default
+
+✅ THIS CONFIGURATION WAS CORRECT.
+
+These properties told Order Service:
+
+1. My application name is order-service.
+2. Contact Config Server at port 8888.
+3. Use the dev profile.
+4. Use default as a local value for my.variable.
+
+REMOTE CONFIGURATION:
+
+config-repo/order-service.properties
+
+server.port=9020
+server.servlet.context-path=/orders
+spring.datasource.url=jdbc:mysql://localhost:3306/ordersdb
+
+config-repo/order-service-dev.properties
+
+my.variable=suppumama
+
+EXPECTED BEHAVIOR:
+
+Order starts → Requests dev config → Remote properties loaded
+
+Expected effective values:
+
+server.port=9020
+my.variable=suppumama
+
+BUT IN YOUR CASE:
+
+Order starts → Wrong repository → Empty propertySources
+
+Therefore:
+
+server.port was not obtained remotely.
+spring.datasource.url was not obtained remotely.
+
+Your locally configured my.variable=default remained available.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 7. WHY DID ORDER SERVICE START ON PORT 8080?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+YOUR REMOTE CONFIGURATION:
+
+server.port=9020
+
+BUT YOUR LOG SHOWED:
+
+Tomcat initialized with port 8080
+
+WHY?
+
+Because Order Service did not receive the intended
+remote server.port property.
+
+Spring Boot therefore used its default HTTP port:
+
+8080
+
+This was an extremely useful debugging clue.
+
+EXPECTED:
+
+Remote property loaded → server.port=9020
+
+ACTUAL:
+
+Remote property missing → Default port 8080
+
+IMPORTANT:
+The problem was not that server.port cannot be stored remotely.
+
+It CAN be stored in a Config Server repository.
+
+The problem was that your remote configuration was not loaded.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 8. WHY DID THE MYSQL DATASOURCE FAIL?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+YOUR LOG:
+
+Failed to configure a DataSource:
+'url' attribute is not specified
+
+Reason:
+Failed to determine a suitable driver class
+
+YOUR EXPECTED CONFIGURATION:
+
+spring.datasource.url=jdbc:mysql://localhost:3306/ordersdb
+
+BUT:
+
+That configuration existed in your separate config-repo.
+
+Config Server was searching the source-code repository.
+
+SO:
+
+Order Service → Config Server → No datasource URL returned
+
+Spring Boot attempted datasource auto-configuration.
+
+But no effective datasource URL was available.
+
+It could not configure the datasource.
+
+Application startup failed.
+
+IMPORTANT:
+This does not establish that MySQL itself was down.
+
+The immediate confirmed failure was missing effective
+datasource configuration.
+
+After fixing the repository URL, also verify that the
+MySQL JDBC driver dependency exists.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 9. WHY WERE TWO CONFIG SERVER REQUESTS MADE?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+YOUR LOG:
+
+Located environment:
+name=order-service
+profiles=[default]
+
+Located environment:
+name=order-service
+profiles=[dev]
+
+THIS WAS NOT A MISTAKE.
+
+Spring Cloud Config Data loading can make separate requests
+while resolving default and active-profile configuration.
+
+SIMPLIFIED FLOW:
+
+Startup → Default config lookup → Profile resolution → Dev lookup
+
+The important issue was not the number of requests.
+
+It was the empty propertySources returned by the server.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 10. MISTAKE #4: CONFUSION ABOUT .gitignore
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+You added:
+
+/src/main/resources/application.yml
+
+inside:
+
+config-server/.gitignore
+
+✅ THAT PATH WAS CORRECT FOR ITS LOCATION.
+
+It matches:
+
+config-server/src/main/resources/application.yml
+
+You wanted to prevent the Config Server's local credential
+configuration from being committed.
+
+That was a reasonable decision.
+
+BUT REMEMBER:
+
+.gitignore does not remove files already committed to Git.
+
+AND:
+
+Ignoring application.yml inside config-server does not mean
+all application.properties files in every repository are ignored.
+
+YOUR TWO CONFIGURATION LOCATIONS:
+
+A. Config Server's application.yml
+
+Purpose:
+Configure Config Server itself.
+
+Contains:
+- Server port.
+- Git repository URL.
+- Git authentication placeholders.
+- Eureka settings.
+
+B. config-repo/application.properties
+
+Purpose:
+Provide shared settings to Config Clients.
+
+Contains:
+- Common Eureka client settings.
+- Common non-secret defaults.
+- Logging configuration.
+- Other shared application settings.
+
+These files have completely different responsibilities.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔐 11. MISTAKE #5: COMMITTING A GITHUB TOKEN
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Previously, GitHub rejected your push.
+
+ERROR:
+
+GH013: Repository rule violations
+
+GitHub Personal Access Token detected
+
+FILE:
+
+config-server/src/main/resources/application.yml
+
+COMMIT:
+
+ef4cd92
+
+WHY?
+
+A GitHub PAT had been stored in a commit.
+
+GitHub push protection detected that credential.
+
+IMPORTANT:
+Removing the token from the current file does not remove
+it from older Git commits.
+
+Adding the file to .gitignore does not rewrite history.
+
+CORRECT PRACTICE:
+
+Use environment-variable placeholders:
+
+username: ${GIT_USERNAME}
+password: ${GIT_TOKEN}
+
+Then supply actual credential values through the
+application's runtime environment.
+
+ALSO:
+Revoke the compromised token and generate a new one.
+
+The original commit history must be cleaned before pushing.
+Whether that cleanup is complete has not yet been verified.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 12. WHY DID THE GIT REBASE BECOME COMPLICATED?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+You attempted:
+
+git rebase -i ef4cd92^
+
+Git reported:
+
+Deletion of directory failed
+
+Then:
+
+Untracked working tree files would be overwritten
+
+FILE:
+
+config-server/src/main/resources/application.yml
+
+WHAT HAPPENED?
+
+Git was trying to replay an older commit.
+
+That older commit contained application.yml.
+
+But an untracked copy of application.yml existed in your
+working directory during the rebase operation.
+
+Git refused to overwrite it.
+
+This protected the existing working-tree file.
+
+The rebase became interrupted.
+
+IMPORTANT DISTINCTION:
+
+.gitignore:
+Prevents matching untracked files from being added normally.
+
+git rm --cached:
+Removes a tracked file from Git's index.
+
+git rebase:
+Rewrites commits in Git history.
+
+These commands solve different problems.
+
+ALSO:
+The interrupted rebase is a separate Git maintenance issue.
+
+It was not the reason Config Server returned empty
+propertySources from the wrong repository.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 13. WHAT HAPPENED WITH EUREKA SERVER?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Your original Eureka logs showed:
+
+Connection refused: localhost:8761
+
+DiscoveryClient tried fetching registry information.
+
+Eureka attempted registration.
+
+You configured:
+
+eureka.client.register-with-eureka=false
+eureka.client.fetch-registry=false
+
+In a later run, your logs showed:
+
+Client configured to neither register nor query for data.
+
+Started Eureka Server.
+
+THIS CONFIRMED:
+
+✅ Eureka Server started.
+✅ Client registration was disabled.
+✅ Client registry fetching was disabled.
+
+IMPORTANT:
+Eureka Server can still initialize DiscoveryClient infrastructure.
+
+That does not mean it is actively operating as a registering
+Eureka client.
+
+Your later logs confirmed the desired standalone behavior.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 14. WHAT DID WE LEARN FROM THE EUREKA DEBUGGING?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Originally:
+
+Eureka Server → Tried client registry operations
+
+Later:
+
+Eureka Server → Client operations disabled → Server running
+
+So the Eureka issue was resolved separately.
+
+That was NOT the cause of Order Service's missing
+remote configuration.
+
+Similarly:
+
+Config Server successfully registering with Eureka
+does not prove that its Git configuration lookup is correct.
+
+Eureka registration and Git configuration retrieval are
+different operations.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 15. THE CORRECT CONFIG SERVER SETUP
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+LOCAL FILE:
+
+config-server/src/main/resources/application.yml
+
+server:
+  port: 8888
+
+spring:
+  application:
+    name: config-server
+  cloud:
+    config:
+      server:
+        git:
+          uri: ${CONFIG_REPO_URL}
+          username: ${GIT_USERNAME}
+          password: ${GIT_TOKEN}
+          default-label: main
+          clone-on-start: true
+          refresh-rate: 0
+
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: http://localhost:8761/eureka/
+
+REQUIRED:
+
+CONFIG_REPO_URL:
+Actual Git clone URL of your separate config-repo repository.
+
+GIT_USERNAME:
+Git account username or appropriate token identity.
+
+GIT_TOKEN:
+Valid repository access credential, if needed.
+
+default-label:
+Actual branch name in config-repo.
+
+NO search-paths is needed if those configuration files
+are stored directly in the root of config-repo.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 16. HOW TO VERIFY THE CORRECTED CONFIGURATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+STEP 1:
+Restart Config Server after correcting its Git URI.
+
+STEP 2:
+Request Order Service development configuration.
+
+GET:
+
+http://localhost:8888/order-service/dev
+
+EXPECTED:
+Response should include matching property sources.
+
+Look for:
+order-service-dev.properties
+order-service.properties
+application.properties
+
+STEP 3:
+Request Inventory configuration.
+
+GET:
+
+http://localhost:8888/inventory-service/default
+
+EXPECTED:
+Non-empty property sources if default Inventory configuration
+and/or shared application configuration exist.
+
+STEP 4:
+Only after those checks pass, restart Order Service.
+
+EXPECTED:
+Tomcat should use port 9020 unless another higher-priority
+property overrides it.
+
+STEP 5:
+Check the application-specific property.
+
+Local:
+my.variable=default
+
+Remote development:
+my.variable=suppumama
+
+EXPECTED:
+suppumama when remote configuration takes precedence.
+
+STEP 6:
+Verify MySQL dependency and database availability.
+
+NOTE:
+We have identified the wrong Git URI, but have not yet seen a
+successful response from Config Server after correcting it.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🏆 17. THE MOST IMPORTANT LESSONS FROM THIS EXPERIENCE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1️⃣ A Config Server starting successfully does not prove
+   that it found the correct configuration files.
+
+2️⃣ A successful Git connection does not prove the correct
+   Git repository was selected.
+
+3️⃣ default-label refers to the branch in the configured
+   configuration repository.
+
+4️⃣ Local application.properties helps the client identify
+   itself and locate Config Server.
+
+5️⃣ Remote application.properties provides shared settings.
+
+6️⃣ Service-specific remote files supply service settings.
+
+7️⃣ Profile-specific files supply profile-dependent settings.
+
+8️⃣ propertySources: [] means no matching remote property
+   sources were returned.
+
+9️⃣ If remote server.port is missing, Spring Boot may use
+   its default port 8080.
+
+🔟 If datasource configuration is missing, database
+   auto-configuration may fail during startup.
+
+1️⃣1️⃣ .gitignore does not remove secrets from Git history.
+
+1️⃣2️⃣ Eureka registration succeeding does not prove the
+   configuration repository is correct.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🎯 18. FINAL ROOT CAUSE SUMMARY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+WHAT YOU INTENDED:
+
+Order Service → Config Server → config-repo → Properties
+
+WHAT ACTUALLY HAPPENED:
+
+Order Service → Config Server → eCommerce repo → No matching files
+
+RESULT:
+
+propertySources = []
+
+THEN:
+
+No remote server.port → Used default 8080
+
+No remote datasource URL → Datasource initialization failed
+
+SECONDARY ISSUES:
+
+- Confusion between the two repositories' branch names.
+- Previously committed GitHub credential.
+- .gitignore versus already-tracked Git files.
+- Interrupted Git rebase.
+- Earlier Eureka standalone-client configuration.
+
+✅ THE MAIN CORRECTION:
+
+Point Config Server's git.uri to the separate config-repo
+repository containing your centralized configuration files.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+💡 REMEMBER THIS ONE SENTENCE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+"A Config Client can successfully contact Config Server,
+and Config Server can successfully connect to Git,
+yet the application can still receive no configuration
+if Config Server is reading the wrong repository."
+
+That single distinction explains the main problem we spent
+time debugging.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

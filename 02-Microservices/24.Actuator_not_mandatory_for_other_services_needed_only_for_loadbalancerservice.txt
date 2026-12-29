@@ -1,0 +1,178 @@
+🌈 ACTUATOR VS ZIPKIN VS FEIGN TRACING
+=================================================
+Spring Boot 4.2 | Order -> Inventory | OpenFeign
+=================================================
+🟦 1. IS ACTUATOR MANDATORY IN ORDER SERVICE?
+✅ NO, not universally.
+Spring Boot 4.2 provides dedicated tracing support
+through spring-boot-starter-zipkin.
+
+What actually matters:
+✅ An active Micrometer Tracer
+✅ An instrumented outgoing Feign client
+✅ Compatible HTTP trace propagation
+✅ An instrumented Inventory Service
+
+🟦 2. YOUR ACTUAL MICROSERVICE FLOW
+-------------------------------------------------
+👤 Client -> 🟣 Gateway -> 🔵 Order -> 🟢 Inventory
+               AAA           AAA          AAA
+
+Gateway -> Order: HTTP routing
+Order   -> Inventory: OpenFeign HTTP call
+
+All three should share a Trace ID when their
+tracing context is propagated correctly.
+
+🟦 3. ROLE OF EACH COMPONENT
+-------------------------------------------------
+🟢 Micrometer Tracing
+   -> Common tracing API.
+
+🟡 Brave
+   -> Tracer implementation.
+
+🟠 Zipkin
+   -> Receives and displays exported spans.
+
+🔵 feign-micrometer
+   -> Integrates Feign with Micrometer Observation.
+   -> Enables outgoing Feign call instrumentation
+      when correctly configured.
+
+🟣 Spring Boot Actuator
+   -> Provides operational/observability support,
+      including health and metrics capabilities.
+   -> Not the HTTP tracing-header protocol itself.
+
+🟦 4. WHAT DOES ORDER SERVICE REQUIRE?
+-------------------------------------------------
+pom.xml:
+
+<!-- Micrometer + Brave + Zipkin -->
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-zipkin</artifactId>
+</dependency>
+
+<!-- Feign observation instrumentation -->
+<dependency>
+    <groupId>io.github.openfeign</groupId>
+    <artifactId>feign-micrometer</artifactId>
+</dependency>
+
+application.properties:
+
+spring.application.name=order-service
+management.tracing.sampling.probability=1.0
+management.tracing.propagation.type=w3c
+spring.cloud.openfeign.micrometer.enabled=true
+
+⚠️ feign-micrometer must actually be integrated
+with Spring Cloud OpenFeign's ObservationRegistry.
+Adding the JAR alone does not prove propagation.
+
+🟦 5. WHAT HAPPENS INTERNALLY?
+-------------------------------------------------
+🔵 Order Controller -> Order Service -> Feign
+                                           |
+                           Micrometer Observation
+                                           |
+                                  Brave Tracer
+                                           |
+                             Inject traceparent
+                                           |
+                                           v
+                              🟢 Inventory HTTP
+                                           |
+                              Extract traceparent
+                                           |
+                              Continue same trace
+
+Example:
+
+Order Trace ID     = ABC
+Inventory Trace ID = ABC
+
+✅ Same logical distributed trace.
+✅ Different span IDs are expected.
+
+🟦 6. WHY DID ACTUATOR HELP YOUR GATEWAY?
+-------------------------------------------------
+BEFORE:
+
+Gateway Trace AAA -> HTTP without traceparent
+                  -> Order creates Trace BBB
+
+AFTER ADDING ACTUATOR:
+
+Gateway Trace AAA -> HTTP with traceparent
+                  -> Order can continue AAA
+
+Your Reactor Netty wiretap confirmed this change.
+
+✅ Previously: traceparent missing.
+✅ Afterwards: traceparent present.
+
+This suggests that adding Actuator completed part
+of the Gateway's observability setup.
+
+But the logs do not establish which particular
+auto-configuration component was responsible.
+
+⚠️ A fix needed by Gateway is not automatically
+mandatory for every other type of HTTP client.
+
+🟦 7. SHOULD YOU ADD ACTUATOR TO ORDER SERVICE?
+-------------------------------------------------
+My recommendation: YES, it is useful.
+
+You can add:
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-actuator</artifactId>
+</dependency>
+
+Reasons:
+✅ Health monitoring
+✅ Operational diagnostics
+✅ Metrics and observability integration
+
+But do not confuse this with the requirement
+for OpenFeign to propagate tracing headers.
+
+🟦 8. HOW TO KNOW WHETHER FEIGN TRACING WORKS?
+-------------------------------------------------
+STEP 1: Send one request through Gateway.
+STEP 2: Note Order Service's trace ID.
+STEP 3: Note Inventory Service's trace ID.
+STEP 4: Compare them for the corresponding call.
+
+EXAMPLE:
+
+Order    -> Trace ID = AAA
+Inventory-> Trace ID = AAA
+
+✅ Feign trace context successfully propagated.
+
+If different:
+❌ Inspect Feign observation/propagation settings.
+❌ Check outgoing traceparent HTTP headers.
+❌ Check compatible extraction at Inventory Service.
+
+🟩 FINAL MEMORY TRICK
+=================================================
+ACTUATOR = Operational/observability support
+ZIPKIN STARTER = Tracing and exporter integration
+FEIGN-MICROMETER = Feign HTTP observation support
+TRACEPARENT = Cross-service trace context header
+
+🎯 MOST IMPORTANT:
+Actuator is useful, but trace propagation depends
+on actual HTTP instrumentation, not on having
+an Actuator endpoint.
+
+Your test result is the source of truth:
+SAME TRACE ID -> Propagation worked for that call.
+=================================================

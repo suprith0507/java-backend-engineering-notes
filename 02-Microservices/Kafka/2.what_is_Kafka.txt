@@ -1,0 +1,1839 @@
+Don't worry, Suprith! 😊 Let's rebuild your understanding of Kafka from zero, using your Spring Boot e-commerce microservices project as our running example.
+
+The most important thing is to understand the difference between Kafka, Kafka Streams, Kafka Connect, and Debezium. Once these four concepts are clear, the remaining architecture becomes much easier.
+
+Below are your complete notes in one copyable code block, with compact horizontal diagrams, practical examples, internal workflows, terminology, performance limits, and database integration.
+
+╔══════════════════════════════════════════════════════════════════╗
+║          🚀 APACHE KAFKA - COMPLETE MASTER NOTES                 ║
+║       From Fundamentals to Internal Architecture & CDC           ║
+╚══════════════════════════════════════════════════════════════════╝
+
+🟢 1. WHAT IS APACHE KAFKA?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Apache Kafka is a distributed event-streaming platform.
+
+Let's understand those words individually.
+
+✅ Event:
+   Something that happened in your application.
+   Examples:
+   • Customer placed an order.
+   • Payment completed.
+   • Inventory quantity changed.
+   • Customer registered.
+   • Money transferred.
+
+✅ Streaming:
+   Events continuously flow between applications as they happen.
+
+✅ Distributed:
+   Kafka can run across multiple servers, allowing it to
+   handle large amounts of data and tolerate server failures.
+
+✅ Platform:
+   Kafka provides infrastructure to publish, store, retrieve,
+   and process event streams.
+
+💡 SIMPLE DEFINITION:
+   Kafka acts like a central event distribution system.
+
+   Applications publish events to Kafka.
+   Kafka stores those events.
+   Other applications read and process those events.
+
+   ┌──────────────┐    ┌─────────────┐    ┌──────────────┐
+   │ Order Service│───▶│    KAFKA    │───▶│ Email Service│
+   └──────────────┘    └─────────────┘    └──────────────┘
+
+   Order Service publishes:
+   "Order #101 has been placed."
+
+   Email Service receives the event and sends confirmation.
+
+   IMPORTANT:
+   Kafka does not automatically send emails or process orders.
+   Applications consuming Kafka events perform those actions.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 2. WHY DO WE NEED KAFKA?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Imagine your existing e-commerce microservices application.
+
+WITHOUT KAFKA:
+
+   ┌──────────┐  REST  ┌───────────┐  REST  ┌───────────┐
+   │  Order   │───────▶│ Inventory │───────▶│  Payment  │
+   └──────────┘        └───────────┘        └───────────┘
+
+Suppose Order Service also needs to:
+   1. Reserve inventory.
+   2. Initiate payment.
+   3. Send an email.
+   4. Update analytics.
+   5. Notify the delivery system.
+
+With direct synchronous calls, the order workflow may become
+dependent on the availability and response times of other services.
+
+Problems:
+   ❌ Multiple service dependencies.
+   ❌ Slow downstream services can delay requests.
+   ❌ Failures require retry and recovery logic.
+   ❌ Adding new integrations increases coupling.
+
+WITH KAFKA:
+
+   ┌───────────┐  Event  ┌───────────┐  Read  ┌──────────┐
+   │   Order   │────────▶│   KAFKA   │───────▶│ Inventory│
+   └───────────┘         └───────────┘        └──────────┘
+
+   The same event can also be read independently by:
+   • Notification Service
+   • Analytics Service
+   • Audit Service
+
+Order Service publishes:
+   OrderCreated(orderId=101, amount=500)
+
+Other services process the event independently.
+
+✅ Advantages:
+   • Loose coupling between services.
+   • Asynchronous processing.
+   • Durable event storage.
+   • Independent consumers.
+   • Event replay within retention limits.
+   • Better scalability for event-driven workloads.
+
+⚠️ IMPORTANT:
+   Kafka does not automatically guarantee successful
+   completion of an entire business transaction.
+
+   For example, publishing OrderCreated does not mean
+   inventory was successfully reserved.
+
+   Such workflows require additional coordination,
+   failure handling, and possibly Saga patterns.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 3. REAL-WORLD USE CASES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+1️⃣ E-COMMERCE
+   OrderPlaced → Inventory Reservation → Payment Processing
+
+2️⃣ BANKING
+   TransactionCreated → Fraud Detection → Audit Processing
+
+3️⃣ FOOD DELIVERY
+   OrderAccepted → Restaurant Updates → Delivery Tracking
+
+4️⃣ LOG ANALYTICS
+   Application Logs → Kafka → Log Processing → Elasticsearch
+
+5️⃣ REAL-TIME ANALYTICS
+   User Clicks → Kafka → Stream Processing → Dashboard
+
+6️⃣ DATABASE CHANGE CAPTURE
+   MySQL Changes → Debezium → Kafka → Other Applications
+
+7️⃣ NOTIFICATIONS
+   Business Events → Kafka → Email/SMS/Push Services
+
+8️⃣ DATA INTEGRATION
+   Kafka connects databases, applications, and data platforms.
+
+💡 Kafka is especially useful when many independent systems
+   need to react to the same events.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟡 4. MAIN COMPONENTS OF KAFKA
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Let's learn the components before discussing internal execution.
+
+COMPONENT             MEANING
+──────────────────────────────────────────────────────────────────
+Producer              Application that publishes events.
+Consumer              Application that reads events.
+Broker                Kafka server storing event records.
+Cluster               Group of Kafka brokers.
+Topic                 Named category of events.
+Partition             Ordered append-only log within a topic.
+Offset                Position of a record within a partition.
+Consumer Group         Consumers cooperating to read partitions.
+Leader                Broker replica handling partition requests.
+Follower              Broker replica replicating leader data.
+Replication Factor    Number of partition replicas.
+Controller            Coordinates Kafka cluster metadata.
+KRaft                 Kafka's metadata consensus mechanism.
+Kafka Connect         Framework for integrating external systems.
+Kafka Streams         Java library for processing event streams.
+Retention             Policy controlling stored record lifetime.
+Commit                Saving consumer progress.
+Rebalance             Redistributing partitions among consumers.
+ISR                   In-sync replicas of a partition.
+Key                   Optional record key used for partitioning.
+Value                 Actual event payload.
+Timestamp             Timestamp associated with a record.
+
+IMPORTANT DISTINCTION:
+   Kafka broker stores and serves event records.
+   Kafka Connect moves data between systems.
+   Kafka Streams processes event data.
+   Debezium captures database changes.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟡 5. TOPIC - WHAT IS IT?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+A topic is a named category where Kafka stores events.
+
+Example topics:
+   orders
+   payments
+   inventory
+   notifications
+
+   ┌──────────────┐    ┌────────────────────┐
+   │ Order Service│───▶│ Kafka Topic: orders│
+   └──────────────┘    └────────────────────┘
+
+Example records in the orders topic:
+
+   Offset 0 → Order #101 Created
+   Offset 1 → Order #102 Created
+   Offset 2 → Order #103 Created
+
+Think of a topic as a named collection of event logs.
+
+⚠️ A topic is not necessarily one physical file.
+   Topics are divided into partitions.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟡 6. PARTITIONS - THE MOST IMPORTANT CONCEPT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Suppose the orders topic receives millions of events.
+
+Instead of storing everything in one partition,
+Kafka can distribute records across multiple partitions.
+
+Topic: orders
+   Partition 0 → [101] → [104] → [107]
+   Partition 1 → [102] → [105] → [108]
+   Partition 2 → [103] → [106] → [109]
+
+Each partition:
+   ✅ Stores records in append order.
+   ✅ Has its own offsets.
+   ✅ Can be placed on different brokers.
+   ✅ Can be consumed independently.
+   ✅ Provides ordering within that partition.
+
+IMPORTANT:
+   Kafka does NOT guarantee global ordering across
+   all partitions of a topic.
+
+Example:
+   OrderCreated(101)
+   OrderPaid(101)
+   OrderShipped(101)
+
+If these events use the same key, such as orderId=101,
+Kafka's normal key-based partitioning keeps them in
+the same partition while partitioning remains stable.
+
+This preserves their partition order.
+
+⚠️ Changing partition counts can change key-to-partition
+   mapping for future records.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟡 7. OFFSET - HOW KAFKA IDENTIFIES RECORD POSITIONS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+An offset is a position assigned to a record in a partition.
+
+Example:
+
+   Partition 0:
+   [Offset 0] → [Offset 1] → [Offset 2] → [Offset 3]
+
+   Partition 1:
+   [Offset 0] → [Offset 1] → [Offset 2]
+
+Notice:
+   Every partition has its own offset sequence.
+
+Offset 2 in Partition 0 is different from
+Offset 2 in Partition 1.
+
+A record is identified within a topic using:
+   Topic + Partition + Offset
+
+Example:
+   orders / partition-0 / offset-25
+
+Offsets do not mean that records are physically deleted
+when consumers finish processing them.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟡 8. PRODUCER - HOW EVENTS ENTER KAFKA
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+A Producer is an application that publishes records.
+
+Example:
+   Your Spring Boot Order Service.
+
+   ┌──────────────┐  send()  ┌───────────────┐
+   │Order Producer│─────────▶│ Kafka Broker  │
+   └──────────────┘          └───────────────┘
+
+Producer record example:
+
+   Topic     = orders
+   Key       = 101
+   Value     = {"orderId":101,"status":"CREATED"}
+
+INTERNAL PRODUCER FLOW:
+
+   ┌────────┐   ┌──────────┐   ┌────────┐   ┌────────┐
+   │ App    │──▶│Serialize │──▶│Partition│──▶│ Batch  │
+   └────────┘   └──────────┘   └────────┘   └────────┘
+                                                │
+                                                ▼
+                                           Kafka Broker
+
+Step 1: Application creates an event.
+Step 2: Serializer converts key/value into bytes.
+Step 3: Partitioner selects a partition.
+Step 4: Producer buffers and batches records.
+Step 5: Sender transmits batches to the leader broker.
+Step 6: Broker appends records to the partition log.
+Step 7: Broker acknowledges according to producer settings.
+
+Producer configuration concepts:
+   acks=all
+      Wait for acknowledgments required by the ISR policy.
+
+   enable.idempotence=true
+      Helps prevent duplicates from producer retries.
+
+   compression.type
+      Compresses producer batches.
+
+   linger.ms
+      Allows additional batching delay.
+
+   batch.size
+      Controls target producer batch sizing.
+
+⚠️ acks=all alone does not mean absolute zero data-loss risk.
+   Broker replication, ISR settings, and durability
+   configuration also matter.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟡 9. BROKER AND CLUSTER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+A broker is a running Kafka server.
+
+A cluster contains one or more brokers.
+
+Example:
+
+   ┌──────────┐    ┌──────────┐    ┌──────────┐
+   │ Broker 1 │◀──▶│ Broker 2 │◀──▶│ Broker 3 │
+   └──────────┘    └──────────┘    └──────────┘
+
+These connections represent cluster communication.
+
+Kafka distributes partition replicas across brokers.
+
+Example:
+   orders-P0 → Leader on Broker 1
+   orders-P1 → Leader on Broker 2
+   orders-P2 → Leader on Broker 3
+
+Advantages:
+   • Distributed storage.
+   • Parallel processing.
+   • Fault tolerance.
+   • Horizontal scaling.
+
+A broker may lead some partitions and follow others.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟡 10. REPLICATION, LEADERS, FOLLOWERS AND ISR
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Replication protects against broker failures.
+
+Suppose:
+   Topic = orders
+   Replication Factor = 3
+
+For one partition:
+
+   ┌────────────┐  replicate  ┌────────────┐
+   │ B1 Leader  │────────────▶│B2 Follower │
+   └────────────┘             └────────────┘
+
+   B1 also replicates to B3, another follower.
+
+Leader:
+   • Handles normal producer writes.
+   • Handles normal consumer reads.
+   • Maintains the authoritative partition log.
+
+Followers:
+   • Replicate records from the leader.
+   • Can become leaders after eligible failover.
+
+ISR = In-Sync Replicas
+
+These are replicas considered sufficiently caught up
+with the leader according to Kafka's replica rules.
+
+Example:
+   Leader = Broker 1
+   ISR    = Broker 1, Broker 2, Broker 3
+
+If Broker 1 fails:
+   An eligible replica can become the new leader.
+
+IMPORTANT:
+   Replication Factor = 3 does not mean Kafka
+   requires all three brokers for every write.
+
+   Actual acknowledgment and availability behavior
+   depends on acks, min.insync.replicas, and ISR state.
+
+Example production-oriented configuration:
+   replication.factor = 3
+   min.insync.replicas = 2
+   producer acks       = all
+
+This is a common durability configuration, not a
+universal guarantee against every failure scenario.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟡 11. KRAFT AND CONTROLLER - INTERNAL CLUSTER MANAGEMENT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Older Kafka architectures used Apache ZooKeeper.
+
+Modern Kafka uses KRaft for metadata management.
+
+KRaft = Kafka Raft metadata mode.
+
+Kafka 4.x operates without ZooKeeper.
+
+What does the controller manage?
+   • Broker registrations.
+   • Topic and partition metadata.
+   • Partition leader assignments.
+   • Cluster metadata changes.
+
+Conceptual flow:
+
+   ┌────────────┐ Metadata ┌──────────────┐
+   │ Controller │─────────▶│Kafka Brokers │
+   └────────────┘          └──────────────┘
+
+A KRaft controller quorum maintains cluster metadata
+using a replicated metadata log.
+
+IMPORTANT:
+   Controller ≠ Broker partition leader.
+
+Controller:
+   Coordinates cluster metadata.
+
+Partition Leader:
+   Handles data requests for a particular partition.
+
+In small development setups, controller and broker roles
+can run together.
+
+In production, dedicated controller roles are often used.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 12. CONSUMER - HOW APPLICATIONS READ EVENTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+A consumer reads events from Kafka topics.
+
+Example:
+   Inventory Service consumes OrderCreated events.
+
+   ┌──────────────┐   poll()   ┌──────────────────┐
+   │ Kafka Broker │──────────▶│Inventory Consumer│
+   └──────────────┘            └──────────────────┘
+
+IMPORTANT:
+   Kafka consumers normally PULL records.
+
+   Kafka does not simply push each event directly
+   into a consumer whenever an event is published.
+
+INTERNAL CONSUMER FLOW:
+
+   ┌────────┐   ┌──────────┐   ┌─────────┐   ┌────────┐
+   │ Poll   │──▶│Deserialize│──▶│ Process │──▶│ Commit │
+   └────────┘   └──────────┘   └─────────┘   └────────┘
+
+Step 1: Consumer subscribes to topics.
+Step 2: Kafka assigns partitions to the consumer.
+Step 3: Consumer fetches available records.
+Step 4: Consumer deserializes the data.
+Step 5: Application processes records.
+Step 6: Consumer commits progress when appropriate.
+
+Example:
+   Read Order #101.
+   Reserve inventory.
+   Commit the next offset after successful processing.
+
+⚠️ If the consumer crashes after performing a side effect
+   but before committing progress, the record may be
+   processed again after restart.
+
+Therefore:
+   Consumers should often be idempotent.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 13. CONSUMER GROUP - HOW KAFKA SCALES CONSUMERS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Suppose orders topic has 3 partitions.
+
+Consumer Group = inventory-group
+
+   Partition 0 → Consumer A
+   Partition 1 → Consumer B
+   Partition 2 → Consumer C
+
+All three consumers cooperate.
+
+Each partition is assigned to only one consumer
+within a consumer group at a time.
+
+Example:
+
+   3 partitions + 1 consumer:
+      One consumer handles all three partitions.
+
+   3 partitions + 2 consumers:
+      Partitions are divided between two consumers.
+
+   3 partitions + 3 consumers:
+      Each consumer can handle one partition.
+
+   3 partitions + 5 consumers:
+      Only three consumers receive partition assignments.
+      Two remain idle for that topic.
+
+This is the key rule:
+
+   Maximum active partition-consuming members
+   for one topic in one group ≤ Number of partitions.
+
+NOTE:
+   This does not limit how many threads an application
+   can use internally for additional processing.
+
+DIFFERENT CONSUMER GROUPS:
+
+   orders topic:
+      inventory-group
+      notification-group
+      analytics-group
+
+Each group independently receives the event stream.
+
+💡 Same group:
+   Divide work.
+
+💡 Different groups:
+   Independently process the same events.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 14. CONSUMER OFFSETS AND REPLAY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Kafka tracks committed consumer-group progress.
+
+Committed offsets are normally stored in Kafka's
+internal __consumer_offsets topic.
+
+Example:
+   Partition records:
+      0 → 1 → 2 → 3 → 4 → 5
+
+Suppose consumer processed records 0 through 3.
+
+The committed next offset can be:
+   4
+
+After restart:
+   Consumer resumes from its committed position,
+   subject to offset availability and configuration.
+
+REPLAY:
+   A consumer can seek to an earlier retained offset
+   and process old records again.
+
+This is useful for:
+   • Rebuilding search indexes.
+   • Recalculating analytics.
+   • Recovering application state.
+   • Reprocessing events after fixing application bugs.
+
+⚠️ Replay is only possible while the relevant records
+   remain available under Kafka's retention policy.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 15. RETENTION - DOES KAFKA DELETE CONSUMED MESSAGES?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Usually, NO.
+
+Kafka retention is independent of consumer acknowledgment.
+
+Example:
+   Topic retention = 7 days
+
+   Event published Monday.
+   Consumer reads it immediately.
+   Kafka may still retain it until the retention policy
+   makes it eligible for deletion.
+
+Common retention policies:
+   • Time-based retention.
+   • Size-based retention.
+   • Log compaction.
+
+LOG COMPACTION:
+   Kafka can retain the latest record for each key,
+   subject to compaction rules and configuration.
+
+Example:
+   Key 101 → CREATED
+   Key 101 → PAID
+   Key 101 → SHIPPED
+
+A compacted topic can eventually remove obsolete
+earlier values for key 101.
+
+Compaction is asynchronous.
+It does not immediately delete every old record.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 16. COMPLETE INTERNAL WORKING OF KAFKA
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Now connect all the concepts.
+
+Your customer places an order.
+
+MAIN FLOW:
+
+   ┌─────────┐  ┌─────────┐  ┌────────┐  ┌──────────┐
+   │ Order   │─▶│Producer │─▶│ Broker │─▶│ Consumer │
+   └─────────┘  └─────────┘  └────────┘  └──────────┘
+
+DETAILED EXECUTION:
+
+1️⃣ Customer calls POST /orders.
+
+2️⃣ Order Service validates the request.
+
+3️⃣ Order Service saves the order in its database.
+
+4️⃣ Order Service creates OrderCreated event.
+
+5️⃣ Producer serializes the event.
+
+6️⃣ Producer selects a partition using the key.
+
+7️⃣ Producer batches and sends records to the leader broker.
+
+8️⃣ Broker appends the record to its partition log.
+
+9️⃣ Followers replicate records.
+
+🔟 Broker acknowledges according to configured durability rules.
+
+1️⃣1️⃣ Inventory Consumer polls the relevant partition.
+
+1️⃣2️⃣ Inventory Service processes the event.
+
+1️⃣3️⃣ Consumer commits its progress.
+
+1️⃣4️⃣ Other consumer groups process the event independently.
+
+IMPORTANT TRANSACTION WARNING:
+   Step 3 and Step 4 are two different operations.
+
+   Database commit succeeds.
+   Kafka publish fails.
+
+   Result:
+   Order exists in database, but no event was published.
+
+   This is the DUAL-WRITE problem.
+
+   We will solve it using the Transactional Outbox Pattern.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 17. MESSAGE DELIVERY GUARANTEES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+1️⃣ AT-MOST-ONCE
+   A record may be lost from the application's
+   processing perspective, but is not retried.
+
+2️⃣ AT-LEAST-ONCE
+   Records are retried when necessary.
+   Duplicate processing is possible.
+
+3️⃣ EXACTLY-ONCE
+   Kafka supports transactional and idempotent processing
+   guarantees within supported Kafka workflows.
+
+   Example:
+   Read Kafka → Transform → Write Kafka
+
+   Kafka Streams can use exactly-once processing semantics.
+
+⚠️ EXACTLY-ONCE DOES NOT AUTOMATICALLY MEAN:
+   • Exactly one database INSERT.
+   • Exactly one email.
+   • Exactly one external payment.
+   • Exactly one external HTTP request.
+
+External side effects need additional safeguards.
+
+For database consumers:
+   Use idempotent updates, unique event IDs,
+   or transactional deduplication.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 18. WHAT IS KAFKA STREAMS API?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Kafka Streams is a Java library for processing
+data already stored in Kafka topics.
+
+It is NOT a separate Kafka broker.
+
+It runs inside your Java application.
+
+Example:
+   Your Order Analytics Spring Boot application.
+
+   ┌────────────┐  ┌──────────────┐  ┌────────────┐
+   │Raw Orders  │─▶│Kafka Streams │─▶│Order Totals│
+   └────────────┘  └──────────────┘  └────────────┘
+
+Suppose Kafka receives:
+
+   Order #101 → ₹500
+   Order #102 → ₹200
+   Order #103 → ₹300
+
+Kafka Streams can calculate:
+   Total order value = ₹1000
+
+This is called stream processing.
+
+USE CASES:
+   ✅ Filtering events.
+   ✅ Transforming event structures.
+   ✅ Aggregating data.
+   ✅ Counting events.
+   ✅ Joining event streams.
+   ✅ Window-based calculations.
+   ✅ Detecting event patterns.
+   ✅ Building real-time materialized views.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 19. KAFKA STREAMS - INTERNAL COMPONENTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Kafka Streams uses these concepts:
+
+KStream:
+   Represents a continuous stream of event records.
+
+KTable:
+   Represents the latest value for each key,
+   updated as records arrive.
+
+GlobalKTable:
+   Replicated table view available to application instances.
+
+Topology:
+   Defines the stream-processing operations.
+
+Processor:
+   Executes a processing step.
+
+Task:
+   Unit of stream-processing work.
+
+State Store:
+   Local storage used for stateful processing.
+
+Changelog Topic:
+   Kafka topic used to help restore state-store data.
+
+Repartition Topic:
+   Internal topic used when records must be redistributed.
+
+Window:
+   Groups records according to time boundaries.
+
+EXAMPLE PROCESSING TOPOLOGY:
+
+   ┌─────────┐  ┌────────┐  ┌─────────┐  ┌─────────┐
+   │ orders  │─▶│ Filter │─▶│ GroupBy │─▶│ Count   │
+   └─────────┘  └────────┘  └─────────┘  └─────────┘
+
+Example:
+   Filter completed orders.
+   Group by customerId.
+   Count completed orders per customer.
+
+STATEFUL PROCESSING:
+   Kafka Streams maintains local state when necessary.
+
+   Example:
+   customerId=10 → orderCount=5
+
+   A changelog topic can back up this state.
+
+   If the application crashes, Kafka Streams can
+   restore state from its changelog.
+
+SCALABILITY:
+   Kafka Streams creates processing tasks based on
+   the partitions of its input topics.
+
+   More suitable partitions can enable greater
+   processing parallelism.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 20. KAFKA STREAMS API - JAVA EXAMPLE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Example:
+   Read orders.
+   Keep only completed orders.
+   Write them into another Kafka topic.
+
+Java example:
+
+StreamsBuilder builder = new StreamsBuilder();
+
+KStream<String, String> orders =
+        builder.stream("orders");
+
+KStream<String, String> completedOrders =
+        orders.filter(
+            (key, value) -> value.contains("COMPLETED")
+        );
+
+completedOrders.to("completed-orders");
+
+KafkaStreams streams =
+        new KafkaStreams(builder.build(), properties);
+
+streams.start();
+
+Explanation:
+   builder.stream("orders")
+      Reads the orders topic.
+
+   filter(...)
+      Keeps matching records.
+
+   to("completed-orders")
+      Publishes filtered records to another topic.
+
+   streams.start()
+      Starts the stream-processing application.
+
+Required properties include:
+   application.id
+   bootstrap.servers
+   default.key.serde
+   default.value.serde
+
+NOTE:
+   This is an illustrative Java snippet.
+   It assumes the properties and imports are configured.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 21. KAFKA STREAMS VS NORMAL KAFKA CONSUMER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+NORMAL CONSUMER:
+   Reads records.
+   Your application implements processing logic.
+   Your application manages additional state if needed.
+
+KAFKA STREAMS:
+   Reads records.
+   Provides filtering, mapping, joins, aggregations,
+   state stores, windows, and processing topologies.
+
+Example:
+
+   Normal Consumer:
+      OrderCreated → Send Email
+
+   Kafka Streams:
+      OrderCreated → GroupBy Customer → Count Orders
+
+Use normal consumers for straightforward business actions.
+
+Use Kafka Streams when continuous event transformation,
+aggregation, joins, or stateful processing are needed.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟤 22. WHAT IS KAFKA CONNECT?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Kafka Connect is a framework for moving data
+between Kafka and external systems.
+
+External systems include:
+   • MySQL
+   • PostgreSQL
+   • SQL Server
+   • Elasticsearch
+   • Object storage
+   • Data warehouses
+
+Two connector categories:
+
+1️⃣ SOURCE CONNECTOR
+   External System → Kafka
+
+2️⃣ SINK CONNECTOR
+   Kafka → External System
+
+SOURCE EXAMPLE:
+
+   ┌──────────┐  ┌───────────────┐  ┌──────────┐
+   │  MySQL   │─▶│Source Connector│─▶│  Kafka   │
+   └──────────┘  └───────────────┘  └──────────┘
+
+SINK EXAMPLE:
+
+   ┌──────────┐  ┌───────────────┐  ┌───────────────┐
+   │  Kafka   │─▶│Sink Connector │─▶│ Elasticsearch │
+   └──────────┘  └───────────────┘  └───────────────┘
+
+Kafka Connect runs separately from Kafka brokers.
+
+Its main components:
+   • Worker: Runtime process executing connector tasks.
+   • Connector: Configuration and task management.
+   • Task: Unit performing actual data movement.
+   • Converter: Serializes/deserializes record data.
+   • SMT: Single Message Transformation.
+   • REST API: Manages connectors.
+   • Internal Topics: Store configuration, offsets, status.
+
+Standalone mode:
+   Runs on one worker process.
+
+Distributed mode:
+   Coordinates connector tasks across multiple workers.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟤 23. WHAT IS DEBEZIUM?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Debezium is an open-source Change Data Capture platform.
+
+CDC = Change Data Capture.
+
+It detects changes occurring in databases.
+
+Example:
+   INSERT
+   UPDATE
+   DELETE
+
+Debezium converts database changes into event records.
+
+   ┌──────────┐  ┌──────────┐  ┌──────────┐
+   │  MySQL   │─▶│ Debezium │─▶│  Kafka   │
+   └──────────┘  └──────────┘  └──────────┘
+
+IMPORTANT:
+   Debezium is commonly deployed as a Kafka Connect
+   source connector plugin.
+
+Therefore, the full architecture is:
+
+   ┌─────────┐  ┌───────────────┐  ┌──────────┐
+   │Database │─▶│Debezium/Connect│─▶│  Kafka   │
+   └─────────┘  └───────────────┘  └──────────┘
+
+Kafka Connect:
+   Provides the connector execution framework.
+
+Debezium:
+   Provides database-specific CDC logic.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟤 24. HOW DOES DEBEZIUM WORK INTERNALLY?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Let's use MySQL.
+
+Suppose the orders table contains:
+
+   id=101, status=CREATED
+
+Application executes:
+
+   UPDATE orders
+   SET status='PAID'
+   WHERE id=101;
+
+MySQL records the committed change in its binary log.
+
+The binary log is commonly called binlog.
+
+DEBEZIUM FLOW:
+
+   ┌──────────┐  ┌────────┐  ┌──────────┐  ┌──────────┐
+   │MySQL DB  │─▶│ Binlog │─▶│ Debezium │─▶│  Kafka   │
+   └──────────┘  └────────┘  └──────────┘  └──────────┘
+
+Step 1:
+   Application updates MySQL.
+
+Step 2:
+   Database commits the transaction.
+
+Step 3:
+   MySQL records the change in its binlog.
+
+Step 4:
+   Debezium reads the database change log.
+
+Step 5:
+   Debezium constructs a change event.
+
+Step 6:
+   Kafka Connect publishes the event into Kafka.
+
+Step 7:
+   Kafka consumers process the event.
+
+Example conceptual CDC event:
+
+{
+  "before": {
+    "id": 101,
+    "status": "CREATED"
+  },
+  "after": {
+    "id": 101,
+    "status": "PAID"
+  },
+  "op": "u"
+}
+
+Common Debezium operation codes:
+   c → Create
+   u → Update
+   d → Delete
+   r → Snapshot Read
+
+Actual event structures include additional metadata
+and depend on connector and converter configuration.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟤 25. HOW DOES DEBEZIUM KNOW ABOUT OLD DATABASE DATA?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Suppose the database already contains 10,000 orders
+before Debezium starts.
+
+How can those existing records reach Kafka?
+
+ANSWER:
+   INITIAL SNAPSHOT.
+
+Debezium can take a snapshot of existing table data.
+
+INITIAL PHASE:
+   Existing database rows → Snapshot Events → Kafka
+
+CONTINUOUS PHASE:
+   New database changes → Transaction Log → Kafka
+
+Example:
+   Database already has:
+      Order 101
+      Order 102
+      Order 103
+
+Initial snapshot can publish:
+      Snapshot event for Order 101
+      Snapshot event for Order 102
+      Snapshot event for Order 103
+
+Later:
+   Order 104 inserted.
+
+Debezium reads the new change from the transaction log.
+
+IMPORTANT:
+   Snapshot behavior depends on snapshot.mode
+   and database-specific connector configuration.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟤 26. DATABASE LOGS USED BY DIFFERENT CONNECTORS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+DATABASE           CDC MECHANISM
+──────────────────────────────────────────────────────────────────
+MySQL              Binary Log (binlog)
+PostgreSQL         Logical Replication / WAL
+SQL Server         SQL Server CDC
+Oracle             Redo Logs / LogMiner or supported adapters
+MongoDB            Change Streams
+
+Debezium connectors use database-specific mechanisms.
+
+This is why you install the appropriate connector plugin.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟤 27. HOW TO INTEGRATE MYSQL WITH KAFKA USING DEBEZIUM
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Let's understand the practical setup.
+
+REQUIRED COMPONENTS:
+   1. MySQL Database
+   2. Apache Kafka Broker
+   3. Kafka Connect Worker
+   4. Debezium MySQL Connector Plugin
+   5. Kafka Consumer Application
+
+STEP 1: PREPARE MYSQL
+   Enable binary logging.
+   Configure a unique server ID.
+   Use supported row-based binlog configuration.
+   Create a CDC user with required privileges.
+   Configure appropriate log retention.
+
+   Exact MySQL settings depend on the version.
+
+STEP 2: START KAFKA
+   Run Kafka using its supported KRaft configuration.
+
+STEP 3: START KAFKA CONNECT
+   Configure the Kafka Connect worker.
+
+   Example:
+   bootstrap.servers=localhost:9092
+   group.id=connect-cluster
+   plugin.path=/opt/kafka/plugins
+
+   Distributed Connect also needs internal topics:
+   config.storage.topic
+   offset.storage.topic
+   status.storage.topic
+
+STEP 4: INSTALL DEBEZIUM PLUGIN
+   Download the compatible Debezium MySQL connector.
+   Extract its plugin files into the configured plugin path.
+   Restart Kafka Connect to discover the plugin.
+
+STEP 5: REGISTER THE CONNECTOR
+   Submit a connector configuration to Kafka Connect REST API.
+
+Example connector configuration:
+
+{
+  "name": "mysql-orders-cdc",
+  "config": {
+    "connector.class":
+      "io.debezium.connector.mysql.MySqlConnector",
+    "tasks.max": "1",
+    "database.hostname": "mysql",
+    "database.port": "3306",
+    "database.user": "debezium",
+    "database.password": "${file:/secrets/db:password}",
+    "database.server.id": "5401",
+    "topic.prefix": "ecommerce",
+    "database.include.list": "ecommerce",
+    "table.include.list": "ecommerce.orders",
+    "schema.history.internal.kafka.bootstrap.servers":
+      "kafka:9092",
+    "schema.history.internal.kafka.topic":
+      "schema-history.ecommerce",
+    "snapshot.mode": "initial"
+  }
+}
+
+IMPORTANT:
+   This is an illustrative configuration.
+
+   • mysql and kafka must resolve from the Connect worker.
+   • The file-based secret reference requires the
+     corresponding Kafka Connect config provider.
+   • Required privileges and MySQL settings must exist.
+   • Internal topics and worker settings must be configured.
+   • Configuration must match installed connector versions.
+
+STEP 6: DATABASE CHANGE OCCURS
+   INSERT INTO orders ...
+
+STEP 7: DEBEZIUM CAPTURES THE CHANGE
+   Reads the MySQL transaction log.
+
+STEP 8: KAFKA RECEIVES THE EVENT
+   Example default topic naming pattern:
+
+      ecommerce.ecommerce.orders
+
+   Here:
+      First ecommerce  = topic.prefix
+      Second ecommerce = database name
+      orders           = table name
+
+STEP 9: SPRING BOOT CONSUMER READS THE EVENT
+   Application subscribes to the CDC topic.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟤 28. HOW TO SEND KAFKA DATA BACK INTO A DATABASE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Use a SINK connector.
+
+Example:
+
+   ┌─────────┐  ┌───────────────┐  ┌────────────┐
+   │ Kafka   │─▶│ JDBC Sink     │─▶│ PostgreSQL │
+   └─────────┘  └───────────────┘  └────────────┘
+
+The sink connector:
+   1. Reads Kafka records.
+   2. Converts record data.
+   3. Writes data to the destination database.
+   4. Tracks its processing progress.
+
+Possible uses:
+   • Replicate selected database changes.
+   • Maintain reporting databases.
+   • Populate analytics stores.
+   • Synchronize search indexes.
+
+IMPORTANT:
+   Sink connectors differ in their capabilities.
+
+   Upsert, deletes, schema evolution, retries,
+   and exactly-once behavior are connector-specific.
+
+   Do not assume all JDBC sink plugins behave identically.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 29. WHAT IS THE TRANSACTIONAL OUTBOX PATTERN?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+This is extremely important for your microservices.
+
+PROBLEM:
+   Order Service must:
+      1. Save order to MySQL.
+      2. Publish OrderCreated to Kafka.
+
+What if MySQL succeeds but Kafka fails?
+
+   Database contains Order #101.
+   Kafka has no OrderCreated event.
+
+This is called the dual-write problem.
+
+SOLUTION:
+   Transactional Outbox Pattern.
+
+Inside ONE database transaction:
+   1. Insert order.
+   2. Insert outbox event.
+   3. Commit both together.
+
+Example tables:
+
+   orders:
+      id=101, status=CREATED
+
+   outbox:
+      event_id=abc123
+      aggregate_id=101
+      event_type=OrderCreated
+      payload={...}
+
+Both inserts commit atomically in MySQL.
+
+Then Debezium captures the outbox record.
+
+FLOW:
+
+   ┌─────────┐  ┌─────────┐  ┌──────────┐  ┌─────────┐
+   │ Order DB│─▶│ Outbox  │─▶│ Debezium │─▶│  Kafka  │
+   └─────────┘  └─────────┘  └──────────┘  └─────────┘
+
+Kafka consumers receive the business event.
+
+ADVANTAGES:
+   ✅ Avoids inconsistent database/Kafka dual writes.
+   ✅ Database transaction protects order + outbox write.
+   ✅ CDC publishes committed outbox changes.
+   ✅ Failed downstream processing can be retried.
+
+IMPORTANT:
+   Consumers must still handle possible duplicate delivery.
+
+   Use event_id for deduplication when needed.
+
+Debezium provides an Outbox Event Router SMT
+for transforming outbox records into business events.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 30. HOW MUCH DATA CAN KAFKA PROCESS?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Kafka is designed for high-throughput event streaming.
+
+However:
+
+❌ There is no single universal maximum such as:
+   "Kafka supports exactly 1 million messages per second."
+
+Capacity depends on:
+   • Number of brokers.
+   • Number of partitions.
+   • Message sizes.
+   • Network bandwidth.
+   • Disk throughput.
+   • CPU capacity.
+   • Replication factor.
+   • Compression.
+   • Producer batching.
+   • Consumer processing speed.
+   • Number of consumer groups.
+   • Retention requirements.
+   • Broker configuration.
+
+THROUGHPUT:
+   Amount of data processed per second.
+
+Example:
+   100,000 events/second
+   Average event size = 1 KB
+
+   Approximate logical ingress:
+      100,000 × 1 KB = 100 MB/second
+
+   This is an illustrative workload calculation,
+   not a guaranteed Kafka benchmark.
+
+LATENCY:
+   Time required for an operation or event to progress.
+
+Example:
+   Producer publishes event.
+   Consumer processes it shortly afterward.
+
+Actual latency depends on the full pipeline.
+
+STORAGE CAPACITY:
+   Approximate logical retained data:
+
+   Ingress bytes/sec × Retention seconds
+
+Example:
+   100 MB/sec × 86,400 seconds
+
+   ≈ 8.64 TB logical data per day
+     using decimal units.
+
+With replication factor 3:
+   ≈ 25.92 TB of replicated data
+
+This simplified estimate excludes:
+   • Compression effects.
+   • Indexes.
+   • Metadata.
+   • Segment overhead.
+   • Operational headroom.
+
+IMPORTANT:
+   Kafka storage and throughput capacity are separate.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 31. WHAT ARE KAFKA'S PRACTICAL LIMITS?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+1️⃣ PARTITION PARALLELISM
+   A consumer group cannot assign one topic partition
+   to multiple consumers simultaneously.
+
+2️⃣ MESSAGE SIZE
+   Kafka has configurable record-batch size limits.
+
+   Relevant settings include:
+      message.max.bytes
+      max.request.size
+      max.partition.fetch.bytes
+
+   Defaults and exact behavior depend on Kafka version.
+
+   Kafka is generally better suited to event records
+   than transferring very large binary objects.
+
+3️⃣ STORAGE
+   Limited by available storage, retention, replication,
+   and operational configuration.
+
+4️⃣ NETWORK
+   Producer ingress, replication traffic, and consumer
+   fetches all consume network bandwidth.
+
+5️⃣ CPU
+   Compression, encryption, request handling,
+   and processing consume CPU.
+
+6️⃣ PARTITION COUNT
+   More partitions increase parallelism but also
+   introduce metadata and operational overhead.
+
+7️⃣ CONSUMER SPEED
+   Slow consumers accumulate lag.
+
+8️⃣ BROKER CAPACITY
+   Each broker has finite CPU, memory, network,
+   and disk resources.
+
+9️⃣ RETENTION
+   Old records can expire before a slow consumer reads them.
+
+🔟 PROCESSING GUARANTEES
+   Exactly-once processing requires appropriate configuration
+   and does not automatically cover external systems.
+
+💡 There is no fixed cluster-wide event-count ceiling
+   independent of hardware and configuration.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 32. HOW DOES KAFKA ACHIEVE HIGH PERFORMANCE?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Kafka uses several important techniques.
+
+1️⃣ APPEND-ONLY LOGS
+   Records are appended to partition logs.
+
+2️⃣ SEQUENTIAL I/O
+   Efficient sequential storage access.
+
+3️⃣ OS PAGE CACHE
+   Frequently accessed data benefits from memory caching.
+
+4️⃣ BATCHING
+   Multiple records can be transferred together.
+
+5️⃣ COMPRESSION
+   Reduces transferred and stored data size.
+
+6️⃣ PARTITIONING
+   Work can be distributed across brokers and consumers.
+
+7️⃣ ZERO-COPY OPTIMIZATIONS
+   Certain transfer paths can reduce unnecessary
+   copying between kernel and user space.
+
+8️⃣ PULL-BASED CONSUMPTION
+   Consumers fetch batches at their own pace.
+
+9️⃣ HORIZONTAL SCALING
+   More brokers can distribute partition workloads.
+
+IMPORTANT:
+   Adding brokers does not automatically speed up
+   every existing partition.
+
+   Partition placement, leadership, client load,
+   and other bottlenecks still matter.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 33. WHAT IS CONSUMER LAG?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Consumer lag indicates how far a consumer group is
+behind the latest available records.
+
+Example:
+   Latest partition end offset = 1000
+   Committed consumer offset   = 700
+
+   Approximate committed-offset lag = 300 records
+
+Possible causes:
+   • Consumer processes slowly.
+   • Database writes take too long.
+   • Too few active consumer instances.
+   • High incoming event rate.
+   • Network or broker bottlenecks.
+   • Consumer failures.
+
+Possible improvements:
+   • Optimize processing.
+   • Add consumers where partitions permit.
+   • Increase partitions when appropriate.
+   • Tune batching.
+   • Improve downstream database performance.
+   • Monitor and investigate bottlenecks.
+
+IMPORTANT:
+   Increasing consumers beyond available partitions
+   does not improve partition-level parallelism.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 34. KAFKA VS RABBITMQ VS REST API
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+REST API:
+   Usually used for direct request-response communication.
+
+RabbitMQ:
+   General-purpose messaging broker supporting queues,
+   exchanges, routing, and acknowledgment workflows.
+
+Kafka:
+   Distributed durable event-log and streaming platform.
+
+EXAMPLE:
+
+REST:
+   Order Service asks Inventory Service:
+   "Can you reserve this item?"
+
+Kafka:
+   Order Service publishes:
+   "Order #101 was created."
+
+RabbitMQ:
+   Order Service places a task/message into a queue
+   for a worker to process.
+
+These technologies overlap in capabilities.
+
+They are not mutually exclusive.
+
+Your microservices may use:
+   REST for immediate queries.
+   Kafka for asynchronous events.
+   A message queue for specific background jobs.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 35. HOW DOES KAFKA FIT INTO YOUR SPRING BOOT PROJECT?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+You already have:
+   • API Gateway
+   • Order Service
+   • Inventory Service
+   • Eureka Discovery Service
+   • Config Server
+   • MySQL
+   • Zipkin
+   • Centralized Logging
+
+Kafka can be introduced as an additional infrastructure
+component for asynchronous event communication.
+
+EXAMPLE:
+
+   ┌─────────┐  ┌─────────┐  ┌─────────┐  ┌──────────┐
+   │ Gateway │─▶│ Orders  │─▶│ Kafka   │─▶│ Inventory│
+   └─────────┘  └─────────┘  └─────────┘  └──────────┘
+
+Your Order Service:
+   • Saves an order.
+   • Publishes OrderCreated.
+
+Inventory Service:
+   • Consumes OrderCreated.
+   • Attempts inventory reservation.
+   • Publishes InventoryReserved or InventoryRejected.
+
+Order Service:
+   • Consumes the inventory result.
+   • Updates order status.
+
+This is asynchronous event-driven communication.
+
+Note:
+   If an order requires immediate inventory confirmation,
+   your API contract must account for asynchronous status.
+
+   For example:
+      POST /orders → 202 Accepted
+      GET /orders/101 → Current order status
+
+   This is one possible API design.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 36. SPRING BOOT KAFKA PRODUCER EXAMPLE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Spring Kafka provides KafkaTemplate.
+
+Example:
+
+@Service
+public class OrderEventPublisher {
+
+    private final KafkaTemplate<String, String> kafkaTemplate;
+
+    public OrderEventPublisher(
+            KafkaTemplate<String, String> kafkaTemplate) {
+        this.kafkaTemplate = kafkaTemplate;
+    }
+
+    public void publishOrder(String orderId) {
+        kafkaTemplate.send(
+            "orders",
+            orderId,
+            "OrderCreated:" + orderId
+        );
+    }
+}
+
+What happens?
+   kafkaTemplate.send(...)
+      → Spring Kafka producer
+      → Kafka client
+      → Partition selection
+      → Broker
+      → Topic partition
+
+IMPORTANT:
+   send() is asynchronous.
+
+   Returning from this method does not prove
+   that the broker successfully acknowledged the record.
+
+   Production applications should observe completion
+   and handle failures appropriately.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 37. SPRING BOOT KAFKA CONSUMER EXAMPLE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Spring Kafka provides @KafkaListener.
+
+Example:
+
+@Service
+public class InventoryEventConsumer {
+
+    @KafkaListener(
+        topics = "orders",
+        groupId = "inventory-group"
+    )
+    public void consume(String event) {
+
+        System.out.println(
+            "Received order event: " + event
+        );
+    }
+}
+
+What happens internally?
+
+   Kafka Consumer
+      → Fetch records
+      → Deserialize records
+      → Spring Kafka listener container
+      → @KafkaListener method
+      → Application processing
+
+Spring Kafka manages listener container operations.
+
+Acknowledgment behavior depends on configuration.
+
+IMPORTANT:
+   This example only logs the event.
+
+   A production consumer should implement:
+      • Validation
+      • Business processing
+      • Error handling
+      • Retry strategy
+      • Idempotency
+      • Monitoring
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 38. COMMON KAFKA TERMS THAT OFTEN CAUSE CONFUSION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+TERM                REMEMBER IT LIKE THIS
+──────────────────────────────────────────────────────────────────
+Producer            Writes events to Kafka.
+Consumer            Reads events from Kafka.
+Topic               Named event category.
+Partition           Ordered portion of a topic.
+Offset              Record position in a partition.
+Broker              Kafka server.
+Cluster             Collection of Kafka servers.
+Leader              Main replica for a partition.
+Follower            Replica copying partition data.
+ISR                 In-sync replica set.
+Consumer Group      Consumers sharing partition work.
+Commit              Saving consumer reading progress.
+Rebalance           Redistributing partition ownership.
+Retention           How Kafka manages stored records.
+Kafka Streams       Processes Kafka event streams.
+Kafka Connect       Moves data between Kafka and systems.
+Debezium            Captures database changes.
+CDC                 Change Data Capture.
+Outbox              Reliable DB-to-event publishing pattern.
+KRaft               Kafka cluster metadata management.
+Lag                 Consumer processing backlog.
+DLT/DLQ             Dead-letter topic/queue for failed records.
+Schema Registry     External schema management component.
+Serialization       Converting data into bytes.
+Deserialization     Converting bytes into application data.
+
+IMPORTANT:
+   Schema Registry is not required by the Kafka broker.
+
+   It is commonly used with schema-based serialization
+   formats such as Avro or Protobuf.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 39. MOST IMPORTANT DIFFERENCE:
+       KAFKA VS STREAMS VS CONNECT VS DEBEZIUM
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+APACHE KAFKA
+   Stores and distributes event streams.
+
+KAFKA STREAMS
+   Processes events already available in Kafka.
+
+KAFKA CONNECT
+   Moves data between Kafka and external systems.
+
+DEBEZIUM
+   Detects database changes and creates CDC events.
+
+EXAMPLE 1: APPLICATION EVENT
+
+   ┌────────┐  ┌─────────┐  ┌──────────────┐
+   │ Orders │─▶│ Kafka   │─▶│ Notification │
+   └────────┘  └─────────┘  └──────────────┘
+
+EXAMPLE 2: STREAM PROCESSING
+
+   ┌────────┐  ┌──────────────┐  ┌─────────┐
+   │ Kafka  │─▶│Kafka Streams │─▶│ Kafka   │
+   └────────┘  └──────────────┘  └─────────┘
+
+EXAMPLE 3: DATABASE CDC
+
+   ┌────────┐  ┌────────────────┐  ┌────────┐
+   │ MySQL  │─▶│Debezium/Connect│─▶│ Kafka  │
+   └────────┘  └────────────────┘  └────────┘
+
+EXAMPLE 4: DATABASE SINK
+
+   ┌────────┐  ┌──────────────┐  ┌────────────┐
+   │ Kafka  │─▶│ Sink Connect │─▶│ PostgreSQL │
+   └────────┘  └──────────────┘  └────────────┘
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🏆 40. THE COMPLETE STORY - FINAL REVISION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Imagine a customer places Order #101.
+
+1. Order Service saves Order #101 in MySQL.
+
+2. The same database transaction also inserts an
+   OrderCreated event into the outbox table.
+
+3. MySQL commits the transaction.
+
+4. Debezium detects the committed outbox insert.
+
+5. Kafka Connect runs the Debezium connector.
+
+6. Debezium publishes the outbox event into Kafka.
+
+7. Kafka stores the event in an orders topic partition.
+
+8. The leader broker handles the write.
+
+9. Follower replicas replicate the partition data.
+
+10. Inventory Service consumes the event.
+
+11. Notification Service independently consumes the event.
+
+12. Analytics Service processes the event using Kafka Streams.
+
+13. Kafka Streams calculates useful statistics.
+
+14. A sink connector can write processed results into
+    a reporting database or another external system.
+
+15. Kafka retains events according to topic policies.
+
+16. Consumers can replay retained events when needed.
+
+17. If a broker fails, replication and leader election
+    can maintain availability when sufficient replicas exist.
+
+18. If a consumer fails, another group member can take
+    over its partitions.
+
+19. Consumer offsets allow processing to resume.
+
+20. Idempotency protects business operations against
+    duplicate event processing.
+
+FINAL COMPACT ARCHITECTURE:
+
+   ┌────────┐  ┌────────┐  ┌─────────┐  ┌─────────┐
+   │ MySQL  │─▶│Debezium│─▶│ Kafka   │─▶│Consumer │
+   └────────┘  └────────┘  └─────────┘  └─────────┘
+
+ALTERNATIVE PROCESSING PATH:
+
+   ┌─────────┐  ┌──────────────┐  ┌─────────┐
+   │ Kafka   │─▶│Kafka Streams │─▶│ Kafka   │
+   └─────────┘  └──────────────┘  └─────────┘
+
+EXTERNAL DATA DELIVERY:
+
+   ┌─────────┐  ┌─────────────┐  ┌────────────┐
+   │ Kafka   │─▶│Sink Connect │─▶│ Database   │
+   └─────────┘  └─────────────┘  └────────────┘
+
+══════════════════════════════════════════════════════════════════
+🎯 THE 10 GOLDEN RULES OF KAFKA
+══════════════════════════════════════════════════════════════════
+1. Kafka is a distributed event-streaming platform.
+2. Producers publish events; consumers read events.
+3. Topics contain partitions.
+4. Ordering is guaranteed within a partition.
+5. Offsets identify positions within partitions.
+6. Consumer groups distribute partition-processing work.
+7. Kafka retains events independently of consumption.
+8. Kafka Streams processes event streams.
+9. Kafka Connect integrates external systems.
+10. Debezium converts database changes into CDC events.
+
+💡 THE SINGLE MOST IMPORTANT IDEA:
+
+   Kafka = Event storage and distribution.
+   Streams = Event processing.
+   Connect = External system integration.
+   Debezium = Database change capture.
+
+Once you understand these four responsibilities,
+the entire Kafka ecosystem becomes much easier.
+══════════════════════════════════════════════════════════════════
+
+📚 Verified references
+
+These notes are grounded in the official documentation:
+
+Apache Kafka architecture and internal design
+Kafka Streams concepts
+Kafka Streams internal architecture
+Debezium CDC architecture
+Debezium MySQL CDC tutorial
+Installing Debezium Kafka Connect plugins
+
+Recommended next step: Implement Kafka end-to-end in your existing Spring Boot e-commerce microservices project.

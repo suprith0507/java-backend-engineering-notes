@@ -1,0 +1,610 @@
+🌟 RESILIENCE4J CONFIGURATIONS - DEFAULTS VS CUSTOM CONFIGS 🌟
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+This is one of the MOST IMPORTANT concepts in Resilience4J.
+
+Many developers keep copying configs without understanding:
+
+❌ What is a default config?
+❌ What is a custom config?
+❌ Why do we have configs and instances?
+❌ How does Spring know which config to use?
+
+Let's understand the entire story.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 REAL WORLD EXAMPLE
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Suppose your company has:
+
+Order Service
+Payment Service
+Inventory Service
+Shipping Service
+Email Service
+
+Should every service use identical Circuit Breaker settings?
+
+NO.
+
+Reason:
+
+Inventory Service
+   └── Fast service
+
+Payment Service
+   └── Critical service
+
+Email Service
+   └── Can tolerate failures
+
+Shipping Service
+   └── Slow third party API
+
+Each requires different settings.
+
+That is why Resilience4J supports:
+
+✅ Shared Defaults
+✅ Reusable Config Templates
+✅ Service Specific Configs
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+LEVEL 1 : DIRECT INSTANCE CONFIGURATION
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Simplest approach.
+
+application.yml
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      inventoryCB:
+        sliding-window-size: 10
+        failure-rate-threshold: 50
+
+      paymentCB:
+        sliding-window-size: 20
+        failure-rate-threshold: 30
+
+Diagram
+
+inventoryCB ──► Own Config
+paymentCB ───► Own Config
+
+Works fine.
+
+Problem:
+
+Imagine 50 Circuit Breakers.
+
+You will duplicate same configs everywhere.
+
+Not good.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+LEVEL 2 : DEFAULT CONFIGURATION
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Instead of repeating:
+
+sliding-window-size: 10
+minimum-number-of-calls: 5
+failure-rate-threshold: 50
+
+again and again...
+
+Create a default.
+
+application.yml
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+
+What does this mean?
+
+It means:
+
+"If nothing else is specified,
+use these settings."
+
+Diagram
+
+                  ┌──────────────┐
+inventoryCB ─────►│   DEFAULT    │
+paymentCB ───────►│   CONFIG     │
+shippingCB ──────►│              │
+                  └──────────────┘
+
+Shared settings.
+
+Less duplication.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+LEVEL 3 : NAMED CONFIG TEMPLATES
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Most used in real projects.
+
+Create reusable profiles.
+
+application.yml
+
+resilience4j:
+  circuitbreaker:
+    configs:
+
+      default:
+        failure-rate-threshold: 50
+        sliding-window-size: 10
+
+      slowExternalApi:
+        failure-rate-threshold: 30
+        sliding-window-size: 20
+        wait-duration-in-open-state: 30s
+
+      criticalPaymentApi:
+        failure-rate-threshold: 20
+        sliding-window-size: 50
+        wait-duration-in-open-state: 60s
+
+These are NOT Circuit Breakers.
+
+These are CONFIG TEMPLATES.
+
+Diagram
+
+                    Config Templates
+
+       ┌──────────default───────────┐
+       ├────slowExternalApi─────────┤
+       └────criticalPaymentApi──────┘
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+LEVEL 4 : INSTANCE USING A TEMPLATE
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+application.yml
+
+resilience4j:
+  circuitbreaker:
+    configs:
+
+      slowExternalApi:
+        failure-rate-threshold: 30
+        sliding-window-size: 20
+
+    instances:
+
+      inventoryCB:
+        base-config: slowExternalApi
+
+What happens?
+
+inventoryCB gets everything from:
+
+slowExternalApi
+
+Diagram
+
+inventoryCB
+      │
+      ▼
+slowExternalApi Template
+      │
+      ▼
+failure-rate-threshold=30
+sliding-window-size=20
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+LEVEL 5 : TEMPLATE + OVERRIDE
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+This is what most companies do.
+
+application.yml
+
+resilience4j:
+  circuitbreaker:
+    configs:
+
+      slowExternalApi:
+        failure-rate-threshold: 30
+        sliding-window-size: 20
+        wait-duration-in-open-state: 10s
+
+    instances:
+
+      inventoryCB:
+        base-config: slowExternalApi
+        wait-duration-in-open-state: 60s
+
+Question:
+
+Which value wins?
+
+Template:
+wait-duration = 10s
+
+Instance:
+wait-duration = 60s
+
+Answer:
+
+Instance always wins.
+
+Result:
+
+inventoryCB
+
+failure-rate-threshold=30
+sliding-window-size=20
+wait-duration=60s
+
+Diagram
+
+Template Config
+       │
+       ▼
+Instance Override
+       │
+       ▼
+Final Configuration
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+🔥 COMPLETE CIRCUIT BREAKER CONFIG
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+resilience4j:
+  circuitbreaker:
+
+    configs:
+
+      default:
+
+        register-health-indicator: true
+
+        sliding-window-size: 10
+
+        minimum-number-of-calls: 5
+
+        permitted-number-of-calls-in-half-open-state: 3
+
+        automatic-transition-from-open-to-half-open-enabled: true
+
+        wait-duration-in-open-state: 10s
+
+        failure-rate-threshold: 50
+
+        slow-call-rate-threshold: 50
+
+        slow-call-duration-threshold: 2s
+
+    instances:
+
+      inventoryCB:
+        base-config: default
+
+      paymentCB:
+        base-config: default
+        failure-rate-threshold: 30
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 EVERY CIRCUIT BREAKER PROPERTY EXPLAINED
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+sliding-window-size: 10
+
+Monitor last 10 requests.
+
+Example:
+
+✅ ✅ ✅ ❌ ✅ ❌ ✅ ✅ ❌ ✅
+
+Only these 10 are used.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+minimum-number-of-calls: 5
+
+Don't calculate failure rates until 5 calls happen.
+
+Example:
+
+Call Count=2
+
+Not enough data.
+
+Circuit stays CLOSED.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+failure-rate-threshold: 50
+
+Open breaker when failure rate exceeds 50%.
+
+Example:
+
+10 calls
+
+6 failures
+
+60%
+
+Circuit OPEN.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+wait-duration-in-open-state: 10s
+
+After opening, remain open for 10 seconds.
+
+OPEN
+  │
+  │ 10 sec
+  ▼
+HALF OPEN
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+permitted-number-of-calls-in-half-open-state: 3
+
+Allow only 3 test calls.
+
+HALF OPEN
+   │
+   ├──► Test 1
+   ├──► Test 2
+   └──► Test 3
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+automatic-transition-from-open-to-half-open-enabled
+
+true
+
+Automatically moves to HALF OPEN.
+
+Otherwise manual transition needed.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+slow-call-duration-threshold: 2s
+
+Any call > 2 seconds becomes slow.
+
+Example:
+
+Request 1 = 500ms ✅
+Request 2 = 1s ✅
+Request 3 = 3s 🐢
+
+Request 3 counts as slow.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+slow-call-rate-threshold: 50
+
+If 50% requests are slow:
+
+Circuit may open.
+
+Example:
+
+10 requests
+
+6 slow
+
+60%
+
+Circuit opens even though requests succeeded.
+
+WHY?
+
+Because slow services are often about to fail.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+🔥 RETRY DEFAULTS AND CUSTOM CONFIGS
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+resilience4j:
+  retry:
+
+    configs:
+
+      default:
+        max-attempts: 3
+        wait-duration: 2s
+
+      aggressiveRetry:
+        max-attempts: 5
+        wait-duration: 1s
+
+    instances:
+
+      inventoryRetry:
+        base-config: default
+
+      paymentRetry:
+        base-config: aggressiveRetry
+
+Diagram
+
+inventoryRetry ───► default
+paymentRetry ─────► aggressiveRetry
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+🔥 RATE LIMITER DEFAULTS AND CUSTOM CONFIGS
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+resilience4j:
+  ratelimiter:
+
+    configs:
+
+      default:
+        limit-for-period: 10
+        limit-refresh-period: 1s
+        timeout-duration: 500ms
+
+    instances:
+
+      inventoryRateLimiter:
+        base-config: default
+
+      paymentRateLimiter:
+        base-config: default
+        limit-for-period: 100
+
+Diagram
+
+Default
+    │
+    ▼
+Inventory -> 10 requests/sec
+
+Payment Override
+    │
+    ▼
+100 requests/sec
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+🔥 BULKHEAD DEFAULTS AND CUSTOM CONFIGS
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+resilience4j:
+  bulkhead:
+
+    configs:
+
+      default:
+        max-concurrent-calls: 5
+        max-wait-duration: 1s
+
+    instances:
+
+      inventoryBulkhead:
+        base-config: default
+
+      paymentBulkhead:
+        base-config: default
+        max-concurrent-calls: 20
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Meaning:
+
+Inventory Service
+
+Only 5 concurrent requests.
+
+Payment Service
+
+20 concurrent requests.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+🔥 TIME LIMITER DEFAULTS AND CUSTOM CONFIGS
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+resilience4j:
+  timelimiter:
+
+    configs:
+
+      default:
+        timeout-duration: 3s
+
+    instances:
+
+      inventoryTimeLimiter:
+        base-config: default
+
+      paymentTimeLimiter:
+        base-config: default
+        timeout-duration: 10s
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Inventory:
+3s timeout
+
+Payment:
+10s timeout
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+🧠 HOW SPRING FINDS THE CONFIG
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Service Method
+
+@CircuitBreaker(name="inventoryCB")
+
+public String getProducts(){}
+
+Spring Startup
+      │
+      ▼
+Look for inventoryCB
+      │
+      ▼
+instances.inventoryCB
+      │
+      ▼
+base-config?
+      │
+      ├── NO ► Use instance values
+      │
+      ▼
+YES
+      │
+      ▼
+Load Template
+      │
+      ▼
+Apply Overrides
+      │
+      ▼
+Final Configuration
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 INTERVIEW ANSWER
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+configs:
+  Reusable templates.
+
+instances:
+  Actual Circuit Breakers / Retries / RateLimiters used by application.
+
+base-config:
+  Tells instance which template to inherit.
+
+default:
+  Global template used for common settings.
+
+instance override:
+  Instance property always overrides template property.
+
+Hierarchy:
+
+DEFAULT CONFIG
+        │
+        ▼
+NAMED TEMPLATE
+        │
+        ▼
+INSTANCE CONFIG
+        │
+        ▼
+ANNOTATION
+(@CircuitBreaker(name="inventoryCB"))
+
+This is exactly how large Spring Boot microservice projects configure Resilience4J in production environments.

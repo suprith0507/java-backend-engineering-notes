@@ -1,0 +1,420 @@
+Let's focus on just one Spring Boot Order Service. The important point is that Micrometer's observation handlers create and manage spans through Brave, while the Zipkin reporter sends completed sampled spans to Zipkin.
+
+🌈 INTERNAL WORKING: MICROMETER + BRAVE + ZIPKIN
+========================================================
+       ONE SPRING BOOT APPLICATION ONLY
+========================================================
+🟦 1. MAIN ARCHITECTURE
+--------------------------------------------------------
+👤 HTTP -> Spring MVC -> ObservationRegistry
+         -> Tracing Handler -> Micrometer Tracer
+         -> Brave Tracer -> Span -> Zipkin Reporter
+         -> 🟣 Zipkin Server -> Storage -> Zipkin UI
+
+NOTE: Controller executes during active observation.
+The span is usually exported after it finishes.
+
+══════════════════════════════════════════════════════
+🌈 ALL INTERNAL MODULES AT A GLANCE
+══════════════════════════════════════════════════════
+MODULE                           RESPONSIBILITY
+──────────────────────────────────────────────────────
+Spring HTTP Instrumentation  → Detect HTTP operations
+micrometer-observation       → Observation lifecycle
+ObservationRegistry          → Notify handlers
+TracingObservationHandler    → Manage spans via API
+micrometer-tracing           → Tracer/Span interfaces
+micrometer-tracing-bridge    → Connect API to Brave
+Brave                       → Actual tracing engine
+Brave SpanHandler           → Process completed spans
+Zipkin Reporter             → Export sampled spans
+Zipkin Collector            → Receive spans
+Zipkin Storage              → Store spans
+Zipkin Query API            → Retrieve traces
+Zipkin UI                   → Visualize traces
+
+══════════════════════════════════════════════════════
+
+══════════════════════════════════════════════════════
+🟩 COMPLETE FLOW IN ONE HORIZONTAL DIAGRAM
+══════════════════════════════════════════════════════
+
+👤 HTTP → Spring Instrumentation → ObservationRegistry
+→ Tracing Handler → Micrometer Tracer → Brave Bridge
+→ Brave → [SPAN START] → Controller → Service → Repository
+→ Return → [SPAN END] → Brave SpanHandler → Zipkin Reporter
+→ Zipkin Collector → Storage → Query API → 🟣 Zipkin UI
+
+══════════════════════════════════════════════════════
+
+🟦 2. INTERNAL MODULES AND THEIR RESPONSIBILITIES
+--------------------------------------------------------
+🟢 Spring HTTP Instrumentation
+   Detects the incoming HTTP request automatically.
+
+🟢 micrometer-observation
+   Classes:
+   - Observation
+   - ObservationRegistry
+   - ObservationHandler
+
+   Responsibility:
+   Starts, scopes and stops observations.
+   Notifies registered handlers.
+
+🔵 micrometer-tracing
+   Interfaces:
+   - Tracer
+   - Span
+   - TraceContext
+   - Propagator
+
+   Responsibility:
+   Provides a common tracing abstraction.
+
+🟡 micrometer-tracing-bridge-brave
+   Classes:
+   - BraveTracer
+   - BraveSpan
+   - BravePropagator
+
+   Responsibility:
+   Connects Micrometer interfaces to Brave.
+
+🟠 brave
+   Responsibility:
+   Implements trace/span creation, context,
+   sampling and span lifecycle.
+
+🟣 zipkin-reporter-brave
+   Responsibility:
+   Reports completed sampled spans to Zipkin.
+
+🔴 Zipkin Server
+   Responsibility:
+   Receives, stores, searches and displays spans.
+
+🟦 3. REQUEST ENTERS ORDER SERVICE
+--------------------------------------------------------
+Example: GET /orders/core/allOrders
+
+HTTP -> Spring MVC HTTP instrumentation
+     -> Create/start HTTP server observation
+     -> ObservationRegistry -> Tracing Handler
+
+The ObservationRegistry notifies the appropriate
+ObservationHandler when lifecycle events occur.
+
+Observation handlers can react to:
+- Observation starting
+- Scope opening
+- Error being recorded
+- Scope closing
+- Observation stopping
+
+An observation is NOT automatically a span.
+The tracing handler makes the connection.
+
+🟦 4. HOW DOES AN OBSERVATION BECOME A SPAN?
+--------------------------------------------------------
+Observation.start()
+    -> TracingObservationHandler.onStart()
+    -> Micrometer Tracer
+    -> BraveTracer
+    -> Brave
+    -> Start Span
+
+The simplified internal operation is:
+
+Tracing Handler -> tracer.nextSpan() -> span.start()
+
+If a parent context exists, Brave can create
+a related child span.
+
+If no incoming parent exists, it can start
+a new root trace.
+
+The active HTTP observation is associated
+with the newly created server span.
+
+🟦 5. WHAT INFORMATION DOES BRAVE GENERATE?
+--------------------------------------------------------
+Example values (illustrative):
+
+Trace ID = AAA
+Span ID  = 111
+
+The active span may contain:
+- Trace ID
+- Span ID
+- Parent Span ID (when applicable)
+- Operation name
+- Start time
+- Tags
+- Error information
+- End time / duration after completion
+
+TRACE ID = Identifies the overall trace.
+SPAN ID  = Identifies this operation.
+
+Brave manages the underlying tracing state,
+while Micrometer exposes it through its API.
+
+🟦 6. HOW DOES THE CONTROLLER FIT INTO THIS?
+--------------------------------------------------------
+HTTP -> Start Span -> Controller -> Service
+     -> Repository -> Return -> End Span
+
+For example:
+
+GET /orders/core/allOrders
+   -> OrdersController.findAllOrders()
+   -> OrdersService.getAllOrders()
+   -> OrdersRepository.findAll()
+
+All these methods execute within the scope
+of the HTTP server observation where the
+request's tracing context is available.
+
+IMPORTANT:
+❌ Each method does not automatically become a span.
+✅ They can share the HTTP request's active span.
+✅ Custom observations can create additional spans.
+
+Your AOP LoggingAspect only prints logs
+unless you explicitly add tracing instrumentation.
+
+🟦 7. WHAT IS OBSERVATION SCOPE?
+--------------------------------------------------------
+Start Observation -> Open Scope -> Execute Code
+                  -> Close Scope -> Stop Observation
+
+The scope makes the current observation/span
+available to code executing inside that context.
+
+This lets your logger correlate log messages:
+
+[TraceID-SpanID] Log Message
+
+Example:
+
+[AAA-111] Entering OrdersController
+[AAA-111] Calling OrdersService
+[AAA-111] Repository.findAll completed
+
+In normal servlet processing, tracing context
+is typically associated with thread-local scope.
+
+For reactive execution, Reactor Context and
+context propagation require additional attention.
+
+🟦 8. HOW DOES MICROMETER RECORD METRICS TOO?
+--------------------------------------------------------
+One HTTP Observation -> Multiple handler types
+
+🟢 Observation -> Metrics Handler -> MeterRegistry
+🔵 Observation -> Tracing Handler -> Brave Span
+
+Example:
+Observation name = http.server.requests
+
+Metrics handler:
+Records timing/count measurements if configured.
+
+Tracing handler:
+Creates and finishes an HTTP span.
+
+DIFFERENCE:
+
+MeterRegistry = Aggregated numerical measurements
+Tracer        = Individual spans
+
+Both may be driven by the same observation.
+
+🟦 9. HOW DOES SAMPLING WORK?
+--------------------------------------------------------
+Configuration:
+
+management.tracing.sampling.probability=1.0
+
+1.0 -> Sample all eligible new traces.
+0.1 -> Approximately sample 10%.
+
+Sampling decides which trace information should
+be recorded/exported.
+
+Brave's configured sampler participates in
+the sampling decision.
+
+A non-sampled operation can still execute normally.
+
+❌ Sampling does not prevent your controller
+   from running.
+✅ It reduces trace-data collection volume.
+
+🟦 10. WHAT HAPPENS WHEN REQUEST COMPLETES?
+--------------------------------------------------------
+Controller Returns -> HTTP Operation Completes
+                   -> Observation.stop()
+                   -> Tracing Handler.onStop()
+                   -> Span.end()
+                   -> Brave SpanHandler
+                   -> Zipkin Reporter
+
+After a span ends, it can be reported if sampled.
+
+The Zipkin reporting integration receives the
+completed span information.
+
+Important:
+The request is not waiting for Zipkin to execute
+the business logic.
+
+Reporting is typically buffered/asynchronous.
+
+🟦 11. HOW DOES ZIPKIN REPORTING WORK?
+--------------------------------------------------------
+Brave Completed Span -> Zipkin Reporter
+                     -> Encoding/Batching
+                     -> HTTP Sender
+                     -> Zipkin /api/v2/spans
+
+The reporter converts the tracing data into
+a format accepted by Zipkin.
+
+It may batch multiple completed spans together.
+
+The destination in your configuration is:
+
+management.tracing.export.zipkin.endpoint=
+  http://localhost:9411/api/v2/spans
+
+(The property must be one line in the actual file.)
+
+🟦 12. WHAT HAPPENS INSIDE ZIPKIN?
+--------------------------------------------------------
+HTTP API -> Span Collector -> Storage -> Query API
+         -> Zipkin UI
+
+Collector:
+Receives span data.
+
+Storage:
+Persists or temporarily retains span data,
+depending on backend configuration.
+
+Query API:
+Retrieves stored traces.
+
+Zipkin UI:
+Displays spans, their timings and relationships.
+
+Example result:
+
+Service: order-service
+Trace ID: AAA
+Span ID : 111
+Operation: GET /orders/core/allOrders
+Duration: 25 ms    (illustrative)
+
+You can inspect the HTTP operation's timing,
+tags and recorded errors.
+
+🟦 13. MOST IMPORTANT INTERNAL OBSERVATION HANDLERS
+--------------------------------------------------------
+1️⃣ DefaultTracingObservationHandler
+   Creates/manages spans for general observations.
+
+2️⃣ PropagatingReceiverTracingObservationHandler
+   Handles incoming operations.
+   Extracts tracing context from a carrier,
+   such as incoming HTTP request headers.
+
+3️⃣ PropagatingSenderTracingObservationHandler
+   Handles outgoing operations.
+   Injects context into a carrier,
+   such as outgoing HTTP request headers.
+
+4️⃣ Metrics Observation Handler
+   Records metrics through the MeterRegistry
+   when metrics instrumentation is configured.
+
+Only the applicable handlers act on a given
+observation context.
+
+For this one inbound HTTP request, the receiver
+handler is particularly relevant.
+
+🟦 14. IMPORTANT DISTINCTIONS
+--------------------------------------------------------
+ObservationRegistry != Tracer
+
+ObservationRegistry:
+Dispatches observation lifecycle events.
+
+Tracer:
+Creates and manages tracing spans.
+
+Brave != Micrometer
+
+Micrometer:
+Common tracing API.
+
+Brave:
+Actual tracing implementation behind the bridge.
+
+Zipkin Reporter != Zipkin Server
+
+Reporter:
+Exports completed span information.
+
+Zipkin Server:
+Collects and provides access to that information.
+
+MDC != Tracer
+
+MDC:
+Makes correlation values available to logging.
+
+Tracer:
+Manages span context and lifecycle.
+
+🟩 15. FINAL INTERNAL WORKING IN ONE DIAGRAM
+========================================================
+👤 HTTP Request
+   -> Spring HTTP Instrumentation
+   -> Micrometer Observation
+   -> ObservationRegistry
+   -> TracingObservationHandler
+   -> Micrometer Tracer API
+   -> Brave Bridge
+   -> Brave Tracer
+   -> Span START
+   -> Controller/Service/Repository
+   -> Span END
+   -> Brave SpanHandler
+   -> Zipkin Reporter
+   -> Zipkin Server
+   -> Storage
+   -> Zipkin UI
+
+🌈 FINAL MEMORY TRICK
+--------------------------------------------------------
+🟢 Observation = Something happened.
+🔵 ObservationRegistry = Notify the handlers.
+🟡 Tracing Handler = Turn observation into a span.
+🟠 Micrometer Tracer = Common tracing interface.
+🔴 Brave = Actual tracing engine.
+🟣 Span = Recorded timed operation.
+🟤 Reporter = Send finished sampled spans.
+⚫ Zipkin = Store and display the trace.
+
+🎯 ONE SENTENCE TO REMEMBER:
+"Spring detects the HTTP request, Micrometer observes
+it, a tracing handler invokes Brave to manage the span,
+and Zipkin Reporter sends the completed sampled span
+to Zipkin for visualization."
+========================================================
+
+
+The key teaching simplification is to remember two phases: span creation during execution, followed by span reporting when the observation finishes. Everything else is a component supporting one of those phases.

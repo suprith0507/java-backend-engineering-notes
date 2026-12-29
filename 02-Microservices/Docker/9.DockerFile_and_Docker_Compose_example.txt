@@ -1,0 +1,446 @@
+Here are your consolidated Docker, Java JDK, Maven, multi-stage builds, Docker Compose, debugging, and Docker Hub notes, including the errors we encountered, their causes, corrections, commands, and internal working. Everything is organized into one compact, copyable block.
+
+🐳 COMPLETE DOCKER LEARNING NOTES
+════════════════════════════════════════════════════════════════════════════════
+🟢 1. JAVA JDK DOCKER IMAGES
+════════════════════════════════════════════════════════════════════════════════
+✅ Java JDK images without Maven:
+   Java 17 → eclipse-temurin:17-jdk
+   Java 21 → eclipse-temurin:21-jdk
+   Java 25 → eclipse-temurin:25-jdk
+   Java 26 → eclipse-temurin:26-jdk
+✅ Pull Java JDK 25:
+   docker pull eclipse-temurin:25-jdk
+✅ Dockerfile:
+   FROM eclipse-temurin:25-jdk
+📌 Eclipse Temurin provides Java JDK images without Maven installed.
+📌 JDK contains Java runtime and development tools.
+📌 Maven is a separate build tool.
+📌 Match the runtime Java version to the application's compiled bytecode version.
+════════════════════════════════════════════════════════════════════════════════
+🟢 2. RUNNING JAVA JAR/WAR FILES
+════════════════════════════════════════════════════════════════════════════════
+✅ Run executable JAR:
+   java -jar inventory-service.jar
+✅ Run executable Spring Boot WAR:
+   java -jar inventory-service.war
+✅ Linux shell wildcard:
+   java -jar *.jar
+   Works when exactly ONE matching JAR exists.
+✅ Dockerfile ENTRYPOINT (exec form):
+   ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+❌ Incorrect:
+   ENTRYPOINT ["java", "-jar", "*.jar"]
+   Reason: Exec-form ENTRYPOINT does not expand shell wildcards.
+✅ Shell-based wildcard:
+   ENTRYPOINT ["sh", "-c", "exec java -jar /app/*.jar"]
+   Works when exactly ONE matching JAR exists.
+✅ Recommended:
+   COPY target/*.jar /app/app.jar
+   ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+📌 A fixed filename avoids wildcard expansion problems.
+📌 'exec' replaces the shell with Java, improving signal handling.
+════════════════════════════════════════════════════════════════════════════════
+🟢 3. MAVEN WRAPPER VS MAVEN DOCKER IMAGE
+════════════════════════════════════════════════════════════════════════════════
+🔵 APPROACH A: JDK IMAGE + MAVEN WRAPPER
+   FROM eclipse-temurin:25-jdk
+   WORKDIR /app
+   COPY mvnw .
+   COPY mvnw.cmd .
+   COPY .mvn .mvn
+   COPY pom.xml .
+   COPY src src
+   RUN chmod +x mvnw
+   RUN ./mvnw clean package -DskipTests
+📌 JDK image does not include Maven.
+📌 Maven Wrapper downloads/uses the configured Maven distribution.
+📌 Required wrapper files:
+   mvnw
+   mvnw.cmd
+   .mvn/wrapper/maven-wrapper.properties
+📌 mvnw = Linux/macOS wrapper script.
+📌 mvnw.cmd = Windows wrapper script.
+📌 chmod +x grants executable permission.
+🔴 ERROR ENCOUNTERED:
+   /app/mvnw: cannot open /app/.mvn/wrapper/maven-wrapper.properties
+✅ ROOT CAUSE:
+   .mvn directory was not copied into the Docker image.
+✅ FIX:
+   COPY .mvn /app/.mvn
+🔵 APPROACH B: MAVEN DOCKER IMAGE
+   FROM maven:3.9-eclipse-temurin-25
+   WORKDIR /app
+   COPY pom.xml .
+   COPY src ./src
+   RUN mvn clean package -DskipTests
+📌 Maven and JDK are already installed.
+📌 No need to copy mvnw, mvnw.cmd or .mvn.
+📌 Maven Wrapper gives project-specific Maven version control.
+📌 Maven Docker image simplifies the build configuration.
+════════════════════════════════════════════════════════════════════════════════
+🟢 4. DOCKERFILE INSTRUCTIONS
+════════════════════════════════════════════════════════════════════════════════
+FROM       → Select base image.
+WORKDIR    → Set working directory for subsequent instructions.
+COPY       → Copy files from build context into image.
+RUN        → Execute commands during image build.
+ENV        → Define environment variables in the current stage.
+ENTRYPOINT → Define the container's main executable.
+CMD        → Supply default command or arguments.
+AS         → Name a build stage.
+COPY --from=builder → Copy files from a previous build stage.
+✅ Example:
+   FROM eclipse-temurin:25-jdk
+   WORKDIR /app
+   COPY app.jar /app/app.jar
+   ENV myvar=123
+   ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+📌 RUN executes during docker build.
+📌 ENTRYPOINT executes when the container starts.
+📌 CMD can supply default arguments to ENTRYPOINT.
+📌 Environment variables from builder stages do not automatically
+   transfer into later runner stages.
+════════════════════════════════════════════════════════════════════════════════
+🟢 5. MULTI-STAGE DOCKER BUILDS
+════════════════════════════════════════════════════════════════════════════════
+🎯 PURPOSE: Separate application compilation from application execution.
+🔵 INTERNAL FLOW:
+   🟦 Source Code → 🟨 Builder Stage → 🟩 WAR/JAR → 🟪 Runner Stage → 🚀 Container
+✅ Builder stage:
+   - Contains JDK and Maven/Maven Wrapper.
+   - Downloads dependencies.
+   - Compiles source code.
+   - Packages the application.
+✅ Runner stage:
+   - Contains Java runtime.
+   - Receives only the packaged application.
+   - Executes the application.
+📌 Maven and source code need not exist in the final image.
+📌 This generally reduces the final image size.
+📌 Build stages have separate filesystems.
+📌 COPY --from transfers selected artifacts between stages.
+════════════════════════════════════════════════════════════════════════════════
+🟢 6. FINAL MULTI-STAGE DOCKERFILE FOR YOUR INVENTORY SERVICE
+════════════════════════════════════════════════════════════════════════════════
+✅ APPROACH A: JDK + MAVEN WRAPPER (WAR PACKAGING)
+   FROM eclipse-temurin:26-jdk AS builder
+   WORKDIR /app
+   COPY mvnw .
+   COPY mvnw.cmd .
+   COPY .mvn .mvn
+   COPY pom.xml .
+   COPY src src
+   RUN chmod +x mvnw
+   RUN ./mvnw clean package -DskipTests
+   FROM eclipse-temurin:26-jdk AS runner
+   WORKDIR /app1
+   COPY --from=builder /app/target/inventory-service-0.0.1-SNAPSHOT.war /app1/app.war
+   ENTRYPOINT ["java", "-jar", "/app1/app.war"]
+✅ APPROACH B: MAVEN IMAGE (JAVA 25 EXAMPLE)
+   FROM maven:3.9-eclipse-temurin-25 AS builder
+   WORKDIR /app
+   COPY pom.xml .
+   COPY src ./src
+   RUN mvn clean package -DskipTests
+   FROM eclipse-temurin:25-jdk AS runner
+   WORKDIR /app1
+   COPY --from=builder /app/target/inventory-service-0.0.1-SNAPSHOT.war /app1/app.war
+   ENTRYPOINT ["java", "-jar", "/app1/app.war"]
+⚠️ The WAR must be executable and compatible with the selected Java version.
+⚠️ Java 25 runner cannot execute Java 26 bytecode.
+⚠️ Prefer matching builder/runtime Java versions.
+════════════════════════════════════════════════════════════════════════════════
+🟢 7. JAR VS WAR PACKAGING
+════════════════════════════════════════════════════════════════════════════════
+✅ JAR:
+   Maven configuration → <packaging>jar</packaging>
+   Output → target/inventory-service-0.0.1-SNAPSHOT.jar
+   Execution → java -jar application.jar
+   Common for standalone Spring Boot microservices.
+✅ WAR:
+   Maven configuration → <packaging>war</packaging>
+   Output → target/inventory-service-0.0.1-SNAPSHOT.war
+   Execution → java -jar application.war (if executable)
+   Can also support deployment to external servlet containers.
+🔴 ACTUAL MAVEN OUTPUT FROM YOUR PROJECT:
+   inventory-service-0.0.1-SNAPSHOT.war           → 100 MB
+   inventory-service-0.0.1-SNAPSHOT.war.original  → 91 MB
+✅ Your project currently generates WAR files, not JAR files.
+🔴 ERROR:
+   Error: Unable to access jarfile /app1/*.jar
+✅ ROOT CAUSE:
+   Dockerfile expected *.jar, but Maven generated *.war.
+✅ INCORRECT:
+   COPY --from=builder /app/target/*.jar /app1/
+✅ CORRECT:
+   COPY --from=builder /app/target/inventory-service-0.0.1-SNAPSHOT.war /app1/app.war
+   ENTRYPOINT ["java", "-jar", "/app1/app.war"]
+📌 Avoid copying *.war indiscriminately when .war.original also exists.
+📌 Copy the executable WAR, not the .war.original file.
+════════════════════════════════════════════════════════════════════════════════
+🟢 8. DOCKER BUILD AND CACHE
+════════════════════════════════════════════════════════════════════════════════
+✅ Build image:
+   docker build -t inventory-service-image:latest .
+✅ Build without cache:
+   docker build --no-cache -t inventory-service-image:latest .
+✅ Build only builder stage:
+   docker build --target builder -t inventory-builder .
+✅ Run image:
+   docker run inventory-service-image:latest
+✅ Run and automatically remove stopped container:
+   docker run --rm inventory-service-image:latest
+🔵 ACTUAL BUILD RESULTS:
+   First build  → approximately 47 seconds.
+   Second build → approximately 2 seconds.
+✅ REASON:
+   Docker reused cached build layers.
+📌 CACHED indicates the corresponding instruction did not need rebuilding.
+📌 Changes to copied files can invalidate subsequent cache layers.
+📌 --no-cache forces Docker to execute build steps again.
+🟡 WARNING:
+   FromAsCasing: 'as' and 'FROM' keywords' casing do not match.
+✅ FIX:
+   FROM eclipse-temurin:26-jdk AS builder
+   FROM eclipse-temurin:26-jdk AS runner
+📌 This is a style warning, not the reason the container failed.
+════════════════════════════════════════════════════════════════════════════════
+🟢 9. .dockerignore
+════════════════════════════════════════════════════════════════════════════════
+✅ Example:
+   target/
+   .git/
+   .idea/
+❌ Incorrect when compiling source inside Docker:
+   src/
+✅ REASON:
+   Docker excludes ignored files from the build context.
+   If src/ is ignored, COPY src /app/src cannot copy the required source.
+📌 Do not exclude files required by COPY instructions.
+📌 target/ can be ignored when Maven builds the artifact inside Docker.
+════════════════════════════════════════════════════════════════════════════════
+🟢 10. DEBUGGING CONTAINER FILES
+════════════════════════════════════════════════════════════════════════════════
+✅ Inspect runner filesystem:
+   docker run --rm --entrypoint sh inventory-service-image:latest -c "ls -lah /app1"
+✅ Inspect builder artifacts:
+   docker build --target builder -t inventory-builder .
+   docker run --rm --entrypoint sh inventory-builder -c "ls -lah /app/target"
+✅ Find files:
+   docker run --rm --entrypoint sh inventory-service-image:latest -c "find /app1 -maxdepth 2 -type f"
+🔵 YOUR ACTUAL OBSERVATIONS:
+   /app1 directory was empty.
+   /app/target contained WAR files.
+✅ CONFIRMED:
+   Maven successfully produced WAR artifacts.
+   The Dockerfile was looking for JAR artifacts.
+   Therefore, the expected JAR was absent from the runner.
+📌 Inspect actual artifacts before changing runtime commands.
+════════════════════════════════════════════════════════════════════════════════
+🟢 11. DOCKER COMPOSE
+════════════════════════════════════════════════════════════════════════════════
+🎯 PURPOSE:
+   Define and manage containers, networks, volumes and configuration
+   using a YAML file.
+✅ CORRECTED COMPOSE EXAMPLE:
+   services:
+     inventory-service:
+       image: inventory-service-image:latest
+       container_name: myInventoryContainer
+       ports:
+         - "8080:8080"
+       environment:
+         - suppu=123
+       networks:
+         - mynetwork
+       volumes:
+         - myvolume:/app/data
+       depends_on:
+         - db-service
+   volumes:
+     myvolume:
+   networks:
+     mynetwork:
+⚠️ This example requires db-service to be defined under services.
+⚠️ Port 8080:8080 assumes Spring Boot listens on port 8080.
+🔵 YAML CORRECTIONS:
+   ❌ environment_variables → ✅ environment
+   ❌ volume                → ✅ volumes
+   ❌ depends-on            → ✅ depends_on
+   ❌ ports: 8080:80        → ✅ ports: ["8080:80"]
+   ❌ networks: mynetwork   → ✅ networks: [mynetwork]
+   ❌ -suppu=123            → ✅ - suppu=123
+   ❌ myvolume: /app/data   → ✅ myvolume:/app/data
+📌 Top-level version: is obsolete in modern Docker Compose.
+📌 YAML indentation and spaces are important.
+════════════════════════════════════════════════════════════════════════════════
+🟢 12. DOCKER COMPOSE COMPONENTS
+════════════════════════════════════════════════════════════════════════════════
+services:       → Defines application containers.
+image:          → Docker image used by a service.
+container_name: → Explicit container name.
+ports:          → Maps host port to container port.
+environment:    → Supplies environment variables.
+networks:       → Connects services to Docker networks.
+volumes:        → Provides persistent/shared storage.
+depends_on:     → Controls service startup ordering.
+🔵 PORT MAPPING:
+   HOST:CONTAINER
+   8080:80   → Host 8080 forwards to container 80.
+   8080:8080 → Host 8080 forwards to container 8080.
+🔵 NAMED VOLUME:
+   myvolume:/app/data
+   myvolume  → Docker-managed named volume.
+   /app/data → Mount location inside the container.
+🔵 NETWORK:
+   mynetwork → Custom network for service communication.
+📌 depends_on does not automatically guarantee database readiness.
+📌 A database healthcheck and suitable dependency condition can be used
+   when startup must wait for a healthy database.
+════════════════════════════════════════════════════════════════════════════════
+🟢 13. DOCKER COMPOSE COMMANDS
+════════════════════════════════════════════════════════════════════════════════
+✅ Validate configuration:
+   docker compose config
+✅ Start services:
+   docker compose up -d
+✅ Start with custom filename:
+   docker compose -f docker-compose.yml up -d
+✅ Check running services:
+   docker compose ps
+✅ Check all service containers:
+   docker compose ps -a
+✅ View logs:
+   docker compose logs
+✅ Follow logs:
+   docker compose logs -f
+✅ View Inventory Service logs:
+   docker compose logs inventory-service
+✅ View last 100 log lines:
+   docker compose logs --tail=100 inventory-service
+✅ Recreate containers:
+   docker compose up -d --force-recreate
+✅ Stop and remove Compose containers/networks:
+   docker compose down
+📌 -d means detached/background mode.
+📌 -f specifies the Compose filename.
+📌 -f after logs means follow live log output.
+📌 docker compose down does not remove named volumes by default.
+════════════════════════════════════════════════════════════════════════════════
+🟢 14. WHY DOCKER COMPOSE SAID STARTED BUT CONTAINER EXITED
+════════════════════════════════════════════════════════════════════════════════
+🔵 ACTUAL OUTPUT:
+   Container myInventoryContainer Started
+   docker ps → No running containers.
+   docker ps -a → myInventoryContainer Exited (1).
+✅ EXPLANATION:
+   Docker successfully started the container.
+   The container's main process subsequently terminated.
+   Exit code 1 indicates an unsuccessful process exit.
+📌 Started does not mean the application is healthy or still running.
+📌 docker ps displays running containers.
+📌 docker ps -a displays running and stopped containers.
+✅ DEBUG:
+   docker logs myInventoryContainer
+   docker compose logs --tail=100 inventory-service
+🔴 POSSIBLE CAUSES:
+   - Missing application artifact.
+   - Incorrect ENTRYPOINT.
+   - Spring Boot startup exception.
+   - Database connection failure.
+   - Config Server unavailable.
+   - Missing application configuration/environment variables.
+⚠️ These were possible causes; the precise Compose runtime failure
+   was not confirmed because its application logs were not provided.
+════════════════════════════════════════════════════════════════════════════════
+🟢 15. DOCKER VOLUMES AND NETWORKS CREATED BY COMPOSE
+════════════════════════════════════════════════════════════════════════════════
+🔵 YOUR ACTUAL OUTPUT:
+   Volume  → dockercontext_myvolume
+   Network → dockercontext_mynetwork
+   Container → myInventoryContainer
+✅ EXPLANATION:
+   Docker Compose created the declared volume and network.
+   Compose commonly prefixes resource names with the project name.
+   Here, the project name was dockercontext.
+📌 These resources can exist even when the application container exits.
+════════════════════════════════════════════════════════════════════════════════
+🟢 16. PUSHING DOCKER IMAGES TO DOCKER HUB
+════════════════════════════════════════════════════════════════════════════════
+🔴 YOUR COMMAND:
+   docker push inventory-service-image:latest
+🔴 ERROR:
+   push access denied
+   insufficient_scope: authorization failed
+🔵 DOCKER INTERPRETED IMAGE NAME AS:
+   docker.io/library/inventory-service-image:latest
+✅ ROOT CAUSE:
+   The unqualified image name targeted Docker Hub's library namespace,
+   which is reserved for Docker Official Images.
+✅ FIX: USE YOUR OWN DOCKER HUB NAMESPACE.
+   Step 1 → docker login
+   Step 2 → docker tag inventory-service-image:latest YOUR_USERNAME/inventory-service-image:latest
+   Step 3 → docker push YOUR_USERNAME/inventory-service-image:latest
+✅ Pull image:
+   docker pull YOUR_USERNAME/inventory-service-image:latest
+✅ Update Compose:
+   image: YOUR_USERNAME/inventory-service-image:latest
+🔵 IMAGE NAMING:
+   Registry → Namespace → Repository → Tag
+   docker.io → YOUR_USERNAME → inventory-service-image → latest
+📌 docker tag creates another image reference; it does not rebuild.
+📌 docker push uploads the tagged image to a registry.
+📌 docker pull downloads an image from a registry.
+📌 Login and repository permissions must allow the push.
+📌 Successfully pushing an image does not guarantee application startup.
+════════════════════════════════════════════════════════════════════════════════
+🟢 17. COMPLETE DEVELOPMENT-TO-DEPLOYMENT FLOW
+════════════════════════════════════════════════════════════════════════════════
+🟦 Java Source → 🟨 Maven Build → 🟩 WAR/JAR → 🟪 Docker Image → 🐳 Container
+✅ STEP 1: Build image.
+   docker build -t inventory-service-image:latest .
+✅ STEP 2: Verify image.
+   docker images
+✅ STEP 3: Inspect generated application artifact if necessary.
+   docker build --target builder -t inventory-builder .
+   docker run --rm --entrypoint sh inventory-builder -c "ls -lah /app/target"
+✅ STEP 4: Run container.
+   docker run --rm inventory-service-image:latest
+✅ STEP 5: Start using Docker Compose.
+   docker compose up -d
+✅ STEP 6: Verify status.
+   docker compose ps -a
+✅ STEP 7: Inspect logs.
+   docker compose logs --tail=100 inventory-service
+✅ STEP 8: Authenticate to Docker Hub.
+   docker login
+✅ STEP 9: Tag image.
+   docker tag inventory-service-image:latest YOUR_USERNAME/inventory-service-image:latest
+✅ STEP 10: Push image.
+   docker push YOUR_USERNAME/inventory-service-image:latest
+✅ STEP 11: Pull elsewhere.
+   docker pull YOUR_USERNAME/inventory-service-image:latest
+════════════════════════════════════════════════════════════════════════════════
+🎯 FINAL KEY TAKEAWAYS
+════════════════════════════════════════════════════════════════════════════════
+✅ JDK images provide Java, not Maven.
+✅ Maven Wrapper and Maven Docker images are alternative build approaches.
+✅ Multi-stage builds separate compilation from execution.
+✅ Maven output must match Dockerfile COPY patterns.
+✅ Your Inventory Service currently generates WAR, not JAR.
+✅ Executable Spring Boot WAR files can run using java -jar.
+✅ Avoid wildcard-based runtime paths when exact filenames are available.
+✅ Use matching/compatible Java versions for builder and runner.
+✅ RUN executes during build; ENTRYPOINT executes during container startup.
+✅ Docker cache explains why subsequent builds can be much faster.
+✅ .dockerignore must not exclude required build files.
+✅ Docker Compose manages services, networks, volumes and configuration.
+✅ Container Started does not guarantee the application remains running.
+✅ docker logs is essential for diagnosing runtime failures.
+✅ Docker Hub requires a namespace you are authorized to push into.
+✅ Build success ≠ Container startup success ≠ Application readiness.
+════════════════════════════════════════════════════════════════════════════════
+
+
+What I consolidated: All the commands, configurations, errors, corrections, and verified observations from our Docker learning session, with compact sections and horizontal flows for easy revision.

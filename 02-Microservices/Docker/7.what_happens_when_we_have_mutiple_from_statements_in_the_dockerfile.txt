@@ -1,0 +1,630 @@
+Multi-stage Docker builds are especially useful for your Spring Boot microservices because you can build the application using Maven and JDK, then run it using only the JRE. This keeps unnecessary build tools out of the final image.
+
+Here is the complete explanation of multiple FROM instructions, including their internal working, filesystem isolation, COPY --from, stage naming, build targets, and practical examples, in one copyable block.
+
+🐳 DOCKER MULTI-STAGE BUILDS: MULTIPLE FROM INSTRUCTIONS
+════════════════════════════════════════════════════════════════════
+🎯 CONCEPT: Multiple FROM instructions = Multiple build stages
+════════════════════════════════════════════════════════════════════
+
+📌 1. WHAT HAPPENS WHEN WE USE MULTIPLE FROM INSTRUCTIONS?
+────────────────────────────────────────────────────────────
+Every FROM instruction starts a NEW BUILD STAGE.
+
+Example:
+
+FROM alpine:latest
+RUN mkdir /app1
+
+FROM ubuntu:24.04
+RUN mkdir /app2
+
+Docker creates TWO independent build stages.
+
+🟢 STAGE 1 → Alpine Linux
+🔵 STAGE 2 → Ubuntu Linux
+
+IMPORTANT:
+• Each stage has its own base image.
+• Each stage has its own filesystem.
+• A new FROM starts a new build stage.
+• Files are NOT automatically transferred between stages.
+• By default, the final FROM stage produces the output image.
+• Previous stages can supply files to later stages.
+
+🔷 INTERNAL FLOW:
+
+[FROM Alpine] → [Stage 1 Filesystem] → [Build Operations]
+                                             |
+                                             | Separate stage
+                                             v
+[FROM Ubuntu] → [Stage 2 Filesystem] → [Final Docker Image]
+
+⚠️ The second FROM does NOT extend the first stage automatically.
+
+════════════════════════════════════════════════════════════════════
+📌 2. SIMPLE EXAMPLE: TWO FROM INSTRUCTIONS
+────────────────────────────────────────────────────────────
+Dockerfile:
+
+FROM alpine:latest
+
+WORKDIR /app
+
+RUN mkdir folder1
+RUN echo "Hello Alpine" > file1.txt
+
+FROM ubuntu:24.04
+
+WORKDIR /app
+
+RUN mkdir folder2
+RUN echo "Hello Ubuntu" > file2.txt
+
+CMD ["ls", "-la", "/app"]
+
+🔵 WHAT HAPPENS?
+
+STAGE 1: ALPINE
+────────────────────────────────────────────────────────────
+FROM alpine:latest
+
+Docker creates an Alpine-based build stage.
+
+RUN mkdir folder1
+RUN echo "Hello Alpine" > file1.txt
+
+Stage 1 filesystem:
+
+/app/
+  ├── folder1/
+  └── file1.txt
+
+STAGE 2: UBUNTU
+────────────────────────────────────────────────────────────
+FROM ubuntu:24.04
+
+Docker starts a NEW build stage using Ubuntu.
+
+RUN mkdir folder2
+RUN echo "Hello Ubuntu" > file2.txt
+
+Stage 2 filesystem:
+
+/app/
+  ├── folder2/
+  └── file2.txt
+
+IMPORTANT:
+Stage 2 does not automatically contain Stage 1 files.
+
+════════════════════════════════════════════════════════════════════
+📌 3. WHAT HAPPENS WHEN WE BUILD THE IMAGE?
+────────────────────────────────────────────────────────────
+Build:
+
+docker build -t myimage .
+
+Docker processes the required build stages.
+
+By default, the final stage becomes the output image.
+
+🔷 BUILD FLOW:
+
+[Stage 1: Alpine] → [Intermediate Build Result]
+                              |
+                              | Not automatically merged
+                              v
+[Stage 2: Ubuntu] → [Final Image: myimage]
+
+Run:
+
+docker run --rm myimage
+
+Expected directory contents:
+
+folder2
+file2.txt
+
+❌ folder1 is missing.
+❌ file1.txt is missing.
+
+WHY?
+
+Because the final image comes from Stage 2.
+
+Stage 1 files were never copied into Stage 2.
+
+NOTE:
+Modern BuildKit may skip stages that the selected target
+does not depend on.
+
+════════════════════════════════════════════════════════════════════
+📌 4. HOW TO COPY FILES BETWEEN STAGES?
+────────────────────────────────────────────────────────────
+Use:
+
+COPY --from=STAGE SOURCE DESTINATION
+
+Example:
+
+FROM alpine:latest AS stage1
+
+WORKDIR /app
+
+RUN mkdir folder1
+RUN echo "Hello Alpine" > file1.txt
+
+FROM ubuntu:24.04 AS stage2
+
+WORKDIR /app
+
+COPY --from=stage1 /app/file1.txt /app/file1.txt
+
+RUN mkdir folder2
+RUN echo "Hello Ubuntu" > file2.txt
+
+CMD ["ls", "-la", "/app"]
+
+🔷 FILE TRANSFER:
+
+[Stage 1: Alpine] ── COPY file1.txt ──→ [Stage 2: Ubuntu]
+                                                |
+                                                v
+                                           [Final Image]
+
+Final filesystem:
+
+/app/
+  ├── file1.txt
+  ├── folder2/
+  └── file2.txt
+
+IMPORTANT:
+Only file1.txt was copied.
+
+folder1 was NOT copied.
+
+Docker does not automatically copy the complete filesystem.
+
+════════════════════════════════════════════════════════════════════
+📌 5. WHAT DOES COPY --from ACTUALLY DO?
+────────────────────────────────────────────────────────────
+Syntax:
+
+COPY --from=stage1 /app/file1.txt /app/file1.txt
+
+Explanation:
+
+--from=stage1
+→ Select the source build stage.
+
+First path:
+/app/file1.txt
+→ File inside Stage 1.
+
+Second path:
+/app/file1.txt
+→ Destination inside the current stage.
+
+🔷 FLOW:
+
+[Stage 1 File] → [COPY --from] → [Stage 2 File]
+
+The copied file becomes part of Stage 2.
+
+The original file remains in Stage 1's build result.
+
+COPY --from is a build-time copy operation.
+
+It does NOT create a shared volume or runtime mount.
+
+════════════════════════════════════════════════════════════════════
+📌 6. NAMING BUILD STAGES USING AS
+────────────────────────────────────────────────────────────
+Example:
+
+FROM alpine:latest AS builder
+
+FROM ubuntu:24.04 AS runtime
+
+Here:
+
+builder → Name of Stage 1.
+runtime → Name of Stage 2.
+
+Stage names make Dockerfiles easier to understand.
+
+Copy using stage name:
+
+COPY --from=builder /app/file.txt /app/file.txt
+
+Alternative: Use stage index.
+
+COPY --from=0 /app/file.txt /app/file.txt
+
+Stage numbering:
+
+First FROM  → Stage 0
+Second FROM → Stage 1
+Third FROM  → Stage 2
+
+✅ Recommended:
+Use meaningful stage names.
+
+Examples:
+builder
+runtime
+test
+development
+production
+
+════════════════════════════════════════════════════════════════════
+📌 7. WHY DO WE NEED MULTI-STAGE BUILDS?
+────────────────────────────────────────────────────────────
+Imagine your Spring Boot application.
+
+To BUILD the application, you need:
+
+• Maven
+• JDK
+• Source code
+• Build dependencies
+• Compilation tools
+
+But to RUN a packaged Spring Boot JAR, you generally need:
+
+• Compatible Java runtime
+• Application JAR
+• Required runtime configuration
+
+You normally do NOT need Maven or Java source code.
+
+🔴 WITHOUT MULTI-STAGE BUILD:
+
+[Maven + JDK + Source + Dependencies + JAR]
+                    |
+                    v
+             [Runtime Image]
+
+Build tools and unnecessary files may remain in the image.
+
+🟢 WITH MULTI-STAGE BUILD:
+
+[Maven + JDK + Source] → [Build JAR] → [JRE + JAR]
+                                            |
+                                            v
+                                      [Final Image]
+
+Benefits:
+✅ Smaller final images are often possible.
+✅ Build tools can be excluded from runtime images.
+✅ Reduced unnecessary runtime dependencies.
+✅ Better separation of build and execution.
+✅ Easier maintenance.
+✅ Potentially reduced security attack surface.
+
+════════════════════════════════════════════════════════════════════
+📌 8. REAL EXAMPLE: SPRING BOOT + MAVEN + JAVA 25
+────────────────────────────────────────────────────────────
+Assume your project contains:
+
+pom.xml
+src/
+  main/
+  test/
+
+Assume Maven produces:
+
+target/app.jar
+
+DOCKERFILE:
+
+# 🟢 STAGE 1: BUILD APPLICATION
+
+FROM maven:3.9-eclipse-temurin-25 AS builder
+
+WORKDIR /app
+
+COPY pom.xml .
+COPY src ./src
+
+RUN mvn clean package -DskipTests
+
+
+# 🔵 STAGE 2: RUN APPLICATION
+
+FROM eclipse-temurin:25-jre AS runtime
+
+WORKDIR /app
+
+COPY --from=builder /app/target/app.jar app.jar
+
+EXPOSE 8080
+
+ENTRYPOINT ["java", "-jar", "app.jar"]
+
+IMPORTANT:
+The JAR filename must match the artifact actually produced
+by your Maven build.
+
+The example also assumes your application listens on port 8080.
+
+════════════════════════════════════════════════════════════════════
+📌 9. INTERNAL WORKING OF THE SPRING BOOT BUILD
+────────────────────────────────────────────────────────────
+STEP 1:
+Docker reads the first FROM.
+
+FROM maven:3.9-eclipse-temurin-25 AS builder
+
+Docker prepares the Maven + JDK build environment.
+
+STEP 2:
+Docker copies the project files.
+
+COPY pom.xml .
+COPY src ./src
+
+STEP 3:
+Docker executes Maven.
+
+RUN mvn clean package -DskipTests
+
+Maven:
+• Resolves dependencies.
+• Compiles source code.
+• Packages the application.
+• Produces the application artifact.
+
+Note:
+-DskipTests skips test execution, not necessarily test compilation.
+
+STEP 4:
+Docker encounters the second FROM.
+
+FROM eclipse-temurin:25-jre AS runtime
+
+A NEW stage starts with a Java runtime image.
+
+STEP 5:
+Docker copies the JAR from the builder stage.
+
+COPY --from=builder /app/target/app.jar app.jar
+
+STEP 6:
+Docker configures startup.
+
+ENTRYPOINT ["java", "-jar", "app.jar"]
+
+STEP 7:
+Docker produces the final runtime image.
+
+🔷 COMPLETE HORIZONTAL FLOW:
+
+[Source] → [Maven + JDK] → [Compile] → [JAR] → [JRE Image] → [Container]
+
+════════════════════════════════════════════════════════════════════
+📌 10. BUILD AND RUN THE FINAL IMAGE
+────────────────────────────────────────────────────────────
+Build:
+
+docker build -t order-service .
+
+Run:
+
+docker run -d --name order-service -p 8080:8080 order-service
+
+Check:
+
+docker ps
+
+View logs:
+
+docker logs -f order-service
+
+Docker runs the application using the final runtime image.
+
+The container does not need to execute Maven again.
+
+════════════════════════════════════════════════════════════════════
+📌 11. BUILD ONLY A PARTICULAR STAGE
+────────────────────────────────────────────────────────────
+Docker supports:
+
+docker build --target STAGE_NAME -t IMAGE_NAME .
+
+Example:
+
+docker build --target builder -t order-builder .
+
+Meaning:
+Build the builder stage as the selected output.
+
+Build the runtime stage explicitly:
+
+docker build --target runtime -t order-service .
+
+Useful for:
+• Debugging intermediate stages.
+• Testing build environments.
+• Producing development images.
+• Producing production images.
+
+🔷 FLOW:
+
+[Dockerfile] → [--target builder] → [Builder Image]
+
+[Dockerfile] → [--target runtime] → [Runtime Image]
+
+════════════════════════════════════════════════════════════════════
+📌 12. MULTIPLE FROM INSTRUCTIONS: IMPORTANT RULES
+────────────────────────────────────────────────────────────
+✅ Every FROM starts a new build stage.
+
+✅ Each stage can use a different base image.
+
+✅ Each stage has its own filesystem and configuration.
+
+✅ Files are not automatically transferred between stages.
+
+✅ COPY --from transfers selected files between stages.
+
+✅ AS assigns a readable name to a stage.
+
+✅ Stages can also be referenced using numeric indexes.
+
+✅ Stage numbering starts from zero.
+
+✅ By default, the final stage is the output image.
+
+✅ --target selects a specific output stage.
+
+✅ BuildKit can skip unrelated stages.
+
+✅ The final image does not automatically contain the
+   previous stages' build tools or source files.
+
+✅ Multi-stage builds can improve image size and security.
+
+════════════════════════════════════════════════════════════════════
+📌 13. COMMON MISUNDERSTANDINGS
+────────────────────────────────────────────────────────────
+❓ Does the second FROM replace the first FROM?
+
+✅ It starts a new build stage.
+It does not modify the first stage.
+
+❓ Does the second stage inherit the first stage's files?
+
+❌ Not automatically.
+
+❓ Are two FROM instructions invalid?
+
+❌ No. Multiple FROM instructions are valid.
+
+❓ Do two FROM instructions create two running containers?
+
+❌ No. They define build stages, not running application containers.
+
+❓ Does Docker merge Alpine and Ubuntu automatically?
+
+❌ No. Their filesystems are not automatically merged.
+
+❓ Can I copy a file from Stage 1 to Stage 2?
+
+✅ Yes, using COPY --from.
+
+❓ Can I copy an entire directory?
+
+✅ Yes.
+
+Example:
+
+COPY --from=builder /app/output/ /app/output/
+
+❓ Can I have three or more FROM instructions?
+
+✅ Yes.
+
+Example:
+
+FROM maven:3.9-eclipse-temurin-25 AS builder
+
+FROM eclipse-temurin:25-jre AS testing
+
+FROM eclipse-temurin:25-jre AS production
+
+❓ Must every stage use a different base image?
+
+❌ No. Multiple stages can use the same base image.
+
+❓ Can I build only Stage 1?
+
+✅ Yes, using docker build --target.
+
+❓ Does the final image contain Maven automatically?
+
+❌ No, if Maven exists only in the builder stage and is
+   not copied or otherwise included in the final stage.
+
+════════════════════════════════════════════════════════════════════
+📌 14. FINAL COMPARISON
+────────────────────────────────────────────────────────────
+SINGLE-STAGE BUILD:
+
+FROM maven:3.9-eclipse-temurin-25
+
+WORKDIR /app
+
+COPY pom.xml .
+COPY src ./src
+
+RUN mvn package -DskipTests
+
+ENTRYPOINT ["java", "-jar", "target/app.jar"]
+
+Result:
+The runtime image includes the Maven-based environment.
+
+MULTI-STAGE BUILD:
+
+FROM maven:3.9-eclipse-temurin-25 AS builder
+
+WORKDIR /app
+
+COPY pom.xml .
+COPY src ./src
+
+RUN mvn package -DskipTests
+
+FROM eclipse-temurin:25-jre AS runtime
+
+WORKDIR /app
+
+COPY --from=builder /app/target/app.jar app.jar
+
+ENTRYPOINT ["java", "-jar", "app.jar"]
+
+Result:
+The final runtime image uses the JRE-based environment
+and contains the copied application JAR.
+
+════════════════════════════════════════════════════════════════════
+🎯 15. FINAL MEMORY FORMULA
+════════════════════════════════════════════════════════════════════
+
+🟢 FIRST FROM
+   → Prepare the build environment.
+   → Install/build/compile application.
+   → Produce application artifacts.
+
+🔵 SECOND FROM
+   → Start a fresh runtime environment.
+   → Copy only required artifacts.
+   → Configure application startup.
+
+🟣 COPY --from
+   → Transfer selected files between stages.
+
+🟡 AS
+   → Assign a name to a build stage.
+
+🔴 --target
+   → Select which stage should become the output image.
+
+🔷 ONE-LINE SUMMARY:
+
+[Build Stage] → [Required Artifacts] → [Runtime Stage] → [Final Image]
+
+════════════════════════════════════════════════════════════════════
+✅ MULTIPLE FROM = MULTI-STAGE BUILD
+✅ EACH FROM = NEW BUILD STAGE
+✅ COPY --from = TRANSFER FILES BETWEEN STAGES
+✅ FINAL STAGE = DEFAULT OUTPUT IMAGE
+════════════════════════════════════════════════════════════════════
+
+
+Key distinction: Multiple FROM instructions create separate build stages, not separate running containers. The final stage receives only what you explicitly copy or otherwise include, which is why multi-stage builds are so useful for Spring Boot applications.
+
+Source: Docker's official multi-stage build documentation.

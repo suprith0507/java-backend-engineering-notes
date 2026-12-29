@@ -1,0 +1,1972 @@
+Your confusion makes sense because Gateway filters combine several concepts: route matching, global versus route-specific filters, ordering, reactive execution, and request/response interception. Let's connect them using your Orders Service, Inventory Service, JWT authentication, and authorization project, with one consistent example throughout. The explanation follows the official Spring Cloud Gateway WebFlux architecture and filter-ordering model.
+
+🌈 SPRING CLOUD API GATEWAY FILTERS
+==================================
+✅ Complete architecture + internal working + AOP explanation
+✅ GlobalFilter vs GatewayFilter
+✅ Pre-filter vs post-filter
+✅ Ordering + OrderedGatewayFilter
+✅ Reactor, Mono, ServerWebExchange, GatewayFilterChain
+✅ Sample Java code + application.yml
+✅ JWT authentication + role authorization
+✅ Based on your e-commerce microservices project
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 1. WHAT IS SPRING CLOUD API GATEWAY?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Imagine your e-commerce application contains these services:
+
+🟦 API Gateway       → localhost:9010
+🟨 Order Service     → localhost:9020
+🟩 Inventory Service → localhost:9030
+🟪 Eureka Server     → Service discovery
+
+Without API Gateway:
+
+Client → Order Service
+Client → Inventory Service
+Client → Payment Service
+
+Problems:
+❌ Clients must know the addresses of multiple services.
+❌ Authentication logic may be repeated across services.
+❌ Common logging, routing and security become harder.
+❌ Service instances may change dynamically.
+
+With API Gateway:
+
+🌐 Client → 🚪 API Gateway → 🛒 Order Service
+                        ↘ → 📦 Inventory Service
+                        ↘ → 💳 Payment Service
+
+The API Gateway provides one entry point for clients.
+
+Main responsibilities:
+✅ Route requests to the appropriate microservice.
+✅ Apply authentication and authorization.
+✅ Modify requests and responses.
+✅ Add or remove HTTP headers.
+✅ Apply logging and monitoring.
+✅ Integrate load balancing.
+✅ Apply rate limiting and other cross-cutting policies.
+
+IMPORTANT:
+The Gateway normally acts as an HTTP reverse proxy.
+It does not need to call your service controllers directly.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 2. WHAT IS A GATEWAY FILTER?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+A Gateway filter is a component that intercepts HTTP traffic
+passing through the API Gateway.
+
+It can execute logic:
+1️⃣ Before a request reaches a downstream microservice.
+2️⃣ While the downstream request is being handled.
+3️⃣ During response processing.
+
+Example:
+
+Client → Gateway → JWT Check → Order Service
+
+Suppose a client sends:
+
+GET /api/v1/orders/core/allOrders
+Authorization: Bearer <jwt>
+
+Before forwarding the request, Gateway can:
+✅ Read the Authorization header.
+✅ Validate the JWT.
+✅ Check the user's roles.
+✅ Add X-UserId to the downstream request.
+✅ Reject unauthorized requests.
+
+When the backend produces a response, Gateway can:
+✅ Log the response status.
+✅ Add response headers.
+✅ Add cookies before response commitment.
+✅ Apply supported response transformations.
+
+This is the fundamental purpose of Gateway filters.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 3. TYPES OF GATEWAY FILTERS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Spring Cloud Gateway WebFlux primarily supports:
+
+1️⃣ GlobalFilter
+2️⃣ GatewayFilter
+
+Both use a similar method:
+
+Mono<Void> filter(ServerWebExchange exchange,
+                  GatewayFilterChain chain);
+
+But their scope is different.
+
+🟦 A. GLOBAL FILTER
+-------------------
+
+A GlobalFilter participates in the filter chain for
+matched Gateway routes.
+
+Example:
+
+Order request → GlobalLoggingFilter
+Product request → GlobalLoggingFilter
+Payment request → GlobalLoggingFilter
+
+Typical use cases:
+✅ Common request/response logging.
+✅ Request correlation IDs.
+✅ Monitoring and request timing.
+✅ Common HTTP header processing.
+✅ Cross-route policies.
+
+Global filters don't need to be listed separately
+under each route's filters in application.yml.
+
+🟩 B. GATEWAY FILTER
+--------------------
+
+A GatewayFilter is generally associated with a route.
+
+Example:
+
+Order route:
+  → Authentication
+  → Authorization
+
+Inventory route:
+  → Logging only
+
+This lets you apply different behavior to different routes.
+
+Typical use cases:
+✅ Route-specific JWT authentication.
+✅ Route-specific role authorization.
+✅ Route-specific headers.
+✅ URL path rewriting.
+✅ Service-specific policies.
+
+IMPORTANT:
+A GatewayFilterFactory creates GatewayFilter instances.
+The factory itself is not the per-request filter.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 4. GLOBAL FILTER VS GATEWAY FILTER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Feature                  GlobalFilter       GatewayFilter
+---------------------------------------------------------
+Interface                GlobalFilter       GatewayFilter
+Scope                    All matched routes Selected routes
+Registration             @Component         Factory + route
+YAML route entry         Not required       Usually required
+Receives exchange        Yes                Yes
+Receives filter chain    Yes                Yes
+Supports pre-processing  Yes                Yes
+Supports post-processing Yes                Yes
+Can use Ordered          Yes                Yes
+Uses AOP by default      No                 No
+
+Important distinction:
+
+GlobalFilter:
+  Spring manages the filter itself as a bean.
+
+Custom GatewayFilter:
+  Spring manages the GatewayFilterFactory as a bean.
+  The factory creates the actual GatewayFilter.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🏗️ 5. INTERNAL ARCHITECTURE OF SPRING CLOUD GATEWAY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+For your WebFlux-based API Gateway:
+
+🌐 Client → Reactor Netty → WebFlux → Route Matching
+                                       ↓
+                           FilteringWebHandler
+                                       ↓
+                           Combined Filter Chain
+                                       ↓
+                           Routing to Microservice
+                                       ↓
+                           Backend HTTP Response
+                                       ↓
+                                  Client
+
+More precisely, request handling involves:
+
+1️⃣ Reactor Netty
+   Receives and handles HTTP traffic using reactive I/O.
+
+2️⃣ Spring WebFlux
+   Provides the reactive request-processing infrastructure.
+
+3️⃣ DispatcherHandler
+   Acts as the WebFlux front controller.
+
+4️⃣ RoutePredicateHandlerMapping
+   Determines whether a Gateway route matches the request.
+
+5️⃣ FilteringWebHandler
+   Handles the matched Gateway route.
+
+6️⃣ Combined filter chain
+   Contains global filters and route-specific filters.
+
+7️⃣ Routing infrastructure
+   Resolves the destination and forwards the HTTP request.
+
+8️⃣ Response processing
+   Processes the downstream response through the chain.
+
+9️⃣ HTTP response completion
+   Sends the response back to the client.
+
+IMPORTANT:
+The Gateway uses WebFlux's request-handling and reactive
+filter-chain infrastructure.
+
+It does not require an application controller for every
+proxied API route.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 6. WHAT HAPPENS WHEN THE GATEWAY STARTS?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Let's separate application startup from request execution.
+
+🟦 DURING APPLICATION STARTUP
+-----------------------------
+
+Spring Boot starts
+      ↓
+Loads application.yml
+      ↓
+Registers GlobalFilter beans
+      ↓
+Registers GatewayFilterFactory beans
+      ↓
+Loads Gateway route definitions
+      ↓
+Prepares routing and filtering infrastructure
+
+The configuration contains information such as:
+
+- Route ID
+- Destination URI
+- Predicates
+- Filter names
+- Filter arguments
+
+Example:
+
+name: Authentication
+args:
+  enabled: true
+
+Gateway uses the AuthenticationGatewayFilterFactory
+to create a filter using the supplied Config.
+
+Conceptually:
+
+YAML arguments → Config object → apply(config) → GatewayFilter
+
+IMPORTANT:
+apply(Config) is concerned with creating/configuring the
+filter instance.
+
+filter(exchange, chain) handles incoming requests.
+
+Therefore:
+
+apply()  → Filter creation/configuration
+filter() → Per-request processing
+
+A factory does not need to create a new filter instance
+for every incoming HTTP request.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 7. WHAT HAPPENS WHEN AN HTTP REQUEST ARRIVES?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Example request:
+
+GET /api/v1/orders/core/allOrders
+
+🟩 STEP 1: RECEIVE REQUEST
+--------------------------
+
+Client → API Gateway
+
+Reactor Netty receives the request.
+
+Spring WebFlux processes it through its HTTP handling
+infrastructure.
+
+🟩 STEP 2: MATCH A ROUTE
+------------------------
+
+Gateway examines route predicates.
+
+Example:
+
+Path=/api/v1/orders/**
+
+Incoming request:
+
+/api/v1/orders/core/allOrders
+
+Matches the order-service route.
+
+Another request:
+
+/api/v1/products/all
+
+Matches the inventory-service route.
+
+Predicates answer:
+
+"Should this route handle the request?"
+
+🟩 STEP 3: BUILD THE COMBINED FILTER CHAIN
+-----------------------------------------
+
+For the matched Order route, Gateway combines:
+
+Global filters:
+  GlobalLoggingFilter
+
+Route filters:
+  StripPrefix
+  CustomGatewayFilter
+  AuthenticationGatewayFilter
+  AuthorizationGatewayFilter
+
+Gateway then sorts the combined filters according
+to their effective order.
+
+🟩 STEP 4: EXECUTE FILTERS
+--------------------------
+
+Each filter can inspect or modify the request.
+
+A filter either:
+
+A. Continues:
+   return chain.filter(exchange);
+
+B. Rejects:
+   return exchange.getResponse().setComplete();
+
+C. Returns an error or alternative reactive result.
+
+If authentication rejects the request, later filters
+and the backend service are not called through that path.
+
+🟩 STEP 5: ROUTE THE REQUEST
+----------------------------
+
+When the chain reaches the routing infrastructure:
+
+Gateway → ORDER-SERVICE
+
+For an lb:// URI, load-balancing integration resolves
+the logical service to an available service instance.
+
+Example:
+
+lb://ORDER-SERVICE → http://localhost:9020
+
+This requires correctly configured service discovery
+and Spring Cloud LoadBalancer.
+
+🟩 STEP 6: PROCESS THE RESPONSE
+-------------------------------
+
+Backend produces an HTTP response.
+
+Gateway completes the reactive processing chain.
+
+Post-processing callbacks execute at their appropriate
+points in that lifecycle.
+
+Response → Client
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟡 8. PRE-FILTER AND POST-FILTER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+These do not necessarily represent two separate classes.
+
+A single GatewayFilter can contain both behaviors.
+
+✅ PRE-FILTER
+
+Logic executed before delegating to the next filter.
+
+Example:
+
+log.info("PRE: Request received");
+
+return chain.filter(exchange);
+
+✅ POST-FILTER
+
+Logic composed to execute after the downstream
+publisher completes successfully.
+
+Example:
+
+return chain.filter(exchange)
+    .then(Mono.fromRunnable(() -> {
+        log.info("POST: Processing completed");
+    }));
+
+Understand the distinction:
+
+Code before chain.filter()
+  → Pre-processing
+
+chain.filter(exchange)
+  → Delegates to the remaining filter chain
+
+.then(...)
+  → Composes additional work after successful completion
+
+IMPORTANT:
+.then(...) doesn't guarantee response headers are still
+modifiable.
+
+For modifying cookies or headers before commitment,
+use response.beforeCommit().
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 9. HOW DOES FILTER ORDERING WORK?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Suppose we assign:
+
+GlobalLoggingFilter          = 3
+CustomGatewayFilter          = 4
+AuthenticationGatewayFilter  = 5
+AuthorizationGatewayFilter   = 6
+
+Lower order number = Higher precedence.
+
+Consider these four filters only.
+
+📥 REQUEST PROCESSING:
+
+🌐 Request → 🟦 Global(3) → 🟩 Custom(4) → 🔐 Auth(5) → 🛡️ Roles(6) → Backend
+
+📤 POST-PROCESSING:
+
+Backend → 🛡️ Roles(6) → 🔐 Auth(5) → 🟩 Custom(4) → 🟦 Global(3) → Client
+
+The highest-precedence filter:
+✅ Executes its pre-processing first.
+✅ Executes its corresponding post-processing last.
+
+EXAMPLE LOGS:
+
+PRE  GlobalLoggingFilter
+PRE  CustomGatewayFilter
+PRE  AuthenticationGatewayFilter
+PRE  AuthorizationGatewayFilter
+
+POST AuthorizationGatewayFilter
+POST AuthenticationGatewayFilter
+POST CustomGatewayFilter
+POST GlobalLoggingFilter
+
+IMPORTANT:
+These are illustrative logs assuming each filter executes
+and registers a successful-completion post callback.
+
+The complete chain also includes Gateway's built-in filters,
+which have their own effective order.
+
+For example, StripPrefix may run before your numbered
+custom filters.
+
+The YAML declaration order alone does not override
+explicit Ordered values.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 10. HOW DO WE DEFINE FILTER ORDER?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 GLOBAL FILTER
+----------------
+
+Implement Ordered directly:
+
+public class GlobalLoggingFilter
+        implements GlobalFilter, Ordered {
+
+    @Override
+    public int getOrder() {
+        return 3;
+    }
+}
+
+🟩 ROUTE-SPECIFIC FILTER
+-----------------------
+
+Use OrderedGatewayFilter:
+
+@Override
+public GatewayFilter apply(Config config) {
+
+    return new OrderedGatewayFilter((exchange, chain) -> {
+
+        // Filter logic
+
+        return chain.filter(exchange);
+
+    }, 4);
+}
+
+Why?
+
+OrderedGatewayFilter implements both:
+✅ GatewayFilter
+✅ Ordered
+
+It wraps your GatewayFilter and provides its order.
+
+IMPORTANT:
+Implementing Ordered on the GatewayFilterFactory itself
+does not automatically assign that order to the filter
+instance returned from apply().
+
+Another valid approach is to make the returned
+GatewayFilter instance implement Ordered directly.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 11. SAMPLE CODE: GLOBAL LOGGING FILTER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+File: GlobalLoggingFilter.java
+
+package com.ecommerce.APIGateWayService.filters;
+
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.cloud.gateway.filter.GatewayFilterChain;
+import org.springframework.cloud.gateway.filter.GlobalFilter;
+import org.springframework.core.Ordered;
+import org.springframework.stereotype.Component;
+import org.springframework.web.server.ServerWebExchange;
+import reactor.core.publisher.Mono;
+
+@Component
+@Slf4j
+public class GlobalLoggingFilter
+        implements GlobalFilter, Ordered {
+
+    @Override
+    public Mono<Void> filter(
+            ServerWebExchange exchange,
+            GatewayFilterChain chain) {
+
+        // PRE-FILTER
+        log.info("GLOBAL PRE: {} {}",
+                exchange.getRequest().getMethod(),
+                exchange.getRequest().getURI());
+
+        // POST-FILTER
+        return chain.filter(exchange)
+                .doOnSuccess(ignored -> {
+                    log.info("GLOBAL POST: status={}",
+                            exchange.getResponse().getStatusCode());
+                });
+    }
+
+    @Override
+    public int getOrder() {
+        return 3;
+    }
+}
+
+🔍 EXPLANATION:
+
+@Component:
+Registers this filter as a Spring bean.
+
+GlobalFilter:
+Makes it part of the Gateway's global filtering mechanism.
+
+Ordered:
+Gives it an explicit order.
+
+ServerWebExchange:
+Provides access to the HTTP request, response and
+request-scoped attributes.
+
+GatewayFilterChain:
+Allows the request to continue through the remaining filters.
+
+chain.filter(exchange):
+Delegates to the next filter in the chain.
+
+doOnSuccess():
+Logs successful completion of the downstream publisher.
+
+NOTE:
+You can also use then(Mono.fromRunnable(...)).
+They are not identical operators, but both can support
+appropriate post-processing use cases.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 12. SAMPLE CODE: CUSTOM GATEWAY FILTER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+File: CustomGatewayFilterFactory.java
+
+package com.ecommerce.APIGateWayService.filters;
+
+import lombok.Data;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.cloud.gateway.filter.GatewayFilter;
+import org.springframework.cloud.gateway.filter.OrderedGatewayFilter;
+import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
+import org.springframework.stereotype.Component;
+import reactor.core.publisher.Mono;
+
+@Component
+@Slf4j
+public class CustomGatewayFilterFactory
+        extends AbstractGatewayFilterFactory<CustomGatewayFilterFactory.Config> {
+
+    // STEP 1: Config class
+    @Data
+    public static class Config {
+        private boolean enabled;
+    }
+
+    // STEP 2: Constructor
+    public CustomGatewayFilterFactory() {
+        super(Config.class);
+    }
+
+    // STEP 3: Create filter
+    @Override
+    public GatewayFilter apply(Config config) {
+
+        return new OrderedGatewayFilter((exchange, chain) -> {
+
+            if (!config.isEnabled()) {
+                return chain.filter(exchange);
+            }
+
+            // PRE-FILTER
+            log.info("CUSTOM PRE: Request entered");
+
+            // POST-FILTER
+            return chain.filter(exchange)
+                    .then(Mono.fromRunnable(() -> {
+                        log.info("CUSTOM POST: Request completed");
+                    }));
+
+        }, 4);
+    }
+}
+
+🔍 EXPLANATION:
+
+AbstractGatewayFilterFactory<Config>:
+Provides the framework for creating configurable filters.
+
+Config:
+Holds configuration values from application.yml.
+
+super(Config.class):
+Tells the parent factory which configuration type it uses.
+
+apply(Config config):
+Creates and returns the GatewayFilter.
+
+OrderedGatewayFilter(..., 4):
+Makes the returned filter explicitly ordered.
+
+enabled:
+Controls whether the custom behavior is executed.
+
+NOTE:
+The conventionally named class
+CustomGatewayFilterFactory
+is referenced in YAML as:
+
+name: Custom
+
+The suffix GatewayFilterFactory is omitted.
+
+Your original class CustomGateWayFilter has a different
+name and does not follow this exact naming convention.
+The examples here use the standard Factory naming.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 13. SAMPLE CODE: AUTHENTICATION GATEWAY FILTER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Let's now connect the concepts to your JWTService.
+
+RESPONSIBILITY:
+
+Validate the token and identify the requester.
+
+Authentication answers:
+
+"Who is making this request?"
+
+Example:
+
+Authorization: Bearer <jwt>
+
+Verified claims:
+
+sub   = 1234567890
+roles = ["ADMIN"]
+
+The Gateway may forward the verified subject using
+an internal request header.
+
+File: AuthenticationGatewayFilterFactory.java
+
+package com.ecommerce.APIGateWayService.filters;
+
+import com.ecommerce.APIGateWayService.services.JWTService;
+import io.jsonwebtoken.JwtException;
+import lombok.Data;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.cloud.gateway.filter.GatewayFilter;
+import org.springframework.cloud.gateway.filter.OrderedGatewayFilter;
+import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
+import org.springframework.stereotype.Component;
+import reactor.core.publisher.Mono;
+
+@Component
+@Slf4j
+public class AuthenticationGatewayFilterFactory
+        extends AbstractGatewayFilterFactory<AuthenticationGatewayFilterFactory.Config> {
+
+    private final JWTService jwtService;
+
+    @Data
+    public static class Config {
+        private boolean enabled;
+    }
+
+    public AuthenticationGatewayFilterFactory(JWTService jwtService) {
+        super(Config.class);
+        this.jwtService = jwtService;
+    }
+
+    @Override
+    public GatewayFilter apply(Config config) {
+
+        return new OrderedGatewayFilter((exchange, chain) -> {
+
+            if (!config.isEnabled()) {
+                return chain.filter(exchange);
+            }
+
+            log.info("AUTHENTICATION PRE");
+
+            String header = exchange.getRequest()
+                    .getHeaders()
+                    .getFirst(HttpHeaders.AUTHORIZATION);
+
+            if (header == null || !header.startsWith("Bearer ")) {
+                exchange.getResponse()
+                        .setStatusCode(HttpStatus.UNAUTHORIZED);
+                return exchange.getResponse().setComplete();
+            }
+
+            String token = header.substring(7);
+
+            String userId;
+
+            try {
+                userId = jwtService.extractUsernameFromToken(token);
+            } catch (JwtException | IllegalArgumentException e) {
+                exchange.getResponse()
+                        .setStatusCode(HttpStatus.UNAUTHORIZED);
+                return exchange.getResponse().setComplete();
+            }
+
+            if (userId == null || userId.isBlank()) {
+                exchange.getResponse()
+                        .setStatusCode(HttpStatus.UNAUTHORIZED);
+                return exchange.getResponse().setComplete();
+            }
+
+            // Add verified identity to request
+            var modifiedExchange = exchange.mutate()
+                    .request(request -> request.headers(headers -> {
+                        headers.set("X-UserId", userId);
+                    }))
+                    .build();
+
+            // Demonstration cookie
+            ResponseCookie cookie = ResponseCookie
+                    .from("demoCookie", "gateway")
+                    .httpOnly(true)
+                    .secure(true)
+                    .path("/")
+                    .build();
+
+            // Register an action for response commitment
+            modifiedExchange.getResponse().beforeCommit(() ->
+                    Mono.fromRunnable(() -> {
+
+                        modifiedExchange.getResponse()
+                                .addCookie(cookie);
+
+                        log.info("COOKIE ADDED BEFORE COMMIT");
+                    })
+            );
+
+            // Continue with modified request
+            return chain.filter(modifiedExchange)
+                    .then(Mono.fromRunnable(() -> {
+                        log.info("AUTHENTICATION POST");
+                    }));
+
+        }, 5);
+    }
+}
+
+🔍 WHAT HAPPENS INTERNALLY?
+
+Client sends JWT.
+        ↓
+Authentication filter reads Authorization.
+        ↓
+JWTService verifies the token and extracts the subject.
+        ↓
+Gateway creates a modified request containing X-UserId.
+        ↓
+Gateway forwards the modified exchange.
+        ↓
+Downstream service processes the request.
+        ↓
+Response commitment triggers the cookie callback.
+        ↓
+Client receives the HTTP response.
+
+SECURITY:
+- JWTService must verify the cryptographic signature.
+- Require expiry and validate other expected claims.
+- Use a trusted key matching the token issuer.
+- The backend must not trust externally supplied X-UserId.
+- Gateway access and internal service trust must be secured.
+- The demonstration cookie does not represent a JWT.
+- Secure cookies require an appropriate HTTPS environment.
+- Authentication should be enabled for protected routes.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟡 14. AUTHORIZATION GATEWAY FILTER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Authorization answers:
+
+"What is this authenticated user allowed to access?"
+
+Example:
+
+JWT roles:
+["ADMIN", "USER"]
+
+Allowed route roles:
+["ADMIN", "DEVELOPER"]
+
+Result:
+✅ Authorized because ADMIN matches.
+
+The core authorization logic is:
+
+List<String> roles = jwtService.extractRolesFromToken(token);
+
+List<String> allowedRoles = config.getAllowedRoles();
+
+boolean authorized = roles != null
+        && allowedRoles != null
+        && !allowedRoles.isEmpty()
+        && roles.stream().anyMatch(allowedRoles::contains);
+
+if (!authorized) {
+
+    exchange.getResponse()
+            .setStatusCode(HttpStatus.FORBIDDEN);
+
+    return exchange.getResponse().setComplete();
+}
+
+return chain.filter(exchange);
+
+Important:
+This is the core logic, not the complete Authorization
+filter class. Place it after token verification with
+appropriate missing-token and exception handling.
+
+✅ 401 Unauthorized:
+Missing, expired, malformed or invalid authentication.
+
+✅ 403 Forbidden:
+Authenticated successfully, but insufficient permissions.
+
+Authentication must run before authorization.
+
+Example ordering:
+
+Authentication → 5
+Authorization  → 6
+
+A custom authorization factory can return:
+
+return new OrderedGatewayFilter((exchange, chain) -> {
+
+    // Validate the request and verify permitted roles.
+
+    return chain.filter(exchange);
+
+}, 6);
+
+Your complete implementation must also bind Config.enabled
+and Config.allowedRoles, and reject missing/invalid claims.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 15. COMPLETE APPLICATION.YML
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+This configuration assumes these registered Java classes:
+
+GlobalLoggingFilter
+CustomGatewayFilterFactory
+AuthenticationGatewayFilterFactory
+AuthorizationGatewayFilterFactory
+
+The Authorization factory should provide:
+- enabled
+- allowedRoles
+
+and return an ordered filter with order 6.
+
+File: application.yml
+
+spring:
+  application:
+    name: APIGateWayService
+
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+
+            - id: order-service
+              uri: lb://ORDER-SERVICE
+
+              predicates:
+                - Path=/api/v1/orders/**
+
+              filters:
+                - StripPrefix=2
+
+                - name: Custom
+                  args:
+                    enabled: true
+
+                - name: Authentication
+                  args:
+                    enabled: true
+
+                - name: Authorization
+                  args:
+                    enabled: true
+                    allowedRoles:
+                      - ADMIN
+                      - DEVELOPER
+
+            - id: inventory-service
+              uri: lb://INVENTORY-SERVICE
+
+              predicates:
+                - Path=/api/v1/products/**
+
+              filters:
+                - StripPrefix=2
+
+                - name: Custom
+                  args:
+                    enabled: true
+
+server:
+  port: 9010
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+
+🔍 UNDERSTANDING THE CONFIGURATION
+
+id:
+Unique identifier of the Gateway route.
+
+uri:
+Destination of the request.
+
+lb://ORDER-SERVICE:
+Use load-balanced service discovery to resolve the target.
+
+predicates:
+Conditions used to select a route.
+
+Path:
+Select a route based on incoming request path.
+
+filters:
+Filters to apply to the selected route.
+
+StripPrefix=2:
+Remove the first two path segments.
+
+Example:
+
+Incoming:
+  /api/v1/orders/core/allOrders
+
+After StripPrefix=2:
+  /orders/core/allOrders
+
+ORDER-SERVICE receives:
+  /orders/core/allOrders
+
+name: Custom:
+Finds CustomGatewayFilterFactory.
+
+name: Authentication:
+Finds AuthenticationGatewayFilterFactory.
+
+name: Authorization:
+Finds AuthorizationGatewayFilterFactory.
+
+args:
+Arguments used to populate the factory's Config object.
+
+enabled:
+A custom configuration property defined by your Config class.
+It is not a universal built-in Gateway filter setting.
+
+allowedRoles:
+The roles permitted by that route.
+
+IMPORTANT:
+The inventory route above is NOT protected by the
+Authentication and Authorization route filters.
+
+It only has StripPrefix and Custom, plus global filters.
+
+Add the security route filters if inventory endpoints
+must also require authentication or authorization.
+
+Also:
+For applications using Spring Cloud Gateway 5.x WebFlux,
+the server.webflux configuration hierarchy is applicable.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 16. WHAT ARE SERVERWEBEXCHANGE AND GATEWAYFILTERCHAIN?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+These two objects are extremely important.
+
+🟦 ServerWebExchange
+--------------------
+
+Think of it as the context of one HTTP exchange.
+
+It provides access to:
+
+exchange.getRequest()
+exchange.getResponse()
+exchange.getAttributes()
+exchange.mutate()
+
+Request information includes:
+- HTTP method
+- Path
+- Headers
+- Cookies
+- Query parameters
+
+Response information includes:
+- Status
+- Headers
+- Cookies
+- Response commitment state
+
+Example:
+
+String path = exchange.getRequest()
+        .getPath()
+        .value();
+
+String header = exchange.getRequest()
+        .getHeaders()
+        .getFirst("Authorization");
+
+Changing a request:
+
+var modifiedExchange = exchange.mutate()
+        .request(request -> request.headers(headers -> {
+            headers.set("X-Test", "123");
+        }))
+        .build();
+
+IMPORTANT:
+Build a modified exchange and pass it downstream.
+
+Correct:
+return chain.filter(modifiedExchange);
+
+Merely calling request.mutate().header(...) without
+building and forwarding the modified request is insufficient.
+
+🟩 GatewayFilterChain
+---------------------
+
+Represents the continuation of Gateway's filter chain.
+
+The critical method is:
+
+chain.filter(exchange);
+
+It returns Mono<Void>.
+
+Conceptually:
+
+Filter A → Filter B → Filter C → Routing
+
+Each filter decides whether to continue.
+
+If Filter B rejects the request:
+
+Filter A → Filter B → Response completed
+
+Filter C and downstream routing are skipped.
+
+This is why Gateway filters are suitable for early
+authentication and authorization checks.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 17. WHAT IS MONO<Void>?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Spring Cloud Gateway WebFlux uses Project Reactor.
+
+Two important reactive types are:
+
+Mono<T>:
+Represents asynchronous processing that produces
+zero or one value.
+
+Flux<T>:
+Represents asynchronous processing that produces
+zero or more values.
+
+Mono<Void>:
+Represents asynchronous processing that completes
+without producing an application data value.
+
+Example:
+
+return chain.filter(exchange);
+
+The filter is returning a reactive description of
+the remaining processing work.
+
+It is not returning the actual backend response body
+as a Java object.
+
+Useful operators:
+
+then(...)
+  → Continue with another publisher after completion.
+
+doOnSuccess(...)
+  → Observe successful completion.
+
+doOnError(...)
+  → Observe errors.
+
+onErrorResume(...)
+  → Provide an alternate result for an error.
+
+doFinally(...)
+  → Execute cleanup/observation on termination
+    including completion, error or cancellation.
+
+Mono.fromRunnable(...)
+  → Execute Runnable logic on subscription.
+
+Mono.defer(...)
+  → Defer publisher creation until subscription.
+
+IMPORTANT:
+Reactive processing is driven by subscription and signals.
+Do not assume every callback executes immediately when
+you write or return its Mono.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 18. HOW DOES RESPONSE INTERCEPTION WORK?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+You experimented with two approaches.
+
+APPROACH A: POST-PROCESSING
+---------------------------
+
+return chain.filter(exchange)
+        .then(Mono.fromRunnable(() -> {
+            log.info("POST FILTER EXECUTED");
+        }));
+
+Suitable for:
+✅ Completion logging.
+✅ Lightweight post-processing.
+✅ Observing the completion of downstream operations.
+
+But:
+The response may already have committed its headers.
+
+APPROACH B: BEFORE COMMIT
+-------------------------
+
+exchange.getResponse().beforeCommit(() ->
+        Mono.fromRunnable(() -> {
+
+            ResponseCookie cookie = ResponseCookie
+                    .from("demoCookie", "hello")
+                    .httpOnly(true)
+                    .secure(true)
+                    .path("/")
+                    .build();
+
+            exchange.getResponse().addCookie(cookie);
+
+            log.info("COOKIE ADDED BEFORE COMMIT");
+        })
+);
+
+Suitable for:
+✅ Adding a cookie before response commitment.
+✅ Adjusting response headers before they become immutable.
+
+NOTE THE DIFFERENCE:
+
+beforeCommit(...)
+  → Register a callback while processing the request.
+
+Callback execution
+  → Happens when response commitment begins.
+
+This is NOT the same as saying the entire response has
+already been received and completely processed.
+
+The callback specifically runs before commitment.
+
+Response body interception or transformation is a separate
+concern and may require a response decorator or specialized
+Gateway response-body filter.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 19. DOES SPRING CLOUD API GATEWAY USE AOP INTERNALLY?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+SHORT ANSWER:
+
+❌ Gateway's request-filtering architecture is not based
+   on Spring AOP proxies.
+
+✅ It primarily uses a reactive HTTP filter-chain mechanism.
+
+Understand the difference.
+
+🟦 SPRING AOP
+-------------
+
+AOP generally intercepts selected method executions.
+
+Example:
+
+@Aspect
+@Component
+public class LoggingAspect {
+
+    @Around("execution(* com.example.service.*.*(..))")
+    public Object log(ProceedingJoinPoint joinPoint)
+            throws Throwable {
+
+        System.out.println("Before method");
+
+        Object result = joinPoint.proceed();
+
+        System.out.println("After method");
+
+        return result;
+    }
+}
+
+Conceptual flow:
+
+Caller → AOP Proxy → Target Method → AOP Proxy → Caller
+
+AOP concepts:
+- Aspect
+- Advice
+- Pointcut
+- JoinPoint
+- Proxy
+- Method interception
+
+Spring AOP commonly uses proxy-based interception.
+
+🟩 SPRING CLOUD GATEWAY
+-----------------------
+
+Conceptual flow:
+
+HTTP Request → Gateway Filter A → Gateway Filter B → Routing
+
+Gateway concepts:
+- ServerWebExchange
+- GatewayFilter
+- GlobalFilter
+- GatewayFilterChain
+- FilteringWebHandler
+- Mono / Reactor
+- Reactive HTTP processing
+
+The chain invokes filters through their filter methods.
+
+It is not necessary for AOP to intercept a controller
+method in order for Gateway filtering to work.
+
+WHY THEY SEEM SIMILAR:
+
+Both can execute code before and after another operation.
+
+But they work at different abstraction levels.
+
+AOP:
+Primarily method-execution interception.
+
+Gateway filters:
+HTTP request and response processing.
+
+IMPORTANT:
+Your application can use AOP elsewhere.
+That does not make Gateway's filtering engine AOP-based.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟡 20. WHAT DESIGN PATTERN DOES GATEWAY USE?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+A useful way to understand it is:
+
+✅ Chain of Responsibility.
+
+Consider:
+
+AuthenticationFilter → AuthorizationFilter → Routing
+
+Each component receives the exchange and can:
+1. Perform its work.
+2. Continue to the next component.
+3. Stop processing.
+4. Return a reactive result or error.
+
+This is characteristic of Chain of Responsibility.
+
+Gateway also uses:
+✅ Factory concepts for GatewayFilterFactory.
+✅ Decorator/wrapper concepts for OrderedGatewayFilter.
+✅ Reactive composition using Project Reactor.
+
+For example:
+
+new OrderedGatewayFilter(filter, 5);
+
+OrderedGatewayFilter wraps another GatewayFilter,
+and supplies explicit ordering behavior.
+
+A useful mental model:
+
+Factory → Creates filter
+Chain   → Executes filter
+Reactor → Composes asynchronous work
+Ordered → Controls relative filter precedence
+
+These concepts work together.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 21. GLOBALFILTER VS WEBFILTER VS SERVLET FILTER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+These are different abstractions.
+
+1️⃣ Servlet Filter
+
+Interface:
+jakarta.servlet.Filter
+
+Associated with Servlet-based applications.
+
+Commonly encountered in Spring MVC applications.
+
+2️⃣ WebFilter
+
+Interface:
+org.springframework.web.server.WebFilter
+
+Part of the Spring WebFlux HTTP processing infrastructure.
+
+Can run at the broader WebFlux web-handler level.
+
+3️⃣ GlobalFilter
+
+Interface:
+org.springframework.cloud.gateway.filter.GlobalFilter
+
+Part of Spring Cloud Gateway's route-processing chain.
+
+4️⃣ GatewayFilter
+
+Interface:
+org.springframework.cloud.gateway.filter.GatewayFilter
+
+Part of a selected Gateway route's filter chain.
+
+IMPORTANT:
+A request can encounter WebFlux-level infrastructure
+before Gateway's own route-specific filter chain.
+
+Spring Cloud Gateway also has a separate Server MVC variant.
+These notes specifically describe Server WebFlux.
+
+Do not mix its APIs with Server MVC Gateway filters.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 22. INTERNAL WORKING OF ROUTE SELECTION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Consider:
+
+Route A:
+  Path=/api/v1/orders/**
+
+Route B:
+  Path=/api/v1/products/**
+
+Incoming request:
+
+GET /api/v1/orders/core/allOrders
+
+Gateway evaluates route predicates.
+
+Route A:
+  MATCH ✅
+
+Route B:
+  DOES NOT MATCH ❌
+
+Gateway selects the matching route according to its
+routing rules and route precedence.
+
+Then the Gateway handler executes its filter chain.
+
+A predicate and a filter are different.
+
+Predicate:
+"Should this route be selected?"
+
+Filter:
+"What should happen to the HTTP exchange?"
+
+Example:
+
+Path=/api/v1/orders/**
+  → Predicate
+
+StripPrefix=2
+  → Filter
+
+Authentication
+  → Custom filter
+
+Authorization
+  → Custom filter
+
+The predicate is not itself a GatewayFilter.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 23. WHAT ARE DEFAULT FILTERS?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Gateway supports route-specific filters and default filters.
+
+Route-specific:
+Applied to one configured route.
+
+Default filters:
+Applied to every configured route.
+
+For example:
+
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          default-filters:
+            - AddResponseHeader=X-Gateway, Ecommerce
+
+A default filter is not identical to a GlobalFilter.
+
+Default filter:
+Configured through Gateway's default-filters setting.
+
+GlobalFilter:
+Implemented through the GlobalFilter interface.
+
+Both can participate in the combined filter chain.
+
+Use cases:
+
+Default filters:
+✅ Apply a common built-in filter to all routes.
+✅ Common headers.
+✅ Common route filter behavior.
+
+Custom GlobalFilter:
+✅ Custom cross-route Java logic.
+✅ Central request logging.
+✅ Correlation IDs.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 24. COMMON BUILT-IN GATEWAY FILTERS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1️⃣ StripPrefix
+   Removes path segments.
+   Example: StripPrefix=2
+
+2️⃣ PrefixPath
+   Adds a path prefix.
+   Example: PrefixPath=/internal
+
+3️⃣ AddRequestHeader
+   Adds a request header.
+
+4️⃣ SetRequestHeader
+   Sets or replaces a request header.
+
+5️⃣ RemoveRequestHeader
+   Removes a request header.
+
+6️⃣ AddResponseHeader
+   Adds a response header.
+
+7️⃣ SetResponseHeader
+   Sets a response header.
+
+8️⃣ RewritePath
+   Rewrites request paths using patterns.
+
+9️⃣ Retry
+   Retries eligible failed downstream operations.
+
+🔟 CircuitBreaker
+   Integrates with circuit-breaker functionality.
+
+1️⃣1️⃣ TokenRelay
+   Forwards OAuth2 access tokens in supported setups.
+
+1️⃣2️⃣ RequestRateLimiter
+   Applies configurable request rate limiting.
+
+Choose a built-in filter when it already solves the
+requirement instead of writing a custom Java filter.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 25. PRACTICAL USE CASES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+USE CASE 1: COMMON LOGGING
+
+Requirement:
+Log every request passing through matched Gateway routes.
+
+Solution:
+GlobalLoggingFilter
+
+Priority:
+3
+
+USE CASE 2: CUSTOM LOGIC ONLY FOR ORDERS
+
+Requirement:
+Run custom Java logic for order requests.
+
+Solution:
+CustomGatewayFilterFactory
+
+Apply it to the order-service route.
+
+Priority:
+4
+
+USE CASE 3: JWT AUTHENTICATION
+
+Requirement:
+Reject invalid bearer tokens.
+
+Solution:
+AuthenticationGatewayFilterFactory
+
+Priority:
+5
+
+Authentication failure:
+HTTP 401
+
+USE CASE 4: ROLE AUTHORIZATION
+
+Requirement:
+Allow ADMIN and DEVELOPER users.
+
+Solution:
+AuthorizationGatewayFilterFactory
+
+Priority:
+6
+
+Permission failure:
+HTTP 403
+
+USE CASE 5: REMOVE URL PREFIX
+
+Requirement:
+Convert:
+
+/api/v1/orders/core/allOrders
+
+Into:
+
+/orders/core/allOrders
+
+Solution:
+StripPrefix=2
+
+USE CASE 6: ADD A RESPONSE COOKIE
+
+Requirement:
+Add a cookie while the response is being completed.
+
+Solution:
+ServerHttpResponse.beforeCommit()
+
+USE CASE 7: DYNAMIC ROUTING
+
+Requirement:
+Find the running instance of ORDER-SERVICE.
+
+Solution:
+lb://ORDER-SERVICE
+
+Combined with service discovery and load balancing.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 26. COMMON MISTAKES YOU ENCOUNTERED
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+❌ MISTAKE 1:
+Implementing Ordered on GatewayFilterFactory and expecting
+the generated filter to inherit that order.
+
+✅ FIX:
+Order the actual GatewayFilter instance.
+
+❌ MISTAKE 2:
+Using:
+
+return new OrderedGatewayFilter(this::filter, 5) {
+    @Override
+    ...
+};
+
+✅ FIX:
+Use:
+
+return new OrderedGatewayFilter((exchange, chain) -> {
+
+    return chain.filter(exchange);
+
+}, 5);
+
+❌ MISTAKE 3:
+Thinking response processing order should be identical
+to request processing order.
+
+✅ FIX:
+For nested chain.filter(...).then(...) callbacks,
+post-processing unwinds in reverse filter order.
+
+❌ MISTAKE 4:
+Calling:
+
+exchange.getRequest().mutate().header("X-UserId", userId);
+
+without building or defining the request that continues.
+
+✅ FIX:
+Build a mutated exchange and forward it.
+
+❌ MISTAKE 5:
+Calling substring(7) without validating Authorization.
+
+✅ FIX:
+Check for null and the Bearer prefix first.
+
+❌ MISTAKE 6:
+Using:
+
+AtomicReference<Boolean> matched = new AtomicReference<>(true);
+
+for normal synchronous role comparisons.
+
+✅ FIX:
+Use stream().anyMatch(...) with fail-closed checks.
+
+❌ MISTAKE 7:
+Using 401 for every authorization failure.
+
+✅ FIX:
+401 for invalid/missing authentication.
+403 for authenticated users without required permissions.
+
+❌ MISTAKE 8:
+Logging "Cookie added" outside beforeCommit().
+
+✅ FIX:
+Log inside the deferred callback.
+
+❌ MISTAKE 9:
+Using a YAML filter name that does not match the
+registered factory's expected name.
+
+✅ FIX:
+Follow GatewayFilterFactory naming conventions.
+
+❌ MISTAKE 10:
+Assuming a successful HTTP 200 automatically proves
+that JWT authorization and cookie handling are correct.
+
+✅ FIX:
+Test authorized, forbidden, unauthenticated and
+missing-claim scenarios separately.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+⭐ 27. FINAL END-TO-END EXAMPLE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Client sends:
+
+GET /api/v1/orders/core/allOrders
+Authorization: Bearer <valid-jwt>
+
+Assume verified claims include:
+
+{
+  "sub": "1234567890",
+  "roles": ["ADMIN"],
+  "exp": 1800000000
+}
+
+Order route allows:
+
+ADMIN
+DEVELOPER
+
+STEP 1:
+Gateway receives the HTTP request.
+
+STEP 2:
+Gateway matches:
+
+Path=/api/v1/orders/**
+
+STEP 3:
+Gateway constructs the combined filter chain.
+
+STEP 4:
+GlobalLoggingFilter performs pre-processing.
+
+STEP 5:
+CustomGatewayFilter performs its pre-processing.
+
+STEP 6:
+AuthenticationGatewayFilter validates the JWT.
+
+STEP 7:
+Gateway extracts the verified subject and adds X-UserId.
+
+STEP 8:
+AuthorizationGatewayFilter checks roles.
+
+ADMIN matches an allowed role.
+
+STEP 9:
+Gateway forwards the request to ORDER-SERVICE.
+
+STEP 10:
+Order Service processes /orders/core/allOrders.
+
+STEP 11:
+Gateway processes the downstream HTTP response.
+
+STEP 12:
+Response commitment invokes registered beforeCommit
+callbacks, including the demonstration cookie callback.
+
+STEP 13:
+Post-processing completes.
+
+STEP 14:
+Gateway completes the HTTP response.
+
+STEP 15:
+Client receives the response.
+
+Simplified success flow:
+
+🌐 Client → 🚪 Gateway → 🌍 Global → 🔧 Custom → 🔐 Auth → 🛡️ Roles → 🛒 Orders
+
+Simplified return path:
+
+🛒 Orders → 🛡️ Roles → 🔐 Auth → 🔧 Custom → 🌍 Global → 🌐 Client
+
+These are logical filter-order arrows, not a guarantee
+that response-commit callbacks happen after every post log.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🏆 28. FINAL MEMORY TRICKS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟢 ROUTE
+Where should the HTTP request go?
+
+🔵 PREDICATE
+Does this incoming request match the route?
+
+🟣 FILTER
+What processing should occur around the request?
+
+🟠 GLOBAL FILTER
+Custom Gateway logic shared across matched routes.
+
+🟡 GATEWAY FILTER
+Filter behavior attached to selected routes.
+
+🔴 CONFIG CLASS
+Holds configuration values for a custom filter factory.
+
+🟢 APPLY()
+Creates/configures the real GatewayFilter.
+
+🔵 FILTER()
+Contains per-request processing logic.
+
+🟣 SERVERWEBEXCHANGE
+Provides request, response and exchange attributes.
+
+🟠 GATEWAYFILTERCHAIN
+Delegates to the remaining filters.
+
+🟡 CHAIN.FILTER(EXCHANGE)
+Continue request processing.
+
+🔴 MONO<VOID>
+Represents reactive processing that completes without
+producing an application data value.
+
+🟢 ORDERED
+Controls filter precedence.
+
+🔵 ORDEREDGATEWAYFILTER
+Wraps a GatewayFilter with an explicit order.
+
+🟣 BEFORECOMMIT()
+Runs deferred actions before response commitment.
+
+🟠 AUTHENTICATION
+Who are you?
+
+🟡 AUTHORIZATION
+What are you allowed to access?
+
+🔴 AOP
+Method interception through aspects/proxies.
+
+🟢 GATEWAY FILTER CHAIN
+Reactive HTTP processing through connected filters.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🎯 THE ENTIRE STORY IN ONE SENTENCE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Spring Cloud Gateway uses Spring WebFlux and Project
+Reactor to match an incoming HTTP request to a route,
+execute an ordered combination of global and route-specific
+filters, forward the request to a downstream service,
+and process the resulting HTTP response through the
+reactive chain.
+
+Its core Gateway filtering mechanism is a reactive
+Chain of Responsibility, NOT Spring AOP.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📚 OFFICIAL REFERENCES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Spring Cloud Gateway documentation:
+- How It Works
+- Developer Guide: Custom GatewayFilterFactory
+- Global Filters and Combined Filter Ordering
+- GatewayFilter Factories
+- Default Filters
+- Route Predicate Factories
+
+Spring Framework documentation:
+- Spring WebFlux DispatcherHandler
+- WebFlux Reactive Core
+- ReactiveHttpOutputMessage.beforeCommit()
+
+These notes intentionally focus on Server WebFlux rather
+than the separate Spring Cloud Gateway Server MVC variant.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+
+The main distinction to remember is filter creation versus filter execution. Once that is clear, the ordering, reactive chain, and pre/post-processing behavior fit together much more naturally.

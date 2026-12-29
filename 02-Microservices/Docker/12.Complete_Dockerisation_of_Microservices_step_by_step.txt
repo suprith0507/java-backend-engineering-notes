@@ -1,0 +1,1984 @@
+Suprith, here are your consolidated notes covering the complete journey from individual Dockerfiles to Docker Hub and Docker Compose, including the errors we encountered, their fixes, and the final startup architecture.
+
+I've kept everything in one copyable block, using colored indicators, diagrams, commands, configurations, and troubleshooting notes.
+
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║ 🐳 COMPLETE DOCKER DEPLOYMENT: SPRING BOOT ECOMMERCE MICROSERVICES                    ║
+║ Dockerfile → Docker Image → Docker Container → Docker Hub → Docker Compose           ║
+║ Windows 11 | Java | Spring Boot | Maven | MySQL | Kafka | Zipkin | Eureka             ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+🎨 COLOR LEGEND
+🟢 = Correct / Successful
+🔴 = Error / Incorrect
+🟡 = Important consideration
+🔵 = Explanation
+🟣 = Docker command
+⚙️ = Configuration
+✅ = Verification
+
+══════════════════════════════════════════════════════════════════════════════════════
+1️⃣ OUR PROJECT ARCHITECTURE
+══════════════════════════════════════════════════════════════════════════════════════
+
+We have FIVE Spring Boot applications:
+
+1. Config Server       → Port 8888
+2. Discovery Server    → Port 8761 (Eureka)
+3. API Gateway         → Port 8080
+4. Order Service       → Port 9020
+5. Inventory Service   → Port 9010
+
+Infrastructure:
+6. MySQL               → Port 3306 inside Docker
+7. Kafka               → Port 9092
+8. Zipkin              → Port 9411
+
+Docker network:
+mynetwork
+
+Docker Hub:
+suprith0507
+
+Our architecture:
+
+                      WINDOWS MACHINE
+                            │
+                            │ localhost:8080
+                            ▼
+                  ┌───────────────────┐
+                  │    API GATEWAY    │
+                  │       8080        │
+                  └─────────┬─────────┘
+                            │
+                ┌───────────┴───────────┐
+                ▼                       ▼
+       ┌────────────────┐     ┌────────────────┐
+       │ ORDER SERVICE  │     │ INVENTORY      │
+       │      9020      │     │ SERVICE 9010   │
+       └────────┬───────┘     └────────┬───────┘
+                │                      │
+                └──────────┬───────────┘
+                           │
+             ┌─────────────┼──────────────┐
+             ▼             ▼              ▼
+        ┌─────────┐   ┌─────────┐   ┌─────────┐
+        │  MySQL  │   │  Kafka  │   │ Zipkin  │
+        │  3306   │   │  9092   │   │  9411   │
+        └─────────┘   └─────────┘   └─────────┘
+
+Supporting infrastructure:
+
+        ┌──────────────────────┐
+        │ CONFIG SERVER : 8888 │
+        │ Centralized configs  │
+        └──────────┬───────────┘
+                   │
+                   ▼
+        ┌──────────────────────┐
+        │ EUREKA SERVER : 8761 │
+        │ Service discovery    │
+        └──────────────────────┘
+
+🔵 Actual application calls and dependencies depend on the individual service
+configuration. The diagram represents our overall deployment components.
+
+🟢 Only API Gateway needs a published application port for normal API access.
+🟢 Other application containers communicate through the Docker network.
+🟡 MySQL may additionally publish a host port for development tools.
+
+══════════════════════════════════════════════════════════════════════════════════════
+2️⃣ STEP 1: CREATE A DOCKERFILE FOR EACH SPRING BOOT PROJECT
+══════════════════════════════════════════════════════════════════════════════════════
+
+We copied a Dockerfile into each of our five Spring Boot projects.
+
+Project structure:
+
+eCommerce/
+│
+├── ConfigServer/
+│   ├── Dockerfile
+│   ├── pom.xml
+│   ├── mvnw
+│   ├── .mvn/
+│   └── src/
+│
+├── DiscoveryService/
+│   ├── Dockerfile
+│   └── ...
+│
+├── APIGateWayService/
+│   ├── Dockerfile
+│   └── ...
+│
+├── OrderService/
+│   ├── Dockerfile
+│   └── ...
+│
+└── InventoryService/
+    ├── Dockerfile
+    └── ...
+
+🟢 Recommended filename: Dockerfile
+🟢 No file extension required.
+
+⚙️ EXAMPLE MULTI-STAGE DOCKERFILE
+
+The following example uses Java 25, matching the Java version in our
+project's pom.xml. Use the actual Java version required by each project.
+
+--------------------------------------------------
+FROM eclipse-temurin:25-jdk AS builder
+
+WORKDIR /app
+
+COPY . .
+
+RUN chmod +x mvnw
+
+RUN ./mvnw clean package -DskipTests
+
+FROM eclipse-temurin:25-jre
+
+WORKDIR /app1
+
+COPY --from=builder /app/target/*.war /app1/app.war
+
+ENTRYPOINT ["java", "-jar", "/app1/app.war"]
+--------------------------------------------------
+
+🟡 If a suitable Java 25 runtime image is unavailable, use a compatible
+verified runtime image. Our earlier Dockerfile used eclipse-temurin:26-jdk
+for the build stage; Java 26 was not inherently required by the project.
+
+🟡 The example assumes:
+- Maven Wrapper is included in the build context.
+- Maven produces one executable Spring Boot WAR.
+- The application can run using java -jar.
+- The chosen JDK/JRE images are available.
+
+🔵 HOW MULTI-STAGE BUILD WORKS
+
+         ┌────────────────────────────┐
+         │ STAGE 1: BUILDER           │
+         │ Java JDK + Maven Wrapper   │
+         │                            │
+         │ Source code                │
+         │      ↓                     │
+         │ Maven build                │
+         │      ↓                     │
+         │ target/application.war     │
+         └─────────────┬──────────────┘
+                       │
+                       │ COPY --from=builder
+                       ▼
+         ┌────────────────────────────┐
+         │ STAGE 2: RUNTIME           │
+         │ Java Runtime               │
+         │                            │
+         │ /app1/app.war              │
+         │                            │
+         │ java -jar /app1/app.war     │
+         └────────────────────────────┘
+
+✅ Final image contains the runtime application, not the entire build toolchain.
+
+🔵 IMPORTANT DOCKERFILE INSTRUCTIONS
+
+FROM        → Selects a base image or starts a build stage.
+WORKDIR     → Sets the working directory.
+COPY        → Copies files from the build context or another stage.
+RUN         → Executes commands while building the image.
+ENV         → Defines environment variables.
+EXPOSE      → Documents the container's intended listening port.
+CMD         → Supplies a default command or arguments.
+ENTRYPOINT  → Configures the container's executable.
+
+🟡 EXPOSE does not publish a port to Windows.
+🟡 RUN executes during image building.
+🟡 ENTRYPOINT and CMD define runtime behavior.
+🟡 Multiple FROM instructions create multiple build stages.
+
+══════════════════════════════════════════════════════════════════════════════════════
+3️⃣ STEP 2: UNDERSTAND THE BUILD CONTEXT
+══════════════════════════════════════════════════════════════════════════════════════
+
+🟣 Build an image from the current project directory:
+
+docker build -t config-server:latest .
+
+🔵 The final "." means the current directory is the build context.
+
+Example:
+
+C:\...\ConfigServer>docker build -t config-server:latest .
+
+Docker sends the required build-context files to the builder.
+
+🔴 WRONG:
+
+docker build -t myimage Dockerfile
+
+Why?
+
+Docker interprets the final argument as the build context, not automatically
+as the Dockerfile path.
+
+🟢 CORRECT:
+
+docker build -t myimage .
+
+🟢 Explicit Dockerfile:
+
+docker build -f Dockerfile -t myimage .
+
+🟢 Custom Dockerfile filename:
+
+docker build -f DockerFile.txt -t myimage .
+
+🔴 WRONG:
+
+docker build -t --no-cache myimage .
+
+🟢 CORRECT:
+
+docker build --no-cache -t myimage .
+
+🔵 --no-cache disables reuse of cached build layers for that build.
+
+🟡 COPY restrictions:
+
+COPY source destination
+
+The source normally must be available inside the build context.
+
+Example:
+
+COPY pom.xml /app/pom.xml
+
+Do not assume COPY can access arbitrary Windows files outside the context.
+
+══════════════════════════════════════════════════════════════════════════════════════
+4️⃣ STEP 3: CORRECT APPLICATION CONFIGURATIONS FOR DOCKER
+══════════════════════════════════════════════════════════════════════════════════════
+
+🔴 MOST IMPORTANT PROBLEM WE LEARNT
+
+localhost behaves differently inside Docker.
+
+On Windows:
+
+localhost → Windows host
+
+Inside Order Service:
+
+localhost → Order Service container itself
+
+Inside Config Server:
+
+localhost → Config Server container itself
+
+Inside Kafka:
+
+localhost → Kafka container itself
+
+Therefore:
+
+┌─────────────────────┐
+│ ORDER CONTAINER     │
+│                     │
+│ localhost:3306      │──X──> MySQL container
+│                     │
+│ mysqlcontainer:3306 │─────> MySQL container
+└─────────────────────┘
+
+🟢 Containers on the same user-defined Docker network can resolve each
+other through Docker DNS.
+
+Our network:
+
+mynetwork
+
+⚙️ MYSQL CONFIGURATION
+
+🔴 Incorrect inside an application container:
+
+spring.datasource.url=jdbc:mysql://localhost:3306/orderdb
+
+🟢 Correct when MySQL is reachable as mysqlcontainer:
+
+spring.datasource.url=jdbc:mysql://mysqlcontainer:3306/orderdb
+
+spring.datasource.username=root
+spring.datasource.password=${DB_PASSWORD}
+
+🟡 Replace orderdb with the actual database used by that application.
+🟡 Supply DB_PASSWORD through the environment or another secure source.
+
+⚙️ KAFKA CONFIGURATION
+
+🔴 Incorrect for our container-to-container setup:
+
+spring.kafka.bootstrap-servers=localhost:9092
+
+🟢 Correct:
+
+spring.kafka.bootstrap-servers=kafkacontainer:9092
+
+⚙️ ZIPKIN CONFIGURATION
+
+management.tracing.sampling.probability=1.0
+management.tracing.export.zipkin.endpoint=http://zipkin:9411/api/v2/spans
+
+🔵 1.0 means all eligible traces are sampled.
+
+⚙️ CONFIG SERVER CONNECTION
+
+For services using Config Server:
+
+spring.config.import=configserver:http://config-server:8888
+
+🟡 Preserve any existing optional/fail-fast behavior intentionally.
+🟡 Config Server must actually be ready to serve configuration.
+
+⚙️ EUREKA CLIENT CONFIGURATION
+
+For services that register with Eureka:
+
+eureka.client.serviceUrl.defaultZone=http://discovery-service:8761/eureka/
+eureka.client.register-with-eureka=true
+eureka.client.fetch-registry=true
+eureka.instance.prefer-ip-address=true
+
+🔵 register-with-eureka=true
+   → Registers the application with Eureka.
+
+🔵 fetch-registry=true
+   → Retrieves service registry information.
+
+🔵 prefer-ip-address=true
+   → Prefers an IP address when advertising the instance.
+
+🟡 The defaultZone property spelling matters.
+🟡 Use the actual network-resolvable Eureka hostname.
+
+══════════════════════════════════════════════════════════════════════════════════════
+5️⃣ STEP 4: SPECIAL CONFIGURATION FOR CONFIG SERVER AND DISCOVERY SERVER
+══════════════════════════════════════════════════════════════════════════════════════
+
+Our requirement:
+
+🟢 Config Server must register itself with Eureka.
+🟢 Discovery Server fetches configuration from Config Server.
+🟢 Discovery Server should not register with itself in our standalone setup.
+
+This creates a startup relationship:
+
+         ┌────────────────────┐
+         │ CONFIG SERVER      │
+         │ Starts first       │
+         └─────────┬──────────┘
+                   │
+                   │ Serves configuration
+                   ▼
+         ┌────────────────────┐
+         │ DISCOVERY SERVER   │
+         │ Starts afterward   │
+         └─────────┬──────────┘
+                   │
+                   │ Eureka becomes available
+                   ▼
+         ┌────────────────────┐
+         │ CONFIG SERVER      │
+         │ Registers later    │
+         └────────────────────┘
+
+⚙️ CONFIG SERVER
+
+spring.application.name=config-server
+
+eureka.client.serviceUrl.defaultZone=http://discovery-service:8761/eureka/
+eureka.client.register-with-eureka=true
+eureka.client.fetch-registry=true
+eureka.instance.prefer-ip-address=true
+
+🔵 Config Server can start before Eureka.
+🔵 Initial registration attempts may fail while Eureka is unavailable.
+🔵 Eureka client retries can allow registration after Eureka becomes ready.
+
+🟡 Confirm successful registration after Discovery Server starts.
+🟡 These properties must actually be loaded by Config Server itself.
+
+⚙️ DISCOVERY SERVER
+
+eureka.client.register-with-eureka=false
+eureka.client.fetch-registry=false
+
+🔵 In our standalone Eureka setup:
+- Eureka Server does not register itself as a client.
+- Eureka Server does not need to fetch another registry.
+
+🟢 The Config Server and Discovery Server configurations are intentionally
+different.
+
+══════════════════════════════════════════════════════════════════════════════════════
+6️⃣ STEP 5: CREATE A CUSTOM DOCKER NETWORK
+══════════════════════════════════════════════════════════════════════════════════════
+
+🟣 Create network:
+
+docker network create mynetwork
+
+🟣 List networks:
+
+docker network ls
+
+🟣 Inspect network:
+
+docker network inspect mynetwork
+
+🟣 Connect an existing container:
+
+docker network connect mynetwork container-name
+
+🟣 Disconnect:
+
+docker network disconnect mynetwork container-name
+
+🔵 WHY WE USED A CUSTOM NETWORK
+
+              ┌─────────────────────────────────────┐
+              │         NETWORK: mynetwork          │
+              │                                     │
+              │  mysqlcontainer                     │
+              │  kafkacontainer                     │
+              │  zipkin                             │
+              │  config-server                      │
+              │  discovery-service                  │
+              │  APIGateWayService                  │
+              │  order-service                      │
+              │  inventory-service                  │
+              │                                     │
+              └─────────────────────────────────────┘
+
+✅ Containers can communicate using network aliases/names.
+
+Example:
+
+mysqlcontainer:3306
+kafkacontainer:9092
+config-server:8888
+discovery-service:8761
+
+🟡 Docker's default bridge does not provide the same automatic container-name
+resolution as a user-defined bridge network.
+
+══════════════════════════════════════════════════════════════════════════════════════
+7️⃣ STEP 6: SET UP MYSQL LOCALLY USING DOCKER
+══════════════════════════════════════════════════════════════════════════════════════
+
+We first configured MySQL as a separate Docker container.
+
+🟣 Pull image:
+
+docker pull mysql:latest
+
+🟣 Create persistent volume:
+
+docker volume create mysqlvolume
+
+🟣 Run MySQL:
+
+docker run -d ^
+  --name mysqlcontainer ^
+  --network mynetwork ^
+  -p 3308:3306 ^
+  -e MYSQL_ROOT_PASSWORD=YOUR_PASSWORD ^
+  -v mysqlvolume:/var/lib/mysql ^
+  mysql:latest
+
+🔵 Windows CMD uses ^ for line continuation.
+🔵 In PowerShell, use one line or PowerShell backticks instead.
+
+PORT MAPPING:
+
+         WINDOWS HOST                DOCKER CONTAINER
+         localhost:3308  ──────────> mysqlcontainer:3306
+
+🔵 3308 = Windows host port.
+🔵 3306 = MySQL container port.
+
+Applications inside Docker use:
+
+mysqlcontainer:3306
+
+Applications/tools on Windows use:
+
+localhost:3308
+
+🟡 We initially encountered a host-port conflict involving 3306.
+🟢 We used another host port, first 3307 and later 3308.
+
+🔴 MYSQL VOLUME ISSUE
+
+We previously encountered initialization problems when mounting a volume
+containing existing files into MySQL's data directory.
+
+MySQL expects an appropriate database data directory.
+
+🟢 Fix for a NEW database:
+Use a fresh, empty named volume.
+
+🟡 Never delete an existing database volume without checking its contents.
+🟡 Changing MYSQL_ROOT_PASSWORD does not automatically reset credentials
+inside an already initialized MySQL data directory.
+
+🔵 PERSISTENCE
+
+Container:
+mysqlcontainer
+
+Volume:
+mysqlvolume
+
+Mount:
+mysqlvolume:/var/lib/mysql
+
+         ┌─────────────────────┐
+         │ MySQL Container     │
+         │ /var/lib/mysql      │
+         └──────────┬──────────┘
+                    │
+                    ▼
+         ┌─────────────────────┐
+         │ Docker Volume       │
+         │ mysqlvolume         │
+         │ Persistent data     │
+         └─────────────────────┘
+
+Removing the container does not automatically remove the named volume.
+
+══════════════════════════════════════════════════════════════════════════════════════
+8️⃣ STEP 7: SET UP KAFKA LOCALLY
+══════════════════════════════════════════════════════════════════════════════════════
+
+We used:
+
+apache/kafka:latest
+
+Architecture:
+
+Kafka KRaft mode
+Single node
+Broker + Controller in the same container
+
+⚙️ KAFKA ENVIRONMENT CONFIGURATION
+
+KAFKA_NODE_ID=1
+
+KAFKA_PROCESS_ROLES=broker,controller
+
+KAFKA_CONTROLLER_QUORUM_VOTERS=1@localhost:9093
+
+KAFKA_LISTENERS=PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+
+KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://kafkacontainer:9092
+
+KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+
+KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER
+
+KAFKA_INTER_BROKER_LISTENER_NAME=PLAINTEXT
+
+🔵 IMPORTANT PORTS
+
+9092 → Kafka broker/client traffic.
+9093 → Kafka controller traffic.
+
+🔵 Kafka advertises:
+
+kafkacontainer:9092
+
+This is important because Kafka clients receive broker addresses from
+Kafka metadata.
+
+🔴 Incorrect advertised address for our Docker clients:
+
+localhost:9092
+
+🟢 Correct:
+
+kafkacontainer:9092
+
+🔴 ERRORS WE ENCOUNTERED
+
+1. Missing process.roles configuration.
+
+   Fix:
+   Explicitly configure KAFKA_PROCESS_ROLES=broker,controller.
+
+2. Invalid broker/node ID due to malformed YAML value.
+
+   Example of a bad value:
+   "1 " or accidental extra characters.
+
+   Fix:
+   Use a clean value:
+   KAFKA_NODE_ID=1
+
+3. Inventory Service could not resolve Kafka bootstrap servers.
+
+   Error:
+   No resolvable bootstrap urls
+
+   Checks:
+   - Is Kafka running?
+   - Are containers on mynetwork?
+   - Is the bootstrap hostname correct?
+   - Is Kafka advertising the correct hostname?
+
+🟡 A Kafka bootstrap error can have multiple causes; check the logs
+rather than assuming every failure is a network problem.
+
+✅ VERIFY KAFKA
+
+docker exec kafkacontainer /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list
+
+🔵 localhost is correct here because docker exec runs the command INSIDE
+the Kafka container.
+
+══════════════════════════════════════════════════════════════════════════════════════
+9️⃣ STEP 8: SET UP ZIPKIN LOCALLY
+══════════════════════════════════════════════════════════════════════════════════════
+
+Image:
+
+openzipkin/zipkin:latest
+
+🟣 Pull:
+
+docker pull openzipkin/zipkin:latest
+
+🟣 Run:
+
+docker run -d --name zipkin --network mynetwork openzipkin/zipkin:latest
+
+🔵 Other containers can send traces to:
+
+http://zipkin:9411/api/v2/spans
+
+⚙️ SPRING BOOT CONFIGURATION
+
+management.tracing.sampling.probability=1.0
+
+management.tracing.export.zipkin.endpoint=http://zipkin:9411/api/v2/spans
+
+🟡 Appropriate tracing dependencies must be included in the applications.
+
+🔴 We also encountered Zipkin health/readiness issues during orchestration.
+
+🟢 In Compose, we used the image's health-check command:
+
+docker-healthcheck
+
+🔵 This allows Compose to wait for Zipkin's health status rather than
+only checking whether its container process has started.
+
+══════════════════════════════════════════════════════════════════════════════════════
+🔟 STEP 9: BUILD IMAGES FOR ALL FIVE SERVICES
+══════════════════════════════════════════════════════════════════════════════════════
+
+Run docker build from each project's directory.
+
+CONFIG SERVER:
+
+docker build -t config-server:latest .
+
+DISCOVERY SERVER:
+
+docker build -t discovery-service:latest .
+
+API GATEWAY:
+
+docker build -t apigatewayservice:latest .
+
+ORDER SERVICE:
+
+docker build -t order-service:latest .
+
+INVENTORY SERVICE:
+
+docker build -t inventory-service:latest .
+
+🟣 Verify:
+
+docker images
+
+🔵 PROCESS
+
+       Spring Boot source
+              │
+              ▼
+          Dockerfile
+              │
+              ▼
+         docker build
+              │
+              ▼
+          Docker image
+              │
+              ▼
+          docker run
+              │
+              ▼
+        Running container
+
+══════════════════════════════════════════════════════════════════════════════════════
+1️⃣1️⃣ STEP 10: BUILD ISSUES AND FIXES
+══════════════════════════════════════════════════════════════════════════════════════
+
+🔴 ERROR 1: Maven compilation failure
+
+Example:
+
+cannot find symbol
+symbol: variable log
+
+Possible cause:
+Lombok annotation processing is not configured correctly, or the class
+does not have the expected logging annotation.
+
+🟢 Checks:
+
+- Lombok dependency is present.
+- @Slf4j is present on classes using log.
+- Annotation processing is correctly configured for the Maven/compiler
+  and JDK versions being used.
+- Maven builds successfully outside Docker.
+
+🟡 We investigated this problem; do not treat a single cause as confirmed
+without checking the exact Maven output and compiler configuration.
+
+🔴 ERROR 2: JDK version mismatch
+
+Our project used Java 25.
+An earlier Docker builder image used Java 26.
+
+🟢 Recommended:
+Align the build JDK with the project's intended Java version when possible.
+
+🟡 A newer JDK is not automatically the cause of a compilation error.
+Inspect the actual error before changing versions.
+
+🔴 ERROR 3: Docker build context problems
+
+Fix:
+Run the build from the correct project directory and ensure Dockerfile,
+pom.xml, Maven Wrapper, and source files are available.
+
+🔴 ERROR 4: Multiple artifacts matching target/*.war
+
+Possible problem:
+COPY target/*.war may not select a single intended artifact.
+
+Fix:
+Produce one executable WAR or copy the exact artifact name.
+
+══════════════════════════════════════════════════════════════════════════════════════
+1️⃣2️⃣ STEP 11: RUN EACH SPRING BOOT SERVICE INDIVIDUALLY
+══════════════════════════════════════════════════════════════════════════════════════
+
+Before Docker Compose, we manually ran the five services to verify that
+the images worked.
+
+Infrastructure was already running on mynetwork.
+
+🟣 CONFIG SERVER:
+
+docker run -it --rm --name config-server --network mynetwork config-server:latest
+
+🟣 DISCOVERY SERVER:
+
+docker run -it --rm --name discovery-service --network mynetwork discovery-service:latest
+
+🟣 API GATEWAY:
+
+docker run -it --rm --name APIGateWayService --network mynetwork -p 8080:8080 apigatewayservice:latest
+
+🟣 ORDER SERVICE:
+
+docker run -it --rm --name order-service --network mynetwork order-service:latest
+
+🟣 INVENTORY SERVICE:
+
+docker run -it --rm --name inventory-service --network mynetwork inventory-service:latest
+
+🔵 docker run options:
+
+-it       → Interactive terminal.
+--rm      → Remove container after it exits.
+--name    → Assign container name.
+--network → Connect container to network.
+-p        → Publish a container port.
+-d        → Run in detached mode.
+-e        → Supply environment variables.
+-v        → Mount a volume or bind mount.
+
+🟡 Each foreground docker run command occupies its terminal.
+Use separate terminals or detached mode when starting multiple services.
+
+🔵 WHY ONLY GATEWAY PORT WAS PUBLISHED
+
+Windows
+   │
+   │ localhost:8080
+   ▼
+API Gateway
+   │
+   ├──> Order Service
+   │
+   └──> Inventory Service
+
+The other Spring Boot services do not need published Windows ports
+for internal Docker communication.
+
+🟢 We successfully tested:
+
+GET http://localhost:8080/api/v1/orders/core/allOrders
+
+This worked during our individual-container testing.
+
+══════════════════════════════════════════════════════════════════════════════════════
+1️⃣3️⃣ STEP 12: CONTAINER TROUBLESHOOTING
+══════════════════════════════════════════════════════════════════════════════════════
+
+🔴 ERROR: UnknownHostException mysqlcontainer
+
+Meaning:
+The application could not resolve the hostname mysqlcontainer.
+
+Checks:
+- Is MySQL connected to mynetwork?
+- Is Order Service connected to mynetwork?
+- Is the hostname spelled correctly?
+- Does the running container actually receive the intended datasource URL?
+
+🟢 Commands:
+
+docker network inspect mynetwork
+
+docker inspect order-service
+
+docker inspect mysqlcontainer
+
+🔴 ERROR: Hibernate dialect determination failure
+
+We encountered a database-related Hibernate error.
+
+Important:
+A dialect error can be a secondary symptom when Hibernate cannot
+connect to the database and inspect its metadata.
+
+🟢 First verify:
+- Database hostname.
+- Database port.
+- Credentials.
+- Database availability.
+- JDBC URL.
+- Driver dependency.
+
+Do not immediately assume the Hibernate dialect itself is wrong.
+
+🔴 ERROR: Config Server tries localhost:8761
+
+Example:
+
+POST http://localhost:8761/eureka/apps/CONFIG-SERVER
+
+Connection refused
+
+Cause:
+Inside Config Server, localhost points to Config Server itself.
+
+🟢 Correct Eureka URL:
+
+http://discovery-service:8761/eureka/
+
+🟡 Config Server starts before Eureka in our architecture.
+An initial connection failure can be expected.
+Verify that registration succeeds later.
+
+🔴 ERROR: Discovery Server cannot reach Config Server
+
+Example:
+
+Connection refused: config-server:8888
+
+Possible cause:
+Config Server container started but its Spring Boot application
+was not yet ready.
+
+🟢 Fix:
+Wait for Config Server readiness before starting Discovery Server.
+
+We initially implemented this using a fixed Alpine sleep delay.
+
+🔴 ERROR: Eureka Server attempting unwanted self-registration
+
+Our standalone Eureka Server should use:
+
+eureka.client.register-with-eureka=false
+eureka.client.fetch-registry=false
+
+🔴 ERROR: Postman socket hang up
+
+We encountered this after a Compose deployment.
+
+🟡 Root cause was not conclusively established.
+
+Recommended checks:
+
+docker compose ps
+docker compose logs apigatewayservice
+docker compose logs order-service
+docker compose logs inventory-service
+
+Check:
+- Whether containers remain running.
+- Whether Gateway listens on port 8080.
+- Whether the requested route exists.
+- Whether downstream services are registered with Eureka.
+- Whether the application throws an exception.
+
+Do not label this issue resolved without a successful retest.
+
+══════════════════════════════════════════════════════════════════════════════════════
+1️⃣4️⃣ STEP 13: PUSH ALL FIVE IMAGES TO DOCKER HUB
+══════════════════════════════════════════════════════════════════════════════════════
+
+Our Docker Hub username:
+
+suprith0507
+
+🟣 Login:
+
+docker login
+
+🔵 Docker Hub naming format:
+
+username/repository:tag
+
+Example:
+
+suprith0507/config-server:latest
+
+🟣 TAG IMAGES:
+
+docker tag config-server:latest suprith0507/config-server:latest
+
+docker tag discovery-service:latest suprith0507/discovery-service:latest
+
+docker tag apigatewayservice:latest suprith0507/apigatewayservice:latest
+
+docker tag order-service:latest suprith0507/order-service:latest
+
+docker tag inventory-service:latest suprith0507/inventory-service:latest
+
+🟣 PUSH IMAGES:
+
+docker push suprith0507/config-server:latest
+
+docker push suprith0507/discovery-service:latest
+
+docker push suprith0507/apigatewayservice:latest
+
+docker push suprith0507/order-service:latest
+
+docker push suprith0507/inventory-service:latest
+
+✅ All five images were successfully pushed.
+
+🔵 PROCESS
+
+       LOCAL IMAGE
+            │
+            │ docker tag
+            ▼
+       USERNAME/IMAGE
+            │
+            │ docker push
+            ▼
+         DOCKER HUB
+            │
+            │ docker pull
+            ▼
+       ANOTHER MACHINE
+
+🟡 During pushes, Docker may report:
+
+Layer already exists
+Mounted from another repository
+
+These messages are normal when image layers are reused.
+
+🟡 Docker Hub repositories and tags must match the names used in Compose.
+
+══════════════════════════════════════════════════════════════════════════════════════
+1️⃣5️⃣ STEP 14: WHY WE MOVED TO DOCKER COMPOSE
+══════════════════════════════════════════════════════════════════════════════════════
+
+BEFORE COMPOSE:
+
+docker network create ...
+docker run mysql ...
+docker run kafka ...
+docker run zipkin ...
+docker run config-server ...
+docker run discovery-service ...
+docker run apigatewayservice ...
+docker run order-service ...
+docker run inventory-service ...
+
+Problems:
+- Too many manual commands.
+- Manual startup sequencing.
+- Repeated network configuration.
+- Repeated environment variables.
+- Difficult lifecycle management.
+
+AFTER COMPOSE:
+
+One YAML file describes:
+
+✅ Images
+✅ Containers
+✅ Ports
+✅ Networks
+✅ Volumes
+✅ Environment variables
+✅ Health checks
+✅ Startup dependencies
+
+Then:
+
+docker compose up -d
+
+🔵 Docker Compose is declarative.
+
+We describe the desired deployment, and Compose manages its resources.
+
+══════════════════════════════════════════════════════════════════════════════════════
+1️⃣6️⃣ STEP 15: UNDERSTAND STARTUP DEPENDENCIES
+══════════════════════════════════════════════════════════════════════════════════════
+
+We learnt THREE important dependency conditions:
+
+1. service_started
+2. service_healthy
+3. service_completed_successfully
+
+🔵 service_started
+
+Waits for the dependency container to start.
+
+Does NOT guarantee Spring Boot initialization is complete.
+
+🔵 service_healthy
+
+Waits until the dependency passes its configured health check.
+
+Requires a working healthcheck.
+
+🔵 service_completed_successfully
+
+Waits until the dependency container exits with status 0.
+
+Useful for one-time initialization jobs and our Alpine sleep containers.
+
+EXAMPLE:
+
+wait-for-config:
+  image: alpine:latest
+  command: ["sleep", "60"]
+  depends_on:
+    config-server:
+      condition: service_started
+
+discovery-server:
+  depends_on:
+    wait-for-config:
+      condition: service_completed_successfully
+
+🔵 EXECUTION
+
+Config Server container starts
+            │
+            ▼
+Alpine container starts
+            │
+            ▼
+sleep 60
+            │
+            ▼
+Alpine exits with code 0
+            │
+            ▼
+Discovery Server becomes eligible to start
+
+🔴 ERROR WE MADE:
+
+condition: service_started
+
+on a service depending on wait-for-discovery.
+
+This only waited until the Alpine container STARTED.
+
+It did not wait for sleep 120 to finish.
+
+🟢 FIX:
+
+condition: service_completed_successfully
+
+This waits for the Alpine container to FINISH successfully.
+
+══════════════════════════════════════════════════════════════════════════════════════
+1️⃣7️⃣ STEP 16: OUR FINAL STARTUP SEQUENCE
+══════════════════════════════════════════════════════════════════════════════════════
+
+Our intended order:
+
+       ┌─────────────────────────┐
+       │ 1. MYSQL               │
+       │ Wait until healthy     │
+       └────────────┬────────────┘
+                    ▼
+       ┌─────────────────────────┐
+       │ 2. KAFKA               │
+       │ Wait until healthy     │
+       └────────────┬────────────┘
+                    ▼
+       ┌─────────────────────────┐
+       │ 3. ZIPKIN              │
+       │ Wait until healthy     │
+       └────────────┬────────────┘
+                    ▼
+       ┌─────────────────────────┐
+       │ 4. CONFIG SERVER       │
+       │ Container starts       │
+       └────────────┬────────────┘
+                    ▼
+       ┌─────────────────────────┐
+       │ WAIT 60 SECONDS        │
+       └────────────┬────────────┘
+                    ▼
+       ┌─────────────────────────┐
+       │ 5. DISCOVERY SERVER    │
+       │ Container starts       │
+       └────────────┬────────────┘
+                    ▼
+       ┌─────────────────────────┐
+       │ WAIT 60 SECONDS        │
+       └────────────┬────────────┘
+                    ▼
+       ┌─────────────────────────┐
+       │ 6. API GATEWAY         │
+       │ 7. ORDER SERVICE       │
+       │ 8. INVENTORY SERVICE   │
+       │ Eligible concurrently  │
+       └─────────────────────────┘
+
+🟡 Our latest actual Compose configuration starts the final three
+services after the SAME wait-for-discovery dependency.
+
+Therefore, those three services may start concurrently.
+
+If strict Gateway → Order → Inventory ordering is required, add
+further dependency stages. Normally, this strict ordering is not
+necessary if services handle temporary unavailability correctly.
+
+══════════════════════════════════════════════════════════════════════════════════════
+1️⃣8️⃣ STEP 17: COMPLETE DOCKER COMPOSE FILE
+══════════════════════════════════════════════════════════════════════════════════════
+
+File:
+docker-compose.yaml
+
+Location:
+C:\Users\buddh\OneDrive\Spring Workspace\eCommerce
+
+The following represents our latest Compose architecture with the
+correct wait conditions.
+
+Store the MySQL password in a local .env file:
+
+MYSQL_ROOT_PASSWORD=YOUR_PASSWORD
+
+Do not commit the .env file containing real secrets.
+
+-------------------- docker-compose.yaml --------------------
+
+services:
+
+  mysqldb:
+    image: mysql:latest
+    container_name: mysqlcontainer
+    ports:
+      - "3308:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    volumes:
+      - mysqlvolume:/var/lib/mysql
+    networks:
+      - mynetwork
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  kafka:
+    image: apache/kafka:latest
+    container_name: kafkacontainer
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: "broker,controller"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@localhost:9093"
+      KAFKA_LISTENERS: "PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafkacontainer:9092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT"
+      KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT"
+    networks:
+      - mynetwork
+    depends_on:
+      mysqldb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list > /dev/null 2>&1"]
+      interval: 15s
+      timeout: 15s
+      retries: 10
+      start_period: 60s
+
+  zipkin:
+    image: openzipkin/zipkin:latest
+    container_name: zipkin
+    networks:
+      - mynetwork
+    depends_on:
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "docker-healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  config-server:
+    image: suprith0507/config-server:latest
+    container_name: config-server
+    networks:
+      - mynetwork
+    depends_on:
+      zipkin:
+        condition: service_healthy
+
+  wait-for-config:
+    image: alpine:latest
+    command: ["sleep", "60"]
+    depends_on:
+      config-server:
+        condition: service_started
+
+  discovery-server:
+    image: suprith0507/discovery-service:latest
+    container_name: discovery-service
+    environment:
+      EUREKA_CLIENT_REGISTER_WITH_EUREKA: "false"
+      EUREKA_CLIENT_FETCH_REGISTRY: "false"
+    networks:
+      - mynetwork
+    depends_on:
+      wait-for-config:
+        condition: service_completed_successfully
+
+  wait-for-discovery:
+    image: alpine:latest
+    command: ["sleep", "60"]
+    depends_on:
+      discovery-server:
+        condition: service_started
+
+  apigatewayservice:
+    image: suprith0507/apigatewayservice:latest
+    container_name: APIGateWayService
+    ports:
+      - "8080:8080"
+    networks:
+      - mynetwork
+    depends_on:
+      wait-for-discovery:
+        condition: service_completed_successfully
+
+  order-service:
+    image: suprith0507/order-service:latest
+    container_name: order-service
+    networks:
+      - mynetwork
+    depends_on:
+      wait-for-discovery:
+        condition: service_completed_successfully
+
+  inventory-service:
+    image: suprith0507/inventory-service:latest
+    container_name: inventory-service
+    networks:
+      - mynetwork
+    depends_on:
+      wait-for-discovery:
+        condition: service_completed_successfully
+
+volumes:
+  mysqlvolume:
+    external: true
+
+networks:
+  mynetwork:
+    external: true
+
+-------------------- END COMPOSE FILE --------------------
+
+🟡 This reproduces our chosen fixed-delay approach, not guaranteed
+application readiness.
+
+🟡 Config Server's Eureka URL must still be configured correctly
+inside the application or through its environment.
+
+🟡 The MySQL healthcheck tests server responsiveness, not necessarily
+successful authentication or application-level database readiness.
+
+🟡 Using :latest is convenient for learning but pinning image versions
+is safer for reproducible deployments.
+
+🟡 Kafka and Zipkin do not inherently require MySQL to start.
+Those dependencies were included to enforce our requested order.
+
+══════════════════════════════════════════════════════════════════════════════════════
+1️⃣9️⃣ STEP 18: EXTERNAL NETWORKS AND VOLUMES
+══════════════════════════════════════════════════════════════════════════════════════
+
+Our Compose file contains:
+
+volumes:
+  mysqlvolume:
+    external: true
+
+networks:
+  mynetwork:
+    external: true
+
+🔵 external: true means:
+
+Docker Compose expects the resource to already exist.
+
+It does not create that external resource automatically.
+
+🟣 Create resources before Compose:
+
+docker network create mynetwork
+
+docker volume create mysqlvolume
+
+🟡 Only run these creation commands when the resources do not already exist.
+
+🟣 Verify:
+
+docker network ls
+
+docker volume ls
+
+🔴 We previously encountered a Compose network-label warning:
+
+network ecommerce_mynetwork carries the compose label "mynetwork"
+but does not match the compose file
+
+🔵 This indicates a mismatch involving an existing network and
+Compose's expected resource metadata.
+
+🟢 Checks:
+- Inspect the existing network.
+- Confirm the network name in Compose.
+- Confirm whether the network is external.
+- Avoid conflicting Compose-managed and manually managed networks.
+
+🟡 Do not delete a network that still has important containers attached.
+
+══════════════════════════════════════════════════════════════════════════════════════
+2️⃣0️⃣ STEP 19: RUN DOCKER COMPOSE
+══════════════════════════════════════════════════════════════════════════════════════
+
+🟣 Validate configuration:
+
+docker compose config -q
+
+🟣 Start:
+
+docker compose up -d
+
+🟣 Explicit project name:
+
+docker compose -p ecommerce up -d
+
+🟣 Explicit file:
+
+docker compose -f docker-compose.yaml -p ecommerce up -d
+
+🟣 View status:
+
+docker compose -p ecommerce ps
+
+🟣 View logs:
+
+docker compose -p ecommerce logs
+
+🟣 Follow logs:
+
+docker compose -p ecommerce logs -f
+
+🟣 View specific service logs:
+
+docker compose -p ecommerce logs config-server
+
+docker compose -p ecommerce logs discovery-server
+
+docker compose -p ecommerce logs apigatewayservice
+
+🟣 Stop and remove Compose containers:
+
+docker compose -p ecommerce down
+
+🟡 down does not normally delete named volumes.
+
+🔴 Be careful with:
+
+docker compose -p ecommerce down -v
+
+This removes Compose-managed named volumes and anonymous volumes.
+It is not appropriate when you want to preserve database data.
+
+🟡 Externally managed volumes are not removed by Compose down -v.
+
+══════════════════════════════════════════════════════════════════════════════════════
+2️⃣1️⃣ STEP 20: WHAT WE OBSERVED DURING COMPOSE STARTUP
+══════════════════════════════════════════════════════════════════════════════════════
+
+Our Compose output showed:
+
+mysqlcontainer                 Healthy
+kafkacontainer                 Healthy
+zipkin                         Healthy
+config-server                  Started
+wait-for-config                Exited
+discovery-service              Started
+wait-for-discovery             Started
+order-service                  Started
+
+🔵 IMPORTANT OBSERVATION
+
+wait-for-config:
+  condition: service_completed_successfully
+
+Worked as intended.
+
+Discovery Server waited until the Alpine sleep container completed.
+
+But initially:
+
+wait-for-discovery:
+  condition: service_started
+
+was used by downstream services.
+
+That was incorrect for our intended delay.
+
+🔴 PROBLEM
+
+The API Gateway, Order Service, and Inventory Service did not wait
+for the complete sleep duration.
+
+🟢 FIX
+
+We changed their dependency condition to:
+
+condition: service_completed_successfully
+
+🔵 Now they wait until wait-for-discovery exits successfully.
+
+══════════════════════════════════════════════════════════════════════════════════════
+2️⃣2️⃣ STEP 21: FIXED DELAYS VS HEALTH CHECKS
+══════════════════════════════════════════════════════════════════════════════════════
+
+We explored two approaches.
+
+APPROACH A: FIXED DELAY
+
+Alpine:
+sleep 60
+
+Advantages:
+- Easy to understand.
+- Does not require application health endpoints.
+- Useful for learning dependency sequencing.
+
+Disadvantages:
+- Always waits the configured time.
+- Does not prove the application is ready.
+- May still be too short if startup is unusually slow.
+
+APPROACH B: HEALTH CHECK
+
+Example concept:
+
+config-server:
+  healthcheck:
+    test: ["CMD-SHELL", "curl -fsS http://localhost:8888/actuator/health || exit 1"]
+
+discovery-server:
+  depends_on:
+    config-server:
+      condition: service_healthy
+
+Advantages:
+- Waits for an actual health condition.
+- Avoids unnecessary fixed delays.
+- Better suited to reliable orchestration.
+
+🟡 Requirements:
+- Health endpoint must exist.
+- Endpoint must be accessible inside the container.
+- curl must exist in the image if using curl.
+- Health check must accurately represent readiness.
+
+🔵 No host port publication is required for an internal container healthcheck.
+
+🟡 start_period is a healthcheck startup grace period.
+It is NOT equivalent to sleep 60.
+
+🟢 Our final working approach at this stage uses fixed delays.
+🟢 Readiness checks are the recommended future improvement.
+
+══════════════════════════════════════════════════════════════════════════════════════
+2️⃣3️⃣ STEP 22: IMPORTANT DOCKER COMMANDS WE LEARNT
+══════════════════════════════════════════════════════════════════════════════════════
+
+🟣 List running containers:
+
+docker ps
+
+🟣 List all containers:
+
+docker ps -a
+
+🟣 Show running container names:
+
+docker ps --format "{{.Names}}"
+
+🟣 Show images used by containers:
+
+docker ps -a --format "{{.Image}}"
+
+🟣 Show container names and status:
+
+docker ps -a --format "table {{.Names}}\t{{.Status}}"
+
+🟣 List images:
+
+docker images
+
+🟣 List networks:
+
+docker network ls
+
+🟣 List volumes:
+
+docker volume ls
+
+🟣 Inspect container:
+
+docker inspect container-name
+
+🟣 View logs:
+
+docker logs container-name
+
+🟣 Follow logs:
+
+docker logs -f container-name
+
+🟣 Execute command inside running container:
+
+docker exec -it container-name sh
+
+🟣 Attach to existing container's main process streams:
+
+docker attach container-name
+
+🔵 docker exec vs docker attach
+
+docker exec:
+Starts a NEW process inside an existing running container.
+
+docker attach:
+Connects your terminal to the container's existing main process streams.
+
+🟣 Stop container:
+
+docker stop container-name
+
+🟣 Start stopped container:
+
+docker start container-name
+
+🟣 Remove container:
+
+docker rm container-name
+
+🟣 Force remove container:
+
+docker rm -f container-name
+
+🟣 Remove image:
+
+docker rmi image-name
+
+🟣 Inspect volume:
+
+docker volume inspect mysqlvolume
+
+🟣 Inspect network:
+
+docker network inspect mynetwork
+
+══════════════════════════════════════════════════════════════════════════════════════
+2️⃣4️⃣ STEP 23: DOCKER VOLUMES VS BIND MOUNTS
+══════════════════════════════════════════════════════════════════════════════════════
+
+We also learnt persistent storage.
+
+DOCKER VOLUME:
+
+-v mysqlvolume:/var/lib/mysql
+
+🔵 Docker manages the volume's storage location.
+
+BIND MOUNT:
+
+-v C:\mydata:/app/data
+
+🔵 A specific host filesystem directory is mounted into the container.
+
+DIAGRAM:
+
+           ┌──────────────────────────┐
+           │       CONTAINER          │
+           │                          │
+           │ /var/lib/mysql           │
+           │ /app/data                │
+           └──────────┬───────────────┘
+                      │
+             ┌────────┴────────┐
+             ▼                 ▼
+       Docker Volume      Bind Mount
+       mysqlvolume        C:\mydata
+
+🟢 Both allow data to exist outside the container's writable layer.
+
+🟡 A volume's files may be stored inside Docker Desktop's Linux VM,
+rather than being directly visible as ordinary Windows files.
+
+🟡 Do not manually edit MySQL's live database files.
+
+══════════════════════════════════════════════════════════════════════════════════════
+2️⃣5️⃣ STEP 24: IMPORTANT LESSONS ABOUT CONFIGURATION AND SECURITY
+══════════════════════════════════════════════════════════════════════════════════════
+
+🔴 Hardcoding database passwords is unsafe.
+
+Instead of:
+
+spring.datasource.password=ACTUAL_PASSWORD
+
+Prefer an externally supplied value:
+
+spring.datasource.password=${DB_PASSWORD}
+
+For Compose:
+
+environment:
+  MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+
+🟡 A .env file is convenient for local development but is not a secret vault.
+Exclude it from Git and protect access to it.
+
+🔴 We also used:
+
+spring.jpa.hibernate.ddl-auto=create-drop
+
+Meaning:
+Hibernate creates the schema and drops it during normal shutdown.
+
+🟡 This is dangerous for data you want to preserve.
+
+For an existing schema, a safer alternative may be:
+
+spring.jpa.hibernate.ddl-auto=validate
+
+But validate requires the schema to already exist.
+
+🔵 We also configured:
+
+spring.jpa.show-sql=true
+spring.jpa.defer-datasource-initialization=true
+spring.sql.init.mode=always
+spring.sql.init.data-locations=classpath:data.sql
+
+🟡 These initialization settings should be reviewed carefully because
+data.sql may execute again when the application restarts.
+
+══════════════════════════════════════════════════════════════════════════════════════
+2️⃣6️⃣ STEP 25: FINAL VERIFICATION CHECKLIST
+══════════════════════════════════════════════════════════════════════════════════════
+
+✅ 1. Docker Desktop is running.
+
+✅ 2. mynetwork exists.
+
+✅ 3. mysqlvolume exists.
+
+✅ 4. All five application images are available.
+
+✅ 5. MySQL becomes healthy.
+
+✅ 6. Kafka becomes healthy.
+
+✅ 7. Zipkin becomes healthy.
+
+✅ 8. Config Server starts successfully.
+
+✅ 9. Discovery Server starts after the configured delay.
+
+✅ 10. Eureka becomes available.
+
+✅ 11. Config Server eventually registers with Eureka.
+
+✅ 12. API Gateway, Order Service, and Inventory Service start.
+
+✅ 13. Application containers can resolve Docker hostnames.
+
+✅ 14. Eureka contains the expected registered applications.
+
+✅ 15. API Gateway routes requests to downstream services.
+
+✅ 16. MySQL connections work.
+
+✅ 17. Kafka connections work.
+
+✅ 18. Zipkin receives traces when tracing is configured correctly.
+
+✅ 19. API endpoint returns the expected response.
+
+🟣 TEST OUR API:
+
+GET http://localhost:8080/api/v1/orders/core/allOrders
+
+🟡 This endpoint succeeded during individual-container testing.
+The later Compose socket-hang-up issue still requires confirmation
+through a successful end-to-end retest.
+
+══════════════════════════════════════════════════════════════════════════════════════
+🏆 FINAL END-TO-END SUMMARY
+══════════════════════════════════════════════════════════════════════════════════════
+
+PHASE 1: CONTAINERIZATION
+
+Spring Boot projects
+       │
+       ▼
+Copy Dockerfile into each project
+       │
+       ▼
+Correct Dockerfile and Maven/JDK configuration
+       │
+       ▼
+Build executable WAR
+       │
+       ▼
+Build Docker images
+
+PHASE 2: LOCAL INFRASTRUCTURE
+
+Create mynetwork
+       │
+       ▼
+Create persistent MySQL volume
+       │
+       ▼
+Run MySQL
+       │
+       ▼
+Run Kafka
+       │
+       ▼
+Run Zipkin
+
+PHASE 3: APPLICATION CONFIGURATION
+
+Replace localhost with Docker-resolvable hostnames
+       │
+       ▼
+Configure MySQL, Kafka, Zipkin, Config Server, Eureka
+       │
+       ▼
+Run all five application containers individually
+       │
+       ▼
+Verify logs, registration, connectivity, and API calls
+
+PHASE 4: IMAGE DISTRIBUTION
+
+Local Docker images
+       │
+       ▼
+docker tag
+       │
+       ▼
+docker login
+       │
+       ▼
+docker push
+       │
+       ▼
+Docker Hub: suprith0507
+       │
+       ▼
+Five application images published
+
+PHASE 5: ORCHESTRATION
+
+docker-compose.yaml
+       │
+       ▼
+Define services, networks, volumes, environment
+       │
+       ▼
+Configure health checks
+       │
+       ▼
+Configure depends_on
+       │
+       ▼
+Use Alpine delays where required
+       │
+       ▼
+docker compose up -d
+       │
+       ▼
+Verify container states and application readiness
+       │
+       ▼
+Test API through localhost:8080
+
+══════════════════════════════════════════════════════════════════════════════════════
+🎯 MOST IMPORTANT CONCEPTS TO REMEMBER
+══════════════════════════════════════════════════════════════════════════════════════
+
+1. Dockerfile describes how to build an image.
+
+2. Docker image is the packaged application.
+
+3. Docker container is a running or stopped instance of an image.
+
+4. Docker Hub stores and distributes images.
+
+5. Docker Compose describes and manages multiple containers.
+
+6. A user-defined Docker network enables container-name DNS resolution.
+
+7. localhost inside a container refers to that container.
+
+8. Host port and container port are different concepts.
+
+9. Named volumes preserve data independently of container lifecycle.
+
+10. EXPOSE does not publish a port.
+
+11. docker run -p publishes a container port to the host.
+
+12. service_started waits for container startup, not application readiness.
+
+13. service_healthy waits for a passing healthcheck.
+
+14. service_completed_successfully waits for exit code 0.
+
+15. Alpine sleep introduces a fixed delay, not a readiness guarantee.
+
+16. Config Server can start before Eureka and register later.
+
+17. Standalone Eureka Server does not need to register with itself.
+
+18. Docker Hub image names must match Compose image references.
+
+19. Multiple services depending on one completed wait job may start together.
+
+20. Application logs and successful API tests are essential.
+    A running container alone does not prove the application works.
+
+══════════════════════════════════════════════════════════════════════════════════════
+🚀 FINAL RESULT
+══════════════════════════════════════════════════════════════════════════════════════
+
+We progressed from:
+
+Five Spring Boot applications running manually
+
+                         ↓
+
+Five independently built Docker images
+
+                         ↓
+
+MySQL + Kafka + Zipkin running on a custom Docker network
+
+                         ↓
+
+Successful individual-container integration testing
+
+                         ↓
+
+Five images pushed successfully to Docker Hub
+
+                         ↓
+
+One Docker Compose file managing the complete environment
+
+                         ↓
+
+Health checks + dependency conditions + controlled startup delays
+
+                         ↓
+
+Next improvement:
+Replace fixed sleep delays with application readiness checks and
+confirm the complete Compose deployment through end-to-end API testing.
+
+══════════════════════════════════════════════════════════════════════════════════════
+                    🐳 END OF DOCKER DEPLOYMENT NOTES 🐳
+══════════════════════════════════════════════════════════════════════════════════════
+
+
+Key refinement: These notes distinguish what we successfully tested from what still needs verification. In particular, all five images were pushed and individual-container API testing succeeded, but the later Compose API issue should not be considered resolved until retested.
+
+The recommended next improvement is replacing Alpine delays with readiness-based health checks.

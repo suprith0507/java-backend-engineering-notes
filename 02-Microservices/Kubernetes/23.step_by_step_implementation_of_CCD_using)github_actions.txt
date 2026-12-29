@@ -1,0 +1,727 @@
+╔══════════════════════════════════════════════════════════════════════════╗
+║ 🚀 COMPLETE GITHUB ACTIONS CI/CD IMPLEMENTATION                         ║
+║ 🛒 ECOMMERCE MICROSERVICES PROJECT                                       ║
+║ ☕ JAVA 25 + MAVEN + JIB + DOCKER HUB + GOOGLE KUBERNETES ENGINE         ║
+║ 🔐 AUTHENTICATION: EXISTING GOOGLE IAM SERVICE ACCOUNT JSON KEY          ║
+╚══════════════════════════════════════════════════════════════════════════╝
+🟦 01. OUR OBJECTIVE
+═══════════════════════════════════════════════════════════════════════════
+Currently, you manually:
+1. Modify Spring Boot application code.
+2. Build the application using Maven.
+3. Build container images using Jib or Docker.
+4. Push images to Docker Hub.
+5. Connect to GKE.
+6. Update Kubernetes Deployment images.
+7. Wait for Pods to become Ready.
+8. Test your application through Ingress.
+We will automate steps 2–7 using GitHub Actions.
+After configuration:
+git push origin main
+will trigger the complete CI/CD pipeline.
+🟦 02. COMPLETE CI/CD ARCHITECTURE
+═══════════════════════════════════════════════════════════════════════════
+                         🧑‍💻 DEVELOPER
+                               |
+                               | git push
+                               v
+                         🟣 GITHUB
+                               |
+                               v
+                       🟣 GITHUB ACTIONS
+                               |
+                               v
+                         ☕ JAVA 25
+                               |
+                               v
+                         🔧 MAVEN
+                               |
+                               v
+                         ✅ UNIT TESTS
+                               |
+                               v
+                         📦 GOOGLE JIB
+                               |
+                               v
+                         🐳 DOCKER HUB
+                               |
+                               v
+                    🔐 GOOGLE IAM JSON KEY
+                               |
+                               v
+                     ☁️ GOOGLE CLOUD GKE
+                               |
+                               v
+                      🔄 DEPLOYMENT UPDATE
+                               |
+                               v
+                         ✅ READY PODS
+                               |
+                               v
+                       🌐 GKE INGRESS
+                               |
+                               v
+                     🛒 ECOMMERCE SYSTEM
+═══════════════════════════════════════════════════════════════════════════
+🟦 03. YOUR EXISTING PROJECT DETAILS
+═══════════════════════════════════════════════════════════════════════════
+Google Cloud Project : kubernetes-project-519016
+GKE Cluster          : ecommercecluster
+GKE Region           : europe-west2
+Kubernetes Namespace : default
+Docker Hub Username  : suprith0507
+Existing IAM Service Account:
+484573634497-compute@developer.gserviceaccount.com
+Existing IAM Role:
+Editor (legacy)
+Known Kubernetes Deployments:
+config-server
+api-gateway-service
+Other Deployment names must be verified.
+Important:
+We are NOT creating another GKE cluster.
+We are NOT creating another IAM service account.
+We are NOT deploying Eureka.
+We are reusing your existing infrastructure.
+═══════════════════════════════════════════════════════════════════════════
+🟩 STEP 1: VERIFY YOUR EXISTING GKE CLUSTER
+═══════════════════════════════════════════════════════════════════════════
+Open Windows CMD or PowerShell.
+Run:
+kubectl config current-context
+Expected context:
+gke_kubernetes-project-519016_europe-west2_ecommercecluster
+List resources:
+kubectl get deployments -n default
+kubectl get pods -n default
+kubectl get services -n default
+kubectl get ingress -n default
+kubectl get statefulsets -n default
+Why?
+The GitHub Actions workflow must update the exact Deployment names
+that already exist in your cluster.
+Example:
+kubectl set image deployment/api-gateway-service ...
+If the Deployment name is wrong, Kubernetes returns NotFound.
+Record the names before proceeding.
+═══════════════════════════════════════════════════════════════════════════
+🟩 STEP 2: PREPARE YOUR GITHUB REPOSITORY
+═══════════════════════════════════════════════════════════════════════════
+Recommended repository name:
+ecommerce-microservices
+Recommended structure:
+ecommerce-microservices/
+│
+├── .github/
+│   └── workflows/
+│       └── ecommerce-cicd.yml
+│
+├── apigatewayservice/
+│   └── pom.xml
+│
+├── orderservice/
+│   └── pom.xml
+│
+├── productservice/
+│   └── pom.xml
+│
+├── inventoryservice/
+│   └── pom.xml
+│
+├── config-server/
+│   └── pom.xml
+│
+├── k8s/
+│   └── github-deployer-rbac.yaml
+│
+├── .gitignore
+└── README.md
+Each application directory contains its Spring Boot project.
+⚠️ This is a proposed structure.
+Replace directory names with the actual paths in your repository.
+If you have separate GitHub repositories, use separate workflows
+or restructure the projects into a monorepo.
+═══════════════════════════════════════════════════════════════════════════
+🟩 STEP 3: CONFIGURE JAVA AND MAVEN
+═══════════════════════════════════════════════════════════════════════════
+Your applications use Java 25.
+Verify pom.xml contains the appropriate Java version.
+Example:
+<properties>
+    <java.version>25</java.version>
+</properties>
+Check locally:
+java -version
+mvn -version
+Build every application:
+mvn -B clean verify
+Expected:
+BUILD SUCCESS
+Important:
+If your Maven tests depend on MySQL or Kafka, configure appropriate
+test infrastructure before enabling automatic builds.
+Do not disable tests merely to make the pipeline green.
+═══════════════════════════════════════════════════════════════════════════
+🟩 STEP 4: CONFIGURE GOOGLE JIB
+═══════════════════════════════════════════════════════════════════════════
+Open each Spring Boot application's pom.xml.
+Add or verify:
+<build>
+    <plugins>
+        <plugin>
+            <groupId>com.google.cloud.tools</groupId>
+            <artifactId>jib-maven-plugin</artifactId>
+            <version>3.5.4</version>
+            <configuration>
+                <to>
+                    <image>
+                        suprith0507/${project.artifactId}:latest
+                    </image>
+                </to>
+            </configuration>
+        </plugin>
+    </plugins>
+</build>
+Why Jib?
+Jib builds Java container images directly from Maven.
+It does not require a local Docker daemon for jib:build.
+Image publishing:
+mvn jib:build
+The GitHub workflow will supply Docker Hub credentials and override
+the image tag with the GitHub commit SHA.
+Example image:
+suprith0507/orderservice:COMMIT_SHA
+⚠️ Ensure the Jib base image supports Java 25.
+⚠️ Verify application packaging and startup behavior.
+Your earlier Config Server WAR/Jib build started Jetty on port 8080.
+Confirm the intended application port before deployment.
+═══════════════════════════════════════════════════════════════════════════
+🟩 STEP 5: CREATE A DOCKER HUB ACCESS TOKEN
+═══════════════════════════════════════════════════════════════════════════
+1. Sign in to Docker Hub.
+2. Open Account Settings.
+3. Select Personal Access Tokens.
+4. Generate a token with appropriate repository push permissions.
+5. Copy the token securely.
+Docker Hub Username:
+suprith0507
+Do not put the token in pom.xml or GitHub source files.
+═══════════════════════════════════════════════════════════════════════════
+🟩 STEP 6: IDENTIFY YOUR EXISTING GOOGLE IAM SERVICE ACCOUNT
+═══════════════════════════════════════════════════════════════════════════
+Open Google Cloud Console.
+Select:
+kubernetes-project-519016
+Navigate:
+IAM & Admin → Service Accounts
+Find:
+484573634497-compute@developer.gserviceaccount.com
+This is the existing Compute Engine default service account.
+It currently has Editor (legacy) according to your IAM screen.
+We will reuse it for this temporary testing setup.
+⚠️ Editor grants broad permissions.
+Treat its private key as highly sensitive.
+═══════════════════════════════════════════════════════════════════════════
+🟩 STEP 7: CREATE THE SERVICE ACCOUNT JSON KEY
+═══════════════════════════════════════════════════════════════════════════
+In Google Cloud Console:
+1. IAM & Admin → Service Accounts.
+2. Select the existing Compute Engine service account.
+3. Open Keys.
+4. Click Add Key.
+5. Select Create New Key.
+6. Choose JSON.
+7. Click Create.
+8. Download the JSON file.
+Alternative Google Cloud Shell command:
+gcloud config set project kubernetes-project-519016
+gcloud iam service-accounts keys create github-gke-key.json \
+  --iam-account=484573634497-compute@developer.gserviceaccount.com
+The file contains sensitive credentials.
+Never commit it to GitHub.
+Never share it in chat or screenshots.
+If your organization blocks key creation, respect that restriction.
+═══════════════════════════════════════════════════════════════════════════
+🟩 STEP 8: VERIFY GOOGLE CLOUD IAM PERMISSIONS
+═══════════════════════════════════════════════════════════════════════════
+The service account must be able to discover the GKE cluster.
+Its existing Editor role may provide broad permissions, but verify
+the actual authorization rather than assuming everything works.
+If cluster discovery is denied, an administrator can grant:
+roles/container.clusterViewer
+Command:
+gcloud projects add-iam-policy-binding kubernetes-project-519016--member="serviceAccount:484573634497-compute@developer.gserviceaccount.com" --role="roles/container.clusterViewer"
+Only add this binding if required.
+Do not grant Owner or additional broad roles.
+═══════════════════════════════════════════════════════════════════════════
+🟩 STEP 9: CONFIGURE KUBERNETES RBAC
+═══════════════════════════════════════════════════════════════════════════
+Google Cloud IAM and Kubernetes RBAC are different.
+IAM:
+Controls access to Google Cloud resources.
+RBAC:
+Controls actions on Kubernetes resources.
+Authentication:
+IAM JSON Key → Google Service Account
+Authorization:
+IAM + Kubernetes RBAC → Allowed Kubernetes operations
+First connect as an existing GKE administrator:
+gcloud container clusters get-credentials ecommercecluster \
+  --region=europe-west2 \
+  --project=kubernetes-project-519016
+Create:
+k8s/github-deployer-rbac.yaml
+Paste:
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: github-deployment-manager
+  namespace: default
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "patch", "update"]
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: github-deployment-manager-binding
+  namespace: default
+subjects:
+  - kind: User
+    name: 484573634497-compute@developer.gserviceaccount.com
+    apiGroup: rbac.authorization.k8s.io
+roleRef:
+  kind: Role
+  name: github-deployment-manager
+  apiGroup: rbac.authorization.k8s.io
+Apply:
+kubectl apply -f k8s/github-deployer-rbac.yaml
+Verify:
+kubectl get role github-deployment-manager -n default
+kubectl get rolebinding github-deployment-manager-binding -n default
+Important:
+The RoleBinding must reference the identity actually used by
+GitHub Actions.
+═══════════════════════════════════════════════════════════════════════════
+🟩 STEP 10: CREATE GITHUB ACTIONS SECRETS
+═══════════════════════════════════════════════════════════════════════════
+Open your GitHub repository.
+Navigate:
+Settings → Secrets and variables → Actions
+Click:
+New repository secret
+Create:
+SECRET 1:
+Name:
+DOCKERHUB_TOKEN
+Value:
+Your Docker Hub personal access token.
+SECRET 2:
+Name:
+GCP_SA_KEY
+Value:
+The COMPLETE contents of the Google IAM JSON key.
+Do not Base64-encode the JSON.
+The workflow will use:
+${{ secrets.DOCKERHUB_TOKEN }}
+${{ secrets.GCP_SA_KEY }}
+Docker Hub username is configured directly as:
+suprith0507
+═══════════════════════════════════════════════════════════════════════════
+🟩 STEP 11: CREATE THE COMPLETE GITHUB ACTIONS WORKFLOW
+═══════════════════════════════════════════════════════════════════════════
+name: Ecommerce Microservices Sequential CI CD
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ecommerce-gke-master
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: kubernetes-project-519016
+  GKE_CLUSTER: ecommercecluster
+  GKE_REGION: europe-west2
+  K8S_NAMESPACE: default
+  DOCKERHUB_USERNAME: suprith0507
+  SPRING_PROFILES_ACTIVE: ${{ vars.SPRING_PROFILES_ACTIVE }}
+  CONFIG_SERVER_GIT_URI: ${{ vars.CONFIG_SERVER_GIT_URI }}
+
+jobs:
+  sequential-build-and-deploy:
+    name: Build Push Deploy One Service At A Time
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Validate required configuration
+        env:
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          CONFIG_GIT_USERNAME: ${{ secrets.CONFIG_GIT_USERNAME }}
+          CONFIG_GIT_TOKEN: ${{ secrets.CONFIG_GIT_TOKEN }}
+        run: |
+          set -euo pipefail
+          for key in GCP_SA_KEY DOCKERHUB_TOKEN CONFIG_GIT_USERNAME CONFIG_GIT_TOKEN SPRING_PROFILES_ACTIVE CONFIG_SERVER_GIT_URI; do
+            if [ -z "${!key}" ]; then echo "Missing $key"; exit 1; fi
+          done
+      - name: Verify Maven project directories
+        run: |
+          set -euo pipefail
+          for directory in config-server APIGateWayService order-service inventory-service; do
+            test -f "$directory/pom.xml" || { echo "Missing $directory/pom.xml"; exit 1; }
+          done
+      - name: Login to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: suprith0507
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+          project_id: ${{ env.PROJECT_ID }}
+      - name: Get GKE credentials
+        uses: google-github-actions/get-gke-credentials@v3
+        with:
+          cluster_name: ${{ env.GKE_CLUSTER }}
+          location: ${{ env.GKE_REGION }}
+          project_id: ${{ env.PROJECT_ID }}
+      - name: Verify Kubernetes deployment targets
+        run: |
+          set -euo pipefail
+          for deployment in config-server api-gateway-service order-service inventory-service; do
+            kubectl get deployment "$deployment" -n "$K8S_NAMESPACE" >/dev/null
+            containers=$(kubectl get deployment "$deployment" -n "$K8S_NAMESPACE" -o jsonpath='{.spec.template.spec.containers[*].name}')
+            count=$(wc -w <<< "$containers")
+            if [ "$count" -ne 1 ]; then
+              echo "Deployment $deployment has $count containers. Use explicit container names for multi-container Pods."
+              exit 1
+            fi
+          done
+      - name: Create or update Config Server Git credentials Secret
+        env:
+          CONFIG_GIT_USERNAME: ${{ secrets.CONFIG_GIT_USERNAME }}
+          CONFIG_GIT_TOKEN: ${{ secrets.CONFIG_GIT_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          secret_file=$(mktemp)
+          trap 'rm -f "$secret_file"' EXIT
+          printf 'SPRING_CLOUD_CONFIG_SERVER_GIT_USERNAME=%s\n' "$CONFIG_GIT_USERNAME" > "$secret_file"
+          printf 'SPRING_CLOUD_CONFIG_SERVER_GIT_PASSWORD=%s\n' "$CONFIG_GIT_TOKEN" >> "$secret_file"
+          kubectl create secret generic config-server-git-auth \
+            -n "$K8S_NAMESPACE" --from-env-file="$secret_file" \
+            --dry-run=client -o yaml | kubectl apply -f -
+      - name: Config Server - build push deploy wait
+        run: |
+          set -euo pipefail
+          mvn -B -f config-server/pom.xml clean package -DskipTests -Djib.skip=true
+          mvn -B -f config-server/pom.xml jib:build -DskipTests -Djib.skip=false \
+            "-Djib.to.image=${DOCKERHUB_USERNAME}/config-server:${GITHUB_SHA}"
+          kubectl set env deployment/config-server \
+            "SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE}" \
+            "SPRING_CLOUD_CONFIG_SERVER_GIT_URI=${CONFIG_SERVER_GIT_URI}" \
+            "SPRING_CLOUD_CONFIG_SERVER_GIT_DEFAULT_LABEL=main" -n "$K8S_NAMESPACE"
+          kubectl set env deployment/config-server --from=secret/config-server-git-auth -n "$K8S_NAMESPACE"
+          kubectl set image deployment/config-server \
+            "*=${DOCKERHUB_USERNAME}/config-server:${GITHUB_SHA}" -n "$K8S_NAMESPACE"
+          kubectl rollout status deployment/config-server -n "$K8S_NAMESPACE" --timeout=300s
+      - name: API Gateway - build push deploy wait
+        run: |
+          set -euo pipefail
+          mvn -B -f APIGateWayService/pom.xml clean package -DskipTests -Djib.skip=true
+          mvn -B -f APIGateWayService/pom.xml jib:build -DskipTests -Djib.skip=false \
+            "-Djib.to.image=${DOCKERHUB_USERNAME}/apigatewayservice:${GITHUB_SHA}"
+          kubectl set env deployment/api-gateway-service \
+            "SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE}" -n "$K8S_NAMESPACE"
+          kubectl set image deployment/api-gateway-service \
+            "*=${DOCKERHUB_USERNAME}/apigatewayservice:${GITHUB_SHA}" -n "$K8S_NAMESPACE"
+          kubectl rollout status deployment/api-gateway-service -n "$K8S_NAMESPACE" --timeout=300s
+      - name: Order Service - build push deploy wait
+        run: |
+          set -euo pipefail
+          mvn -B -f order-service/pom.xml clean package -DskipTests -Djib.skip=true
+          mvn -B -f order-service/pom.xml jib:build -DskipTests -Djib.skip=false \
+            "-Djib.to.image=${DOCKERHUB_USERNAME}/order-service:${GITHUB_SHA}"
+          kubectl set env deployment/order-service \
+            "SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE}" -n "$K8S_NAMESPACE"
+          kubectl set image deployment/order-service \
+            "*=${DOCKERHUB_USERNAME}/order-service:${GITHUB_SHA}" -n "$K8S_NAMESPACE"
+          kubectl rollout status deployment/order-service -n "$K8S_NAMESPACE" --timeout=300s
+      - name: Inventory Service - build push deploy wait
+        run: |
+          set -euo pipefail
+          mvn -B -f inventory-service/pom.xml clean package -DskipTests -Djib.skip=true
+          mvn -B -f inventory-service/pom.xml jib:build -DskipTests -Djib.skip=false \
+            "-Djib.to.image=${DOCKERHUB_USERNAME}/inventory-service:${GITHUB_SHA}"
+          kubectl set env deployment/inventory-service \
+            "SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE}" -n "$K8S_NAMESPACE"
+          kubectl set image deployment/inventory-service \
+            "*=${DOCKERHUB_USERNAME}/inventory-service:${GITHUB_SHA}" -n "$K8S_NAMESPACE"
+          kubectl rollout status deployment/inventory-service -n "$K8S_NAMESPACE" --timeout=300s
+      - name: Show deployment status
+        if: always()
+        run: |
+          kubectl get deployments -n "$K8S_NAMESPACE" -o wide
+          kubectl get pods -n "$K8S_NAMESPACE" -o wide
+
+---------------------------------------------------------------------------
+IMPORTANT:
+1. Replace directory names with actual Maven project directories.
+2. Replace placeholder Deployment names with real GKE names.
+3. Verify every image name exists or can be created in Docker Hub.
+4. The wildcard image update assumes one application container per Pod.
+5. The build job runs tests before Jib publishes images.
+6. The deploy job starts only after all build jobs succeed.
+7. The workflow uses the existing IAM JSON key through GCP_SA_KEY.
+═══════════════════════════════════════════════════════════════════════════
+🟩 STEP 12: EXPLAIN THE GITHUB ACTIONS WORKFLOW
+═══════════════════════════════════════════════════════════════════════════
+TRIGGER:
+on:
+  push:
+    branches: [main]
+Meaning:
+Every push to main starts the pipeline.
+MANUAL TRIGGER:
+workflow_dispatch
+Meaning:
+You can also start the workflow from GitHub Actions.
+BUILD MATRIX:
+strategy:
+  matrix:
+    include:
+Meaning:
+GitHub Actions runs a build job for each configured service.
+MAVEN:
+mvn -B clean verify
+Meaning:
+Builds the application and runs tests.
+JIB:
+mvn jib:build
+Meaning:
+Builds and pushes the Java container image.
+AUTHENTICATION:
+credentials_json: ${{ secrets.GCP_SA_KEY }}
+Meaning:
+Authenticates using the stored Google IAM JSON key.
+GKE:
+get-gke-credentials
+Meaning:
+Configures access to the selected GKE cluster.
+DEPLOYMENT:
+kubectl set image
+Meaning:
+Updates the container image in an existing Deployment.
+ROLLOUT:
+kubectl rollout status
+Meaning:
+Waits for Kubernetes to report rollout completion.
+═══════════════════════════════════════════════════════════════════════════
+🟩 STEP 13: UPDATE .gitignore
+═══════════════════════════════════════════════════════════════════════════
+Add:
+gha-creds-*.json
+gha-kubeconfig-*
+github-gke-key.json
+target/
+.env
+Also exclude the actual downloaded service-account JSON filename.
+Never commit credentials.
+═══════════════════════════════════════════════════════════════════════════
+🟩 STEP 14: PUSH THE WORKFLOW TO GITHUB
+═══════════════════════════════════════════════════════════════════════════
+From the repository root:
+git status
+git add .github/workflows/ecommerce-cicd.yml
+git add k8s/github-deployer-rbac.yaml
+git add .gitignore
+git commit -m "Configure complete ecommerce GitHub Actions CI CD"
+git push origin main
+GitHub Actions will start automatically.
+═══════════════════════════════════════════════════════════════════════════
+🟩 STEP 15: MONITOR THE PIPELINE
+═══════════════════════════════════════════════════════════════════════════
+Open:
+GitHub Repository → Actions → Ecommerce Microservices CI CD
+Expected:
+GitHub Push
+    ↓
+Build Matrix
+    ├── Config Server ✅
+    ├── API Gateway ✅
+    ├── Order Service ✅
+    ├── Product Service ✅
+    └── Inventory Service ✅
+    ↓
+All Builds Successful
+    ↓
+Authenticate to Google Cloud ✅
+    ↓
+Connect to GKE ✅
+    ↓
+Update Kubernetes Images ✅
+    ↓
+Wait for Rollouts ✅
+    ↓
+Pipeline SUCCESS ✅
+If any build fails, deployment will not begin.
+═══════════════════════════════════════════════════════════════════════════
+🟩 STEP 16: VERIFY KUBERNETES DEPLOYMENTS
+═══════════════════════════════════════════════════════════════════════════
+Run:
+kubectl get deployments -n default
+kubectl get pods -n default
+kubectl get services -n default
+kubectl get ingress -n default
+Verify API Gateway rollout:
+kubectl rollout status deployment/api-gateway-service -n default
+Verify Config Server rollout:
+kubectl rollout status deployment/config-server -n default
+Check API Gateway image:
+kubectl get deployment api-gateway-service -n default -o jsonpath="{.spec.template.spec.containers[*].image}"
+Expected:
+Image tag matches the GitHub commit SHA.
+═══════════════════════════════════════════════════════════════════════════
+🟩 STEP 17: TEST THE APPLICATION THROUGH INGRESS
+═══════════════════════════════════════════════════════════════════════════
+Get current Ingress address:
+kubectl get ingress myingress -n default
+Previously working endpoint:
+http://8.233.105.231/api/v1/orders/core/allOrders
+Postman:
+Method: GET
+Authorization: Bearer <valid JWT>
+Body: none
+Expected:
+200 OK with JSON response.
+Remember:
+Your earlier ECONNRESET disappeared after removing the unnecessary
+approximately 2.38 MB GET request body.
+═══════════════════════════════════════════════════════════════════════════
+🟩 STEP 18: FUTURE AUTOMATIC DEPLOYMENTS
+═══════════════════════════════════════════════════════════════════════════
+Developer changes code:
+git add .
+git commit -m "Update ecommerce application"
+git push origin main
+GitHub Actions automatically:
+1. Builds all configured Spring Boot applications.
+2. Runs Maven tests.
+3. Builds container images with Jib.
+4. Pushes images to Docker Hub.
+5. Authenticates using the existing IAM JSON key.
+6. Connects to GKE.
+7. Updates Kubernetes Deployments.
+8. Waits for successful rollouts.
+No manual Docker build, push or kubectl set image is required.
+═══════════════════════════════════════════════════════════════════════════
+🟩 STEP 19: ROLLBACK
+═══════════════════════════════════════════════════════════════════════════
+Inspect history:
+kubectl rollout history deployment/api-gateway-service -n default
+Rollback:
+kubectl rollout undo deployment/api-gateway-service -n default
+Verify:
+kubectl rollout status deployment/api-gateway-service -n default
+Rollback is per Deployment.
+The workflow does not automatically roll back all services.
+═══════════════════════════════════════════════════════════════════════════
+🟩 STEP 20: TROUBLESHOOTING
+═══════════════════════════════════════════════════════════════════════════
+❌ Maven BUILD FAILURE
+→ Verify Java 25, dependencies, tests and plugins.
+❌ Docker Hub authentication failed
+→ Verify DOCKERHUB_TOKEN.
+❌ Google authentication failed
+→ Verify GCP_SA_KEY contains the complete valid JSON.
+❌ GKE permission denied
+→ Verify IAM permissions and Kubernetes RBAC.
+❌ Deployment not found
+→ Verify exact Kubernetes Deployment name.
+❌ ImagePullBackOff
+→ Verify Docker Hub image name, tag and registry access.
+❌ Rollout timeout
+→ Inspect Pod events, logs, readiness probes and resources.
+❌ Config Server not responding
+→ Verify JAR/WAR packaging, Spring profile, startup and targetPort.
+═══════════════════════════════════════════════════════════════════════════
+🟩 STEP 21: SECURITY AND COST CONSIDERATIONS
+═══════════════════════════════════════════════════════════════════════════
+Your existing Compute Engine service account has Editor (legacy).
+Its JSON key provides broad cloud access.
+For temporary testing:
+✅ Store it only in GitHub Actions secrets.
+✅ Protect workflow changes.
+✅ Never commit or share the key.
+✅ Delete the key when testing is finished.
+✅ Avoid granting additional broad roles.
+✅ Monitor Google Cloud billing.
+✅ Reuse existing GKE resources.
+✅ Avoid unnecessary cluster or node creation.
+═══════════════════════════════════════════════════════════════════════════
+🎯 FINAL COMPLETE ARCHITECTURE
+═══════════════════════════════════════════════════════════════════════════
+🧑‍💻 Developer → 🟣 GitHub → 🟣 GitHub Actions
+                                  |
+                                  v
+                            ☕ Java 25
+                                  |
+                                  v
+                            🔧 Maven Tests
+                                  |
+                                  v
+                              📦 Jib
+                                  |
+                                  v
+                            🐳 Docker Hub
+                                  |
+                                  v
+                           🔐 GCP_SA_KEY
+                                  |
+                                  v
+                       ☁️ Existing IAM Account
+                                  |
+                                  v
+                          ☁️ GKE Cluster
+                                  |
+                                  v
+                        🔄 Rolling Updates
+                                  |
+                                  v
+                            ✅ Ready Pods
+                                  |
+                                  v
+                           🌐 GKE Ingress
+                                  |
+                                  v
+                         🛒 eCommerce APIs
+═══════════════════════════════════════════════════════════════════════════
+✅ FINAL RESULT
+═══════════════════════════════════════════════════════════════════════════
+After completing the one-time configuration and verifying service names:
+git push origin main
+automatically builds, tests, publishes and deploys all configured
+Spring Boot microservices to your existing GKE cluster.
+MySQL, Kafka, Zipkin, persistent storage and Ingress remain managed
+separately.
+═══════════════════════════════════════════════════════════════════════════

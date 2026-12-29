@@ -1,0 +1,2208 @@
+🌈 SPRING CLOUD CONFIG SERVER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+✅ Complete architecture and internal working
+✅ Config Server + Config Client + GitLab
+✅ Eureka integration
+✅ Git repositories and property inheritance
+✅ Spring profiles and configuration precedence
+✅ @RefreshScope, AOP and proxy internals
+✅ Manual refresh and automatic GitLab webhook refresh
+✅ Spring Cloud Bus + RabbitMQ
+✅ Maven dependencies, Java code and YAML
+✅ Common mistakes and troubleshooting
+✅ Based on your eCommerce microservices project
+
+📌 PROJECT CONTEXT
+Spring Boot        : 4.2.0
+Spring Cloud Config: 5.1.0
+Java               : 25
+Config Server      : 8888
+Eureka Server      : 8761
+Database           : MySQL
+Configuration repo : GitLab
+
+Example service ports used in these notes:
+API Gateway        : 9000
+Order Service      : 9020
+Inventory Service  : 9030
+
+These service ports are examples. Retain your actual ports where different.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 1. WHAT IS SPRING CLOUD CONFIG SERVER?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Imagine an eCommerce application containing:
+
+1️⃣ Order Service
+2️⃣ Inventory Service
+3️⃣ API Gateway
+4️⃣ Payment Service
+
+Every application needs configuration.
+
+Examples:
+- Server port
+- Database URL
+- Database username
+- Database password
+- Eureka Server URL
+- Logging levels
+- Retry configuration
+- Circuit breaker configuration
+- Custom application properties
+
+❌ WITHOUT CONFIG SERVER
+Each application stores its configuration locally.
+
+Order Service     → application.properties
+Inventory Service → application.properties
+API Gateway       → application.properties
+
+Problems:
+❌ Duplicate configuration across services.
+❌ Changes must be maintained separately.
+❌ Environment configurations become difficult to manage.
+❌ No central location for managing shared settings.
+❌ Changing a configuration often requires redeployment or restart.
+
+✅ WITH CONFIG SERVER
+
+GitLab → Config Server → Microservices
+
+Instead of maintaining every configuration inside individual
+microservice projects, configuration can be stored centrally.
+
+Config Server acts as a centralized configuration provider.
+
+IMPORTANT:
+Config Server does not execute Order Service business logic.
+It provides configuration values to applications.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 2. COMPLETE ARCHITECTURE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🌍 GitLab → ⚙️ Config Server:8888 → 🛒 Order Service:9020
+
+🌍 GitLab → ⚙️ Config Server:8888 → 📦 Inventory Service:9030
+
+🌍 GitLab → ⚙️ Config Server:8888 → 🚪 API Gateway:9000
+
+The arrows above show the logical configuration-delivery
+relationship, not separate Git connections per client.
+
+More precisely:
+
+🛒 Order → HTTP GET → Config Server → JGit → GitLab
+
+GitLab → Config Server → HTTP JSON → Order's Environment
+
+Config Server:
+- Connects to the configured Git repository.
+- Retrieves and reads configuration files.
+- Selects properties for the requested service and profile.
+- Returns configuration as HTTP responses.
+
+Config Client:
+- Contacts Config Server.
+- Retrieves remote configuration.
+- Adds it to its Spring Environment.
+- Uses the properties during application initialization.
+
+KEY RULE:
+Clients normally do not connect directly to GitLab.
+
+Only Config Server requires GitLab repository credentials.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 3. THREE IMPORTANT COMPONENTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+A. GITLAB
+Stores configuration files and their version history.
+
+B. CONFIG SERVER
+Reads GitLab and provides configuration over HTTP.
+
+C. CONFIG CLIENT
+A Spring Boot application consuming remote configuration.
+
+Examples:
+
+config-server     → Config Server
+order-service     → Config Client
+inventory-service → Config Client
+api-gateway       → Config Client
+
+A Config Client is still a normal independent Spring Boot app.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 4. COMPLETE CONFIG SERVER IMPLEMENTATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+STEP 1: CREATE A SPRING BOOT PROJECT
+
+Name: config-server
+
+STEP 2: ADD MAVEN DEPENDENCIES
+
+pom.xml:
+
+<dependencies>
+    <dependency>
+        <groupId>org.springframework.cloud</groupId>
+        <artifactId>spring-cloud-config-server</artifactId>
+    </dependency>
+
+    <dependency>
+        <groupId>org.springframework.cloud</groupId>
+        <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
+    </dependency>
+
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+</dependencies>
+
+Use the Spring Cloud dependency-management BOM compatible with
+Spring Boot 4.2.x. Your current logs show Spring Cloud Config 5.1.0.
+
+STEP 3: ENABLE CONFIG SERVER
+
+@SpringBootApplication
+@EnableConfigServer
+public class ConfigServerApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ConfigServerApplication.class, args);
+    }
+}
+
+Imports:
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.cloud.config.server.EnableConfigServer;
+
+WHAT DOES @EnableConfigServer DO?
+
+It imports and activates Spring Cloud Config Server configuration.
+
+Spring creates the infrastructure required to:
+- Handle configuration HTTP requests.
+- Access configuration repositories.
+- Resolve application names and profiles.
+- Construct and return remote property sources.
+
+You do not need to manually write controllers for retrieving
+configuration files.
+
+STEP 4: CONFIG SERVER application.yml
+
+server:
+  port: 8888
+
+spring:
+  application:
+    name: config-server
+  cloud:
+    config:
+      server:
+        git:
+          uri: ${GITLAB_REPO_URL}
+          username: ${GITLAB_USERNAME}
+          password: ${GITLAB_TOKEN}
+          default-label: main
+          clone-on-start: true
+
+eureka:
+  client:
+    register-with-eureka: true
+    serviceUrl:
+      defaultZone: http://localhost:8761/eureka/
+
+CONFIGURATION EXPLANATION
+
+server.port
+→ Port on which Config Server listens.
+
+spring.application.name
+→ Application identity.
+
+spring.cloud.config.server.git.uri
+→ Git repository address.
+
+username
+→ GitLab HTTPS authentication username.
+
+password
+→ GitLab access token.
+
+default-label
+→ Default Git branch or label.
+
+clone-on-start
+→ Clone the repository during startup instead of waiting
+  for the first configuration request.
+
+IMPORTANT:
+Use environment variables or an external secret store for credentials.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 5. HOW CONFIG SERVER CONNECTS TO GIT INTERNALLY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Spring Cloud Config Server uses a Git repository backend.
+
+The Git implementation uses JGit.
+
+JGit is a Java implementation of Git operations.
+
+It can:
+✅ Clone repositories.
+✅ Fetch changes.
+✅ Read branches and commits.
+✅ Access Git repository contents.
+
+INTERNAL PROCESS
+
+Config Server → JGit → HTTPS authentication → GitLab
+
+GitLab → Repository data → Local Git working copy
+
+Local working copy → EnvironmentRepository → HTTP response
+
+Let's understand this carefully.
+
+STEP 1:
+Config Server starts.
+
+STEP 2:
+Spring reads:
+
+spring.cloud.config.server.git.uri
+
+STEP 3:
+JGit uses the configured repository URL.
+
+STEP 4:
+For a private GitLab repository, authentication is performed
+using the configured credentials.
+
+STEP 5:
+Repository contents are cloned into a local working copy.
+
+STEP 6:
+When clients request configuration, Config Server reads
+the appropriate files from the repository working copy.
+
+STEP 7:
+Config Server returns property sources in JSON format.
+
+IMPORTANT:
+Config Server does not need to clone the entire Git repository
+for every request.
+
+It maintains a local working copy.
+
+GIT UPDATE CONFIGURATION
+
+spring:
+  cloud:
+    config:
+      server:
+        git:
+          refresh-rate: 0
+
+refresh-rate is measured in seconds.
+
+0 → Check the Git backend for updates on requests.
+
+A positive value limits how frequently remote Git updates
+are fetched.
+
+IMPORTANT DISTINCTION:
+Fetching updates into Config Server does not automatically
+update already-running Config Clients.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔐 6. GITLAB CREDENTIALS AND AUTHENTICATION OPTIONS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Suppose your GitLab repository is private.
+
+Config Server needs authentication to read it.
+
+OPTION A: PERSONAL ACCESS TOKEN
+
+Generate a GitLab Personal Access Token.
+
+Permission:
+read_repository
+
+Example:
+
+spring:
+  cloud:
+    config:
+      server:
+        git:
+          username: ${GITLAB_USERNAME}
+          password: ${GITLAB_TOKEN}
+
+OPTION B: PROJECT ACCESS TOKEN
+
+Access can be restricted to a particular GitLab project.
+
+Useful when Config Server accesses a dedicated config repository.
+
+OPTION C: GITLAB DEPLOY TOKEN
+
+A deploy token provides deployment-oriented access.
+
+For read-only repository access, use:
+read_repository
+
+It has its own username/token combination.
+
+OPTION D: SSH AUTHENTICATION
+
+Instead of HTTPS credentials, use SSH authentication.
+
+GitLab SSH repository example:
+
+git@gitlab.com:mygroup/config-repo.git
+
+Requires appropriate SSH key configuration.
+
+This can be useful for automated deployments.
+
+STORING CREDENTIALS
+
+✅ Method 1: Environment variables
+✅ Method 2: External secrets manager
+✅ Method 3: Protected deployment secret injection
+✅ Method 4: Mounted secret files
+✅ Method 5: Secure SSH credentials
+
+For Windows PowerShell development:
+
+$env:GITLAB_USERNAME="your-username"
+$env:GITLAB_TOKEN="your-token"
+$env:GITLAB_REPO_URL="your-git-repository-url"
+
+IMPORTANT:
+PowerShell variables apply to that session and child processes.
+
+If running through IntelliJ, configure environment variables
+inside the application's Run Configuration if necessary.
+
+NEVER COMMIT:
+❌ GitLab access tokens.
+❌ Production database passwords.
+❌ Private SSH keys.
+❌ Encryption master keys.
+
+ALSO REMEMBER:
+GitLab credentials and application database credentials
+are two completely different things.
+
+GitLab token:
+Config Server → GitLab
+
+Database password:
+Inventory Service → MySQL
+
+A Git repository is not automatically a secure secrets manager.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 7. OTHER CONFIGURATION STORAGE BACKENDS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Spring Cloud Config is not limited to GitLab.
+
+Supported backend concepts include:
+
+1️⃣ Git repositories
+   GitLab, GitHub or another accessible Git server.
+
+2️⃣ Native filesystem
+   Read configuration from local/shared files.
+
+3️⃣ SVN
+   Subversion-backed configuration.
+
+4️⃣ JDBC
+   Retrieve configuration from database tables.
+
+5️⃣ HashiCorp Vault
+   Retrieve centrally managed secrets.
+
+6️⃣ AWS-backed options
+   Such as supported AWS secret/configuration backends.
+
+7️⃣ Composite repository
+   Combine multiple supported backends.
+
+Git is useful for:
+- Version-controlled configuration.
+- Change history.
+- Branch-based environments.
+- Code review and rollback workflows.
+
+Vault or a dedicated secrets manager is more appropriate
+for managing sensitive runtime secrets.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 8. GITLAB REPOSITORY STRUCTURE AND NAMING CONVENTIONS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Imagine this configuration repository:
+
+config-repo/
+  application.yml
+  application-dev.yml
+  application-prod.yml
+  order-service.yml
+  order-service-dev.yml
+  order-service-prod.yml
+  inventory-service.yml
+  inventory-service-dev.yml
+  inventory-service-prod.yml
+  api-gateway.yml
+  api-gateway-dev.yml
+  api-gateway-prod.yml
+
+Naming conventions:
+
+{application-name}.yml
+
+{application-name}-{profile}.yml
+
+The equivalent .properties filenames also work.
+
+APPLICATION NAME:
+Taken from the client's spring.application.name.
+
+PROFILE:
+Taken from the client's active Spring profile.
+
+For example:
+
+spring.application.name=inventory-service
+spring.profiles.active=dev
+
+Matching GitLab files include:
+
+application.yml
+application-dev.yml
+inventory-service.yml
+inventory-service-dev.yml
+
+The same naming approach works with .properties files.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 9. SHARED CONFIGURATION VS SERVICE-SPECIFIC CONFIGURATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+A. GITLAB ROOT application.yml
+
+Purpose:
+Shared configuration for Config Clients.
+
+Example:
+
+eureka:
+  client:
+    register-with-eureka: true
+    fetch-registry: true
+    serviceUrl:
+      defaultZone: http://localhost:8761/eureka/
+
+logging:
+  level:
+    root: INFO
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,refresh
+
+The values can be supplied to:
+✅ Order Service.
+✅ Inventory Service.
+✅ API Gateway.
+
+Provided those applications are using Config Server.
+
+IMPORTANT:
+Adding Eureka properties does not install Eureka Client.
+
+Each application still requires its Eureka Client dependency.
+
+B. inventory-service.yml
+
+Contains configuration specific to Inventory Service.
+
+Example:
+
+server:
+  port: 9030
+  servlet:
+    context-path: /products
+
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/inventorydb
+    username: root
+    password: ${DB_PASSWORD}
+  jpa:
+    show-sql: true
+
+C. order-service.yml
+
+server:
+  port: 9020
+
+order:
+  message: Welcome to Order Service
+
+D. api-gateway.yml
+
+Contains Gateway-specific settings.
+
+Examples:
+- Gateway routes.
+- Route predicates.
+- Filters.
+- CORS configuration.
+- Gateway logging.
+
+IMPORTANT:
+A GitLab root application.yml is not the same file as the
+Config Server project's local application.yml.
+
+LOCAL CONFIG SERVER application.yml:
+Configures the Config Server application.
+
+GITLAB ROOT application.yml:
+Provides shared configuration to Config Clients.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 10. CONFIGURATION INHERITANCE AND PRECEDENCE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Inheritance here means combining property sources.
+
+It is NOT Java class inheritance.
+
+Spring combines configuration sources and selects the
+effective value when the same key exists multiple times.
+
+Consider these GitLab files.
+
+A. application.yml
+
+logging:
+  level:
+    root: INFO
+
+B. application-dev.yml
+
+logging:
+  level:
+    root: DEBUG
+
+C. inventory-service.yml
+
+logging:
+  level:
+    root: WARN
+
+D. inventory-service-dev.yml
+
+logging:
+  level:
+    root: TRACE
+
+Inventory Service starts with:
+
+spring.application.name=inventory-service
+spring.profiles.active=dev
+
+Effective logging level:
+
+TRACE
+
+WHY?
+
+Within the usual Git-backed configuration file resolution,
+the service-specific development configuration has priority.
+
+Typical Git repository precedence, highest first:
+
+1️⃣ inventory-service-dev.yml
+2️⃣ inventory-service.yml / application-dev.yml
+3️⃣ application.yml
+
+IMPORTANT PRECEDENCE NUANCE:
+
+Do not assume that all sources always form one universal
+four-file priority list independently of context.
+
+Spring Boot applies profile-specific and application-specific
+property-source ordering rules.
+
+For the common straightforward case, think:
+
+Service + active profile
+→ service-specific setting
+→ shared setting
+
+When appropriate, profile-specific configuration overrides
+the appropriate non-profile-specific configuration.
+
+For multiple active profiles, their ordering also matters.
+
+ALSO IMPORTANT:
+Git sources are not the only Spring property sources.
+
+Other sources include:
+- Command-line arguments.
+- Environment variables.
+- JVM system properties.
+- Local application files.
+- Imported Config Server data.
+
+For example:
+
+--server.port=9999
+
+A command-line argument normally has higher precedence
+than ordinary configuration file values.
+
+Remote-versus-local config-data precedence depends on
+how the sources are imported and activated.
+
+Do not confuse:
+A. Ordering among files in GitLab.
+B. Ordering among all Spring Environment property sources.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 11. WHAT SHOULD BE LOCAL AND WHAT SHOULD BE IN GITLAB?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+✅ LOCAL CLIENT CONFIGURATION
+
+Keep the information necessary to identify the application
+and find its initial configuration source.
+
+Typical properties:
+
+spring.application.name
+spring.config.import
+spring.profiles.active
+
+The profile may also come from deployment configuration.
+
+Example:
+
+spring.application.name=inventory-service
+spring.config.import=configserver:http://localhost:8888
+spring.profiles.active=dev
+
+✅ GITLAB CONFIGURATION
+
+Typical centrally managed settings:
+- Server ports.
+- Database connection settings.
+- Eureka common configuration.
+- Logging levels.
+- Resilience4j configurations.
+- Application-specific messages.
+- Non-secret feature settings.
+- Actuator exposure configuration.
+
+❌ DO NOT PUT THIS IN REMOTE GITLAB FILES:
+
+spring.config.import=configserver:http://localhost:8888
+
+This can cause recursive configuration loading when
+Config Server processes remote files.
+
+You previously encountered a similar problem.
+
+Config Server → Remote file → Config Server → Remote file
+
+That sequence may cause requests to hang or time out.
+
+Keep the initial Config Server import in the local client
+startup configuration.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 12. HOW CONFIG CLIENTS CONNECT TO CONFIG SERVER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+STEP 1: ADD CONFIG CLIENT DEPENDENCY
+
+Inside Order Service and Inventory Service:
+
+<dependency>
+    <groupId>org.springframework.cloud</groupId>
+    <artifactId>spring-cloud-starter-config</artifactId>
+</dependency>
+
+STEP 2: ADD LOCAL CONFIGURATION
+
+Inventory Service application.properties:
+
+spring.application.name=inventory-service
+spring.config.import=configserver:http://localhost:8888
+spring.profiles.active=dev
+
+STEP 3: START INVENTORY SERVICE
+
+Spring Boot starts processing configuration data.
+
+STEP 4: CONFIG CLIENT SUPPORT IS ACTIVATED
+
+The Config Client integration recognizes:
+
+spring.config.import=configserver:...
+
+STEP 5: CONFIG SERVER IS CONTACTED
+
+Inventory Service → HTTP GET → Config Server
+
+The requested application and profile identify the desired
+configuration.
+
+Example endpoint:
+
+GET http://localhost:8888/inventory-service/dev
+
+STEP 6: CONFIG SERVER READS GIT CONFIGURATION
+
+Config Server → Git repository → Matching property sources
+
+STEP 7: CONFIG SERVER RETURNS JSON
+
+Conceptual response:
+
+{
+  "name": "inventory-service",
+  "profiles": ["dev"],
+  "label": "main",
+  "propertySources": [
+    {
+      "name": "inventory-service-dev.yml",
+      "source": {
+        "inventory.message": "Development Inventory"
+      }
+    }
+  ]
+}
+
+Actual source names and metadata may contain repository
+paths and additional information.
+
+STEP 8: SPRING LOADS PROPERTY SOURCES
+
+Remote properties are incorporated into the client's
+Spring Environment.
+
+STEP 9: APPLICATION INITIALIZATION CONTINUES
+
+Examples:
+- Server uses configured port.
+- Datasource uses configured database URL.
+- Eureka client uses configured Eureka URL.
+- Beans read application properties.
+
+END-TO-END STARTUP FLOW:
+
+Inventory → ConfigData loader → Config Server → GitLab
+
+GitLab → Config Server → JSON → Spring Environment → Beans
+
+IMPORTANT:
+Configuration loading happens during application startup.
+
+Your controllers do not need to call Config Server manually.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 13. WHAT IS spring.config.import?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+OPTION A: MANDATORY CONFIG SERVER
+
+spring.config.import=configserver:http://localhost:8888
+
+Behavior:
+If the Config Server cannot be reached, startup fails.
+
+OPTION B: OPTIONAL CONFIG SERVER
+
+spring.config.import=optional:configserver:http://localhost:8888
+
+Behavior:
+Connection failure does not automatically stop startup.
+
+The application still needs sufficient local configuration
+to function correctly.
+
+OPTION C: DEFAULT CONFIG SERVER LOCATION
+
+spring.config.import=configserver:
+
+Default address:
+http://localhost:8888
+
+OPTION D: EUREKA DISCOVERY
+
+spring.config.import=configserver:
+spring.cloud.config.discovery.enabled=true
+spring.cloud.config.discovery.service-id=config-server
+
+eureka.client.serviceUrl.defaultZone=http://localhost:8761/eureka/
+
+Requires an appropriate DiscoveryClient implementation.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 14. DIRECT CONNECTION VS EUREKA DISCOVERY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+METHOD A: DIRECT CONNECTION
+
+Inventory → localhost:8888 → Config Server
+
+Property:
+
+spring.config.import=configserver:http://localhost:8888
+
+Advantages:
+✅ Simple.
+✅ Easy to debug.
+✅ Less startup discovery complexity.
+
+Disadvantage:
+❌ Client configuration contains the server address.
+
+METHOD B: EUREKA DISCOVERY
+
+Inventory → Eureka → Config Server address → Config Server
+
+Properties:
+
+spring.config.import=configserver:
+spring.cloud.config.discovery.enabled=true
+spring.cloud.config.discovery.service-id=config-server
+eureka.client.serviceUrl.defaultZone=http://localhost:8761/eureka/
+
+Advantages:
+✅ Clients can discover registered Config Server instances.
+✅ Avoids hardcoding the Config Server host.
+
+Disadvantages:
+❌ Depends on service discovery during configuration startup.
+❌ Additional network lookup.
+❌ More startup components to troubleshoot.
+
+IMPORTANT:
+Registering Config Server with Eureka does not automatically
+make clients discover Config Server through Eureka.
+
+Clients must also enable discovery-first Config Server lookup.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 15. HOW SPRING CONFIGURATION WORKS INTERNALLY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Spring Boot has an Environment abstraction.
+
+Environment represents the configuration available to
+the application.
+
+Inside it are PropertySource objects.
+
+A PropertySource contains configuration values.
+
+Example:
+
+PropertySource A:
+server.port=9030
+
+PropertySource B:
+logging.level.root=DEBUG
+
+PropertySource C:
+inventory.message=Hello
+
+Spring's Environment resolves these values and supplies
+them to the components that need them.
+
+Simplified startup process:
+
+SpringApplication → ConfigData processing → Environment
+
+Environment → Auto-configuration → Bean initialization
+
+MORE TECHNICALLY:
+
+1️⃣ SpringApplication begins startup.
+
+2️⃣ ConfigDataEnvironmentPostProcessor participates in
+   configuration processing.
+
+3️⃣ ConfigDataLocationResolver implementations resolve
+   configuration import locations.
+
+4️⃣ ConfigServerConfigDataLocationResolver handles relevant
+   Config Server locations.
+
+5️⃣ ConfigServerConfigDataLoader retrieves remote configuration.
+
+6️⃣ Remote data is represented as property sources.
+
+7️⃣ The appropriate property sources become available in the
+   Spring Environment.
+
+8️⃣ Spring continues bean creation and binding.
+
+9️⃣ @Value and @ConfigurationProperties obtain values.
+
+IMPORTANT:
+With modern spring.config.import, a legacy bootstrap.yml
+file is generally unnecessary.
+
+Spring Boot may perform more than one Config Server request
+while determining default and active profile configuration.
+
+Multiple requests alone do not indicate an error.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 16. DOES CONFIG SERVER USE AOP INTERNALLY?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+SHORT ANSWER:
+
+The core Config Server HTTP communication and Git lookup
+are not implemented as ordinary application-method AOP.
+
+Config Server primarily uses:
+- Spring Boot configuration infrastructure.
+- HTTP controllers/endpoints.
+- EnvironmentRepository implementations.
+- Git support through JGit.
+- Spring Environment and PropertySource abstractions.
+
+So:
+
+HTTP request → Repository lookup → JSON response
+
+This is not like:
+
+Method → @Around advice → Method execution
+
+HOWEVER, SPRING CLOUD REFRESH SCOPE USES PROXIES.
+
+That is where proxy-based behavior becomes important.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 17. WHAT IS @RefreshScope?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Imagine GitLab contains:
+
+inventory.message=Welcome to Inventory V1
+
+Inventory Service contains:
+
+@Value("${inventory.message}")
+private String message;
+
+A normal singleton bean usually obtains the value while
+the bean is initialized.
+
+Suppose the GitLab value changes:
+
+inventory.message=Welcome to Inventory V2
+
+Does the existing field automatically become V2?
+
+❌ Not automatically.
+
+WHY?
+
+Because the existing bean may already contain the resolved
+value captured during initialization.
+
+Changing GitLab does not automatically reconstruct that bean.
+
+SOLUTION:
+
+@RefreshScope
+
+This annotation allows a bean to be recreated after
+the appropriate refresh operation invalidates its cached target.
+
+IMPORTANT:
+@RefreshScope does not watch GitLab by itself.
+It does not automatically poll the repository.
+
+It works together with refresh events or explicit refresh calls.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 18. HOW @RefreshScope WORKS INTERNALLY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+A refresh-scoped bean is normally accessed through
+a scoped proxy.
+
+Example:
+
+@RestController
+@RefreshScope
+public class InventoryController {
+
+    @Value("${inventory.message}")
+    private String message;
+
+    @GetMapping("/message")
+    public String message() {
+        return message;
+    }
+}
+
+Imports:
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+FIRST REQUEST:
+
+HTTP → RefreshScope proxy → Target bean(V1) → Response V1
+
+AFTER CONFIGURATION CHANGE AND REFRESH:
+
+Refresh event → RefreshScope cache invalidated
+
+NEXT REQUEST:
+
+HTTP → Same proxy → New target bean(V2) → Response V2
+
+Let us understand this carefully.
+
+STEP 1:
+Spring registers a refresh-scoped bean.
+
+STEP 2:
+Other components interact with its scoped proxy.
+
+STEP 3:
+The proxy obtains the target instance from RefreshScope.
+
+STEP 4:
+The bean uses the currently available configuration.
+
+STEP 5:
+A refresh operation updates the Environment and clears
+the refresh-scope target cache.
+
+STEP 6:
+On the next invocation, RefreshScope creates a new target
+using the updated configuration.
+
+The proxy reference remains available to callers.
+
+IMPORTANT:
+The refreshed target is generally created lazily,
+when it is next accessed.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 19. IS @RefreshScope USING AOP?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+YES, IT USES PROXY-BASED SPRING INFRASTRUCTURE.
+
+But distinguish two mechanisms:
+
+A. Traditional AOP advice
+
+Proxy → Advice → Target method
+
+Example:
+@Around advice wrapping a service method.
+
+B. RefreshScope scoped proxy
+
+Proxy → RefreshScope → Current target bean
+
+Purpose:
+Maintain a stable bean reference while permitting the
+underlying target to be recreated.
+
+The proxy performs target resolution.
+
+It is not simply an ordinary logging @Around advice.
+
+IMPORTANT:
+A proxy does not reload GitLab configuration on every
+method invocation.
+
+It uses the current target bean until a refresh invalidates it.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 20. COMPLETE MANUAL REFRESH IMPLEMENTATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+STEP 1: ADD ACTUATOR TO INVENTORY SERVICE
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-actuator</artifactId>
+</dependency>
+
+Keep the Config Client dependency.
+
+STEP 2: ENABLE REFRESH ENDPOINT
+
+application.properties:
+
+management.endpoints.web.exposure.include=refresh
+
+Equivalent YAML:
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: refresh
+
+You can place common endpoint exposure configuration
+in GitLab root application.yml if desired.
+
+STEP 3: ADD DYNAMIC PROPERTY TO GITLAB
+
+inventory-service.yml:
+
+inventory:
+  message: Hello from V1
+
+STEP 4: CREATE REFRESHABLE CONTROLLER
+
+@RestController
+@RefreshScope
+public class InventoryController {
+
+    @Value("${inventory.message}")
+    private String message;
+
+    @GetMapping("/message")
+    public String getMessage() {
+        return message;
+    }
+}
+
+STEP 5: START INVENTORY SERVICE
+
+Suppose it runs at:
+
+http://localhost:9030/products
+
+GET:
+http://localhost:9030/products/message
+
+Response:
+
+Hello from V1
+
+STEP 6: MODIFY GITLAB CONFIGURATION
+
+inventory:
+  message: Hello from V2
+
+Commit the change.
+
+STEP 7: TRIGGER A REFRESH
+
+POST:
+
+http://localhost:9030/products/actuator/refresh
+
+PowerShell:
+
+Invoke-RestMethod `
+  -Method Post `
+  -Uri "http://localhost:9030/products/actuator/refresh"
+
+If Spring Security protects the endpoint, provide the
+required authentication and valid CSRF handling.
+
+STEP 8: CALL CONTROLLER AGAIN
+
+GET:
+
+http://localhost:9030/products/message
+
+Expected response after successful refresh:
+
+Hello from V2
+
+NO APPLICATION RESTART REQUIRED.
+
+SECURITY:
+Do not expose refresh endpoints publicly without appropriate
+authentication and authorization.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 21. WHAT EXACTLY HAPPENS DURING MANUAL REFRESH?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+INITIAL STATE:
+
+GitLab V1 → Config Server → Inventory Environment V1
+
+Environment V1 → RefreshScope bean V1
+
+AFTER GITLAB CHANGE:
+
+GitLab V2 → Config Server can retrieve V2
+
+But Inventory may still be using V1.
+
+AFTER POST /actuator/refresh:
+
+Refresh request → Config reload → Updated Environment
+
+Updated Environment → RefreshScope cache invalidation
+
+Next controller call → New target bean → V2
+
+IMPORTANT:
+The refresh operation invokes the refresh mechanism in the
+running Config Client.
+
+It does not restart the whole Spring Boot application.
+
+Also:
+Not every property is dynamically reconfigurable.
+
+Examples of settings that may require a restart:
+- Server listening port.
+- Servlet context path.
+- Certain datasource and connection-pool settings.
+- Infrastructure assembled only during startup.
+
+@RefreshScope is not a guarantee that every Spring Boot
+configuration property changes live.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 22. WHAT IF I DO NOT WANT TO CALL REFRESH MANUALLY?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+This is a different requirement.
+
+You want:
+
+GitLab configuration changes
+→ Running applications update automatically.
+
+There are two broad solutions.
+
+A. Build custom polling/refresh orchestration.
+
+B. Use Git webhooks + Spring Cloud Bus.
+
+For your current microservices project, the second approach
+is a standard Spring Cloud solution.
+
+Spring Cloud Bus can distribute refresh events across
+multiple application instances.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 23. WHAT IS SPRING CLOUD BUS?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Spring Cloud Bus distributes events between Spring applications.
+
+It uses messaging infrastructure.
+
+Common messaging backends:
+- RabbitMQ
+- Kafka
+
+Example:
+
+Order Service
+Inventory Service
+API Gateway
+
+Suppose all three need refreshed configuration.
+
+Without Bus:
+Send individual refresh requests to each running instance.
+
+With Bus:
+A refresh event can be broadcast across participating instances.
+
+IMPORTANT:
+Spring Cloud Bus is not the same as Eureka.
+
+Eureka:
+Service discovery.
+
+Config Server:
+Configuration retrieval.
+
+Spring Cloud Bus:
+Distributed application events.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 24. AUTO REFRESH ARCHITECTURE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+GitLab → Webhook → Config Server /monitor → Spring Cloud Bus
+
+Spring Cloud Bus → RabbitMQ → Participating Config Clients
+
+Clients → Reload config → RefreshScope targets invalidated
+
+NEXT REQUEST:
+Client → Refreshed target bean → New property value
+
+In this design:
+
+GitLab:
+Detects repository changes and sends webhook events.
+
+Config Server:
+Receives the webhook notification.
+
+Config Monitor:
+Determines which application configurations changed.
+
+Spring Cloud Bus:
+Publishes distributed refresh events.
+
+RabbitMQ:
+Transports the events.
+
+Config Clients:
+Receive refresh events and reload configuration.
+
+RefreshScope:
+Allows refresh-scoped beans to be recreated.
+
+KEY POINT:
+GitLab does not directly modify Java object fields.
+
+The change has to travel through the refresh infrastructure.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 25. STEP-BY-STEP AUTO REFRESH CONFIGURATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+STEP 1: INSTALL OR RUN RABBITMQ
+
+For a local Docker-based development setup:
+
+docker run -d --name config-rabbit \
+  -p 5672:5672 \
+  -p 15672:15672 \
+  rabbitmq:management
+
+5672:
+AMQP communication.
+
+15672:
+RabbitMQ management interface.
+
+Use secure credentials for non-local deployments.
+
+STEP 2: ADD SPRING CLOUD BUS TO CONFIG SERVER
+
+<dependency>
+    <groupId>org.springframework.cloud</groupId>
+    <artifactId>spring-cloud-starter-bus-amqp</artifactId>
+</dependency>
+
+STEP 3: ADD CONFIG MONITOR TO CONFIG SERVER
+
+<dependency>
+    <groupId>org.springframework.cloud</groupId>
+    <artifactId>spring-cloud-config-monitor</artifactId>
+</dependency>
+
+STEP 4: CONFIGURE RABBITMQ
+
+Config Server application.yml:
+
+spring:
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: ${RABBIT_USERNAME}
+    password: ${RABBIT_PASSWORD}
+
+Also add a GitLab webhook secret:
+
+spring:
+  cloud:
+    config:
+      server:
+        monitor:
+          gitlab:
+            webhook-secret: ${GITLAB_WEBHOOK_SECRET}
+
+This configuration is additional to your existing
+Config Server Git repository configuration.
+
+STEP 5: ADD BUS DEPENDENCY TO CONFIG CLIENTS
+
+Add this dependency to:
+- Order Service.
+- Inventory Service.
+- API Gateway, if it should participate.
+
+<dependency>
+    <groupId>org.springframework.cloud</groupId>
+    <artifactId>spring-cloud-starter-bus-amqp</artifactId>
+</dependency>
+
+Each participating application connects to the broker.
+
+For example:
+
+spring:
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: ${RABBIT_USERNAME}
+    password: ${RABBIT_PASSWORD}
+
+For local development, you can use the same broker.
+
+STEP 6: ENABLE CONFIG MONITOR WEBHOOK
+
+Configure a push-event webhook in your GitLab project.
+
+Target:
+Config Server's /monitor endpoint.
+
+Example:
+
+http://config-host:8888/monitor
+
+IMPORTANT:
+Use a URL that GitLab can actually reach.
+
+localhost:8888 on your laptop is generally not reachable
+from GitLab.com.
+
+For local testing, you need a suitable accessible endpoint,
+such as a securely configured development tunnel.
+
+Configure the GitLab webhook secret to match the value
+provided through GITLAB_WEBHOOK_SECRET.
+
+STEP 7: COMMIT A CHANGE TO GITLAB
+
+For example:
+
+inventory-service.yml
+
+Before:
+
+inventory:
+  message: Version 1
+
+After:
+
+inventory:
+  message: Version 2
+
+Commit and push.
+
+STEP 8: GITLAB SENDS A WEBHOOK
+
+GitLab → HTTP POST → Config Server /monitor
+
+STEP 9: CONFIG MONITOR IDENTIFIES AFFECTED CLIENTS
+
+For example:
+
+inventory-service.yml changed
+
+Target:
+inventory-service
+
+If shared application.yml changes, multiple services
+may need refreshing.
+
+STEP 10: SPRING CLOUD BUS BROADCASTS REFRESH EVENT
+
+Config Server → RabbitMQ → Inventory Service instances
+
+STEP 11: INVENTORY SERVICE PROCESSES THE EVENT
+
+The client refreshes its configuration.
+
+RefreshScope bean targets are invalidated.
+
+STEP 12: NEXT REQUEST SEES UPDATED VALUE
+
+Controller → RefreshScope proxy → New target → Version 2
+
+RESULT:
+No manual /actuator/refresh call is required after
+a properly configured GitLab webhook event.
+
+IMPORTANT PREREQUISITES:
+✅ Config Monitor configured.
+✅ Webhook reaches Config Server.
+✅ Matching webhook secret.
+✅ Spring Cloud Bus active on both server and client.
+✅ RabbitMQ or Kafka available.
+✅ Applicable client refresh behavior works.
+✅ No higher-priority property overrides the new value.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 26. WHAT IS /actuator/busrefresh?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+It is a Spring Cloud Bus endpoint.
+
+Purpose:
+Initiate a distributed configuration refresh.
+
+Compare:
+
+POST /actuator/refresh
+→ Refresh the application receiving that request.
+
+POST /actuator/busrefresh
+→ Publish a refresh event for participating applications.
+
+To expose it:
+
+management.endpoints.web.exposure.include=busrefresh
+
+Example:
+
+POST http://localhost:9020/actuator/busrefresh
+
+This initiates a Bus refresh event if properly configured.
+
+IMPORTANT:
+A manually invoked busrefresh is not the same thing
+as a fully automated GitLab webhook setup.
+
+Webhook + Config Monitor + Bus
+are used to avoid manual refresh calls after Git changes.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 27. CONFIG SERVER ENDPOINTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Config Server primarily exposes an HTTP configuration API.
+
+STANDARD ENDPOINT PATTERN:
+
+/{application}/{profile}[/{label}]
+
+APPLICATION:
+Service name.
+
+PROFILE:
+Spring profile.
+
+LABEL:
+Git branch, tag or compatible Git revision.
+
+EXAMPLES:
+
+GET /inventory-service/default
+→ Default Inventory configuration.
+
+GET /inventory-service/dev
+→ Development Inventory configuration.
+
+GET /inventory-service/prod
+→ Production Inventory configuration.
+
+GET /inventory-service/dev/main
+→ Inventory development configuration from main.
+
+GET /order-service/default
+→ Default Order Service configuration.
+
+GET /api-gateway/dev
+→ Development Gateway configuration.
+
+FULL EXAMPLE:
+
+http://localhost:8888/inventory-service/dev
+
+Response normally includes:
+- name
+- profiles
+- label
+- version
+- propertySources
+
+ALTERNATIVE PROPERTY FILE ENDPOINTS
+
+Examples:
+
+/inventory-service-dev.yml
+/inventory-service-dev.properties
+
+These serve the appropriate resolved configuration
+in the requested supported format.
+
+IMPORTANT:
+The main JSON endpoint is especially useful for debugging
+which property sources supplied a configuration.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 28. ACTUATOR ENDPOINTS AND THEIR PURPOSES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+These are different from Config Server's configuration API.
+
+A. /actuator/health
+
+Purpose:
+Check application health.
+
+B. /actuator/env
+
+Purpose:
+Inspect configuration properties visible to the
+running application's Environment.
+
+Requires appropriate exposure and authorization.
+
+Sensitive values are normally sanitized.
+
+C. /actuator/configprops
+
+Purpose:
+Inspect bound @ConfigurationProperties information.
+
+D. /actuator/refresh
+
+Purpose:
+Trigger local configuration refresh.
+
+E. /actuator/busrefresh
+
+Purpose:
+Initiate distributed refresh through Spring Cloud Bus.
+
+F. /monitor
+
+Purpose:
+Receive configuration repository change notifications
+when Config Monitor is installed and configured.
+
+It is not an ordinary default Actuator endpoint.
+
+G. /actuator
+
+Purpose:
+Actuator endpoint discovery page, subject to exposure
+and application configuration.
+
+IMPORTANT:
+Do not use GET /actuator/refresh to trigger refresh.
+
+Use POST.
+
+Also distinguish:
+
+Config Server endpoint:
+http://localhost:8888/inventory-service/dev
+
+Inventory Client endpoint:
+http://localhost:9030/products/actuator/refresh
+
+The first reads the configuration served by Config Server.
+
+The second requests that the running Inventory application
+refresh its own configuration.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 29. HOW TO VERIFY CHANGED CONFIGURATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+SUPPOSE:
+
+inventory.message=Hello V1
+
+You modify GitLab:
+
+inventory.message=Hello V2
+
+CHECK 1: CONFIG SERVER
+
+GET:
+
+http://localhost:8888/inventory-service/default
+
+If the response contains V2:
+Config Server can serve the updated configuration.
+
+CHECK 2: INVENTORY SERVICE
+
+GET:
+
+http://localhost:9030/products/message
+
+If it still returns V1:
+The running application has not yet applied the change,
+or that value is coming from another source.
+
+CHECK 3: MANUAL REFRESH
+
+POST:
+
+http://localhost:9030/products/actuator/refresh
+
+CHECK 4: TEST AGAIN
+
+GET:
+
+http://localhost:9030/products/message
+
+Expected:
+Hello V2
+
+CHECK 5: AUTOMATIC REFRESH
+
+If using Spring Cloud Bus and GitLab webhooks:
+- Check GitLab webhook delivery.
+- Check Config Server /monitor processing.
+- Check RabbitMQ connectivity.
+- Check event delivery to Inventory Service.
+- Check effective property source and @RefreshScope usage.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 30. IMPORTANT DIFFERENCE BETWEEN THREE REFRESH OPERATIONS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1️⃣ GIT REPOSITORY UPDATE
+
+GitLab V1 → GitLab V2
+
+Meaning:
+The stored configuration changed.
+
+Does not itself update running Java beans.
+
+2️⃣ CONFIG SERVER GIT FETCH
+
+GitLab V2 → Config Server working copy V2
+
+Meaning:
+Config Server has obtained the new repository data.
+
+Does not itself rebuild the Inventory application context.
+
+3️⃣ CONFIG CLIENT REFRESH
+
+Config Server V2 → Inventory Environment V2
+
+RefreshScope invalidation → New target bean V2
+
+Meaning:
+The running client can use new configuration without a
+full application restart, where dynamic refresh is supported.
+
+THIS IS THE MOST IMPORTANT DISTINCTION IN THE ENTIRE TOPIC.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 31. COMMON PROBLEMS WE ALREADY ENCOUNTERED
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+PROBLEM 1:
+Config Server starts, but Inventory configuration hangs.
+
+Log:
+java.net.SocketTimeoutException: Read timed out
+
+You previously also saw:
+
+Fetching config from server at : http://localhost:8888
+
+INSIGHT:
+Config Server was making a request back to itself while
+processing configuration.
+
+Likely cause:
+spring.config.import pointing to the same Config Server
+inside a remotely served configuration file.
+
+FIX:
+Keep startup imports locally.
+Remove self-referencing imports from GitLab files.
+
+PROBLEM 2:
+Eureka property was incorrect.
+
+Incorrect:
+eureka.client.service.defaultZone
+
+Correct:
+eureka.client.serviceUrl.defaultZone
+
+IMPORTANT:
+defaultZone is case-sensitive.
+
+PROBLEM 3:
+Config Server registered with Eureka but clients
+were not discovering it.
+
+REASON:
+Eureka registration and Config Server discovery are
+separate configurations.
+
+FIX:
+Configure discovery-first lookup on clients if desired.
+
+PROBLEM 4:
+GitLab configuration is updated but Java value is old.
+
+POSSIBLE REASONS:
+- Client has not refreshed.
+- Bean is not refreshable.
+- Git changes are not being fetched.
+- A higher-priority property source overrides the value.
+- The changed property requires application restart.
+
+PROBLEM 5:
+Actuator endpoint returns 404.
+
+CHECK:
+- Actuator dependency.
+- Appropriate Spring Cloud dependency.
+- Endpoint exposure.
+- Correct application port.
+- Servlet context path.
+- Management port, if configured.
+- Endpoint availability/security configuration.
+
+PROBLEM 6:
+Refresh endpoint returns 403.
+
+POSSIBLE REASONS:
+- Authentication/authorization rejected the request.
+- CSRF protection rejected the POST.
+- Security configuration does not permit access.
+
+Do not disable all security simply to make the endpoint work.
+
+PROBLEM 7:
+Changes to database/server port do not work live.
+
+REASON:
+Not every piece of application infrastructure can be
+reconstructed through RefreshScope.
+
+The refresh endpoint is not a universal restart substitute.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 32. RECOMMENDED CONFIGURATION FOR YOUR PROJECT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+A. CONFIG SERVER PROJECT: LOCAL application.properties
+
+spring.application.name=config-server
+server.port=8888
+
+spring.cloud.config.server.git.uri=${GITLAB_REPO_URL}
+spring.cloud.config.server.git.username=${GITLAB_USERNAME}
+spring.cloud.config.server.git.password=${GITLAB_TOKEN}
+spring.cloud.config.server.git.default-label=main
+spring.cloud.config.server.git.clone-on-start=true
+
+eureka.client.serviceUrl.defaultZone=http://localhost:8761/eureka/
+
+B. INVENTORY SERVICE: LOCAL application.properties
+
+spring.application.name=inventory-service
+spring.config.import=configserver:http://localhost:8888
+spring.profiles.active=dev
+
+C. ORDER SERVICE: LOCAL application.properties
+
+spring.application.name=order-service
+spring.config.import=configserver:http://localhost:8888
+spring.profiles.active=dev
+
+D. API GATEWAY: LOCAL application.properties
+
+spring.application.name=api-gateway
+spring.config.import=configserver:http://localhost:8888
+spring.profiles.active=dev
+
+E. GITLAB ROOT: application.yml
+
+eureka:
+  client:
+    register-with-eureka: true
+    fetch-registry: true
+    serviceUrl:
+      defaultZone: http://localhost:8761/eureka/
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,refresh
+
+F. GITLAB: inventory-service-dev.yml
+
+server:
+  port: 9030
+  servlet:
+    context-path: /products
+
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/inventorydb
+    username: root
+    password: ${DB_PASSWORD}
+
+inventory:
+  message: Hello from Development Inventory
+
+G. GITLAB: order-service-dev.yml
+
+server:
+  port: 9020
+
+order:
+  message: Hello from Development Orders
+
+H. GITLAB: api-gateway-dev.yml
+
+server:
+  port: 9000
+
+Add your actual Gateway route definitions here.
+
+NOTE:
+You can use .properties rather than YAML where preferred.
+Avoid defining conflicting duplicate properties across
+different formats without understanding precedence.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 33. WHAT HAPPENS DURING COMPLETE SYSTEM STARTUP?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+STARTUP ORDER FOR DIRECT-CONNECTION LOCAL DEVELOPMENT:
+
+1️⃣ Start Eureka Server.
+
+2️⃣ Start Config Server.
+
+3️⃣ Config Server connects to GitLab.
+
+4️⃣ Start Inventory Service.
+
+5️⃣ Inventory contacts Config Server.
+
+6️⃣ Config Server returns Inventory properties.
+
+7️⃣ Inventory creates/configures its application components.
+
+8️⃣ Inventory registers with Eureka.
+
+9️⃣ Start Order Service and API Gateway similarly.
+
+SIMPLIFIED FLOW:
+
+Eureka starts → Config Server starts → Microservices start
+
+Inventory → Config Server → Inventory configuration
+
+Inventory → Eureka → Register service instance
+
+IMPORTANT:
+Config Server configuration lookup and Eureka registration
+serve different purposes.
+
+For discovery-first Config Server lookup, Eureka availability
+becomes important even earlier during client startup.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 34. INTERVIEW QUESTIONS AND SHORT ANSWERS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Q1. What is Spring Cloud Config Server?
+
+A centralized HTTP configuration service for distributed
+applications.
+
+Q2. Why use it?
+
+To manage shared, service-specific and environment-specific
+configuration centrally.
+
+Q3. Where can configuration be stored?
+
+Git, supported secret stores, filesystem, JDBC and other
+supported repository backends.
+
+Q4. How does Config Server access Git?
+
+Through its configured Git EnvironmentRepository,
+using JGit for Git operations.
+
+Q5. How does a Config Client retrieve configuration?
+
+Through Spring's configuration-data loading mechanism,
+which makes HTTP requests to Config Server.
+
+Q6. Do clients directly need GitLab credentials?
+
+Normally no. Config Server authenticates with GitLab.
+
+Q7. What does application.yml in the Git configuration repo do?
+
+Provides shared configuration to Config Clients.
+
+Q8. What does inventory-service.yml do?
+
+Provides configuration associated with inventory-service.
+
+Q9. What does inventory-service-dev.yml do?
+
+Provides development-profile configuration for Inventory.
+
+Q10. What is @RefreshScope?
+
+A Spring scope allowing the target bean to be recreated
+after its cached instance is invalidated by refresh.
+
+Q11. Does @RefreshScope use a proxy?
+
+Yes. A scoped proxy delegates to the current target bean.
+
+Q12. Is Spring Cloud Config based on AOP?
+
+Its core configuration retrieval is not AOP-based.
+RefreshScope uses Spring scoped-proxy infrastructure.
+
+Q13. Does editing GitLab automatically update Java objects?
+
+No. You need an appropriate refresh mechanism.
+
+Q14. What does /actuator/refresh do?
+
+Requests refresh in the current application instance.
+
+Q15. What does /actuator/busrefresh do?
+
+Broadcasts a refresh event through Spring Cloud Bus.
+
+Q16. How can GitLab changes trigger automatic refresh?
+
+GitLab webhook + Config Monitor + Spring Cloud Bus
++ message broker + participating clients.
+
+Q17. Do all properties support live refresh?
+
+No. Some bind dynamically; some need restart or additional
+application-specific reconfiguration.
+
+Q18. What is the difference between Git fetch and refresh?
+
+Git fetch updates Config Server's repository data.
+Client refresh applies updated configuration to a running app.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🎯 35. FINAL MENTAL MODEL: REMEMBER THESE FOUR FLOWS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟢 FLOW 1: CENTRALIZED CONFIGURATION STORAGE
+
+GitLab → Config Server → Config Clients
+
+🔵 FLOW 2: APPLICATION STARTUP
+
+Client startup → Config Server → Environment → Spring Beans
+
+🟣 FLOW 3: MANUAL CONFIGURATION REFRESH
+
+Git change → Config Server → POST /refresh → New bean values
+
+🟠 FLOW 4: AUTOMATIC CONFIGURATION REFRESH
+
+Git push → Webhook → Monitor → Bus → Clients → RefreshScope
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🏆 THE 10 GOLDEN RULES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1️⃣ Config Server provides configuration; it does not execute
+   microservice business logic.
+
+2️⃣ GitLab stores configuration; Config Server retrieves it.
+
+3️⃣ Clients communicate with Config Server, not directly with GitLab.
+
+4️⃣ Keep initial application identity, profile and config import
+   in local/startup configuration.
+
+5️⃣ GitLab root application.yml provides shared defaults.
+
+6️⃣ Service-specific files provide service-specific settings.
+
+7️⃣ Profile-specific files provide environment-specific settings.
+
+8️⃣ @RefreshScope supports bean target recreation, not automatic
+   GitLab change detection.
+
+9️⃣ /actuator/refresh refreshes one application instance;
+   Spring Cloud Bus distributes refresh events.
+
+🔟 GitLab webhook + Config Monitor + Spring Cloud Bus provides
+   an event-driven way to refresh participating applications.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+✅ FINAL SUMMARY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Spring Cloud Config separates application code from externally
+managed configuration.
+
+During startup, clients retrieve configuration from Config Server,
+which obtains it from GitLab or another configured backend.
+
+Spring Environment incorporates these configuration values.
+
+Spring Beans initialize using that Environment.
+
+When remote configuration changes, running applications do not
+necessarily update automatically.
+
+Manual refresh can reload configuration and recreate eligible
+refresh-scoped bean targets.
+
+Spring Cloud Bus together with Config Monitor and GitLab webhooks
+can distribute refresh events automatically.
+
+The most important concepts to keep separate are:
+
+STORAGE ≠ DELIVERY ≠ APPLICATION STARTUP ≠ RUNTIME REFRESH
+
+Once you understand those four stages, Spring Cloud Config
+becomes much easier to reason about.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

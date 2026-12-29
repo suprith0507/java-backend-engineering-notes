@@ -1,0 +1,472 @@
+🎯 Your target architecture
+2 Kafka brokers: Broker 1 and Broker 2
+1 KRaft controller: Manages cluster metadata
+1 topic: orders
+5 partitions: P0, P1, P2, P3, P4
+Replication factor 2: One leader copy and one additional replica
+1 producer: Publishes messages to orders
+GroupA: 3 consumers sharing the five partitions
+GroupB: 1 independent consumer reading all five partitions
+
+Important: I'm interpreting "one replication" as one additional replica, meaning replication factor 2. If you meant replication factor 1, that means only one copy and no additional replica.
+
+╔══════════════════════════════════════════════════════════════╗
+║       🚀 KAFKA HANDS-ON LAB - WINDOWS 11                     ║
+║       2 BROKERS | 5 PARTITIONS | 2 CONSUMER GROUPS           ║
+╚══════════════════════════════════════════════════════════════╝
+
+🟢 STEP 1: UNDERSTAND THE ARCHITECTURE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Kafka Cluster:
+   Broker 1 → localhost:9092
+   Broker 2 → localhost:9094
+   Controller → Internal port 9093
+
+Topic:
+   orders
+
+Partitions:
+   P0, P1, P2, P3, P4
+
+Replication Factor:
+   2
+
+Consumer Groups:
+   GroupA → 3 consumers
+   GroupB → 1 consumer
+
+MAIN FLOW:
+
+   ┌──────────┐  ┌──────────────┐  ┌─────────────┐
+   │ Producer │─▶│ Kafka Cluster│─▶│  Consumers  │
+   └──────────┘  └──────────────┘  └─────────────┘
+
+Kafka stores five partitions across two brokers.
+
+Every partition has two replicas:
+   One leader.
+   One follower.
+
+GROUP A:
+   Consumer A1 → Some partitions
+   Consumer A2 → Some partitions
+   Consumer A3 → Remaining partitions
+
+GROUP B:
+   Consumer B1 → All five partitions
+
+IMPORTANT:
+   GroupA and GroupB receive the same event stream
+   independently.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 STEP 2: INSTALL DOCKER DESKTOP
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. Install Docker Desktop for Windows.
+2. Enable the WSL 2 backend.
+3. Start Docker Desktop.
+4. Wait until Docker Engine is running.
+5. Open PowerShell.
+
+Verify installation:
+
+docker --version
+
+docker compose version
+
+docker info
+
+Expected:
+   Docker commands execute successfully.
+   Docker Engine is available.
+
+NOTE:
+   We will run Kafka inside Linux containers.
+
+   You do not need to install Kafka binaries
+   or configure JAVA_HOME on Windows for this lab.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 STEP 3: CREATE THE PROJECT DIRECTORY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell.
+
+Execute:
+
+mkdir C:\kafka-lab
+
+cd C:\kafka-lab
+
+Create the configuration file:
+
+notepad docker-compose.yml
+
+Paste the YAML from STEP 4.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟡 STEP 4: CONFIGURE TWO BROKERS AND ONE CONTROLLER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+File:
+   C:\kafka-lab\docker-compose.yml
+
+Paste this configuration:
+
+services:
+
+  controller:
+    image: apache/kafka:4.4.0
+    container_name: kafka-controller
+    hostname: controller
+    environment:
+      KAFKA_NODE_ID: 3
+      KAFKA_PROCESS_ROLES: controller
+      KAFKA_LISTENERS: CONTROLLER://:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 3@controller:9093
+      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw
+    volumes:
+      - controller-data:/var/lib/kafka/data
+
+  broker1:
+    image: apache/kafka:4.4.0
+    container_name: kafka-broker1
+    hostname: broker1
+    depends_on:
+      - controller
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker
+      KAFKA_LISTENERS: INTERNAL://:19092,EXTERNAL://:9092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://broker1:19092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 3@controller:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 2
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 2
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw
+    volumes:
+      - broker1-data:/var/lib/kafka/data
+
+  broker2:
+    image: apache/kafka:4.4.0
+    container_name: kafka-broker2
+    hostname: broker2
+    depends_on:
+      - controller
+    ports:
+      - "9094:9094"
+    environment:
+      KAFKA_NODE_ID: 2
+      KAFKA_PROCESS_ROLES: broker
+      KAFKA_LISTENERS: INTERNAL://:19092,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://broker2:19092,EXTERNAL://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 3@controller:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 2
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 2
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw
+    volumes:
+      - broker2-data:/var/lib/kafka/data
+
+volumes:
+  controller-data:
+  broker1-data:
+  broker2-data:
+
+EXPLANATION:
+
+controller:
+   Dedicated KRaft metadata controller.
+
+broker1:
+   Kafka broker with node ID 1.
+
+broker2:
+   Kafka broker with node ID 2.
+
+INTERNAL listener:
+   Communication between Kafka containers.
+
+EXTERNAL listener:
+   Communication from Windows applications.
+
+CLUSTER_ID:
+   Identifies this Kafka cluster.
+
+Volumes:
+   Preserve Kafka data across container restarts.
+
+IMPORTANT:
+   This is a local development configuration.
+
+   PLAINTEXT provides no transport encryption.
+
+   One controller is a single point of failure
+   for metadata-quorum availability.
+
+   Production systems normally require a
+   fault-tolerant controller quorum.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟡 STEP 5: START THE KAFKA CLUSTER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+In PowerShell:
+
+cd C:\kafka-lab
+
+Validate the configuration:
+
+docker compose config
+
+Start the containers:
+
+docker compose up -d
+
+Check:
+
+docker compose ps
+
+Expected containers:
+
+   kafka-controller
+   kafka-broker1
+   kafka-broker2
+
+Check logs:
+
+docker logs kafka-controller
+
+docker logs kafka-broker1
+
+docker logs kafka-broker2
+
+Wait until both brokers have registered.
+
+You can also inspect the three containers
+inside Docker Desktop.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟡 STEP 6: VERIFY KAFKA CONNECTIVITY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Run:
+
+docker exec kafka-broker1 /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server broker1:19092,broker2:19092
+
+This checks broker API connectivity.
+
+NOTE:
+   If the command initially fails during startup,
+   wait for the cluster to finish initializing
+   and inspect the broker logs.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 STEP 7: CREATE ONE TOPIC WITH FIVE PARTITIONS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Execute:
+
+docker exec kafka-broker1 /opt/kafka/bin/kafka-topics.sh --create --topic orders --bootstrap-server broker1:19092 --partitions 5 --replication-factor 2
+
+EXPLANATION:
+
+--topic orders
+   Creates a topic called orders.
+
+--partitions 5
+   Creates five partitions.
+
+--replication-factor 2
+   Creates two replicas of every partition.
+
+   One leader + one additional replica.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 STEP 8: VERIFY TOPIC PARTITIONS AND REPLICATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Execute:
+
+docker exec kafka-broker1 /opt/kafka/bin/kafka-topics.sh --describe --topic orders --bootstrap-server broker1:19092
+
+Expected structure:
+
+   Topic: orders
+   PartitionCount: 5
+   ReplicationFactor: 2
+
+You should see five partition entries.
+
+Each partition has:
+   Leader
+   Replicas
+   ISR
+
+Example possible distribution:
+
+   Partition   Leader   Replicas
+   --------------------------------
+   P0          1        1,2
+   P1          2        2,1
+   P2          1        1,2
+   P3          2        2,1
+   P4          1        1,2
+
+This is illustrative.
+Actual leader placement may differ.
+
+IMPORTANT:
+   Replicas 1,2 means:
+      Broker 1 stores a replica.
+      Broker 2 stores a replica.
+
+   Both brokers contain a copy of each partition.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 STEP 9: START ONE PRODUCER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open a new PowerShell terminal.
+
+Run:
+
+docker exec -it kafka-broker1 /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server broker1:19092,broker2:19092 --topic orders
+
+The terminal waits for input.
+
+Type:
+
+Order-101
+Order-102
+Order-103
+Order-104
+Order-105
+Order-106
+Order-107
+Order-108
+Order-109
+Order-110
+
+Press Enter after every message.
+
+The producer publishes each line as a Kafka record.
+
+IMPORTANT:
+   The console producer in this example sends
+   records without explicit keys.
+
+   Kafka determines their partition placement.
+
+   Do not assume consecutive messages will
+   automatically go to different partitions.
+
+Keep this producer terminal open.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 STEP 10: CREATE GROUP A - CONSUMER 1
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell terminal A1.
+
+Execute:
+
+docker exec -it kafka-broker1 /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server broker1:19092,broker2:19092 --topic orders --group GroupA --consumer-property auto.offset.reset=earliest --property print.partition=true --property print.offset=true
+
+Consumer A1 starts.
+
+It joins:
+   GroupA
+
+Initially:
+   It may receive all five partitions.
+
+When other GroupA consumers join,
+Kafka rebalances the partition assignments.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 STEP 11: CREATE GROUP A - CONSUMER 2
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell terminal A2.
+
+Execute:
+
+docker exec -it kafka-broker1 /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server broker1:19092,broker2:19092 --topic orders --group GroupA --consumer-property auto.offset.reset=earliest --property print.partition=true --property print.offset=true
+
+Now GroupA contains:
+
+   Consumer A1
+   Consumer A2
+
+Kafka redistributes the five partitions
+between these two consumers.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 STEP 12: CREATE GROUP A - CONSUMER 3
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell terminal A3.
+
+Execute:
+
+docker exec -it kafka-broker1 /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server broker1:19092,broker2:19092 --topic orders --group GroupA --consumer-property auto.offset.reset=earliest --property print.partition=true --property print.offset=true
+
+Now GroupA contains:
+
+   Consumer A1
+   Consumer A2
+   Consumer A3
+
+Five partitions are distributed among
+three active consumers.
+
+EXAMPLE POSSIBLE ASSIGNMENT:
+
+   Consumer A1 → P0, P1
+   Consumer A2 → P2, P3
+   Consumer A3 → P4
+
+Actual assignment depends on the
+consumer-group protocol and assignor.
+
+IMPORTANT:
+   Each partition belongs to only one consumer
+   within GroupA at a time.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 STEP 13: CREATE GROUP B - ONE CONSUMER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open another PowerShell terminal B1.
+
+Execute:
+
+docker exec -it kafka-broker1 /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server broker1:19092,broker2:19092 --topic orders --group GroupB --consumer-property auto.offset.reset=earliest --property print.partition=true --property print.offset=true
+
+GroupB contains:
+
+   Consumer B1
+
+Because GroupB has only one consumer:
+
+   Consumer B1 → P0, P1, P2, P3, P4
+
+IMPORTANT:
+   GroupB has its own committed offsets.
+
+   It does 

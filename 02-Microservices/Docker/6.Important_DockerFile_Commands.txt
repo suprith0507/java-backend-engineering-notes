@@ -1,0 +1,1180 @@
+Suprith, here is your complete Dockerfile revision guide, consolidating everything we've learned so far, including your actual experiments, errors, corrections, all Dockerfile instructions, build-time vs runtime behavior, environment variables, CMD/ENTRYPOINT interactions, volumes, networking, and advanced concepts.
+
+I've organized it into one copyable block with compact, colorful diagrams and precise explanations.
+
+🐳 DOCKERFILE COMPLETE REVISION NOTES
+══════════════════════════════════════════════════════════════════════
+🎯 FROM BASICS TO ADVANCED | WINDOWS 11 | DOCKER DESKTOP
+══════════════════════════════════════════════════════════════════════
+
+📌 1. WHAT IS A DOCKERFILE?
+──────────────────────────────────────────────────────────────────────
+A Dockerfile is a text file containing instructions for building
+a Docker image.
+
+Dockerfile → Docker Image → Docker Container
+
+🔷 COMPLETE FLOW:
+
+[Source Code] → [Dockerfile] → [docker build] → [Docker Image]
+                                                      |
+                                                  docker run
+                                                      |
+                                                      v
+                                               [Container]
+
+Dockerfile:
+• Defines image contents and configuration.
+• Installs required software.
+• Copies application files.
+• Configures environment variables.
+• Defines the default startup command.
+
+Dockerfile does NOT directly create a running container.
+
+══════════════════════════════════════════════════════════════════════
+📌 2. COMPLETE DOCKERFILE INSTRUCTIONS
+──────────────────────────────────────────────────────────────────────
+🟢 FROM        → Select base image.
+🟢 WORKDIR     → Set working directory.
+🟢 RUN         → Execute commands during image build.
+🟢 COPY        → Copy files/directories into image.
+🟢 EXPOSE      → Document application listening port.
+🟢 ENV         → Define environment variables.
+🟢 ARG         → Define build-time variables.
+🟢 CMD         → Define default startup command/arguments.
+🟢 ENTRYPOINT  → Define container startup executable.
+🟢 VOLUME      → Declare volume mount point.
+
+🟡 ADD         → Copy files with additional capabilities.
+🟡 USER        → Set execution user/group.
+🟡 HEALTHCHECK → Configure container health monitoring.
+🟡 LABEL       → Add image metadata.
+🟡 SHELL       → Configure default shell.
+🟡 STOPSIGNAL  → Configure container shutdown signal.
+🟡 ONBUILD     → Define instructions for downstream image builds.
+
+⚪ MAINTAINER  → Legacy author metadata; prefer LABEL.
+
+══════════════════════════════════════════════════════════════════════
+📌 3. DOCKERFILE SYNTAX
+──────────────────────────────────────────────────────────────────────
+Correct:
+
+FROM alpine:latest
+WORKDIR /app
+RUN mkdir -p /app/testfolder
+EXPOSE 8080
+
+Incorrect:
+
+FROM: alpine:latest
+WORKDIR: /app
+RUN: mkdir /app/testfolder
+EXPOSE: 8080
+
+⚠️ Dockerfile instructions do not use a colon after their names.
+
+Dockerfile convention:
+INSTRUCTION arguments
+
+══════════════════════════════════════════════════════════════════════
+📌 4. FROM: SELECT BASE IMAGE
+──────────────────────────────────────────────────────────────────────
+FROM alpine:latest
+
+Meaning:
+Start building the image using Alpine Linux as the base.
+
+Other examples:
+
+FROM ubuntu:24.04
+FROM eclipse-temurin:25-jre
+
+🔷 FLOW:
+
+[Base Image] → [Your Instructions] → [Custom Image]
+
+Important:
+• FROM normally starts a build stage.
+• Multiple FROM instructions create multiple build stages.
+• Tags identify image versions/variants.
+• For reproducibility, consider pinning image digests.
+
+══════════════════════════════════════════════════════════════════════
+📌 5. WORKDIR: SET WORKING DIRECTORY
+──────────────────────────────────────────────────────────────────────
+WORKDIR /app
+
+Meaning:
+Set /app as the working directory for subsequent applicable
+instructions and as the default working directory at runtime.
+
+Example:
+
+FROM alpine
+WORKDIR /app
+RUN mkdir testfolder
+
+Result:
+/app/testfolder
+
+Docker creates the WORKDIR directory if it does not exist.
+
+══════════════════════════════════════════════════════════════════════
+📌 6. RUN: EXECUTE COMMANDS DURING IMAGE BUILD
+──────────────────────────────────────────────────────────────────────
+Example:
+
+RUN mkdir -p /app/testfolder
+RUN mkdir -p /app/testfolder2
+
+Execution:
+
+docker build -t myimage .
+
+🔷 FLOW:
+
+[Dockerfile] → [RUN mkdir] → [Filesystem Change] → [Image]
+
+Important:
+✅ RUN executes during image building.
+✅ Its filesystem changes are included in the resulting image.
+❌ RUN does not automatically execute again during docker run.
+
+Other examples:
+
+RUN apk add --no-cache curl
+RUN echo "Hello" > /app/test.txt
+
+Advanced BuildKit example:
+
+RUN --mount=type=cache,target=/root/.m2 mvn package
+
+This can reuse Maven dependency downloads across builds
+when Maven is available in the build stage.
+
+══════════════════════════════════════════════════════════════════════
+📌 7. COPY: COPY FILES INTO IMAGE
+──────────────────────────────────────────────────────────────────────
+Example:
+
+COPY 20.Sample_Spring_security_code.txt /app/testfolder2/
+
+Meaning:
+Copy the file from the build context into the image.
+
+🔷 FLOW:
+
+[Build Context File] → [COPY] → [Image Filesystem]
+
+Example project:
+
+Desktop/
+  Dockerfile
+  20.Sample_Spring_security_code.txt
+
+Build:
+
+docker build -t myimage .
+
+Important:
+• COPY sources are resolved from the build context.
+• The source file must be available in that context.
+• .dockerignore can exclude files from the context.
+• COPY does not access arbitrary Windows paths outside context.
+
+❌ Incorrect for a Desktop build context:
+
+COPY C:\Users\buddh\OneDrive\SpringSecurity\20.Sample_Spring_security_code.txt /app/
+
+✅ Correct:
+
+COPY 20.Sample_Spring_security_code.txt /app/
+
+Alternative:
+Change the build context so the required file is included.
+
+══════════════════════════════════════════════════════════════════════
+📌 8. ADD VS COPY
+──────────────────────────────────────────────────────────────────────
+COPY:
+Copies files/directories from the build context or supported
+sources into the image.
+
+ADD:
+Supports additional capabilities such as:
+• Extracting local tar archives.
+• Retrieving remote resources.
+• Using Git repositories as supported sources.
+
+Examples:
+
+COPY app.jar /app/app.jar
+ADD application.tar.gz /app/
+
+Difference:
+COPY → Ordinary copying.
+ADD  → Copying plus additional source/extraction behavior.
+
+✅ Prefer COPY when no ADD-specific capability is needed.
+
+══════════════════════════════════════════════════════════════════════
+📌 9. EXPOSE: DOCUMENT CONTAINER PORT
+──────────────────────────────────────────────────────────────────────
+EXPOSE 8080
+
+Meaning:
+Document that the application is expected to listen on port 8080.
+
+⚠️ EXPOSE does not:
+• Start a web server.
+• Publish the port to Windows.
+• Create a Docker network.
+• Connect the container to a custom network.
+
+To publish a port:
+
+docker run -p 8082:8080 myimage
+
+Mapping:
+
+[Windows:8082] → [Container:8080]
+
+The application must actually listen on port 8080.
+
+══════════════════════════════════════════════════════════════════════
+📌 10. ENV: DEFINE ENVIRONMENT VARIABLES
+──────────────────────────────────────────────────────────────────────
+Example:
+
+ENV APP_NAME=MyApplication
+ENV APP_ENV=development
+ENV VAR_1=suprith
+
+These variables become part of the image configuration
+and are available to containers created from the image.
+
+Inspect all variables:
+
+docker run --rm --entrypoint printenv myimage
+
+Inspect one:
+
+docker run --rm --entrypoint printenv myimage VAR_1
+
+Expected:
+suprith
+
+Override during container creation:
+
+docker run --rm -e VAR_1=buddharthy --entrypoint printenv myimage VAR_1
+
+Expected:
+buddharthy
+
+🔷 FLOW:
+
+[Dockerfile ENV] → [Image Defaults] → [Container Environment]
+                                               |
+                                          docker run -e
+                                               |
+                                               v
+                                         [Override Value]
+
+══════════════════════════════════════════════════════════════════════
+📌 11. ARG: BUILD-TIME VARIABLES
+──────────────────────────────────────────────────────────────────────
+Example:
+
+ARG APP_VERSION=1.0
+
+RUN echo "Building version $APP_VERSION"
+
+Build:
+
+docker build --build-arg APP_VERSION=2.0 -t myimage .
+
+Difference:
+
+ARG → Build-time variable.
+ENV → Environment variable retained in the image.
+
+ARG is not automatically available at container runtime.
+
+Combine ARG + ENV:
+
+ARG APP_ENV=development
+ENV APP_ENV=${APP_ENV}
+
+Now the build argument can determine the image's ENV value.
+
+⚠️ Do not store passwords or secrets in ARG or ENV.
+Use appropriate build/runtime secret-management mechanisms.
+
+══════════════════════════════════════════════════════════════════════
+📌 12. RUN VS CMD VS ENTRYPOINT
+──────────────────────────────────────────────────────────────────────
+🟢 RUN
+→ Executes during docker build.
+
+🟡 CMD
+→ Defines default container command or arguments.
+
+🔴 ENTRYPOINT
+→ Defines the container's main executable.
+
+🔷 EXECUTION FLOW:
+
+[Dockerfile] → [docker build] → [RUN] → [Docker Image]
+                                               |
+                                           docker run
+                                               |
+                                               v
+                                       [ENTRYPOINT + CMD]
+                                               |
+                                               v
+                                         [Main Process]
+
+Comparison:
+
+RUN        → Build time.
+CMD        → Runtime configuration.
+ENTRYPOINT → Runtime configuration.
+
+RUN filesystem changes become part of the image.
+
+CMD and ENTRYPOINT configure container startup behavior.
+
+══════════════════════════════════════════════════════════════════════
+📌 13. CMD: DEFAULT STARTUP COMMAND
+──────────────────────────────────────────────────────────────────────
+Example:
+
+CMD ["echo", "Hello Docker"]
+
+Run:
+
+docker run myimage
+
+Output:
+Hello Docker
+
+Override:
+
+docker run myimage echo "Hello Suprith"
+
+Output:
+Hello Suprith
+
+Important:
+• CMD provides defaults.
+• Runtime command arguments can replace CMD.
+• Only the last CMD instruction in a stage is effective.
+
+Example:
+
+CMD ["echo", "CMD1"]
+CMD ["echo", "CMD2"]
+
+Effective CMD:
+CMD ["echo", "CMD2"]
+
+CMD1 is not executed.
+
+══════════════════════════════════════════════════════════════════════
+📌 14. ENTRYPOINT: MAIN EXECUTABLE
+──────────────────────────────────────────────────────────────────────
+Example:
+
+ENTRYPOINT ["echo", "Hello"]
+
+Run:
+
+docker run myimage
+
+Output:
+Hello
+
+Pass arguments:
+
+docker run myimage Suprith
+
+Output:
+Hello Suprith
+
+Effective command:
+
+echo Hello Suprith
+
+🔷 FLOW:
+
+[ENTRYPOINT: echo Hello] + [Argument: Suprith]
+                       |
+                       v
+                 echo Hello Suprith
+
+Important:
+• ENTRYPOINT defines the startup executable.
+• With exec-form ENTRYPOINT, arguments are appended.
+• Only the last ENTRYPOINT instruction is effective.
+
+══════════════════════════════════════════════════════════════════════
+📌 15. ENTRYPOINT + CMD TOGETHER
+──────────────────────────────────────────────────────────────────────
+Example:
+
+ENTRYPOINT ["java", "-jar", "app.jar"]
+CMD ["--server.port=8080"]
+
+Run:
+
+docker run myimage
+
+Effective command:
+
+java -jar app.jar --server.port=8080
+
+Override CMD:
+
+docker run myimage --server.port=9090
+
+Effective command:
+
+java -jar app.jar --server.port=9090
+
+🔷 COMBINATION:
+
+[ENTRYPOINT: java -jar app.jar] + [CMD: --server.port=8080]
+                              |
+                              v
+                java -jar app.jar --server.port=8080
+
+IMPORTANT:
+CMD does not execute as a separate command after ENTRYPOINT.
+
+For exec-form ENTRYPOINT:
+CMD supplies additional default arguments.
+
+══════════════════════════════════════════════════════════════════════
+📌 16. YOUR ACTUAL CMD + ENTRYPOINT EXPERIMENT
+──────────────────────────────────────────────────────────────────────
+Your configuration:
+
+CMD ["echo", "CMD1"]
+CMD ["echo", "CMD2"]
+CMD ["sh", "-c", "echo App=$APP_NAME Environment=$APP_ENV User=$VAR_1"]
+
+ENTRYPOINT ["echo", "I am ENTRYPOINT"]
+
+Only the last CMD is effective.
+
+Docker combines:
+
+ENTRYPOINT:
+echo "I am ENTRYPOINT"
+
+CMD:
+sh -c "echo App=$APP_NAME Environment=$APP_ENV User=$VAR_1"
+
+Effective command:
+
+echo "I am ENTRYPOINT" sh -c "echo App=$APP_NAME Environment=$APP_ENV User=$VAR_1"
+
+Result:
+I am ENTRYPOINT sh -c echo App=$APP_NAME Environment=$APP_ENV User=$VAR_1
+
+WHY?
+
+Because echo is the executable.
+
+The words sh and -c are passed as arguments to echo.
+
+The shell never executes.
+
+Therefore:
+• Environment variables are not expanded.
+• CMD is not executed separately.
+• ENTRYPOINT and CMD form one startup command.
+
+══════════════════════════════════════════════════════════════════════
+📌 17. HOW TO PRINT ENVIRONMENT VARIABLES CORRECTLY
+──────────────────────────────────────────────────────────────────────
+Option 1: CMD only
+
+CMD ["sh", "-c", "echo App=$APP_NAME Environment=$APP_ENV User=$VAR_1"]
+
+Remove ENTRYPOINT.
+
+Option 2: ENTRYPOINT + CMD
+
+ENTRYPOINT ["sh", "-c"]
+CMD ["echo App=$APP_NAME Environment=$APP_ENV User=$VAR_1"]
+
+Effective command:
+
+sh -c 'echo App=$APP_NAME Environment=$APP_ENV User=$VAR_1'
+
+Expected output:
+
+App=MyApplication Environment=development User=suprith
+
+Option 3: Override ENTRYPOINT at runtime
+
+docker run --rm --entrypoint sh myimage -c "echo App=$APP_NAME Environment=$APP_ENV User=$VAR_1"
+
+Option 4: Print variables directly
+
+docker run --rm --entrypoint printenv myimage
+
+══════════════════════════════════════════════════════════════════════
+📌 18. OVERRIDING ENTRYPOINT
+──────────────────────────────────────────────────────────────────────
+Syntax:
+
+docker run --entrypoint EXECUTABLE IMAGE ARGUMENTS
+
+Example:
+
+docker run --rm --entrypoint echo myimage Hello Suprith
+
+Effective command:
+
+echo Hello Suprith
+
+Output:
+Hello Suprith
+
+⚠️ --entrypoint expects an executable, not a complete
+command containing executable and arguments.
+
+❌ WRONG:
+
+docker run --entrypoint "echo supppu" myimage suppucmd
+
+Docker searches for an executable literally named "echo supppu".
+
+✅ CORRECT:
+
+docker run --entrypoint echo myimage supppu suppucmd
+
+Output:
+supppu suppucmd
+
+══════════════════════════════════════════════════════════════════════
+📌 19. IMPORTANT: OVERRIDING ENTRYPOINT CLEARS CMD
+──────────────────────────────────────────────────────────────────────
+Dockerfile:
+
+ENTRYPOINT ["echo", "Hello"]
+CMD ["-c", "echo App=$APP_NAME"]
+
+Run:
+
+docker run --entrypoint sh myimage
+
+Docker clears the image's default CMD.
+
+Effective command:
+
+sh
+
+Without interactive input, sh normally exits immediately.
+
+To open an interactive shell:
+
+docker run --rm -it --entrypoint sh myimage
+
+To execute a command:
+
+docker run --rm --entrypoint sh myimage -c "echo Hello"
+
+🔷 FLOW:
+
+[Original ENTRYPOINT + CMD]
+              |
+      --entrypoint sh
+              |
+              v
+[New ENTRYPOINT: sh] + [Original CMD cleared]
+              |
+              v
+        [Shell Starts]
+
+══════════════════════════════════════════════════════════════════════
+📌 20. EXEC FORM VS SHELL FORM
+──────────────────────────────────────────────────────────────────────
+🟢 EXEC FORM:
+
+ENTRYPOINT ["java", "-jar", "app.jar"]
+
+Characteristics:
+• JSON array syntax.
+• No automatic shell invocation.
+• Clear argument handling.
+• Generally preferred for application startup.
+
+🟡 SHELL FORM:
+
+ENTRYPOINT java -jar app.jar
+
+Characteristics:
+• Executes through a shell.
+• Supports shell features.
+• May affect signal forwarding.
+• Shell may become PID 1.
+
+🔷 EXEC FORM:
+
+[Container PID 1: Java Process]
+
+🔷 SHELL FORM (typical):
+
+[Container PID 1: Shell] → [Java Process]
+
+Prefer exec form for Spring Boot applications.
+
+══════════════════════════════════════════════════════════════════════
+📌 21. USER: CONFIGURE EXECUTION USER
+──────────────────────────────────────────────────────────────────────
+Example:
+
+USER 10001
+
+Meaning:
+Run subsequent applicable instructions and the container's
+default process using the specified user.
+
+Why?
+• Avoid unnecessary root privileges.
+• Improve container security.
+• Follow least-privilege principles.
+
+Example:
+
+RUN mkdir -p /app
+RUN chown -R 10001:10001 /app
+USER 10001
+
+Important:
+The user must have permission to access required files
+and write to required directories.
+
+══════════════════════════════════════════════════════════════════════
+📌 22. HEALTHCHECK: MONITOR CONTAINER HEALTH
+──────────────────────────────────────────────────────────────────────
+Example:
+
+HEALTHCHECK --interval=30s --timeout=5s \
+ CMD wget -q -O /dev/null http://localhost:8080/actuator/health || exit 1
+
+Meaning:
+Periodically check whether the application responds successfully.
+
+Possible health states:
+starting
+healthy
+unhealthy
+
+Important:
+• The endpoint must exist.
+• The required command must be installed.
+• Healthcheck failure marks the container unhealthy.
+• Docker Engine does not automatically restart a container
+  merely because its health status becomes unhealthy.
+
+For Spring Boot:
+Spring Boot Actuator can provide a health endpoint.
+
+══════════════════════════════════════════════════════════════════════
+📌 23. LABEL: IMAGE METADATA
+──────────────────────────────────────────────────────────────────────
+Example:
+
+LABEL app="order-service"
+LABEL version="1.0"
+LABEL maintainer="suprith"
+
+Meaning:
+Attach descriptive metadata to the image.
+
+Inspect:
+
+docker image inspect myimage
+
+Typical uses:
+• Application identification.
+• Version information.
+• Ownership/maintenance metadata.
+• Automation and filtering.
+
+══════════════════════════════════════════════════════════════════════
+📌 24. SHELL: CHANGE DEFAULT SHELL
+──────────────────────────────────────────────────────────────────────
+Example:
+
+SHELL ["/bin/sh", "-c"]
+
+Meaning:
+Configure the default shell for subsequent shell-form
+instructions.
+
+Example:
+
+SHELL ["/bin/sh", "-c"]
+RUN echo "Hello Docker"
+
+Important:
+SHELL affects shell-form instructions.
+It does not automatically wrap exec-form commands.
+
+══════════════════════════════════════════════════════════════════════
+📌 25. STOPSIGNAL: CONTAINER SHUTDOWN SIGNAL
+──────────────────────────────────────────────────────────────────────
+Example:
+
+STOPSIGNAL SIGTERM
+
+Meaning:
+Specify the signal Docker sends when requesting the container
+to stop gracefully.
+
+Typical flow:
+
+[docker stop] → [SIGTERM] → [Application Shutdown]
+
+If the process does not exit within the configured timeout,
+Docker may forcibly terminate it.
+
+══════════════════════════════════════════════════════════════════════
+📌 26. ONBUILD: INSTRUCTIONS FOR CHILD IMAGES
+──────────────────────────────────────────────────────────────────────
+Example:
+
+ONBUILD COPY . /app
+
+Meaning:
+Register an instruction that executes when another Dockerfile
+uses this image as a base image.
+
+🔷 FLOW:
+
+[Base Image with ONBUILD]
+             |
+             v
+[Child Dockerfile: FROM base-image]
+             |
+             v
+[ONBUILD instruction executes]
+
+Useful for reusable base images.
+
+══════════════════════════════════════════════════════════════════════
+📌 27. MAINTAINER: LEGACY INSTRUCTION
+──────────────────────────────────────────────────────────────────────
+Older syntax:
+
+MAINTAINER suprith
+
+Modern recommendation:
+
+LABEL maintainer="suprith"
+
+Prefer LABEL for image metadata.
+
+══════════════════════════════════════════════════════════════════════
+📌 28. VOLUME: DECLARE STORAGE MOUNT POINT
+──────────────────────────────────────────────────────────────────────
+Example:
+
+VOLUME ["/app/data"]
+
+Meaning:
+Declare /app/data as a volume mount point.
+
+If no mount is supplied, Docker normally creates an anonymous
+volume when the container is created.
+
+Important:
+Dockerfile cannot directly map your existing named volume.
+
+❌ NOT A NAMED-VOLUME MAPPING:
+
+VOLUME ["myvolume:/app/data"]
+
+✅ MAP AT RUNTIME:
+
+docker run -v myvolume:/app/data myimage
+
+🔷 FLOW:
+
+[Docker Volume: myvolume] ⇄ [Container: /app/data]
+
+Volume data survives normal container deletion.
+
+══════════════════════════════════════════════════════════════════════
+📌 29. DOCKER NETWORKING IN DOCKERFILE
+──────────────────────────────────────────────────────────────────────
+Dockerfile does not support:
+
+NETWORK mynetwork
+
+To connect a container:
+
+docker network create mynetwork
+
+docker run --network mynetwork myimage
+
+To publish a port:
+
+docker run -p 8082:8080 myimage
+
+Important:
+EXPOSE documents a port.
+--network selects a network.
+-p publishes a container port to the host.
+
+══════════════════════════════════════════════════════════════════════
+📌 30. DOCKER BUILD COMMANDS
+──────────────────────────────────────────────────────────────────────
+Default Dockerfile:
+
+docker build -t myimage .
+
+Custom Dockerfile name:
+
+docker build -t myimage -f DockerFile.txt .
+
+Meaning:
+
+-t myimage      → Image name/tag.
+-f DockerFile.txt → Dockerfile path.
+.               → Current directory as build context.
+
+❌ INCORRECT:
+
+docker build -t myimage DockerFile.txt
+
+Docker interprets DockerFile.txt as the build context.
+
+If it is not a valid context path, the build fails.
+
+Recommended filename:
+
+Dockerfile
+
+No extension required.
+
+══════════════════════════════════════════════════════════════════════
+📌 31. MULTI-STAGE DOCKER BUILDS
+──────────────────────────────────────────────────────────────────────
+Purpose:
+Separate application compilation from runtime execution.
+
+Example for Maven + Spring Boot:
+
+FROM maven:3.9-eclipse-temurin-25 AS builder
+
+WORKDIR /app
+
+COPY pom.xml .
+COPY src ./src
+
+RUN mvn -DskipTests package
+
+FROM eclipse-temurin:25-jre
+
+WORKDIR /app
+
+COPY --from=builder /app/target/app.jar app.jar
+
+ENTRYPOINT ["java", "-jar", "app.jar"]
+
+🔷 FLOW:
+
+[Stage 1: Maven + JDK] → [Build JAR]
+                               |
+                               v
+                     [Stage 2: JRE]
+                               |
+                               v
+                     [Runtime Image]
+
+Advantages:
+• Build tools need not be included in the final runtime image.
+• Smaller runtime image is often possible.
+• Separates build dependencies from runtime dependencies.
+
+Note:
+The example assumes Maven generates target/app.jar.
+Actual artifact names must match your project.
+
+══════════════════════════════════════════════════════════════════════
+📌 32. .dockerignore
+──────────────────────────────────────────────────────────────────────
+Purpose:
+Exclude unnecessary files from the Docker build context.
+
+Example .dockerignore:
+
+.git
+.idea
+*.log
+README.md
+
+Benefits:
+• Reduces unnecessary build-context contents.
+• Helps prevent accidental inclusion of local files.
+• Can improve build performance.
+
+Important:
+Do not exclude files required by COPY instructions.
+
+══════════════════════════════════════════════════════════════════════
+📌 33. DOCKER LAYER CACHING
+──────────────────────────────────────────────────────────────────────
+Docker can reuse cached build results when inputs and
+dependencies have not changed.
+
+Example:
+
+COPY pom.xml .
+RUN mvn dependency:go-offline
+
+COPY src ./src
+RUN mvn package
+
+🔷 FLOW:
+
+[Copy pom.xml] → [Download Dependencies] → [Copy Source] → [Build]
+
+If only source files change, the dependency download step
+may be reusable from cache.
+
+Benefits:
+• Faster repeated builds.
+• Less unnecessary dependency downloading.
+• More efficient CI/CD pipelines.
+
+══════════════════════════════════════════════════════════════════════
+📌 34. BUILDKIT AND BUILD SECRETS
+──────────────────────────────────────────────────────────────────────
+BuildKit provides advanced Docker build capabilities.
+
+Examples:
+• Build cache mounts.
+• Build secrets.
+• SSH mounts.
+• Advanced multi-stage builds.
+
+Example BuildKit secret mount:
+
+RUN --mount=type=secret,id=mysecret \
+    cat /run/secrets/mysecret > /dev/null
+
+Supply the secret using an appropriate docker build --secret
+option.
+
+Important:
+• Never copy secrets into final image layers.
+• Never bake passwords into ENV or ARG.
+• Build secrets should not be persisted into image contents.
+
+══════════════════════════════════════════════════════════════════════
+📌 35. TOOLS FOR GENERATING DOCKERFILES
+──────────────────────────────────────────────────────────────────────
+🟢 IntelliJ IDEA
+→ Create and edit Dockerfiles.
+
+🟢 VS Code + Docker tooling
+→ Dockerfile editing and templates.
+
+🟢 docker init
+→ Interactively generate Docker configuration files.
+
+🟢 Google Jib
+→ Build Java container images without requiring a Dockerfile.
+
+🟢 Spring Boot Buildpacks
+→ Build OCI container images without a Dockerfile.
+
+🟢 AI coding assistants
+→ Help draft Dockerfiles from project requirements.
+
+Useful commands:
+
+docker init
+docker build -t myimage .
+mvn spring-boot:build-image
+
+Jib requires the appropriate Maven plugin configuration.
+
+══════════════════════════════════════════════════════════════════════
+📌 36. COMMON ERRORS WE ENCOUNTERED
+──────────────────────────────────────────────────────────────────────
+❌ FROM: alpine
+✅ FROM alpine
+
+❌ docker build -t myimage DockerFile.txt
+✅ docker build -t myimage -f DockerFile.txt .
+
+❌ COPY C:\some\external\file.txt /app/
+✅ COPY file.txt /app/
+   (When file.txt is in the build context.)
+
+❌ ENTRYPOINT ["echo", "Hello"] + CMD ["sh","-c","echo Test"]
+   expecting two separate commands.
+
+✅ ENTRYPOINT ["sh","-c"] + CMD ["echo Test"]
+
+❌ docker run --entrypoint "echo supppu" myimage
+
+✅ docker run --entrypoint echo myimage supppu
+
+❌ docker run --entrypoint myimage:latest
+
+✅ docker run --entrypoint sh myimage:latest
+
+❌ Expecting CMD to survive a --entrypoint override.
+
+✅ Pass replacement arguments explicitly after IMAGE.
+
+❌ Expecting EXPOSE to publish a port.
+
+✅ Use docker run -p HOST_PORT:CONTAINER_PORT.
+
+❌ Expecting VOLUME to select an existing named volume.
+
+✅ Use docker run -v VOLUME_NAME:CONTAINER_PATH IMAGE.
+
+══════════════════════════════════════════════════════════════════════
+📌 37. COMPLETE PRACTICAL DOCKERFILE
+──────────────────────────────────────────────────────────────────────
+Example:
+
+FROM alpine:latest
+
+LABEL app="docker-learning"
+LABEL maintainer="suprith"
+
+WORKDIR /app
+
+RUN mkdir -p /app/testfolder
+RUN mkdir -p /app/testfolder2
+
+COPY 20.Sample_Spring_security_code.txt /app/testfolder2/
+
+ENV APP_NAME=MyApplication
+ENV APP_ENV=development
+ENV VAR_1=suprith
+
+ARG APP_VERSION=1.0
+
+EXPOSE 8080
+
+VOLUME ["/app/data"]
+
+STOPSIGNAL SIGTERM
+
+ENTRYPOINT ["sh", "-c"]
+
+CMD ["echo App=$APP_NAME Environment=$APP_ENV User=$VAR_1"]
+
+Build:
+
+docker build -t myimage .
+
+Run:
+
+docker run --rm myimage
+
+Expected:
+
+App=MyApplication Environment=development User=suprith
+
+Override runtime environment:
+
+docker run --rm -e VAR_1=buddharthy myimage
+
+Expected:
+
+App=MyApplication Environment=development User=buddharthy
+
+Override default CMD:
+
+docker run --rm myimage "echo Hello Suprith"
+
+Expected:
+
+Hello Suprith
+
+Override ENTRYPOINT:
+
+docker run --rm --entrypoint printenv myimage APP_NAME
+
+Expected:
+
+MyApplication
+
+══════════════════════════════════════════════════════════════════════
+📌 38. FINAL DOCKERFILE MENTAL MODEL
+──────────────────────────────────────────────────────────────────────
+
+🟢 BUILD-TIME INSTRUCTIONS
+──────────────────────────────────────────────────────────────────────
+FROM       → Select base image.
+RUN        → Execute build commands.
+COPY       → Copy files.
+ADD        → Copy/extract supported sources.
+ARG        → Configure build variables.
+WORKDIR    → Configure working directory.
+
+🟡 IMAGE CONFIGURATION / RUNTIME DEFAULTS
+──────────────────────────────────────────────────────────────────────
+ENV        → Environment variables.
+CMD        → Default startup command/arguments.
+ENTRYPOINT → Startup executable.
+EXPOSE     → Document ports.
+VOLUME     → Declare mount points.
+USER       → Execution user.
+LABEL      → Metadata.
+HEALTHCHECK→ Health monitoring configuration.
+STOPSIGNAL → Shutdown signal.
+
+🟣 ADVANCED INSTRUCTIONS
+──────────────────────────────────────────────────────────────────────
+SHELL      → Default shell.
+ONBUILD    → Downstream build instructions.
+MAINTAINER → Legacy metadata.
+
+🎯 MOST IMPORTANT RULES
+──────────────────────────────────────────────────────────────────────
+1. Dockerfile builds an image, not a running container.
+2. RUN executes during image building.
+3. CMD defines replaceable startup defaults.
+4. ENTRYPOINT defines the main executable.
+5. CMD does not execute separately after ENTRYPOINT.
+6. Multiple CMD instructions: only the last is effective.
+7. Multiple ENTRYPOINT instructions: only the last is effective.
+8. --entrypoint overrides ENTRYPOINT and clears image CMD.
+9. ENV variables persist in the image configuration.
+10. ARG variables are primarily build-time variables.
+11. COPY sources must be available in the build context.
+12. EXPOSE does not publish ports.
+13. VOLUME does not map a named volume by itself.
+14. Dockerfile does not attach containers to Docker networks.
+15. USER helps avoid unnecessary root privileges.
+16. HEALTHCHECK monitors container health.
+17. Multi-stage builds separate compilation and runtime.
+18. .dockerignore excludes unnecessary build-context files.
+19. Build caching improves repeated build performance.
+20. Never embed sensitive credentials in Docker images.
+
+══════════════════════════════════════════════════════════════════════
+✅ END OF COMPLETE DOCKERFILE REVISION NOTES
+══════════════════════════════════════════════════════════════════════
+
+
+The instruction inventory and semantics are based on the official Dockerfile reference.
+
+Main takeaway: The most important distinction is between building an image, configuring its startup behavior, and configuring the container when it runs. Once these three stages are clear, Dockerfile instructions become much easier to understand.

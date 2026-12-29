@@ -1,0 +1,455 @@
+🐳 DOCKERFILE: RUN vs CMD vs ENTRYPOINT
+══════════════════════════════════════════════════════════════════════
+🎯 PURPOSE: Understand image build commands vs container startup commands
+══════════════════════════════════════════════════════════════════════
+
+📌 1. BASIC DIFFERENCE
+──────────────────────────────────────────────────────────────────────
+🟢 RUN        → Executes commands while BUILDING the Docker image.
+🟡 CMD        → Defines DEFAULT startup command or arguments.
+🔴 ENTRYPOINT → Defines the container's MAIN executable.
+
+🔷 EXECUTION FLOW:
+
+[Dockerfile] → [docker build] → 🟢 RUN → [Docker Image]
+                                               |
+                                          docker run
+                                               |
+                                               v
+                                    🔴 ENTRYPOINT + 🟡 CMD
+                                               |
+                                               v
+                                      [Main Process Starts]
+
+IMPORTANT:
+• RUN executes during image building.
+• CMD and ENTRYPOINT configure container startup.
+• CMD and ENTRYPOINT do not execute during docker build.
+• RUN does not automatically execute again during docker run.
+
+══════════════════════════════════════════════════════════════════════
+📌 2. COMPARISON
+──────────────────────────────────────────────────────────────────────
+FEATURE                  🟢 RUN       🟡 CMD       🔴 ENTRYPOINT
+──────────────────────────────────────────────────────────────────────
+Purpose                  Build setup   Defaults     Main executable
+Execution time           Build time    Runtime      Runtime
+Runs during build        ✅ Yes        ❌ No        ❌ No
+Runs during startup      ❌ No         ✅ If used    ✅ If configured
+Override via run args    ❌ No         ✅ Yes        ❌ Not directly
+Typical use              Install      Default      Start Java app
+                         packages     arguments
+Persists in image        Filesystem   Metadata     Metadata
+                         changes
+
+══════════════════════════════════════════════════════════════════════
+📌 3. 🟢 RUN: EXECUTE COMMANDS DURING IMAGE BUILD
+──────────────────────────────────────────────────────────────────────
+Example Dockerfile:
+
+FROM ubuntu:24.04
+RUN apt-get update
+RUN apt-get install -y curl
+RUN mkdir /app
+
+Build command:
+
+docker build -t myimage .
+
+WHAT HAPPENS?
+
+[Dockerfile] → [RUN apt-get update] → [Install curl]
+                                            |
+                                            v
+                                      [Create /app]
+                                            |
+                                            v
+                                       [Final Image]
+
+✅ RUN executes during docker build.
+✅ Filesystem changes are saved into the resulting image.
+✅ Containers created from the image normally inherit those changes.
+❌ RUN does not execute again whenever a container starts.
+
+Example:
+
+RUN mkdir /app/logs
+
+Result:
+The /app/logs directory is created during image building.
+
+⚠️ RUN commands can also affect build cache and image layers.
+BuildKit may optimize or cache build operations.
+
+══════════════════════════════════════════════════════════════════════
+📌 4. 🟡 CMD: DEFINE DEFAULT CONTAINER COMMAND
+──────────────────────────────────────────────────────────────────────
+Example Dockerfile:
+
+FROM ubuntu:24.04
+CMD ["echo", "Hello Docker"]
+
+Build:
+
+docker build -t myimage .
+
+Run:
+
+docker run myimage
+
+Output:
+Hello Docker
+
+🔵 OVERRIDE CMD
+
+docker run myimage echo "Hello Suprith"
+
+Output:
+Hello Suprith
+
+WHAT HAPPENS?
+
+[CMD: echo Hello Docker] → docker run myimage
+                                      |
+                                      v
+                                Hello Docker
+
+[CMD: echo Hello Docker] → docker run myimage echo Hello Suprith
+                                      |
+                                      v
+                               Hello Suprith
+
+✅ CMD supplies the default command.
+✅ Arguments after the image name can replace CMD.
+✅ CMD can also supply default arguments to an ENTRYPOINT.
+
+⚠️ Only the last CMD instruction in a Dockerfile is effective.
+
+══════════════════════════════════════════════════════════════════════
+📌 5. 🔴 ENTRYPOINT: DEFINE THE MAIN EXECUTABLE
+──────────────────────────────────────────────────────────────────────
+Example Dockerfile:
+
+FROM ubuntu:24.04
+ENTRYPOINT ["echo", "Hello"]
+
+Build:
+
+docker build -t myimage .
+
+Run:
+
+docker run myimage
+
+Output:
+Hello
+
+Pass additional arguments:
+
+docker run myimage Suprith
+
+Output:
+Hello Suprith
+
+WHAT HAPPENS?
+
+[ENTRYPOINT: echo Hello] + [Argument: Suprith]
+                       |
+                       v
+                 echo Hello Suprith
+                       |
+                       v
+                  Hello Suprith
+
+✅ ENTRYPOINT defines the executable.
+✅ With exec-form ENTRYPOINT, docker run arguments are appended.
+✅ ENTRYPOINT remains unless explicitly overridden.
+
+🔵 OVERRIDE ENTRYPOINT
+
+docker run --entrypoint /bin/sh -it myimage
+
+This starts /bin/sh instead of the image's ENTRYPOINT.
+
+⚠️ Only the last ENTRYPOINT instruction is effective.
+
+══════════════════════════════════════════════════════════════════════
+📌 6. 🟣 CMD + ENTRYPOINT TOGETHER
+──────────────────────────────────────────────────────────────────────
+This is the most important combination for Spring Boot.
+
+Dockerfile:
+
+FROM eclipse-temurin:25-jre
+WORKDIR /app
+COPY target/app.jar app.jar
+
+ENTRYPOINT ["java", "-jar", "app.jar"]
+CMD ["--server.port=8080"]
+
+🔴 ENTRYPOINT = Fixed executable and arguments.
+🟡 CMD        = Default additional arguments.
+
+🔷 CASE 1: RUN WITHOUT ARGUMENTS
+
+docker run myapp
+
+Effective command:
+
+java -jar app.jar --server.port=8080
+
+🔷 CASE 2: OVERRIDE CMD ARGUMENTS
+
+docker run myapp --server.port=9090
+
+Effective command:
+
+java -jar app.jar --server.port=9090
+
+🔷 CASE 3: OVERRIDE ENTRYPOINT
+
+docker run --entrypoint java myapp -version
+
+Effective command:
+
+java -version
+
+🔷 COMBINATION FLOW:
+
+[ENTRYPOINT: java -jar app.jar] + [CMD: --server.port=8080]
+                              |
+                              v
+                java -jar app.jar --server.port=8080
+
+With user arguments:
+
+[ENTRYPOINT: java -jar app.jar] + [--server.port=9090]
+                              |
+                              v
+                java -jar app.jar --server.port=9090
+
+IMPORTANT:
+Arguments supplied after IMAGE replace CMD when an exec-form
+ENTRYPOINT is configured.
+
+They do not replace the ENTRYPOINT executable itself.
+
+══════════════════════════════════════════════════════════════════════
+📌 7. EXEC FORM VS SHELL FORM
+──────────────────────────────────────────────────────────────────────
+Docker supports two instruction forms.
+
+🟢 EXEC FORM: JSON ARRAY
+
+RUN ["echo", "Hello"]
+CMD ["echo", "Hello"]
+ENTRYPOINT ["java", "-jar", "app.jar"]
+
+Characteristics:
+• Uses JSON array syntax.
+• Does not automatically invoke a shell.
+• Arguments are passed explicitly.
+• Preferred for application startup.
+• Allows clearer signal handling.
+
+🟡 SHELL FORM
+
+RUN echo Hello
+CMD echo Hello
+ENTRYPOINT java -jar app.jar
+
+Characteristics:
+• Executed through a shell.
+• Supports shell features such as variable expansion and pipes.
+• May introduce an additional shell process.
+• Can affect signal handling and argument forwarding.
+
+🔷 IMPORTANT DIFFERENCE:
+
+Exec form:
+ENTRYPOINT ["java", "-jar", "app.jar"]
+
+[Container PID 1: Java Process]
+
+Shell form:
+ENTRYPOINT java -jar app.jar
+
+[Container PID 1: Shell] → [Java Process]
+
+The shell form may not forward signals as expected.
+
+For Spring Boot applications, prefer exec-form ENTRYPOINT.
+
+══════════════════════════════════════════════════════════════════════
+📌 8. CMD AND ENTRYPOINT OVERRIDE RULES
+──────────────────────────────────────────────────────────────────────
+SCENARIO                         RESULT
+──────────────────────────────────────────────────────────────────────
+Only CMD                         CMD defines startup command.
+Only ENTRYPOINT                  ENTRYPOINT defines executable.
+ENTRYPOINT + CMD                 CMD supplies default arguments.
+docker run IMAGE arguments       Replaces CMD/default arguments.
+docker run --entrypoint ...      Overrides image ENTRYPOINT.
+Multiple CMD instructions        Last CMD is effective.
+Multiple ENTRYPOINT instructions Last ENTRYPOINT is effective.
+
+⚠️ These combination rules assume exec-form ENTRYPOINT.
+
+Shell-form ENTRYPOINT behaves differently and does not use
+CMD/docker run arguments in the same straightforward manner.
+
+══════════════════════════════════════════════════════════════════════
+📌 9. COMPLETE SPRING BOOT EXAMPLE
+──────────────────────────────────────────────────────────────────────
+Dockerfile:
+
+FROM eclipse-temurin:25-jre
+
+WORKDIR /app
+
+RUN mkdir -p /app/logs
+
+COPY target/app.jar app.jar
+
+EXPOSE 8080
+
+ENTRYPOINT ["java", "-jar", "app.jar"]
+
+CMD ["--server.port=8080"]
+
+🔵 STEP 1: BUILD SPRING BOOT JAR
+
+mvn clean package
+
+Assumption:
+The Maven build produces target/app.jar.
+
+🔵 STEP 2: BUILD DOCKER IMAGE
+
+docker build -t order-service .
+
+During image building:
+
+RUN mkdir -p /app/logs
+
+executes and creates the directory.
+
+ENTRYPOINT and CMD are saved as image configuration.
+
+🔵 STEP 3: RUN WITH DEFAULT PORT
+
+docker run -p 8080:8080 order-service
+
+Effective command:
+
+java -jar app.jar --server.port=8080
+
+🔵 STEP 4: RUN WITH DIFFERENT PORT
+
+docker run -p 9090:9090 order-service --server.port=9090
+
+Effective command:
+
+java -jar app.jar --server.port=9090
+
+🔵 STEP 5: OVERRIDE ENTRYPOINT
+
+docker run --entrypoint java order-service -version
+
+Effective command:
+
+java -version
+
+══════════════════════════════════════════════════════════════════════
+📌 10. COMMON CONFUSIONS
+──────────────────────────────────────────────────────────────────────
+❓ Does RUN execute when a container starts?
+❌ No. RUN executes during image building.
+
+❓ Does CMD execute during docker build?
+❌ No. CMD defines startup configuration.
+
+❓ Does ENTRYPOINT execute during docker build?
+❌ No. ENTRYPOINT defines the startup executable.
+
+❓ Can CMD be overridden?
+✅ Yes, by supplying a command/arguments after IMAGE.
+
+❓ Can ENTRYPOINT be overridden?
+✅ Yes, using docker run --entrypoint.
+
+❓ Can CMD and ENTRYPOINT be used together?
+✅ Yes. This is common for applications.
+
+❓ Can a Dockerfile contain multiple RUN instructions?
+✅ Yes. They execute during the build.
+
+❓ Can a Dockerfile contain multiple CMD instructions?
+✅ Yes, but only the last one is effective.
+
+❓ Can a Dockerfile contain multiple ENTRYPOINT instructions?
+✅ Yes, but only the last one is effective.
+
+❓ Does EXPOSE 8080 publish port 8080 to Windows?
+❌ No. Use docker run -p HOST_PORT:CONTAINER_PORT.
+
+══════════════════════════════════════════════════════════════════════
+📌 11. SIMPLE REAL-WORLD ANALOGY
+──────────────────────────────────────────────────────────────────────
+Imagine creating and operating a restaurant.
+
+🟢 RUN
+→ Install kitchen equipment during restaurant construction.
+
+🔴 ENTRYPOINT
+→ Define the restaurant's primary activity: cooking food.
+
+🟡 CMD
+→ Provide the default menu, which customers can change.
+
+Docker equivalent:
+
+RUN        → Prepare application environment.
+ENTRYPOINT → Start Java application.
+CMD        → Supply default application arguments.
+
+══════════════════════════════════════════════════════════════════════
+🎯 12. FINAL REVISION
+══════════════════════════════════════════════════════════════════════
+
+🟢 RUN
+   → BUILD-TIME EXECUTION
+   → Installs packages, creates directories, prepares image.
+   → Example: RUN mkdir /app
+
+🟡 CMD
+   → DEFAULT STARTUP COMMAND OR ARGUMENTS
+   → Can be replaced by docker run arguments.
+   → Example: CMD ["--server.port=8080"]
+
+🔴 ENTRYPOINT
+   → MAIN STARTUP EXECUTABLE
+   → Exec-form ENTRYPOINT accepts additional arguments.
+   → Example: ENTRYPOINT ["java", "-jar", "app.jar"]
+
+🔷 MOST IMPORTANT FORMULA:
+
+ENTRYPOINT + CMD = DEFAULT CONTAINER STARTUP COMMAND
+
+Example:
+
+ENTRYPOINT ["java", "-jar", "app.jar"]
+CMD ["--server.port=8080"]
+
+docker run myapp
+→ java -jar app.jar --server.port=8080
+
+docker run myapp --server.port=9090
+→ java -jar app.jar --server.port=9090
+
+══════════════════════════════════════════════════════════════════════
+✅ REMEMBER:
+RUN = BUILD THE IMAGE
+CMD = PROVIDE DEFAULTS
+ENTRYPOINT = START THE MAIN APPLICATION
+══════════════════════════════════════════════════════════════════════

@@ -1,0 +1,141 @@
+C:\Windows\System32>minikube profile list
+┌──────────┬────────┬────────────┬───────────────┬─────────┬────────┬───────┬────────────────┬────────────────────┐
+│ PROFILE  │ DRIVER │  RUNTIME   │      IP       │ VERSION │ STATUS │ NODES │ ACTIVE PROFILE │ ACTIVE KUBECONTEXT │
+├──────────┼────────┼────────────┼───────────────┼─────────┼────────┼───────┼────────────────┼────────────────────┤
+│ minikube │ hyperv │ containerd │ 172.28.153.28 │ v1.37.0 │ OK     │ 1     │ *              │ *                  │
+└──────────┴────────┴────────────┴───────────────┴─────────┴────────┴───────┴────────────────┴────────────────────┘
+
+
+What is a Profile in Minikube?
+
+A Minikube profile is a named, independently managed Kubernetes cluster.
+
+Think of a profile as a way to create and manage multiple Kubernetes clusters on the same machine
+
+╔════════════════════════════════════════════════════════════════════╗
+║ 🔵 MINIKUBE PROFILES, DRIVERS, NODES & CLUSTERS                    ║
+╚════════════════════════════════════════════════════════════════════╝
+🔵 1. WHAT IS A MINIKUBE PROFILE?
+✅ A profile is a named, independently managed Kubernetes cluster.
+✅ Minikube supports multiple profiles on the same machine.
+✅ Each profile represents a separate Kubernetes cluster.
+✅ Default profile name: minikube
+✅ One profile can contain multiple Kubernetes nodes.
+🟢 2. EXAMPLE: MULTIPLE KUBERNETES CLUSTERS
+                  💻 WINDOWS 11 LAPTOP
+                           │
+                       MINIKUBE
+                           │
+              ┌────────────┴────────────┐
+              │                         │
+       🔵 PROFILE: ecommerce     🟢 PROFILE: testing
+              │                         │
+       Kubernetes Cluster 1      Kubernetes Cluster 2
+              │                         │
+          Docker Driver              Docker Driver
+              │                         │
+         ┌────┴────┐                 ┌───┴───┐
+         │         │                 │       │
+       Node 1    Node 2            Node 1  Node 2
+         │         │                 │       │
+        Pods      Pods              Pods    Pods
+✅ Both clusters are independently managed.
+✅ Each cluster has its own nodes, pods and deployments.
+✅ Stopping one profile does not stop the other.
+🔵 3. CREATE PROFILES
+Create ecommerce cluster using Docker:
+   minikube start -p ecommerce --driver=docker
+Create testing cluster using Docker:
+   minikube start -p testing --driver=docker
+✅ -p specifies the profile name.
+✅ --driver specifies the technology used to run the cluster.
+🟡 4. IMPORTANT COMMANDS
+List all profiles:
+   minikube profile list
+Show currently selected profile:
+   minikube profile
+Switch active profile:
+   minikube profile ecommerce
+Check cluster status:
+   minikube status -p ecommerce
+Stop a specific cluster:
+   minikube stop -p ecommerce
+Start an existing cluster:
+   minikube start -p ecommerce
+Delete a specific cluster:
+   minikube delete -p testing
+⚠️ Deleting a profile removes its cluster and associated cluster data.
+🔵 5. PROFILE vs DRIVER vs NODE vs POD
+┌────────────┬────────────────────────────────────────────┐
+│ COMPONENT  │ PURPOSE                                    │
+├────────────┼────────────────────────────────────────────┤
+│ Profile    │ Identifies a Minikube Kubernetes cluster   │
+│ Driver     │ Technology used to run the cluster         │
+│ Cluster    │ Kubernetes environment                     │
+│ Node       │ Machine/environment belonging to cluster   │
+│ Pod        │ Smallest Kubernetes deployable unit        │
+│ Container  │ Runs application processes inside a Pod    │
+└────────────┴────────────────────────────────────────────┘
+🟢 6. PROFILE vs DRIVER EXAMPLE
+Profile: ecommerce
+Driver: Docker
+   minikube start -p ecommerce --driver=docker
+Profile: testing
+Driver: Hyper-V
+   minikube start -p testing --driver=hyperv
+✅ Different profiles can use different drivers.
+✅ The driver is selected when creating the cluster.
+⚠️ Changing the default driver does not convert an existing
+   cluster from Hyper-V to Docker.
+🔴 7. YOUR PREVIOUS HYPER-V ISSUE
+Earlier Minikube attempted to use Hyper-V.
+Error: You do not have the required permission.
+✅ Alternative: Create a separate Docker-based cluster.
+Step 1: Start Docker Desktop.
+Step 2: Create a Docker-backed profile.
+   minikube start -p docker-cluster --driver=docker
+Step 3: Verify cluster status.
+   minikube status -p docker-cluster
+Step 4: Verify Kubernetes nodes.
+   kubectl get nodes
+⚠️ Ensure kubectl is targeting the intended cluster context.
+🟣 8. DEFAULT DRIVER CONFIGURATION
+Set Docker as the default driver:
+   minikube config set driver docker
+Verify:
+   minikube config get driver
+Expected output:
+   docker
+✅ This affects driver selection for future cluster creation.
+⚠️ Existing clusters retain their original driver.
+🟢 9. RECOMMENDATION FOR YOUR ECOMMERCE PROJECT
+Start with one Docker-backed Kubernetes cluster:
+   minikube start -p ecommerce --driver=docker
+Deploy your applications into this cluster:
+   API Gateway
+   Config Server
+   Eureka Discovery Server
+   Order Service
+   Inventory Service
+   MySQL
+   Kafka
+   Zipkin
+✅ You do not need a separate Minikube profile for every service.
+✅ Multiple microservices can run inside the same cluster.
+✅ Use Kubernetes namespaces when logical separation is needed.
+🎯 10. FINAL MEMORY TRICK
+🔵 PROFILE   = Which Kubernetes cluster?
+🟢 DRIVER    = How is the cluster running?
+🟡 CLUSTER   = Where Kubernetes workloads are managed?
+🟣 NODE      = Where are Pods scheduled?
+🟠 POD       = Where do application containers run?
+🔴 CONTAINER = Where does the application process execute?
+════════════════════════════════════════════════════════════════════
+✅ ONE PROFILE = ONE INDEPENDENT MINIKUBE CLUSTER
+✅ ONE PROFILE CAN HAVE MULTIPLE NODES
+✅ ONE NODE CAN RUN MULTIPLE PODS
+✅ ONE POD CAN CONTAIN MULTIPLE CONTAINERS
+════════════════════════════════════════════════════════════════════
+
+
+The notes consolidate the Minikube profile concepts, commands, Docker/Hyper-V distinction, and your eCommerce deployment scenario into one copyable block.

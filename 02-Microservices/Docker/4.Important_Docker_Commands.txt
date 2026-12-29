@@ -1,0 +1,1331 @@
+Suprith, let's consolidate everything we've learned about Docker so far into one complete revision note, covering Docker architecture, images, containers, volumes, bind mounts, networks, Swarm, docker run options, exec, attach, troubleshooting, and Windows CMD commands.
+
+I've kept the explanations precise, included practical examples from your Nginx setup, and used colorful markers and compact diagrams so you can copy everything together.
+
+🐳 DOCKER COMPLETE COMMANDS & CONCEPTS REVISION NOTES
+══════════════════════════════════════════════════════════════════════
+🟢 ENVIRONMENT: Windows 11 + Docker Desktop + Linux Containers
+🟢 EXAMPLES: nginx | myvolume | mynetwork | mynginxcontainer2
+══════════════════════════════════════════════════════════════════════
+
+📌 1. WHAT IS DOCKER?
+──────────────────────────────────────────────────────────────────────
+Docker is a containerization platform used to package and run
+applications with their dependencies in isolated environments.
+
+Docker Image     = Blueprint/template of an application
+Docker Container = Running or stopped instance created from an image
+Docker Engine    = Software responsible for managing Docker resources
+Docker CLI       = Interface used to communicate with Docker Engine
+Docker Registry  = Repository for storing and distributing images
+
+🔷 ARCHITECTURE:
+
+[Windows CMD] → [Docker CLI] → [Docker Engine] → [Container]
+                                      |
+                    ┌─────────────────┴─────────────────┐
+                    |                 |                 |
+                 [Images]         [Volumes]         [Networks]
+
+Docker Desktop on Windows typically runs Linux containers using
+a Linux environment backed by WSL2.
+
+Docker Engine internally uses components such as:
+• dockerd    → Docker daemon
+• containerd → Container lifecycle management
+• runc       → Low-level OCI container runtime
+
+══════════════════════════════════════════════════════════════════════
+📌 2. IMPORTANT DOCKER COMPONENTS
+══════════════════════════════════════════════════════════════════════
+
+📦 Images       → Templates used to create containers
+🚀 Containers   → Application execution environments
+💾 Volumes      → Docker-managed persistent storage
+🌐 Networks     → Communication between containers
+📁 Bind Mounts  → Mount host files/directories into containers
+🏗️ Dockerfile   → Instructions for building an image
+🧩 Compose      → Define and run multi-container applications
+⚙️ Engine       → Core Docker runtime and management platform
+🔧 Daemon       → Background Docker management process
+💻 CLI          → Command-line interface
+☁️ Registry     → Stores and distributes images
+🏷️ Tags         → Identify image versions/variants
+🔐 Secrets      → Sensitive configuration for Swarm services
+📋 Configs      → Configuration distribution for Swarm services
+🏛️ Swarm        → Docker's native container orchestration
+🖥️ Nodes        → Machines participating in a Swarm
+🔄 Services     → Desired state of container workloads in Swarm
+📚 Stacks       → Groups of services deployed in Swarm
+🧹 Build Cache  → Reusable image build data
+🔌 Plugins      → Extend Docker capabilities
+📊 Logs         → Container process output
+📈 Stats        → Container resource usage
+🩺 Healthchecks → Application health monitoring
+🏷️ Labels       → Metadata attached to Docker resources
+
+Note: These are not all standalone Docker resources.
+Some are tools, configuration mechanisms, or runtime features.
+
+══════════════════════════════════════════════════════════════════════
+📌 3. DOCKER COMMAND STRUCTURE
+══════════════════════════════════════════════════════════════════════
+
+General:
+docker <resource> <command> [OPTIONS]
+
+Examples:
+docker image ls
+docker container ls
+docker volume ls
+docker network ls
+
+For creating containers:
+
+docker run [OPTIONS] IMAGE [COMMAND] [ARGUMENTS]
+
+Example:
+docker run -d --name mynginx -p 8082:80 nginx
+
+⚠️ IMPORTANT:
+Docker run options must appear BEFORE the image name.
+
+❌ WRONG:
+docker run -d nginx --name mynginx -p 8082:80
+
+✅ CORRECT:
+docker run -d --name mynginx -p 8082:80 nginx
+
+Everything after IMAGE is treated as the container command
+and its arguments, not as Docker run options.
+
+══════════════════════════════════════════════════════════════════════
+📌 4. DOCKER IMAGE COMMANDS
+══════════════════════════════════════════════════════════════════════
+
+docker image ls
+→ List downloaded images.
+
+docker pull nginx
+→ Download the nginx image.
+
+docker pull nginx:latest
+→ Download the image identified by the latest tag.
+
+docker image inspect nginx
+→ Display image metadata.
+
+docker image history nginx
+→ Display image history/layers.
+
+docker image tag nginx mynginx:v1
+→ Create another tag referencing the image.
+
+docker image rm nginx
+→ Remove an image reference, subject to usage constraints.
+
+docker image prune
+→ Remove dangling images by default.
+
+docker image prune -a
+→ Remove unused images, not only dangling ones.
+
+docker build -t myapp:v1 .
+→ Build an image using the Dockerfile in the current directory.
+
+docker push username/myapp:v1
+→ Push a tagged image to a registry after authentication.
+
+🔷 IMAGE TO CONTAINER:
+
+[Dockerfile] → [docker build] → [Image] → [docker run] → [Container]
+
+One image can create multiple independent containers.
+
+══════════════════════════════════════════════════════════════════════
+📌 5. DOCKER CONTAINER COMMANDS
+══════════════════════════════════════════════════════════════════════
+
+🔵 CREATE AND RUN
+
+docker run -d --name mynginx -p 8082:80 nginx
+→ Create and start an Nginx container in the background.
+
+docker create --name mynginx nginx
+→ Create a container without starting it.
+
+docker start mynginx
+→ Start an existing stopped container.
+
+docker restart mynginx
+→ Restart an existing container.
+
+docker stop mynginx
+→ Gracefully stop a running container.
+
+docker kill mynginx
+→ Send a kill signal to the container's main process.
+
+docker rm mynginx
+→ Remove a stopped container.
+
+docker rm -f mynginx
+→ Force-remove a container, stopping it if necessary.
+
+🔵 LIST AND INSPECT
+
+docker ps
+→ Show running containers.
+
+docker ps -a
+→ Show all containers, including stopped containers.
+
+docker ps -q
+→ Show IDs of running containers.
+
+docker ps -aq
+→ Show IDs of all containers.
+
+docker inspect mynginx
+→ Show detailed container configuration and state.
+
+docker logs mynginx
+→ Show container logs.
+
+docker logs -f mynginx
+→ Follow container logs continuously.
+
+docker stats
+→ Monitor resource usage of running containers.
+
+docker stats mynginx
+→ Monitor resource usage of one container.
+
+docker top mynginx
+→ Display processes running in the container.
+
+docker port mynginx
+→ Display published port mappings.
+
+docker container diff mynginx
+→ Show filesystem changes in the container's writable layer.
+
+🔵 EXACT CONTAINER STATUS
+
+docker inspect -f "{{.State.Status}}" mynginx
+
+Possible values:
+running | exited | created | paused | restarting | dead
+
+Check running state:
+
+docker inspect -f "{{.State.Running}}" mynginx
+
+Output:
+true  → Running
+false → Not running
+
+⚠️ Running does not necessarily mean the application is healthy.
+A configured Docker healthcheck provides additional health information.
+
+══════════════════════════════════════════════════════════════════════
+📌 6. DOCKER RUN OPTIONS
+══════════════════════════════════════════════════════════════════════
+
+🟢 CONTAINER OPTIONS
+
+-d                    → Detached/background mode
+-i                    → Keep STDIN open
+-t                    → Allocate pseudo-terminal
+-it                   → Interactive terminal
+--name mynginx        → Container name
+--rm                  → Auto-remove container after exit
+--hostname server1    → Set container hostname
+--restart always      → Restart policy
+--user 1000:1000      → Run as specified user/group
+-w /app               → Set working directory
+--entrypoint /bin/sh  → Override image ENTRYPOINT
+--platform linux/amd64→ Specify platform
+
+🟢 NETWORK OPTIONS
+
+-p 8082:80            → Host port 8082 to container port 80
+-P                    → Publish exposed ports to assigned host ports
+--expose 8080         → Document/expose a container port
+--network mynetwork   → Connect to specified network
+--network-alias web   → Assign network alias
+--dns 8.8.8.8         → Configure DNS server
+--add-host x:1.2.3.4  → Add hostname/IP mapping
+--ip 172.20.0.10      → Static IP on a compatible network
+
+🟢 STORAGE OPTIONS
+
+-v myvolume:/data
+→ Mount Docker named volume.
+
+-v C:\mydata:/data
+→ Bind mount Windows folder.
+
+--mount type=volume,source=myvolume,target=/data
+→ Explicit named-volume mount.
+
+--mount type=bind,source=C:\mydata,target=/data
+→ Explicit bind mount.
+
+--volumes-from container1
+→ Reuse mounts from another container.
+
+--tmpfs /tmp
+→ Temporary memory-backed mount for supported Linux containers.
+
+--read-only
+→ Make the container root filesystem read-only.
+
+🟢 ENVIRONMENT OPTIONS
+
+-e VAR_1=suprith
+→ Set environment variable.
+
+--env-file C:\config\app.env
+→ Load environment variables from file.
+
+-l app=nginx
+→ Add metadata label.
+
+--label-file labels.txt
+→ Load labels from file.
+
+🟢 CPU AND MEMORY
+
+--memory 512m
+→ Limit memory.
+
+--memory-swap 1g
+→ Set combined memory and swap limit.
+
+--cpus 1.5
+→ Limit CPU capacity to 1.5 CPUs.
+
+--cpu-shares 512
+→ Relative CPU weight under contention.
+
+--cpuset-cpus 0,1
+→ Restrict execution to specified CPUs.
+
+--pids-limit 100
+→ Limit number of processes.
+
+--ulimit nofile=1024:2048
+→ Set resource limits.
+
+🟢 LOGGING AND HEALTH
+
+--log-driver json-file
+→ Use JSON-file logging driver.
+
+--log-opt max-size=10m
+→ Set maximum log file size.
+
+--log-opt max-file=3
+→ Configure log rotation file count.
+
+--health-cmd "curl -f http://localhost/"
+→ Define healthcheck command.
+  The required utility must exist in the image.
+
+--health-interval 30s
+→ Run healthchecks at specified intervals.
+
+--health-retries 3
+→ Configure failure threshold.
+
+--stop-timeout 30
+→ Configure graceful shutdown timeout.
+
+--stop-signal SIGTERM
+→ Configure shutdown signal.
+
+🟢 SECURITY
+
+--privileged
+→ Give container elevated privileges. Avoid unless necessary.
+
+--cap-add NET_ADMIN
+→ Add Linux capability.
+
+--cap-drop ALL
+→ Drop Linux capabilities.
+
+--security-opt no-new-privileges:true
+→ Prevent privilege escalation.
+
+--device /dev/fuse
+→ Expose a host device where supported.
+
+📌 See the complete supported options:
+docker run --help
+
+══════════════════════════════════════════════════════════════════════
+📌 7. COMPLETE NGINX EXAMPLE
+══════════════════════════════════════════════════════════════════════
+
+First create required resources:
+
+docker network create mynetwork
+docker volume create myvolume
+
+Run Nginx:
+
+docker run -d --name mynginxcontainer2 --hostname nginx-server -p 8082:80 --network mynetwork -v myvolume:/usr/shared -e VAR_1=suprith --restart unless-stopped --memory 512m --cpus 1.0 --log-driver json-file --log-opt max-size=10m --log-opt max-file=3 --label app=nginx nginx
+
+Explanation:
+-d                         → Background execution
+--name mynginxcontainer2   → Container name
+--hostname nginx-server    → Internal hostname
+-p 8082:80                 → Port mapping
+--network mynetwork        → Custom network
+-v myvolume:/usr/shared    → Named volume to custom path
+-e VAR_1=suprith           → Environment variable
+--restart unless-stopped   → Restart policy
+--memory 512m              → Memory limit
+--cpus 1.0                 → CPU limit
+--log-driver json-file     → Logging driver
+--log-opt max-size=10m     → Log rotation size
+--log-opt max-file=3       → Log rotation count
+--label app=nginx          → Metadata
+nginx                      → Docker image
+
+⚠️ If mynginxcontainer2 already exists, remove or rename it
+before recreating the container.
+
+⚠️ /usr/shared is your custom mount directory.
+Nginx does not automatically serve website files from this path.
+
+Default Nginx HTML directory:
+/usr/share/nginx/html
+
+══════════════════════════════════════════════════════════════════════
+📌 8. ENVIRONMENT VARIABLES
+══════════════════════════════════════════════════════════════════════
+
+❌ WRONG:
+-e VAR_1:suprith
+
+✅ CORRECT:
+-e VAR_1=suprith
+
+Syntax:
+-e KEY=VALUE
+
+Check variable:
+
+docker exec mynginxcontainer2 printenv VAR_1
+
+Expected:
+suprith
+
+Inspect configured variables:
+
+docker inspect mynginxcontainer2
+
+Correct representation:
+"VAR_1=suprith"
+
+Incorrect representation:
+"VAR_1:suprith"
+
+Docker may interpret the incorrect argument as a variable name
+rather than VAR_1 with the intended value.
+
+To change a container's configured environment variables,
+normally recreate the container with the corrected configuration.
+
+══════════════════════════════════════════════════════════════════════
+📌 9. DOCKER VOLUMES
+══════════════════════════════════════════════════════════════════════
+
+Docker volumes provide persistent storage managed by Docker.
+
+🔷 STORAGE FLOW:
+
+[Windows Physical Disk] → [Docker Linux Storage] → [Named Volume]
+                                                       |
+                                                  [Container]
+                                                  /usr/shared
+
+Create:
+docker volume create myvolume
+
+List:
+docker volume ls
+
+Inspect:
+docker volume inspect myvolume
+
+Remove:
+docker volume rm myvolume
+
+Remove unused volumes:
+docker volume prune
+
+⚠️ Pruning or removing volumes can permanently delete data.
+
+🔵 YOUR ACTUAL VOLUME
+
+Name:
+myvolume
+
+Driver:
+local
+
+Scope:
+local
+
+Mountpoint:
+/var/lib/docker/volumes/myvolume/_data
+
+This mountpoint belongs to Docker Engine's Linux filesystem.
+
+Docker Desktop with WSL2 stores Linux container data in
+Docker-managed Linux storage backed by your Windows disk.
+
+It is not necessarily accessible through:
+
+\\wsl.localhost\docker-desktop\var\lib
+
+Seeing only a misc directory there does not mean the volume
+is missing.
+
+Docker Engine manages the volume's location.
+
+🔵 MOUNT EXISTING VOLUME TO CUSTOM DIRECTORY
+
+docker run -d --name mynginxcontainer2 -v myvolume:/usr/shared nginx
+
+Mapping:
+
+[Docker Volume: myvolume] ⇄ [Container: /usr/shared]
+
+Both sides refer to the same mounted storage.
+
+🔵 INITIAL MOUNT BEHAVIOR
+
+Case A: Empty named volume + existing container directory files
+
+[Container image files] → [Empty named volume]
+
+Docker normally copies existing destination files into an
+empty named volume when the volume is first mounted.
+
+Case B: Volume already contains files
+
+[Existing volume files] → [Visible inside container]
+
+Existing files in the container image at the mount destination
+are hidden while the volume is mounted.
+
+🔵 PERSISTENCE
+
+Container deleted → Named volume remains.
+Container restarted → Volume data remains.
+Docker Engine restarted → Volume data remains.
+Volume deleted → Its stored data is deleted.
+
+🔵 ACCESS VOLUME THROUGH ALPINE
+
+docker run --rm -it -v myvolume:/data alpine sh
+
+Inside Alpine:
+
+ls -la /data
+echo "Hello Docker" > /data/test.txt
+cat /data/test.txt
+exit
+
+Verify from another temporary container:
+
+docker run --rm -v myvolume:/data alpine cat /data/test.txt
+
+Expected:
+Hello Docker
+
+🔵 WRITE THROUGH NGINX CONTAINER
+
+docker exec mynginxcontainer2 sh -c "echo Hello Docker > /usr/shared/test.txt"   //if the container is already running
+
+Read using Alpine:
+
+docker run --rm -v myvolume:/data alpine cat /data/test.txt
+
+Both containers access the same volume.
+
+🔵 COPY FILES FROM WINDOWS INTO A VOLUME
+
+Start helper container:
+
+docker run -d --name volume-helper -v myvolume:/data alpine sleep 3600
+
+Copy file:
+
+docker cp C:\mydata\test.txt volume-helper:/data/test.txt
+
+Remove helper:
+
+docker rm -f volume-helper
+
+The named volume and its files remain.
+
+🔵 COPY VOLUME CONTENTS TO WINDOWS
+
+mkdir C:\docker-volume-backup
+
+docker run --rm -v myvolume:/source -v C:\docker-volume-backup:/backup alpine sh -c "cp -a /source/. /backup/"
+
+This copies files to Windows.
+
+⚠️ The backup is a separate copy.
+Editing the copy does not update the original named volume.
+
+══════════════════════════════════════════════════════════════════════
+📌 10. DOCKER VOLUME VS BIND MOUNT
+══════════════════════════════════════════════════════════════════════
+
+🟢 NAMED VOLUME
+
+docker run -v myvolume:/app/data nginx
+
+[Docker-managed Storage] ⇄ [Container /app/data]
+
+• Docker manages the storage location.
+• No Windows directory path is required.
+• Data survives normal container deletion.
+• Multiple containers can share the volume.
+• Suitable for databases and persistent application data.
+
+🟡 BIND MOUNT
+
+docker run -v C:\mydata:/app/data nginx
+
+[Windows C:\mydata] ⇄ [Container /app/data]
+
+• You select the host directory.
+• Files are directly accessible in Windows Explorer.
+• Changes are visible in both directions.
+• Suitable for source code and development configuration.
+
+🔷 COMPARISON
+
+Feature                  Volume             Bind Mount
+──────────────────────────────────────────────────────────
+Storage managed by       Docker             Host/user
+Source                   myvolume           C:\mydata
+Direct Windows access    Less convenient    Easy
+Data persistence         Yes                Yes
+Share between containers Yes                Yes
+Host path dependency     Lower              Higher
+Typical use              Database data      Source code
+Initial image copy       Empty volumes      No
+                         normally populated
+
+IMPORTANT:
+Both are mounts, not continuous file-copy mechanisms.
+
+Changes made in mounted storage are visible through the
+container's mounted directory.
+
+However, applications may cache files or require a reload.
+
+Examples:
+Nginx HTML changes       → Usually visible on subsequent requests
+Nginx configuration      → May require reload
+Spring Boot properties   → Usually require restart/refresh
+MySQL database files     → Never manually edit while DB is running
+
+══════════════════════════════════════════════════════════════════════
+📌 11. DOCKERFILE VOLUME VS DOCKER RUN MOUNT
+══════════════════════════════════════════════════════════════════════
+
+Inside Dockerfile:
+
+VOLUME /app/data
+
+This declares a volume mount point.
+
+It does not specify a particular Windows folder or named volume.
+
+During container creation, Docker can create an anonymous
+volume for this location if no other mount is supplied.
+
+To specify a named volume:
+
+docker run -v myvolume:/app/data myimage
+
+To specify a Windows bind mount:
+
+docker run -v C:\mydata:/app/data myimage
+
+🔷 REMEMBER:
+
+Dockerfile VOLUME → Declares a volume location.
+docker run -v     → Specifies actual mount source and destination.
+
+══════════════════════════════════════════════════════════════════════
+📌 12. DOCKER NETWORKS
+══════════════════════════════════════════════════════════════════════
+
+Networks enable communication between containers.
+
+🔵 DEFAULT NETWORKS
+
+bridge → Default bridge network
+host   → Host networking mode
+none   → No container networking
+
+Other network drivers:
+overlay → Multi-host networking, commonly with Swarm
+macvlan → Containers can have MAC addresses on physical network
+ipvlan  → IP-based network integration
+
+Not every supported driver creates a network automatically.
+
+🔵 NETWORK COMMANDS
+
+docker network ls
+→ List networks.
+
+docker network create mynetwork
+→ Create user-defined bridge network.
+
+docker network inspect mynetwork
+→ Inspect network and connected containers.
+
+docker network connect mynetwork mynginxcontainer2
+→ Connect existing container.
+
+docker network disconnect mynetwork mynginxcontainer2
+→ Disconnect container.
+
+docker network rm mynetwork
+→ Remove network when not in use.
+
+docker network prune
+→ Remove unused custom networks.
+
+🔵 IMPORTANT SYNTAX
+
+❌ docker ls network
+
+✅ docker network ls
+
+🔷 USER-DEFINED BRIDGE EXAMPLE
+
+[Order Container] ⇄ [mynetwork] ⇄ [Inventory Container]
+
+Containers on the same user-defined bridge network can
+normally communicate using container names through Docker DNS.
+
+Example:
+http://inventory-service:8080
+
+The service must actually be listening on the specified port.
+
+🔵 PORT MAPPING
+
+-p 8082:80
+
+[Windows localhost:8082] → [Container Port 80]
+
+8082 = Host port
+80   = Container port
+
+══════════════════════════════════════════════════════════════════════
+📌 13. DOCKER SWARM
+══════════════════════════════════════════════════════════════════════
+
+Docker Swarm is Docker's native container orchestration system.
+
+Docker Engine → Manages containers on a Docker host.
+Docker Swarm  → Coordinates services across Docker hosts.
+
+🔷 ARCHITECTURE
+
+[Swarm Manager] → [Worker Node 1] + [Worker Node 2]
+       |                |                 |
+   Scheduling       Container A       Container B
+   Cluster state    Container C       Container D
+
+Important terms:
+
+Swarm        → Cluster of Docker Engines
+Node         → Machine participating in cluster
+Manager      → Maintains cluster state and schedules tasks
+Worker       → Executes assigned tasks
+Service      → Desired workload configuration
+Task         → Scheduled unit of work, normally a container
+Replica      → Instance of replicated service
+Overlay      → Networking across Docker hosts
+Routing Mesh → Routes traffic to published Swarm services
+
+🔵 COMMANDS
+
+docker swarm init
+→ Initialize Swarm.
+
+docker info
+→ Check Swarm status.
+
+docker node ls
+→ List nodes (manager access required).
+
+docker service create --name nginx-service --replicas 3 -p 8081:80 nginx
+→ Create service with three replicas.
+
+docker service ls
+→ List services.
+
+docker service ps nginx-service
+→ View service tasks.
+
+docker service scale nginx-service=5
+→ Scale service to five replicas.
+
+docker service rm nginx-service
+→ Remove service.
+
+docker swarm leave --force
+→ Force local node to leave Swarm.
+  Appropriate only when intentionally dismantling a test manager.
+
+🔵 OVERLAY NETWORK
+
+docker network create --driver overlay --attachable myoverlay
+
+Requires Swarm mode for this Docker overlay setup.
+
+[Docker Host A] ⇄ [Overlay Network] ⇄ [Docker Host B]
+
+Swarm can schedule replacement tasks when containers fail.
+
+⚠️ Maintaining replica count does not guarantee application health.
+
+══════════════════════════════════════════════════════════════════════
+📌 14. DOCKER ENGINE VS COMPOSE VS SWARM
+══════════════════════════════════════════════════════════════════════
+
+Docker Engine:
+→ Runs and manages containers on a Docker host.
+
+Docker Compose:
+→ Defines multi-container applications in a YAML file.
+→ Commonly used for local development and single-host deployments.
+
+Docker Swarm:
+→ Orchestrates services across a cluster of Docker hosts.
+→ Supports replicas, scheduling and rolling service updates.
+
+Kubernetes:
+→ Another container orchestration platform with a broader
+  ecosystem of controllers, scheduling and storage integration.
+
+Example for Spring Boot:
+
+Docker Engine → Run one Order Service container.
+Compose       → Run Gateway + Order + Inventory + MySQL.
+Swarm         → Deploy replicas across multiple Docker hosts.
+
+══════════════════════════════════════════════════════════════════════
+📌 15. WHAT IS ALPINE?
+══════════════════════════════════════════════════════════════════════
+
+Alpine Linux is a lightweight Linux distribution commonly used
+for small container images and utility operations.
+
+Characteristics:
+• Small base image
+• BusyBox utilities
+• /bin/sh shell
+• apk package manager
+• musl C library
+
+Run Alpine:
+
+docker run --rm -it alpine sh
+
+Inside:
+
+pwd
+ls
+mkdir test
+echo "Hello" > test.txt
+cat test.txt
+exit
+
+We used Alpine to inspect Docker volumes because it provides
+a lightweight Linux environment.
+
+══════════════════════════════════════════════════════════════════════
+📌 16. DOCKER RUN VS START VS EXEC VS ATTACH
+══════════════════════════════════════════════════════════════════════
+
+🔵 docker run
+
+Creates and starts a NEW container.
+
+docker run -d --name mynginx nginx
+
+🔵 docker start
+
+Starts an EXISTING stopped container.
+
+docker start mynginx
+
+🔵 docker exec
+
+Starts an ADDITIONAL process inside a RUNNING container.
+
+docker exec -it mynginx sh
+
+🔵 docker attach
+
+Connects your terminal to the EXISTING container main
+process's standard input/output/error streams.
+
+docker attach mynginx
+
+🔷 SIMPLE MENTAL MODEL
+
+docker run    → Create a new room and start its main worker.
+docker start  → Restart work in an existing stopped room.
+docker exec   → Start an additional worker in the same room.
+docker attach → Connect to the existing main worker's I/O.
+
+══════════════════════════════════════════════════════════════════════
+📌 17. DOCKER EXEC IN DETAIL
+══════════════════════════════════════════════════════════════════════
+
+Suppose Nginx is running as the container's main process.
+
+docker exec -it mynginxcontainer2 sh
+
+Docker starts a NEW shell process inside that running container.
+
+[Nginx Main Process] + [New Shell Process]
+
+Both exist inside the same container.
+
+Inside shell:
+
+pwd
+ls
+cd /usr/shared
+ls -la
+printenv VAR_1
+exit
+
+Exiting this additional shell does not normally stop Nginx.
+
+Execute without opening interactive shell:
+
+docker exec mynginxcontainer2 ls /usr/shared
+
+Read environment variable:
+
+docker exec mynginxcontainer2 printenv VAR_1
+
+Create file:
+
+docker exec mynginxcontainer2 sh -c "echo Hello > /usr/shared/test.txt"
+
+Important:
+docker exec requires the container to be running.
+
+══════════════════════════════════════════════════════════════════════
+📌 18. DOCKER ATTACH IN DETAIL
+══════════════════════════════════════════════════════════════════════
+
+docker attach mynginxcontainer2
+
+Docker connects your terminal to the container's existing
+main process I/O streams.
+
+For Nginx:
+
+[Your Terminal] ⇄ [Existing Nginx Main Process I/O]
+
+It DOES NOT create a new shell.
+
+Typing ls or pwd will not work as shell commands because
+Nginx is a web server, not a shell.
+
+🔵 BETTER EXAMPLE USING ALPINE
+
+docker run -dit --name myalpine alpine sh
+
+Main process = sh
+
+Attach:
+
+docker attach myalpine
+
+Now commands such as ls and pwd work because the main
+process itself is an interactive shell.
+
+Detach safely:
+
+Ctrl+P, then Ctrl+Q
+
+This normally detaches without stopping the container.
+
+⚠️ Ctrl+C can send a signal to the attached process and
+may stop the container.
+
+If you type exit in the original main shell, that shell ends,
+which normally stops the container.
+
+Now compare:
+
+docker exec -it myalpine sh
+
+This creates a SECOND shell process.
+
+Exiting the second shell leaves the original shell running.
+
+🔷 FINAL COMPARISON
+
+exec   → Start a new process.
+attach → Connect to existing main process I/O.
+
+exec   → Good for debugging and filesystem inspection.
+attach → Good for interacting with an existing interactive process.
+
+For observing logs, prefer:
+
+docker logs -f mynginxcontainer2
+
+══════════════════════════════════════════════════════════════════════
+📌 19. WINDOWS CMD VS LINUX/POWERSHELL SYNTAX
+══════════════════════════════════════════════════════════════════════
+
+❌ This Linux-style command does not work in Windows CMD:
+
+docker rm $(docker ps -q)
+
+The $(...) command substitution syntax is not supported by CMD.
+
+✅ WINDOWS CMD: REMOVE RUNNING CONTAINERS
+
+for /f %i in ('docker ps -q') do docker rm -f %i
+
+✅ WINDOWS CMD: REMOVE ALL CONTAINERS
+
+for /f %i in ('docker ps -aq') do docker rm -f %i
+
+✅ POWERSHELL
+
+docker ps -aq | ForEach-Object { docker rm -f $_ }
+
+⚠️ In a Windows .bat file, use %%i instead of %i.
+
+⚠️ These commands can stop applications and remove containers.
+Named volumes and images are not automatically deleted.
+
+🔵 REMOVE STOPPED CONTAINERS
+
+docker container prune
+
+🔵 CLEAR WINDOWS CMD SCREEN
+
+cls
+
+══════════════════════════════════════════════════════════════════════
+📌 20. OTHER USEFUL DOCKER COMMANDS
+══════════════════════════════════════════════════════════════════════
+
+docker --version
+→ Display Docker CLI version.
+
+docker version
+→ Display client and server version information.
+
+docker info
+→ Display Docker Engine configuration and status.
+
+docker --help
+→ Show Docker CLI commands.
+
+docker run --help
+→ Show all docker run options.
+
+docker system df
+→ Display Docker disk usage.
+
+docker system prune
+→ Remove selected unused Docker resources.
+
+docker builder du
+→ Display build cache disk usage.
+
+docker builder prune
+→ Remove unused build cache.
+
+docker plugin ls
+→ List installed Docker plugins.
+
+docker login
+→ Authenticate to a registry.
+
+docker logout
+→ Remove stored registry login credentials.
+
+docker compose up -d
+→ Start Compose application in background.
+
+docker compose ps
+→ Show Compose-managed containers.
+
+docker compose logs -f
+→ Follow Compose application logs.
+
+docker compose down
+→ Stop and remove Compose containers and networks.
+
+⚠️ docker compose down does not normally remove named volumes
+unless volume-removal options are explicitly supplied.
+
+══════════════════════════════════════════════════════════════════════
+📌 21. COMPLETE HANDS-ON PRACTICE
+══════════════════════════════════════════════════════════════════════
+
+STEP 1: Create network
+
+docker network create mynetwork
+
+STEP 2: Create volume
+
+docker volume create myvolume
+
+STEP 3: Start Nginx container
+
+docker run -d --name mynginxcontainer2 -p 8082:80 --network mynetwork -v myvolume:/usr/shared -e VAR_1=suprith nginx
+
+STEP 4: Check running status
+
+docker ps
+
+STEP 5: Inspect container
+
+docker inspect mynginxcontainer2
+
+STEP 6: Verify environment variable
+
+docker exec mynginxcontainer2 printenv VAR_1
+
+STEP 7: Create file inside volume
+
+docker exec mynginxcontainer2 sh -c "echo Hello Docker > /usr/shared/test.txt"
+
+STEP 8: Read volume using Alpine
+
+docker run --rm -v myvolume:/data alpine cat /data/test.txt
+
+STEP 9: Open shell inside Nginx
+
+docker exec -it mynginxcontainer2 sh
+
+STEP 10: Inspect mounted directory
+
+ls -la /usr/shared
+
+STEP 11: Exit additional shell
+
+exit
+
+STEP 12: Observe container logs
+
+docker logs -f mynginxcontainer2
+
+Press Ctrl+C to stop following logs.
+
+STEP 13: Check network
+
+docker network inspect mynetwork
+
+STEP 14: Check volume
+
+docker volume inspect myvolume
+
+STEP 15: Stop container
+
+docker stop mynginxcontainer2
+
+STEP 16: Start existing container
+
+docker start mynginxcontainer2
+
+STEP 17: Remove container
+
+docker rm -f mynginxcontainer2
+
+STEP 18: Verify volume still exists
+
+docker volume ls
+
+STEP 19: Verify persisted data
+
+docker run --rm -v myvolume:/data alpine cat /data/test.txt
+
+STEP 20: Optional cleanup
+
+docker volume rm myvolume
+docker network rm mynetwork
+
+⚠️ Only perform cleanup when the resources are no longer needed.
+⚠️ Do not delete myvolume if it contains important data.
+⚠️ Existing resources must be removed or reused rather than
+   recreated with conflicting names.
+
+══════════════════════════════════════════════════════════════════════
+📌 22. QUICK COMMAND CHEAT SHEET
+══════════════════════════════════════════════════════════════════════
+
+📦 IMAGES
+docker image ls                → List images
+docker pull nginx              → Download image
+docker image rm nginx          → Remove image
+docker build -t myapp .        → Build image
+
+🚀 CONTAINERS
+docker run                     → Create and start
+docker create                  → Create only
+docker start                   → Start existing
+docker stop                    → Stop
+docker restart                 → Restart
+docker rm                      → Remove
+docker ps                      → Running containers
+docker ps -a                   → All containers
+docker inspect                 → Inspect configuration/state
+docker logs                    → View logs
+docker stats                   → Resource usage
+docker exec                    → Execute new process
+docker attach                  → Attach to main process I/O
+docker cp                      → Copy files
+docker top                     → Show processes
+
+💾 VOLUMES
+docker volume create           → Create volume
+docker volume ls               → List volumes
+docker volume inspect          → Inspect volume
+docker volume rm               → Remove volume
+docker volume prune            → Remove unused volumes
+
+🌐 NETWORKS
+docker network create          → Create network
+docker network ls              → List networks
+docker network inspect         → Inspect network
+docker network connect         → Connect container
+docker network disconnect      → Disconnect container
+docker network rm              → Remove network
+
+🏛️ SWARM
+docker swarm init              → Initialize Swarm
+docker node ls                 → List nodes
+docker service create          → Create service
+docker service ls              → List services
+docker service ps              → List service tasks
+docker service scale           → Scale replicas
+docker service rm              → Remove service
+docker swarm leave             → Leave Swarm
+
+🧩 COMPOSE
+docker compose up -d           → Start application
+docker compose ps              → List application containers
+docker compose logs -f         → Follow logs
+docker compose down            → Stop/remove application
+
+🔧 SYSTEM
+docker info                    → Docker Engine information
+docker version                 → Client/server versions
+docker system df               → Disk usage
+docker system prune            → Remove unused resources
+docker run --help              → Complete run options
+cls                            → Clear Windows CMD
+
+══════════════════════════════════════════════════════════════════════
+🎯 23. FINAL CONCEPTUAL SUMMARY
+══════════════════════════════════════════════════════════════════════
+
+🐳 DOCKER ENGINE
+   → Manages images, containers, networks and volumes.
+
+📦 IMAGE
+   → Application template.
+
+🚀 CONTAINER
+   → Instance created from an image.
+
+💾 VOLUME
+   → Docker-managed persistent storage.
+
+📁 BIND MOUNT
+   → Direct mapping of a host path into a container.
+
+🌐 NETWORK
+   → Enables communication between containers.
+
+🏗️ DOCKERFILE
+   → Defines how to build an image.
+
+🧩 DOCKER COMPOSE
+   → Defines and manages multi-container applications.
+
+🏛️ DOCKER SWARM
+   → Orchestrates services across Docker hosts.
+
+🔵 docker run
+   → Create and start new container.
+
+🟢 docker start
+   → Start existing stopped container.
+
+🟡 docker exec
+   → Start another process inside running container.
+
+🟣 docker attach
+   → Connect to existing main process I/O.
+
+🔴 docker stop
+   → Stop container.
+
+⚫ docker rm
+   → Remove container.
+
+💡 MOST IMPORTANT RULES
+
+1. Docker options go before the image name.
+2. Environment variables use KEY=VALUE.
+3. Port mapping uses HOST_PORT:CONTAINER_PORT.
+4. Volume mapping uses SOURCE:CONTAINER_PATH.
+5. Named volumes are managed by Docker Engine.
+6. Bind mounts use explicitly selected host paths.
+7. Container deletion does not normally delete named volumes.
+8. Mounted storage supports reads and writes in both directions.
+9. Applications may need reloads to recognize file changes.
+10. docker exec starts an additional process.
+11. docker attach connects to existing process I/O.
+12. docker ps shows running containers.
+13. docker ps -a shows all containers.
+14. docker network ls lists networks.
+15. Overlay networks are not created by default.
+16. Docker Swarm provides cluster-level orchestration.
+17. Docker Compose simplifies multi-container applications.
+18. docker run --help shows options supported by your version.
+19. Be careful with --privileged, force removal and prune.
+20. Use Docker volumes for persistent application data and
+    bind mounts when direct host file access is needed.
+
+══════════════════════════════════════════════════════════════════════
+✅ END OF DOCKER REVISION NOTES
+══════════════════════════════════════════════════════════════════════
+
+
+What I consolidated: All the commands and concepts we discussed, including the mistakes we corrected during your practical exercises. The notes distinguish commands that create resources from commands that inspect, modify, or remove them, while keeping your actual myvolume, mynetwork, and Nginx examples consistent.

@@ -1,0 +1,877 @@
+Suprith, let's understand Docker from absolute basics to its internal working, using your Spring Boot Order Service, Inventory Service, and MySQL as examples. We'll connect every concept into one continuous story so that Docker images, containers, Docker Engine, Docker Hub, networking, volumes, and deployment all make sense together.
+
+🐳 DOCKER: COMPLETE BEGINNER-TO-ADVANCED EXPLANATION
+══════════════════════════════════════════════════════════════════════
+🟢 1. WHAT IS DOCKER?
+══════════════════════════════════════════════════════════════════════
+Docker is an open-source containerization platform used to PACKAGE,
+DISTRIBUTE, RUN, and MANAGE applications inside isolated environments
+called CONTAINERS.
+
+💡 Simple definition:
+Docker allows us to package an application together with its runtime,
+libraries, dependencies, and necessary configuration into a portable
+unit that can run consistently across compatible environments.
+
+Example:
+You developed a Spring Boot Order Service using:
+✅ Java 25
+✅ Spring Boot
+✅ Application JAR
+✅ Required libraries
+✅ Application configuration
+
+Normally, another developer or server must have the correct Java
+runtime and other dependencies installed.
+
+With Docker, we package the application and required runtime into
+an IMAGE and use that image to create a CONTAINER.
+
+🟦 [Spring Boot JAR + Java Runtime + Dependencies]
+                         ↓
+🟩 [Docker Image] → [Docker Container] → [Running Application]
+
+⭐ Docker's main benefit:
+"Package the application once and run it consistently across
+compatible Docker environments."
+
+══════════════════════════════════════════════════════════════════════
+🔴 2. WHY DO WE NEED DOCKER?
+══════════════════════════════════════════════════════════════════════
+Imagine your Order Service works perfectly on your laptop.
+
+Your machine:
+✅ Java 25 installed
+✅ Correct dependencies
+✅ Correct environment configuration
+
+You send the application to another developer.
+
+Their machine:
+❌ Different Java version
+❌ Missing runtime dependencies
+❌ Different environment configuration
+
+Result:
+"It works on my machine, but not on yours!"
+
+This is called ENVIRONMENT INCONSISTENCY.
+
+WITHOUT DOCKER:
+[Developer Laptop] → [Manual Setup] → [Testing Server] → [Production]
+       ✅                  ⚠️                 ❌              ❌
+
+Every environment may require additional installation and setup.
+
+WITH DOCKER:
+[Source Code] → [Docker Image] → [Developer / Testing / Production]
+                      ✅                ✅       ✅       ✅
+
+The same image can be deployed across compatible environments.
+
+Important:
+Docker does not automatically solve external configuration problems,
+database connectivity, CPU architecture incompatibility, or bugs.
+It primarily standardizes the packaged application environment.
+
+══════════════════════════════════════════════════════════════════════
+🟡 3. WHAT IS CONTAINERIZATION?
+══════════════════════════════════════════════════════════════════════
+Containerization means packaging and running an application inside
+an isolated environment called a CONTAINER.
+
+A container includes:
+✅ Application code
+✅ Required runtime
+✅ Application libraries
+✅ Required filesystem components
+✅ Application-specific dependencies
+
+A container does NOT normally contain its own complete operating
+system kernel.
+
+Instead, Linux containers share the kernel of their Linux host.
+
+Example:
+Your laptop runs three microservices.
+
+🟦 [Order Container] → Order Service + Java Runtime
+🟩 [Inventory Container] → Inventory Service + Java Runtime
+🟨 [MySQL Container] → MySQL Database
+
+Each container has its own isolated environment.
+
+However, they share the underlying host kernel.
+
+⭐ Remember:
+Container = Isolated running environment for an application.
+
+══════════════════════════════════════════════════════════════════════
+🔵 4. DOCKER VS VIRTUAL MACHINES
+══════════════════════════════════════════════════════════════════════
+Before containers became popular, virtual machines were widely used
+to isolate applications.
+
+A VIRTUAL MACHINE generally contains:
+✅ Application
+✅ Runtime
+✅ Libraries
+✅ Complete guest operating system
+✅ Guest operating system kernel
+
+A CONTAINER generally contains:
+✅ Application
+✅ Runtime
+✅ Libraries
+❌ No separate complete guest OS kernel
+
+🟠 VIRTUAL MACHINE:
+[Hardware] → [Host OS] → [Hypervisor] → [Guest OS] → [Application]
+
+🟢 DOCKER CONTAINER:
+[Hardware] → [Host OS Kernel] → [Container Runtime] → [Application]
+
+Comparison:
+
+Virtual Machine:
+• Virtualizes hardware.
+• Runs a guest operating system.
+• Generally requires more resources.
+• Usually takes longer to boot.
+• Provides stronger isolation boundaries in many configurations.
+
+Docker Container:
+• Uses operating-system-level isolation.
+• Shares the host kernel.
+• Generally uses fewer resources.
+• Usually starts faster.
+• Has a smaller isolation boundary than a full VM.
+
+⚠️ IMPORTANT FOR YOUR WINDOWS 11 MACHINE:
+Linux containers cannot directly share the Windows kernel.
+
+Docker Desktop typically uses WSL 2 with a Linux kernel.
+
+[Windows 11] → [WSL 2 Linux Environment] → [Docker] → [Linux Containers]
+
+Therefore, Linux containers are actually running using a Linux
+environment provided through WSL 2.
+
+══════════════════════════════════════════════════════════════════════
+🟣 5. WHAT IS A DOCKER IMAGE?
+══════════════════════════════════════════════════════════════════════
+A Docker Image is a read-only template containing everything required
+to create and run a container.
+
+Think of an image as a packaged application blueprint.
+
+Example:
+Your Order Service image contains:
+• Java runtime
+• order-service.jar
+• Required runtime filesystem
+• Startup instructions
+
+🟦 [Java Runtime] + [Order Service JAR] + [Startup Instructions]
+                              ↓
+                    🟩 [Docker Image]
+
+An image is NOT a running application.
+
+It is the packaged definition used to create containers.
+
+Analogy:
+Java Class  → Object
+Docker Image → Container
+
+One Java class can create multiple objects.
+One Docker image can create multiple containers.
+
+🟦 [Order Image] → [Order Container 1]
+                 → [Order Container 2]
+                 → [Order Container 3]
+
+All three containers are created from the same image.
+
+══════════════════════════════════════════════════════════════════════
+🟠 6. WHAT IS A DOCKER CONTAINER?
+══════════════════════════════════════════════════════════════════════
+A Docker Container is an instance created from a Docker image.
+
+It provides an isolated environment where the application process runs.
+
+Example:
+Image:
+order-service:1.0
+
+Container:
+order-container
+
+🟦 [order-service:1.0 IMAGE] → [order-container] → [Java Process]
+
+The image contains the application package.
+The container executes the application.
+
+Important differences:
+
+IMAGE:
+✅ Read-only template
+✅ Used to create containers
+✅ Can be stored in a registry
+✅ Can be reused
+
+CONTAINER:
+✅ Created from an image
+✅ Has its own writable filesystem layer
+✅ Can run application processes
+✅ Can be started, stopped, and removed
+
+A container can be:
+• Created
+• Running
+• Paused
+• Stopped
+• Removed
+
+⭐ Stopping a container does not delete its image.
+⭐ Removing a container does not normally delete its image.
+
+══════════════════════════════════════════════════════════════════════
+🟢 7. WHAT IS A DOCKERFILE?
+══════════════════════════════════════════════════════════════════════
+A Dockerfile is a text file containing instructions for building
+a Docker image.
+
+Suppose your Maven build produces:
+target/order-service.jar
+
+Create a file named:
+Dockerfile
+
+Example:
+
+FROM eclipse-temurin:25-jre
+WORKDIR /app
+COPY target/order-service.jar app.jar
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "app.jar"]
+
+Explanation:
+
+FROM:
+Selects the base image containing the Java runtime.
+
+WORKDIR:
+Sets /app as the working directory inside the image.
+
+COPY:
+Copies your application JAR into the image.
+
+EXPOSE:
+Documents that the application expects to use port 8080.
+It does NOT publish that port to your laptop automatically.
+
+ENTRYPOINT:
+Specifies the command used to start the application.
+
+💡 BUILD FLOW:
+[Java Code] → [Maven Build] → [JAR] → [Dockerfile] → [Docker Image]
+
+Commands:
+
+mvn clean package
+
+docker build -t order-service:1.0 .
+
+Explanation:
+docker build = Build an image
+-t           = Assign image name and tag
+order-service = Image name
+1.0          = Image tag
+.            = Current directory as build context
+
+Result:
+A Docker image named order-service:1.0 is created.
+
+══════════════════════════════════════════════════════════════════════
+🔵 8. HOW DO WE RUN A DOCKER IMAGE?
+══════════════════════════════════════════════════════════════════════
+Command:
+
+docker run -d --name order-container -p 9020:8080 order-service:1.0
+
+Explanation:
+
+docker run       = Create and start a container
+-d               = Run in detached/background mode
+--name           = Assign a container name
+-p 9020:8080     = Publish container port 8080 on host port 9020
+order-service:1.0 = Image to run
+
+🟦 [Browser: localhost:9020] → [Host Port 9020] → [Container Port 8080]
+
+⚠️ Your Spring Boot application must actually listen on port 8080
+inside the container for this mapping to work.
+
+If your application listens on port 9020 internally, use:
+-p 9020:9020
+
+⭐ Host port and container port are separate concepts.
+
+══════════════════════════════════════════════════════════════════════
+🟣 9. WHAT IS DOCKER ENGINE?
+══════════════════════════════════════════════════════════════════════
+Docker Engine is the core technology responsible for creating,
+running, and managing Docker containers.
+
+Major components:
+
+1. Docker CLI
+2. Docker Daemon
+3. Docker Engine API
+4. Container runtime components
+
+🟦 [Docker CLI] → [Docker Engine API] → [Docker Daemon]
+                                              ↓
+                          [containerd] → [Container Runtime]
+                                              ↓
+                                         [Container]
+
+Docker CLI:
+The command-line interface used to communicate with Docker.
+
+Examples:
+docker build
+docker run
+docker ps
+docker stop
+
+Docker Daemon (dockerd):
+The background service responsible for managing Docker objects,
+including images, containers, networks, and volumes.
+
+Docker Engine API:
+The interface through which Docker clients communicate with
+the Docker daemon.
+
+containerd:
+Manages container lifecycle operations and interacts with lower-level
+container runtimes.
+
+runc:
+A common low-level OCI runtime used to create container processes.
+
+⭐ Simplified responsibility:
+CLI = Sends commands
+Daemon = Coordinates Docker operations
+containerd = Manages container lifecycle
+runc = Creates the container using OS isolation mechanisms
+
+══════════════════════════════════════════════════════════════════════
+🟠 10. WHAT HAPPENS INTERNALLY WHEN docker run IS EXECUTED?
+══════════════════════════════════════════════════════════════════════
+Command:
+docker run order-service:1.0
+
+STEP 1:
+Docker CLI sends a request to Docker Engine.
+
+STEP 2:
+Docker daemon checks whether the requested image exists locally.
+
+STEP 3:
+If missing, Docker attempts to download it from a registry.
+
+STEP 4:
+Docker prepares the image filesystem and writable container layer.
+
+STEP 5:
+Docker configures container isolation and resource settings.
+
+STEP 6:
+The container runtime starts the application process.
+
+STEP 7:
+Your Spring Boot application starts inside the container.
+
+🟦 [docker run] → [Docker CLI] → [Daemon] → [Image Check]
+       → [Container Setup] → [Runtime] → [Java Process]
+
+Important:
+Docker uses Linux kernel features such as:
+
+Namespaces:
+Provide isolation of resources such as processes and networking.
+
+Control Groups (cgroups):
+Track and control resource usage such as CPU and memory.
+
+Filesystem Layers:
+Allow images to share reusable read-only layers while containers
+receive their own writable layer.
+
+══════════════════════════════════════════════════════════════════════
+🟡 11. WHAT ARE DOCKER IMAGE LAYERS?
+══════════════════════════════════════════════════════════════════════
+Docker images are built using layers.
+
+Example Dockerfile:
+
+FROM eclipse-temurin:25-jre
+WORKDIR /app
+COPY target/order-service.jar app.jar
+ENTRYPOINT ["java", "-jar", "app.jar"]
+
+Conceptually:
+
+🟦 [Base Image Layers] → [Application Files] → [Final Image]
+
+Docker can reuse previously built layers when their inputs
+have not changed.
+
+This is called BUILD CACHING.
+
+Example:
+You change only your Spring Boot application code.
+
+The base Java runtime image may remain reusable.
+The application JAR layer must be rebuilt.
+
+Benefits:
+✅ Faster builds
+✅ Reuse of existing image data
+✅ Efficient image distribution
+
+When a container starts, Docker provides a writable container layer.
+
+[Read-Only Image Layers] → [Writable Container Layer] → [Container]
+
+Changes to the writable layer belong to that container.
+
+══════════════════════════════════════════════════════════════════════
+🟢 12. WHAT IS DOCKER HUB?
+══════════════════════════════════════════════════════════════════════
+Docker Hub is an online container registry.
+
+A registry stores and distributes container images.
+
+Examples:
+• Docker Hub
+• Amazon Elastic Container Registry (ECR)
+• Azure Container Registry
+• GitHub Container Registry
+
+Analogy:
+
+GitHub → Stores and distributes source code.
+Docker Hub → Stores and distributes container images.
+
+Example workflow:
+
+[Developer] → [Build Image] → [Push to Docker Hub]
+                                         ↓
+[Production Server] ← [Pull Image] ← [Docker Hub]
+
+Example commands:
+
+docker login
+
+docker tag order-service:1.0 username/order-service:1.0
+
+docker push username/order-service:1.0
+
+On another machine:
+
+docker pull username/order-service:1.0
+
+docker run -d username/order-service:1.0
+
+Note:
+Replace username with your Docker Hub namespace.
+
+══════════════════════════════════════════════════════════════════════
+🔵 13. WHAT IS DOCKER NETWORKING?
+══════════════════════════════════════════════════════════════════════
+Docker networking allows containers to communicate with each other
+and with external systems.
+
+Example:
+Your Order Service needs to call Inventory Service.
+
+Without proper container networking, communication may fail.
+
+Create a network:
+
+docker network create ecommerce-network
+
+Start containers:
+
+docker run -d --name inventory-service \
+  --network ecommerce-network inventory-service:1.0
+
+docker run -d --name order-service \
+  --network ecommerce-network -p 9020:8080 order-service:1.0
+
+Assume Inventory Service listens on port 8080 internally.
+
+Order Service can communicate using:
+
+http://inventory-service:8080
+
+🟦 [Order Container] → [Docker Network] → [Inventory Container]
+
+Important:
+Inside Order Container:
+
+localhost = Order Container itself.
+
+localhost does NOT mean Inventory Container.
+localhost does NOT automatically mean your Windows laptop.
+
+Use the other container's name on a user-defined bridge network.
+
+Docker provides container-name DNS resolution on such networks.
+
+══════════════════════════════════════════════════════════════════════
+🟣 14. WHAT ARE DOCKER VOLUMES?
+══════════════════════════════════════════════════════════════════════
+Containers are designed to be replaceable.
+
+Suppose MySQL runs inside a container.
+
+You insert:
+Customer ID = 101
+Order ID = 5001
+
+If the database files exist only in the container's writable layer,
+removing that container removes those files with it.
+
+This is a problem for persistent data.
+
+Solution:
+DOCKER VOLUMES.
+
+A volume stores data independently of a particular container.
+
+🟦 [MySQL Container] ↔ [Docker Volume] ↔ [Persistent Database Files]
+
+Create volume:
+
+docker volume create mysql-data
+
+Run MySQL:
+
+docker run -d \
+  --name mysql-db \
+  -e MYSQL_ROOT_PASSWORD=change-me \
+  -v mysql-data:/var/lib/mysql \
+  mysql:8.4
+
+Explanation:
+mysql-data = Named Docker volume
+/var/lib/mysql = MySQL database directory inside the container
+
+If the container is removed, the named volume normally remains.
+
+A new compatible MySQL container can reuse that volume.
+
+⚠️ Volumes are not substitutes for database backups.
+Use a secure password and avoid hardcoding production secrets.
+
+══════════════════════════════════════════════════════════════════════
+🟠 15. DOCKER VOLUMES VS BIND MOUNTS
+══════════════════════════════════════════════════════════════════════
+VOLUME:
+Storage managed by Docker.
+
+Example:
+-v mysql-data:/var/lib/mysql
+
+BIND MOUNT:
+Maps a specific host directory into the container.
+
+Example:
+-v ./logs:/app/logs
+
+Comparison:
+
+Volume:
+✅ Docker-managed storage
+✅ Useful for database persistence
+✅ Can survive container removal
+
+Bind Mount:
+✅ Uses a specified host directory
+✅ Useful for local development
+✅ Useful for sharing source files or logs
+
+Both can persist data outside the container writable layer.
+
+══════════════════════════════════════════════════════════════════════
+🟡 16. WHAT IS DOCKER COMPOSE?
+══════════════════════════════════════════════════════════════════════
+Suppose your e-commerce application contains:
+
+1. Order Service
+2. Inventory Service
+3. MySQL
+4. Kafka
+5. API Gateway
+
+Starting each container manually requires multiple docker run commands.
+
+Docker Compose solves this orchestration problem for application stacks.
+
+You describe services, networks, volumes, and configuration in YAML.
+
+Example compose.yaml:
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ecommerce
+    volumes:
+      - mysql-data:/var/lib/mysql
+
+  order-service:
+    image: order-service:1.0
+    ports:
+      - "9020:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/ecommerce
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    depends_on:
+      - mysql
+
+volumes:
+  mysql-data:
+
+Start the stack:
+
+docker compose up -d
+
+Stop and remove the stack containers:
+
+docker compose down
+
+Note:
+depends_on controls startup ordering here, but does not guarantee
+MySQL is ready to accept connections.
+Use health checks and readiness handling where necessary.
+
+Do not commit the real database password into source control.
+
+🟦 [compose.yaml] → [Docker Compose] → [MySQL + Order Containers]
+
+══════════════════════════════════════════════════════════════════════
+🔴 17. DOCKER VS DOCKER COMPOSE VS KUBERNETES
+══════════════════════════════════════════════════════════════════════
+Docker:
+Builds images and manages containers.
+
+Docker Compose:
+Defines and manages multi-container applications.
+
+Kubernetes:
+Orchestrates containerized workloads across clusters.
+
+🟦 [Docker] → [Build/Run Containers]
+🟩 [Compose] → [Manage Application Stack]
+🟨 [Kubernetes] → [Orchestrate Cluster Workloads]
+
+Example:
+
+Local development:
+Docker + Docker Compose
+
+Large distributed production deployment:
+Container images + Kubernetes or another orchestration platform
+
+Important:
+Kubernetes does not require Docker Engine.
+Modern Kubernetes commonly uses containerd or CRI-O.
+
+══════════════════════════════════════════════════════════════════════
+🟢 18. DOCKER IN YOUR SPRING BOOT MICROSERVICES PROJECT
+══════════════════════════════════════════════════════════════════════
+Your architecture includes:
+• API Gateway
+• Order Service
+• Inventory Service
+• Discovery Service
+• Config Server
+• MySQL
+• Kafka
+
+Each application can be packaged into its own image.
+
+Example:
+
+[Gateway Image] → [Gateway Container]
+[Order Image] → [Order Container]
+[Inventory Image] → [Inventory Container]
+[Config Image] → [Config Container]
+[Discovery Image] → [Discovery Container]
+[MySQL Image] → [MySQL Container]
+[Kafka Image] → [Kafka Container]
+
+All containers can communicate through appropriately configured
+Docker networks.
+
+A simplified request flow:
+
+[Client] → [Gateway] → [Order Service] → [Inventory Service]
+
+For persistence:
+
+[Order Service] → [MySQL Container] → [Persistent Volume]
+
+For asynchronous messaging:
+
+[Order Service] → [Kafka Container] → [Consumer Service]
+
+Docker provides the environments in which these components run.
+
+Docker does NOT automatically provide:
+❌ Service discovery
+❌ Distributed tracing
+❌ Message delivery
+❌ Database transactions
+❌ Saga orchestration
+
+Those capabilities come from technologies such as Eureka,
+Micrometer, Kafka, databases, and your application architecture.
+
+══════════════════════════════════════════════════════════════════════
+🔵 19. MOST IMPORTANT DOCKER COMMANDS
+══════════════════════════════════════════════════════════════════════
+docker --version                 → Check Docker version
+docker info                      → Display Docker environment details
+docker images                    → List local images
+docker ps                        → List running containers
+docker ps -a                     → List all containers
+docker pull nginx                → Download an image
+docker run -d nginx              → Create and run a container
+docker stop <container>          → Stop a container
+docker start <container>         → Start an existing container
+docker restart <container>       → Restart a container
+docker rm <container>            → Remove a stopped container
+docker rmi <image>               → Remove an image
+docker logs <container>          → View container logs
+docker logs -f <container>       → Follow container logs
+docker exec -it <container> sh   → Open shell if available
+docker inspect <container>       → Inspect container configuration
+docker network ls                → List networks
+docker volume ls                 → List volumes
+docker stats                     → View resource usage
+docker compose up -d             → Start Compose application
+docker compose down              → Stop/remove Compose application
+
+══════════════════════════════════════════════════════════════════════
+🟣 20. COMPLETE END-TO-END DOCKER STORY
+══════════════════════════════════════════════════════════════════════
+Let's connect everything you learned.
+
+STEP 1:
+You write Spring Boot application code in IntelliJ.
+
+STEP 2:
+Maven compiles the application and creates a JAR.
+
+STEP 3:
+You create a Dockerfile defining how to package the application.
+
+STEP 4:
+Docker builds an image using the Dockerfile.
+
+STEP 5:
+Docker stores the image locally.
+
+STEP 6:
+You can optionally push the image to Docker Hub or another registry.
+
+STEP 7:
+A developer or server obtains the image.
+
+STEP 8:
+Docker creates a container from that image.
+
+STEP 9:
+The container runtime starts the Java application process.
+
+STEP 10:
+Docker networking allows communication with other containers.
+
+STEP 11:
+Docker volumes preserve data that must survive container replacement.
+
+STEP 12:
+Docker Compose can manage the entire local application stack.
+
+🌈 COMPLETE FLOW:
+
+[Java Code] → [Maven JAR] → [Dockerfile] → [Docker Image]
+     → [Registry (Optional)] → [Docker Container] → [Running App]
+
+══════════════════════════════════════════════════════════════════════
+🏆 21. FINAL ANALOGY: REMEMBER DOCKER FOREVER
+══════════════════════════════════════════════════════════════════════
+Think of a restaurant business.
+
+Recipe:
+Instructions to prepare food.
+Docker equivalent: Dockerfile
+
+Prepared meal package:
+Contains everything needed to serve the prepared meal.
+Docker equivalent: Docker Image
+
+Restaurant serving the meal:
+The packaged application is actively running.
+Docker equivalent: Docker Container
+
+Food delivery warehouse:
+Stores packaged meals for distribution.
+Docker equivalent: Docker Registry
+
+Restaurant manager:
+Coordinates preparation and operations.
+Docker equivalent: Docker Daemon
+
+Restaurant storage room:
+Preserves important ingredients and supplies.
+Docker equivalent: Docker Volume
+
+Communication between restaurant branches:
+Docker equivalent: Docker Network
+
+Managing multiple restaurant branches together:
+Docker equivalent: Docker Compose
+
+⭐ FINAL DEFINITIONS:
+
+Dockerfile = Instructions for building an image.
+Docker Image = Packaged application template.
+Docker Container = Running or stopped instance of an image.
+Docker Engine = Software responsible for managing containers.
+Docker Daemon = Background Docker management service.
+Docker Hub = Online image registry.
+Docker Network = Connectivity between containers.
+Docker Volume = Persistent container data storage.
+Docker Compose = Tool for defining multi-container applications.
+
+🔥 THE SINGLE MOST IMPORTANT CONCEPT:
+
+Dockerfile → Docker Image → Docker Container → Running Application
+
+WRITE CODE → PACKAGE APPLICATION → CREATE CONTAINER → RUN APPLICATION
+
+If you clearly understand this sequence, you have understood
+the foundation of Docker.
+══════════════════════════════════════════════════════════════════════
+
+
+Official references: Docker overview and Docker container learning path.

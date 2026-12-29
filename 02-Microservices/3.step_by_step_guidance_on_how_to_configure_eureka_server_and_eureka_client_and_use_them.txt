@@ -1,0 +1,614 @@
+🌍 SPRING BOOT MICROSERVICES + EUREKA DISCOVERY
+📚 COMPLETE LEARNING JOURNEY FROM OUR CONVERSATION
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🎯 FINAL GOAL
+
+ORDER-SERVICE
+       │
+       │ (Need Product / Inventory Data)
+       ▼
+EUREKA DISCOVERY
+       ▼
+INVENTORY-SERVICE
+
+without hardcoding:
+
+❌ localhost:9010
+❌ 192.168.1.10
+❌ hostname
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP 1 : WHY SERVICE DISCOVERY EXISTS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Without Eureka
+
+ORDER-SERVICE ──────► http://localhost:9010
+
+Problems:
+
+❌ Port can change
+❌ Server can change
+❌ Container can restart
+❌ Multiple instances can exist
+
+Imagine:
+
+INVENTORY-SERVICE
+
+today:
+localhost:9010
+
+tomorrow:
+localhost:9012
+
+next week:
+10.10.10.55:8080
+
+ORDER-SERVICE breaks.
+
+Need dynamic lookup.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+With Eureka
+
+ORDER-SERVICE ─► EUREKA ─► INVENTORY-SERVICE
+
+Instead of:
+
+❌ localhost:9010
+
+we ask:
+
+✅ INVENTORY-SERVICE
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP 2 : SETUP EUREKA SERVER
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Dependency
+
+<dependency>
+    <groupId>org.springframework.cloud</groupId>
+    <artifactId>spring-cloud-starter-netflix-eureka-server</artifactId>
+</dependency>
+
+Main Class
+
+@SpringBootApplication
+@EnableEurekaServer
+public class DiscoveryServiceApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(
+                DiscoveryServiceApplication.class,
+                args);
+    }
+}
+
+application.properties
+
+spring.application.name=discovery-service
+
+server.port=8761
+
+eureka.client.register-with-eureka=false
+eureka.client.fetch-registry=false
+
+eureka.server.eviction-interval-timer-in-ms=60000
+eureka.server.enable-self-preservation=true
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP 3 : FIRST PROBLEM WE HIT
+═══════════════════════════════════════════════════════════════════════════════════════
+
+You initially used:
+
+❌
+
+spring.eureka.client.register-with-eureka=false
+spring.eureka.client.fetch-registry=false
+
+Correct:
+
+✅
+
+eureka.client.register-with-eureka=false
+eureka.client.fetch-registry=false
+
+Reason:
+
+Spring Cloud reads:
+
+✅ eureka.*
+
+NOT
+
+❌ spring.eureka.*
+
+Because of this mistake Eureka Server tried to:
+
+✅ Register itself
+✅ Fetch registry
+
+and behaved like a client.
+
+Evidence in logs:
+
+DiscoveryClient_DISCOVERY-SERVICE
+
+Registering application DISCOVERY-SERVICE
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP 4 : UNDERSTANDING WHY EUREKA REGISTERED ITSELF
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Wrong Config
+
+       ▼
+
+Eureka Client Auto Config Enabled
+
+       ▼
+
+DiscoveryClient Created
+
+       ▼
+
+Discovery Service registers itself
+
+Logs:
+
+DISCOVERY-SERVICE
+       │
+       ▼
+DISCOVERY-SERVICE
+
+appears in dashboard
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP 5 : HEARTBEAT FLOW
+═══════════════════════════════════════════════════════════════════════════════════════
+
+INVENTORY-SERVICE
+      │
+      ├── Register
+      │
+      ├── Heartbeat
+      │
+      ├── Heartbeat
+      │
+      └── Heartbeat
+
+                  ▼
+
+              EUREKA
+
+Config
+
+eureka.instance.lease-renewal-interval-in-seconds=30
+
+meaning:
+
+Every 30 sec
+
+"I'm alive"
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP 6 : LEASE EXPIRATION
+═══════════════════════════════════════════════════════════════════════════════════════
+
+eureka.instance.lease-expiration-duration-in-seconds=90
+
+Timeline
+
+0 sec    Heartbeat ✅
+30 sec   Heartbeat ✅
+60 sec   Heartbeat ✅
+90 sec   Crash ❌
+
+No More Heartbeats
+
+150 sec
+
+Eureka says:
+
+"Service is dead"
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP 7 : EVICTION
+═══════════════════════════════════════════════════════════════════════════════════════
+
+eureka.server.eviction-interval-timer-in-ms=60000
+
+Every 60 sec
+
+Eureka scans registry
+
+Registry
+   │
+   ▼
+Dead Service Found
+   │
+   ▼
+Remove Instance
+
+This is called:
+
+✅ Eviction
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP 8 : INVENTORY SERVICE CONFIG
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Dependency
+
+<dependency>
+    <groupId>org.springframework.cloud</groupId>
+    <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
+</dependency>
+
+application.properties
+
+spring.application.name=inventory-service
+
+server.port=9010
+
+eureka.client.service-url.defaultZone=
+http://localhost:8761/eureka
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP 9 : FIRST DISCOVERY CLIENT CONFUSION
+═══════════════════════════════════════════════════════════════════════════════════════
+
+You used:
+
+import com.netflix.discovery.DiscoveryClient;
+
+and got:
+
+Parameter required a bean of type
+com.netflix.discovery.DiscoveryClient
+
+could not be found.
+
+Why?
+
+Spring creates:
+
+✅ org.springframework.cloud.client.discovery.DiscoveryClient
+
+Spring does NOT create:
+
+❌ com.netflix.discovery.DiscoveryClient
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Wrong
+
+import com.netflix.discovery.DiscoveryClient;
+
+Correct
+
+import org.springframework.cloud.client.discovery.DiscoveryClient;
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP 10 : DISCOVERYCLIENT IS AUTO CREATED
+═══════════════════════════════════════════════════════════════════════════════════════
+
+You asked:
+
+@Bean
+public DiscoveryClient discoveryClient() {
+    return new DiscoveryClient();
+}
+
+Needed?
+
+Answer:
+
+❌ NO
+
+Spring automatically creates it.
+
+Startup
+
+App Starts
+    │
+    ▼
+Eureka Auto Config
+    │
+    ▼
+DiscoveryClient Bean Created
+    │
+    ▼
+Bean Added To IOC
+
+Use directly:
+
+private final DiscoveryClient discoveryClient;
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP 11 : RESTCLIENT CONFUSION
+═══════════════════════════════════════════════════════════════════════════════════════
+
+You wrote:
+
+@Bean
+public RestClient restClient() {
+    return new RestClient();
+}
+
+Problem:
+
+RestClient has no public constructor.
+
+Correct:
+
+@Bean
+public RestClient restClient() {
+    return RestClient.create();
+}
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP 12 : RESTCLIENT BUILDER ERROR
+═══════════════════════════════════════════════════════════════════════════════════════
+
+You wrote:
+
+@Bean
+public RestClient restClient(
+        RestClient.Builder builder) {
+
+    return builder.build();
+}
+
+Error:
+
+No bean found:
+
+RestClient.Builder
+
+Reason:
+
+You never created Builder Bean.
+
+Fix:
+
+@Bean
+public RestClient.Builder restClientBuilder() {
+    return RestClient.builder();
+}
+
+@Bean
+public RestClient restClient(
+        RestClient.Builder builder) {
+
+    return builder.build();
+}
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP 13 : MANUAL SERVICE DISCOVERY
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Your code:
+
+var instance =
+      discoveryClient
+      .getInstances("inventory-service")
+      .getFirst();
+
+String uri =
+      instance.getUri().toString();
+
+Diagram
+
+ORDER-SERVICE
+       │
+       ▼
+DiscoveryClient
+       │
+       ▼
+Eureka Registry
+       │
+       ▼
+inventory-service
+       │
+       ▼
+host + port
+       │
+       ▼
+http://Suprith9.communityfibre.co.uk:9010
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP 14 : SUCCESS 🎉
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Output:
+
+uri:
+http://Suprith9.communityfibre.co.uk:9010
+
+Means:
+
+✅ Discovery Working
+✅ Eureka Registration Working
+✅ Service Registry Working
+✅ Lookup Working
+
+Flow
+
+Inventory Service
+       │
+       ▼
+Registers In Eureka
+       │
+       ▼
+Registry Updated
+       │
+       ▼
+Order Service Lookup
+       │
+       ▼
+Host Returned
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP 15 : WHY HOSTNAME INSTEAD OF LOCALHOST?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+You saw:
+
+http://Suprith9.communityfibre.co.uk:9010
+
+instead of:
+
+http://localhost:9010
+
+Because Eureka registered machine hostname.
+
+Internally:
+
+Machine Name
+
+Suprith9.communityfibre.co.uk
+
+became
+
+Service Host Name
+
+You can override:
+
+eureka.instance.hostname=localhost
+
+or
+
+eureka.instance.prefer-ip-address=true
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP 16 : CALL INVENTORY SERVICE
+═══════════════════════════════════════════════════════════════════════════════════════
+
+var instance =
+    discoveryClient.getInstances(
+        "inventory-service")
+        .getFirst();
+
+String uri =
+    instance.getUri().toString();
+
+var response =
+    restClient.get()
+              .uri(uri+"/inventory")
+              .retrieve()
+              .body(String.class);
+
+Flow
+
+ORDER-SERVICE
+       │
+       ▼
+Discover Inventory
+       │
+       ▼
+Get URI
+       │
+       ▼
+RestClient
+       │
+       ▼
+Inventory Service
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 STEP 17 : WAR PACKAGING CONFUSION
+═══════════════════════════════════════════════════════════════════════════════════════
+
+You wanted:
+
+✅ WAR
+
+and asked about scope.
+
+Scopes
+
+compile   ✅ include everywhere
+runtime   ✅ runtime only
+provided  ❌ provided externally
+test      ✅ tests only
+
+You used:
+
+<scope>provided</scope>
+
+Meaning:
+
+"I'm deploying into an external Tomcat."
+
+When IntelliJ runs app directly:
+
+Tomcat absent
+
+then:
+
+ClassNotFoundException
+
+jakarta.servlet.Filter
+
+appears.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+If deploying WAR to external Tomcat
+
+✅ use
+
+<scope>provided</scope>
+
+If running from IntelliJ
+
+✅ use
+
+<scope>compile</scope>
+
+or no scope.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟢 CURRENT ARCHITECTURE
+═══════════════════════════════════════════════════════════════════════════════════════
+
+┌──────────────┐──Lookup──►┌──────────────┐──Registry──►┌──────────────────┐
+│ORDER-SERVICE │           │EUREKA SERVER │             │INVENTORY-SERVICE │
+└──────────────┘◄──────────└──────────────┘◄────────────└──────────────────┘
+
+Service Name:
+inventory-service
+
+Resolved To:
+
+http://Suprith9.communityfibre.co.uk:9010
+
+Then
+
+ORDER-SERVICE ──HTTP──► INVENTORY-SERVICE
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🎯 FINAL LEARNING
+═══════════════════════════════════════════════════════════════════════════════════════
+
+✅ Eureka Server Setup
+✅ Eureka Client Setup
+✅ Registration
+✅ Heartbeats
+✅ Lease Renewal
+✅ Eviction
+✅ DiscoveryClient Usage
+✅ RestClient Usage
+✅ Service Discovery
+✅ WAR vs JAR
+✅ provided vs compile scope
+✅ Eureka Hostname Resolution
+✅ Manual Service Discovery
+✅ Inter-Service Communication
+
+At this point your Eureka setup is successfully discovering Inventory Service and returning its network location. The next evolution would be to replace manual discovery code with @LoadBalanced RestClient and call services using service names directly (e.g. http://inventory-service/api/...).

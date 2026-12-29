@@ -1,0 +1,717 @@
+Suprith, let's learn this progressively using NGINX on your existing Hyper-V Minikube cluster. We'll create a standalone Pod, then a standalone ReplicaSet, and finally a Deployment, both with and without namespaces.
+
+The key is to understand how the YAML structure grows from one resource to the next, rather than memorizing three different files. Kubernetes recommends Deployments for most stateless applications because they manage ReplicaSets and Pods automatically.
+
+╔══════════════════════════════════════════════════════════════════════╗
+║       ☸️ KUBERNETES YAML: POD → REPLICASET → DEPLOYMENT           ║
+║          With & Without Namespaces | Minikube Practice             ║
+╚══════════════════════════════════════════════════════════════════════╝
+
+🟢 1. FIRST UNDERSTAND THE RELATIONSHIP
+═══════════════════════════════════════════════════════════════════════
+
+🔵 STANDALONE POD
+───────────────────────────────────────────────────────────────────────
+Pod
+ └── Container
+
+You create one Pod directly.
+
+No ReplicaSet or Deployment manages it.
+
+
+🟡 STANDALONE REPLICASET
+───────────────────────────────────────────────────────────────────────
+ReplicaSet (replicas: 3)
+    │
+    ├── Pod 1 → Container
+    ├── Pod 2 → Container
+    └── Pod 3 → Container
+
+ReplicaSet creates and maintains the required Pods.
+
+
+🟢 DEPLOYMENT
+───────────────────────────────────────────────────────────────────────
+Deployment (replicas: 3)
+    │
+    ▼
+ReplicaSet
+    │
+    ├── Pod 1 → Container
+    ├── Pod 2 → Container
+    └── Pod 3 → Container
+
+Deployment manages ReplicaSets.
+ReplicaSet manages Pods.
+
+IMPORTANT:
+You do NOT need to create a ReplicaSet or Pods separately
+when creating a Deployment.
+
+
+🟢 2. UNIVERSAL KUBERNETES YAML SKELETON
+═══════════════════════════════════════════════════════════════════════
+
+apiVersion: <API_VERSION>
+kind: <RESOURCE_TYPE>
+metadata:
+  name: <RESOURCE_NAME>
+  namespace: <NAMESPACE>      # Optional
+spec:
+  <RESOURCE_CONFIGURATION>
+
+EXPLANATION:
+
+apiVersion → Kubernetes API version.
+kind       → Type of resource being created.
+metadata   → Resource identity and metadata.
+name       → Name of the resource.
+namespace  → Namespace containing the resource.
+spec       → Desired resource configuration.
+
+COMMON VALUES:
+
+Pod        → apiVersion: v1
+ReplicaSet → apiVersion: apps/v1
+Deployment → apiVersion: apps/v1
+
+IMPORTANT:
+namespace is optional for these three resource types.
+
+If omitted, Kubernetes uses the namespace selected
+by the request/context, normally "default".
+
+
+╔══════════════════════════════════════════════════════════════════════╗
+║                 🔵 PART 1: CREATE A STANDALONE POD                 ║
+╚══════════════════════════════════════════════════════════════════════╝
+
+🟢 3. POD YAML WITHOUT NAMESPACE
+═══════════════════════════════════════════════════════════════════════
+
+FILE: pod.yaml
+
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nginx-pod
+  labels:
+    app: nginx-standalone
+spec:
+  containers:
+    - name: nginx-container
+      image: nginx:stable
+      ports:
+        - containerPort: 80
+
+EXPLANATION:
+
+apiVersion: v1
+→ Core Kubernetes API.
+
+kind: Pod
+→ Create a standalone Pod.
+
+metadata.name
+→ Name of the Pod.
+
+metadata.labels
+→ Labels attached to the Pod.
+
+spec.containers
+→ Containers running inside the Pod.
+
+name
+→ Container name.
+
+image
+→ Container image.
+
+containerPort
+→ Port used by the application inside the container.
+
+
+🟢 4. CREATE AND VERIFY THE POD
+═══════════════════════════════════════════════════════════════════════
+
+STEP 1: Create pod.yaml using Notepad or IntelliJ.
+
+STEP 2: Open CMD/PowerShell in the file directory.
+
+STEP 3: Verify Kubernetes context.
+
+kubectl config current-context
+
+Expected:
+minikube
+
+STEP 4: Create Pod.
+
+kubectl apply -f pod.yaml
+
+STEP 5: Verify.
+
+kubectl get pods
+
+kubectl get pod nginx-pod -o wide
+
+STEP 6: Inspect.
+
+kubectl describe pod nginx-pod
+
+STEP 7: View logs.
+
+kubectl logs nginx-pod
+
+STEP 8: Access locally.
+
+kubectl port-forward pod/nginx-pod 8080:80
+
+Open:
+http://localhost:8080
+
+Keep the port-forward terminal running.
+
+IMPORTANT:
+This Pod is not managed by a ReplicaSet.
+
+If you delete the Pod, Kubernetes does not automatically
+create another Pod with the same name.
+
+
+🟢 5. POD YAML WITH NAMESPACE
+═══════════════════════════════════════════════════════════════════════
+
+STEP 1: Create namespace.
+
+kubectl create namespace development
+
+STEP 2: Modify metadata in pod.yaml.
+
+metadata:
+  name: nginx-pod
+  namespace: development
+  labels:
+    app: nginx-standalone
+
+All other YAML fields remain unchanged.
+
+STEP 3: Apply.
+
+kubectl apply -f pod.yaml
+
+STEP 4: Verify.
+
+kubectl get pods -n development
+
+STEP 5: Inspect.
+
+kubectl describe pod nginx-pod -n development
+
+STEP 6: Access.
+
+kubectl port-forward pod/nginx-pod 8080:80 -n development
+
+IMPORTANT:
+The original Pod in the default namespace is not moved.
+
+Changing namespace creates/targets a different resource.
+
+A resource's namespace cannot be changed in place.
+
+
+╔══════════════════════════════════════════════════════════════════════╗
+║                🟡 PART 2: CREATE A STANDALONE REPLICASET          ║
+╚══════════════════════════════════════════════════════════════════════╝
+
+🟢 6. REPLICASET YAML WITHOUT NAMESPACE
+═══════════════════════════════════════════════════════════════════════
+
+FILE: replicaset.yaml
+
+apiVersion: apps/v1
+kind: ReplicaSet
+metadata:
+  name: nginx-rs
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: nginx-rs-demo
+  template:
+    metadata:
+      labels:
+        app: nginx-rs-demo
+    spec:
+      containers:
+        - name: nginx-container
+          image: nginx:stable
+          ports:
+            - containerPort: 80
+
+
+🟢 7. UNDERSTAND REPLICASET YAML
+═══════════════════════════════════════════════════════════════════════
+
+apiVersion: apps/v1
+→ API version for ReplicaSet.
+
+kind: ReplicaSet
+→ Create a ReplicaSet.
+
+metadata.name
+→ ReplicaSet name.
+
+spec.replicas: 3
+→ Maintain three matching Pods.
+
+spec.selector.matchLabels
+→ Identifies Pods managed by the ReplicaSet.
+
+spec.template
+→ Template used to create Pods.
+
+template.metadata.labels
+→ Labels assigned to newly created Pods.
+
+template.spec.containers
+→ Container definitions for those Pods.
+
+
+🎯 MOST IMPORTANT RULE:
+
+selector.matchLabels MUST match template.metadata.labels.
+
+Example:
+
+selector:
+  matchLabels:
+    app: nginx-rs-demo
+
+template:
+  metadata:
+    labels:
+      app: nginx-rs-demo
+
+✅ MATCHING LABELS.
+
+IMPORTANT:
+The label selector must match the intended Pods.
+
+Use distinct labels for different experiments to prevent
+controllers from unintentionally adopting existing Pods.
+
+
+🟢 8. CREATE AND VERIFY REPLICASET
+═══════════════════════════════════════════════════════════════════════
+
+STEP 1: Save replicaset.yaml.
+
+STEP 2: Apply.
+
+kubectl apply -f replicaset.yaml
+
+STEP 3: Verify ReplicaSet.
+
+kubectl get rs
+
+STEP 4: Verify Pods.
+
+kubectl get pods -l app=nginx-rs-demo
+
+EXPECTED:
+Three Pods.
+
+STEP 5: Inspect ReplicaSet.
+
+kubectl describe rs nginx-rs
+
+STEP 6: Test self-healing.
+
+kubectl get pods -l app=nginx-rs-demo
+
+Delete one of the generated Pods:
+
+kubectl delete pod <GENERATED_POD_NAME>
+
+Check again:
+
+kubectl get pods -l app=nginx-rs-demo
+
+EXPECTED:
+ReplicaSet creates a replacement Pod.
+
+Because:
+
+Desired replicas = 3
+Actual replicas  = 2
+
+ReplicaSet restores the desired count.
+
+
+🟢 9. REPLICASET YAML WITH NAMESPACE
+═══════════════════════════════════════════════════════════════════════
+
+Modify ReplicaSet metadata:
+
+metadata:
+  name: nginx-rs
+  namespace: development
+
+Keep the remaining YAML unchanged.
+
+Apply:
+
+kubectl apply -f replicaset.yaml
+
+Verify:
+
+kubectl get rs -n development
+
+kubectl get pods -n development -l app=nginx-rs-demo
+
+IMPORTANT:
+The ReplicaSet and its generated Pods belong to
+the same namespace.
+
+A ReplicaSet cannot manage Pods in another namespace.
+
+
+╔══════════════════════════════════════════════════════════════════════╗
+║                   🟢 PART 3: CREATE A DEPLOYMENT                  ║
+╚══════════════════════════════════════════════════════════════════════╝
+
+🟢 10. DEPLOYMENT YAML WITHOUT NAMESPACE
+═══════════════════════════════════════════════════════════════════════
+
+FILE: deployment.yaml
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-deployment
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: nginx-deploy-demo
+  template:
+    metadata:
+      labels:
+        app: nginx-deploy-demo
+    spec:
+      containers:
+        - name: nginx-container
+          image: nginx:stable
+          ports:
+            - containerPort: 80
+
+
+🟢 11. UNDERSTAND DEPLOYMENT YAML
+═══════════════════════════════════════════════════════════════════════
+
+apiVersion: apps/v1
+→ API version for Deployment.
+
+kind: Deployment
+→ Create a Deployment.
+
+metadata.name
+→ Deployment name.
+
+spec.replicas
+→ Desired number of application Pods.
+
+spec.selector.matchLabels
+→ Selects Pods belonging to this workload.
+
+spec.template
+→ Pod template used by the Deployment's ReplicaSet.
+
+template.metadata.labels
+→ Labels assigned to generated Pods.
+
+template.spec.containers
+→ Containers to run inside generated Pods.
+
+
+🎯 IMPORTANT:
+
+ReplicaSet YAML and Deployment YAML look almost identical.
+
+MAIN DIFFERENCE:
+
+kind: ReplicaSet
+→ ReplicaSet directly manages Pods.
+
+kind: Deployment
+→ Deployment manages ReplicaSets, which manage Pods.
+
+Deployment additionally provides controlled rollout
+and rollback functionality.
+
+
+🟢 12. CREATE AND VERIFY DEPLOYMENT
+═══════════════════════════════════════════════════════════════════════
+
+STEP 1: Save deployment.yaml.
+
+STEP 2: Apply.
+
+kubectl apply -f deployment.yaml
+
+STEP 3: Verify Deployment.
+
+kubectl get deployments
+
+STEP 4: Verify ReplicaSet.
+
+kubectl get rs
+
+STEP 5: Verify Pods.
+
+kubectl get pods -l app=nginx-deploy-demo
+
+EXPECTED:
+
+Deployment
+    │
+    ▼
+ReplicaSet
+    │
+    ├── Pod 1
+    ├── Pod 2
+    └── Pod 3
+
+STEP 6: Check rollout.
+
+kubectl rollout status deployment/nginx-deployment
+
+STEP 7: Scale.
+
+kubectl scale deployment nginx-deployment --replicas=5
+
+STEP 8: Verify.
+
+kubectl get pods -l app=nginx-deploy-demo
+
+EXPECTED:
+Five Pods.
+
+NOTE:
+Scaling through kubectl changes the live Deployment.
+If your YAML still specifies replicas: 3, reapplying it
+may change the desired count back to three.
+
+
+🟢 13. DEPLOYMENT YAML WITH NAMESPACE
+═══════════════════════════════════════════════════════════════════════
+
+Modify metadata:
+
+metadata:
+  name: nginx-deployment
+  namespace: development
+
+Keep remaining YAML unchanged.
+
+Apply:
+
+kubectl apply -f deployment.yaml
+
+Verify:
+
+kubectl get deployments -n development
+
+kubectl get rs -n development
+
+kubectl get pods -n development -l app=nginx-deploy-demo
+
+IMPORTANT:
+Deployment, ReplicaSet and Pods belong to
+the same namespace.
+
+
+╔══════════════════════════════════════════════════════════════════════╗
+║                    🟣 PART 4: NAMESPACE RULES                     ║
+╚══════════════════════════════════════════════════════════════════════╝
+
+🟢 14. THREE WAYS TO SELECT A NAMESPACE
+═══════════════════════════════════════════════════════════════════════
+
+METHOD 1: INSIDE YAML
+
+metadata:
+  name: nginx-deployment
+  namespace: development
+
+Then:
+
+kubectl apply -f deployment.yaml
+
+
+METHOD 2: USING KUBECTL FLAG
+
+YAML does not specify namespace.
+
+kubectl apply -f deployment.yaml -n development
+
+Kubernetes creates the resource in development.
+
+
+METHOD 3: SET DEFAULT NAMESPACE FOR CURRENT CONTEXT
+
+kubectl config set-context --current --namespace=development
+
+Now:
+
+kubectl get pods
+
+Uses development namespace by default.
+
+Restore:
+
+kubectl config set-context --current --namespace=default
+
+
+🎯 PRIORITY:
+
+Explicit namespace in YAML
+        │
+        ▼
+Otherwise, kubectl -n namespace
+        │
+        ▼
+Otherwise, current context namespace
+        │
+        ▼
+Otherwise, default namespace
+
+IMPORTANT:
+If YAML explicitly specifies a namespace, use a matching
+-n value or omit -n. Conflicting values can cause errors.
+
+
+🟢 15. HOW NAMESPACES ORGANIZE RESOURCES
+═══════════════════════════════════════════════════════════════════════
+
+                   ☸️ KUBERNETES CLUSTER
+                            │
+                ┌───────────┴───────────┐
+                ▼                       ▼
+          DEFAULT NAMESPACE      DEVELOPMENT NAMESPACE
+                │                       │
+           nginx-pod                nginx-pod
+           nginx-rs                 nginx-rs
+           nginx-deployment         nginx-deployment
+
+✅ Same resource names can exist in different namespaces.
+✅ Each resource belongs to one namespace.
+✅ Namespace is not a separate Kubernetes cluster.
+✅ Namespaces provide logical resource grouping.
+
+
+╔══════════════════════════════════════════════════════════════════════╗
+║                    🏆 PART 5: FINAL COMPARISON                    ║
+╚══════════════════════════════════════════════════════════════════════╝
+
+RESOURCE       POD           REPLICASET       DEPLOYMENT
+───────────────────────────────────────────────────────────────────────
+apiVersion     v1            apps/v1          apps/v1
+kind           Pod           ReplicaSet       Deployment
+replicas       No            Yes              Yes
+selector       No            Yes              Yes
+template       No            Yes              Yes
+self-healing   Limited*      Yes              Yes
+scaling        Manual        Yes              Yes
+rolling update No            No               Yes
+rollback       No            No               Yes
+namespace      Optional      Optional         Optional
+
+* A standalone Pod may restart failed containers, but
+  no ReplicaSet automatically recreates a deleted Pod.
+
+
+🟢 16. CLEANUP AFTER PRACTICE
+═══════════════════════════════════════════════════════════════════════
+
+DELETE DEFAULT NAMESPACE RESOURCES:
+
+kubectl delete pod nginx-pod -n default
+
+kubectl delete rs nginx-rs -n default
+
+kubectl delete deployment nginx-deployment -n default
+
+
+DELETE DEVELOPMENT RESOURCES:
+
+kubectl delete pod nginx-pod -n development
+
+kubectl delete rs nginx-rs -n development
+
+kubectl delete deployment nginx-deployment -n development
+
+
+OPTIONAL: DELETE PRACTICE NAMESPACE
+
+kubectl delete namespace development
+
+WARNING:
+Deleting a namespace deletes all namespaced resources
+inside it. Only do this if it contains practice resources.
+
+
+═══════════════════════════════════════════════════════════════════════
+🎯 FINAL MEMORY FORMULA
+═══════════════════════════════════════════════════════════════════════
+
+POD:
+
+apiVersion + kind + metadata + spec.containers
+
+
+REPLICASET:
+
+apiVersion + kind + metadata
++ spec.replicas
++ spec.selector
++ spec.template
+
+
+DEPLOYMENT:
+
+apiVersion + kind + metadata
++ spec.replicas
++ spec.selector
++ spec.template
+
+
+NAMESPACE:
+
+metadata.namespace: development
+
+OR:
+
+kubectl apply -f file.yaml -n development
+
+
+🏆 REMEMBER:
+
+Pod        → Runs containers.
+
+ReplicaSet → Maintains the desired number of Pods.
+
+Deployment → Manages ReplicaSets, scaling and updates.
+
+Namespace  → Organizes resources within the cluster.
+
+═══════════════════════════════════════════════════════════════════════
+
+Important learning points
+Don't create all three resources using the same labels. A ReplicaSet can adopt matching unmanaged Pods, which would make your experiments confusing. The examples deliberately use different labels.
+For real Spring Boot applications, prefer Deployments. You normally don't create ReplicaSets or Pods separately.
+Namespaces are optional but useful. If you omit one, Kubernetes uses the namespace selected for the request, normally default.
+
+The next natural topic is understanding how Kubernetes Services connect to Pods through labels and selectors.

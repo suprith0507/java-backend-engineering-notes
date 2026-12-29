@@ -1,0 +1,1217 @@
+The main confusion is that Kafka stores bytes, not Java DTOs. The producer converts an object into bytes, while the consumer converts those bytes into its own Java object. A Schema Registry is optional, and both microservices do not necessarily need the same Java class.
+
+For your e-commerce microservices, I recommend starting with JSON serialization and independently defined event DTOs. Once you need stronger contract governance across many services, introduce a Schema Registry.
+
+╔══════════════════════════════════════════════════════════════════════╗
+║ 🚀 KAFKA SERIALIZATION, DESERIALIZATION & SCHEMA REGISTRY             ║
+║ Complete Spring Boot Microservices Guide                             ║
+╚══════════════════════════════════════════════════════════════════════╝
+
+🟢 1. FIRST UNDERSTAND THE ACTUAL PROBLEM
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Imagine your eCommerce application contains:
+
+🛒 Order Service     → Kafka Producer
+📦 Inventory Service → Kafka Consumer
+💳 Payment Service   → Kafka Consumer
+
+Order Service creates this Java object:
+
+OrderCreatedEvent(
+    orderId = "ORD-101",
+    productId = "PROD-10",
+    quantity = 2
+)
+
+You execute:
+
+kafkaTemplate.send("orders.created", event.orderId(), event);
+
+QUESTION:
+Can Kafka directly store this Java object?
+
+❌ NO.
+
+Kafka stores serialized record keys and values as bytes.
+
+Therefore, two conversions are required:
+
+SERIALIZATION:
+Java Object → Bytes
+
+DESERIALIZATION:
+Bytes → Java Object
+
+COMPLETE FLOW:
+
+[🛒 Java DTO] → [🔄 Serializer] → [🟠 Kafka] → [🔄 Deserializer] → [📦 Java DTO]
+
+The producer and consumer must agree on the MESSAGE FORMAT.
+
+They do not necessarily need the same Java class.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 2. WHAT EXACTLY IS SERIALIZATION?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Serialization converts an object into a format suitable for
+transmission or storage.
+
+Example:
+
+Java DTO:
+
+public record OrderCreatedEvent(
+    String orderId,
+    String productId,
+    int quantity
+) {}
+
+Object:
+
+new OrderCreatedEvent("ORD-101", "PROD-10", 2);
+
+JSON representation:
+
+{
+  "orderId": "ORD-101",
+  "productId": "PROD-10",
+  "quantity": 2
+}
+
+Kafka ultimately receives the serialized JSON bytes.
+
+INTERNAL FLOW:
+
+[Java Object] → [Jackson JSON Serializer] → [UTF-8 Bytes] → [Kafka Broker]
+
+Jackson performs the object-to-JSON conversion.
+
+The Kafka serializer integrates this conversion into
+the KafkaProducer publishing process.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 3. WHAT EXACTLY IS DESERIALIZATION?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Deserialization performs the reverse operation.
+
+Kafka contains a record whose value represents:
+
+{
+  "orderId": "ORD-101",
+  "productId": "PROD-10",
+  "quantity": 2
+}
+
+The consumer retrieves the record.
+
+The JSON deserializer converts the bytes into a Java object.
+
+[Kafka Bytes] → [Jackson JSON Deserializer] → [Java DTO] → [@KafkaListener]
+
+Example:
+
+OrderCreatedEvent(
+    orderId = "ORD-101",
+    productId = "PROD-10",
+    quantity = 2
+)
+
+IMPORTANT:
+The consumer needs to know which Java type to create.
+
+JSON contains property names and values.
+It does not inherently identify your Java class.
+
+That target type can come from:
+
+1. Explicit consumer configuration.
+2. Kafka record type headers.
+3. Application-specific message conversion.
+4. A schema-based deserialization strategy.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 4. DO BOTH MICROSERVICES NEED THE SAME DTO CLASS?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+ANSWER: NO.
+
+Let's understand this carefully.
+
+ORDER SERVICE:
+
+package com.shop.order.events;
+
+public record OrderCreatedEvent(
+    String orderId,
+    String productId,
+    int quantity
+) {}
+
+INVENTORY SERVICE:
+
+package com.shop.inventory.events;
+
+public record InventoryOrderEvent(
+    String orderId,
+    String productId,
+    int quantity
+) {}
+
+Notice:
+
+Producer class = OrderCreatedEvent
+Consumer class = InventoryOrderEvent
+
+Different class names.
+Different packages.
+Different microservices.
+
+But their JSON structure is compatible.
+
+PRODUCER:
+
+OrderCreatedEvent → JSON
+
+CONSUMER:
+
+JSON → InventoryOrderEvent
+
+✅ This works when the consumer explicitly deserializes
+the JSON into InventoryOrderEvent.
+
+WHY?
+
+Jackson maps JSON properties to the target Java type.
+
+It does not require identical Java class names.
+
+However, field types, required properties, and the target
+class's Jackson mapping rules must be compatible.
+
+IMPORTANT:
+This does not happen automatically if the deserializer
+is configured to load the producer's Java class name.
+
+We will solve that problem below.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 5. WHAT IS THE EASIEST STRATEGY?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+For your current Spring Boot microservices project:
+
+✅ Use JSON serialization.
+✅ Define a public event contract.
+✅ Allow consumers to use their own DTOs.
+✅ Configure the consumer's target type explicitly.
+✅ Disable producer Java-class type headers.
+✅ Version your event contracts carefully.
+
+This avoids introducing Schema Registry immediately.
+
+ARCHITECTURE:
+
+[Order DTO] → [JSON Bytes] → [Kafka Topic] → [Inventory DTO]
+
+ADVANTAGES:
+
+• Simple to understand.
+• Easy to debug.
+• Human-readable messages.
+• No Schema Registry infrastructure required.
+• Services can maintain independent Java packages.
+• Suitable for learning and many practical applications.
+
+LIMITATION:
+
+JSON serialization alone does not centrally enforce
+schema compatibility between independently deployed services.
+
+You must manage event contracts and their evolution.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 6. COMPLETE SPRING BOOT IMPLEMENTATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Assumption:
+Spring Boot 4.x with Spring Kafka 4.x.
+
+IMPORTANT VERSION DIFFERENCE:
+
+Spring Kafka 3.x commonly uses:
+JsonSerializer
+JsonDeserializer
+
+Spring Kafka 4.x provides:
+JacksonJsonSerializer
+JacksonJsonDeserializer
+
+The older JSON serializer classes are deprecated in 4.x.
+
+The following example uses the newer Jackson 3-based classes.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 STEP 1: ADD KAFKA DEPENDENCY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+For Spring Boot 4.x:
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-kafka</artifactId>
+</dependency>
+
+Use Spring Boot's dependency management for compatible versions.
+
+Add this to both producer and consumer applications.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 STEP 2: CREATE PRODUCER DTO
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+ORDER SERVICE:
+
+File:
+com.shop.order.events.OrderCreatedEvent
+
+package com.shop.order.events;
+
+public record OrderCreatedEvent(
+    String orderId,
+    String productId,
+    int quantity
+) {}
+
+This is the event payload.
+
+It is not necessary to publish your JPA entity directly.
+
+In fact, using a separate event DTO is preferable.
+
+WHY?
+
+Your database entity is an internal persistence model.
+
+Your Kafka event is a communication contract.
+
+They serve different purposes.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 STEP 3: CONFIGURE PRODUCER SERIALIZATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+ORDER SERVICE application.properties:
+
+spring.kafka.bootstrap-servers=localhost:9092
+
+spring.kafka.producer.key-serializer=org.apache.kafka.common.serialization.StringSerializer
+
+spring.kafka.producer.value-serializer=org.springframework.kafka.support.serializer.JacksonJsonSerializer
+
+spring.kafka.producer.properties.spring.json.add.type.headers=false
+
+WHAT DOES EACH PROPERTY DO?
+
+key-serializer:
+Converts the String order ID into bytes.
+
+value-serializer:
+Converts the OrderCreatedEvent into JSON bytes.
+
+spring.json.add.type.headers=false:
+Prevents the serializer from adding Java type metadata headers.
+
+WHY DISABLE TYPE HEADERS?
+
+Without this setting, the JSON serializer can include
+Java class information in Kafka record headers.
+
+Example:
+
+com.shop.order.events.OrderCreatedEvent
+
+But your Inventory Service may not contain that class.
+
+Its corresponding class could be:
+
+com.shop.inventory.events.InventoryOrderEvent
+
+If the consumer tries to resolve the producer class,
+deserialization can fail.
+
+For a topic with one known event type, explicitly configuring
+the consumer target class is usually simpler.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 STEP 4: PUBLISH THE DTO USING KAFKATEMPLATE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+package com.shop.order.service;
+
+import com.shop.order.events.OrderCreatedEvent;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.stereotype.Service;
+
+@Service
+public class OrderEventPublisher {
+
+    private final KafkaTemplate<String, OrderCreatedEvent> kafkaTemplate;
+
+    public OrderEventPublisher(
+            KafkaTemplate<String, OrderCreatedEvent> kafkaTemplate) {
+        this.kafkaTemplate = kafkaTemplate;
+    }
+
+    public void publishOrder() {
+
+        OrderCreatedEvent event =
+            new OrderCreatedEvent("ORD-101", "PROD-10", 2);
+
+        kafkaTemplate.send(
+            "orders.created",
+            event.orderId(),
+            event
+        ).whenComplete((result, exception) -> {
+
+            if (exception != null) {
+                System.err.println("Publishing failed: " + exception);
+            } else {
+                System.out.println("Order event published");
+            }
+        });
+    }
+}
+
+INTERNAL EXECUTION:
+
+1. Your code creates OrderCreatedEvent.
+2. KafkaTemplate delegates to KafkaProducer.
+3. JacksonJsonSerializer converts the DTO into JSON bytes.
+4. KafkaProducer sends the serialized record.
+5. Kafka broker stores the record in a topic partition.
+
+IMPORTANT:
+Kafka does not store the original Java object.
+
+It stores the serialized record.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 STEP 5: CREATE CONSUMER DTO
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+INVENTORY SERVICE:
+
+package com.shop.inventory.events;
+
+public record InventoryOrderEvent(
+    String orderId,
+    String productId,
+    int quantity
+) {}
+
+Notice:
+
+The class is named InventoryOrderEvent.
+
+It is not named OrderCreatedEvent.
+
+This is intentional.
+
+We want to demonstrate that Java class identity does not
+have to be shared between microservices.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 STEP 6: CONFIGURE CONSUMER DESERIALIZATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+INVENTORY SERVICE application.properties:
+
+spring.kafka.bootstrap-servers=localhost:9092
+
+spring.kafka.consumer.group-id=inventory-group
+
+spring.kafka.consumer.key-deserializer=org.apache.kafka.common.serialization.StringDeserializer
+
+spring.kafka.consumer.value-deserializer=org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+
+spring.kafka.consumer.properties.spring.json.value.default.type=com.shop.inventory.events.InventoryOrderEvent
+
+spring.kafka.consumer.properties.spring.json.use.type.headers=false
+
+spring.kafka.consumer.auto-offset-reset=earliest
+
+EXPLANATION:
+
+StringDeserializer:
+Converts serialized keys into Java Strings.
+
+JacksonJsonDeserializer:
+Converts JSON bytes into Java objects.
+
+spring.json.value.default.type:
+Specifies the Java type that should receive the JSON data.
+
+spring.json.use.type.headers=false:
+Ignores Java type metadata from the producer.
+
+auto-offset-reset=earliest:
+Starts at the earliest retained record only when the consumer
+group has no valid committed position.
+
+IMPORTANT:
+The consumer target class must exist in the consumer application.
+
+The broker cannot magically generate your Java DTO.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 STEP 7: CREATE KAFKA LISTENER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+package com.shop.inventory.consumer;
+
+import com.shop.inventory.events.InventoryOrderEvent;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.stereotype.Service;
+
+@Service
+public class InventoryConsumer {
+
+    @KafkaListener(
+        topics = "orders.created",
+        groupId = "inventory-group"
+    )
+    public void consume(InventoryOrderEvent event) {
+
+        System.out.println("Order ID: " + event.orderId());
+        System.out.println("Product: " + event.productId());
+        System.out.println("Quantity: " + event.quantity());
+    }
+}
+
+OUTPUT:
+
+Order ID: ORD-101
+Product: PROD-10
+Quantity: 2
+
+The listener receives an InventoryOrderEvent object.
+
+You do not need to manually call Jackson's readValue().
+
+The configured Kafka deserializer performs the conversion.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 7. COMPLETE INTERNAL EXECUTION STORY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+PRODUCER:
+
+1. Order Service creates OrderCreatedEvent.
+2. KafkaTemplate receives the Java object.
+3. KafkaProducer invokes JacksonJsonSerializer.
+4. Jackson converts the object into JSON bytes.
+5. KafkaProducer publishes the serialized record.
+6. Kafka broker stores the record.
+
+CONSUMER:
+
+7. Inventory KafkaConsumer polls the topic.
+8. Kafka broker returns serialized records.
+9. JacksonJsonDeserializer receives the value bytes.
+10. It uses the configured InventoryOrderEvent target type.
+11. Jackson maps JSON properties into the Java record.
+12. Spring Kafka invokes @KafkaListener.
+13. Inventory Service processes the event.
+14. Offset acknowledgment follows the listener configuration.
+
+FINAL FLOW:
+
+[OrderCreatedEvent] → [JSON Serializer] → [Kafka] → [JSON Deserializer] → [InventoryOrderEvent]
+
+NOTICE:
+Kafka never needed to understand either Java class.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 8. WHAT IF THE DTO CHANGES IN THE FUTURE?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+THIS IS WHERE THE REAL ARCHITECTURAL CHALLENGE BEGINS.
+
+Initially:
+
+OrderCreatedEvent V1:
+
+{
+  "orderId": "ORD-101",
+  "productId": "PROD-10",
+  "quantity": 2
+}
+
+Later, Order Service adds a field:
+
+OrderCreatedEvent V2:
+
+{
+  "orderId": "ORD-101",
+  "productId": "PROD-10",
+  "quantity": 2,
+  "customerId": "CUST-50"
+}
+
+But Inventory Service still uses the old DTO.
+
+WHAT HAPPENS?
+
+It depends on the consumer's JSON mapping configuration.
+
+For example, if unknown JSON properties are ignored,
+the old consumer can continue processing the known fields.
+
+If unknown properties are rejected, deserialization can fail.
+
+This is called SCHEMA EVOLUTION.
+
+Schema evolution means changing an event's structure
+without unnecessarily breaking existing applications.
+
+COMMON RULES:
+
+✅ Prefer adding optional fields.
+✅ Preserve existing field meanings.
+✅ Define defaults for newly introduced fields where needed.
+✅ Avoid unexpectedly changing field types.
+✅ Avoid removing fields still required by consumers.
+✅ Test compatibility before deploying changes.
+
+IMPORTANT:
+Adding a field is not universally backward-compatible.
+
+Compatibility depends on the serialization format,
+field requirements, defaults, and consumer behavior.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 9. WHAT IS A SCHEMA REGISTRY?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+A Schema Registry is a central service for managing
+message schemas and their versions.
+
+Think of it as a contract management system.
+
+It can store schemas describing:
+
+• Field names.
+• Field types.
+• Required and optional fields.
+• Schema versions.
+• Compatibility rules.
+
+Example schema concept:
+
+OrderCreatedEvent V1:
+orderId   → string
+productId → string
+quantity  → integer
+
+OrderCreatedEvent V2:
+orderId   → string
+productId → string
+quantity  → integer
+customerId → optional string
+
+A registry can validate whether a proposed new schema
+satisfies the configured compatibility policy.
+
+IMPORTANT:
+Schema Registry is not a database of Java DTO objects.
+
+It manages schemas, not your application instances.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 10. HOW DOES SCHEMA REGISTRY WORK INTERNALLY?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Suppose we choose Apache Avro with Confluent Schema Registry.
+
+STEP 1:
+Define an Avro schema.
+
+Example:
+
+{
+  "type": "record",
+  "name": "OrderCreatedEvent",
+  "namespace": "com.shop.events",
+  "fields": [
+    {"name": "orderId", "type": "string"},
+    {"name": "productId", "type": "string"},
+    {"name": "quantity", "type": "int"}
+  ]
+}
+
+STEP 2:
+Generate Java classes from the schema.
+
+The Avro build tooling can generate Java classes.
+
+This avoids manually maintaining matching field definitions
+for every application.
+
+STEP 3:
+Configure the producer with an Avro serializer.
+
+For Confluent's implementation:
+
+KafkaAvroSerializer
+
+STEP 4:
+The serializer obtains the schema ID from Schema Registry.
+
+Depending on configuration, it can register a schema
+or look up an existing schema.
+
+Example:
+
+Schema ID = 15
+
+STEP 5:
+The serializer encodes the event using Avro.
+
+With Confluent's standard wire format, the serialized
+record includes a schema identifier.
+
+STEP 6:
+Kafka stores the serialized record.
+
+STEP 7:
+The consumer uses KafkaAvroDeserializer.
+
+STEP 8:
+The deserializer uses the schema ID to resolve the schema.
+
+It can retrieve and cache schemas from Schema Registry.
+
+STEP 9:
+The consumer reconstructs the event using Avro decoding.
+
+SCHEMA REGISTRY FLOW:
+
+[Producer] → [Avro Serializer] → [Kafka Broker] → [Avro Deserializer] → [Consumer]
+
+SCHEMA LOOKUP:
+
+[Avro Serializer] ↔ [Schema Registry]
+[Avro Deserializer] ↔ [Schema Registry]
+
+IMPORTANT:
+The producer and consumer do not necessarily contact
+Schema Registry for every individual message.
+
+Schema information can be cached by serializers/deserializers.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 11. DOES SCHEMA REGISTRY ELIMINATE THE NEED FOR DTOS?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+NOT COMPLETELY.
+
+There are different strategies.
+
+STRATEGY A: JSON WITHOUT SCHEMA REGISTRY
+
+Producer:
+Manually define OrderCreatedEvent.
+
+Consumer:
+Manually define InventoryOrderEvent.
+
+Contract:
+JSON property names and types.
+
+No central registry is required.
+
+STRATEGY B: SHARED JAVA CONTRACT LIBRARY
+
+Create a Maven module:
+
+order-events-contract
+
+It contains:
+
+OrderCreatedEvent.java
+
+Publish it as a versioned Maven artifact.
+
+Both applications add it as a dependency.
+
+Producer → Shared Event Library
+Consumer → Shared Event Library
+
+ADVANTAGE:
+Avoids duplicate Java event definitions.
+
+DISADVANTAGE:
+Both applications become coupled to the shared artifact.
+
+IMPORTANT:
+Share event contracts, not JPA entities or internal
+business service implementations.
+
+STRATEGY C: AVRO + SCHEMA REGISTRY
+
+Define:
+
+OrderCreatedEvent.avsc
+
+Generate Java classes from the schema.
+
+Register/manage the schema centrally.
+
+Producer and consumer can use generated classes
+or appropriate generic Avro representations.
+
+ADVANTAGE:
+Machine-readable contracts and compatibility enforcement.
+
+DISADVANTAGE:
+Additional tooling and infrastructure.
+
+STRATEGY D: PROTOBUF + SCHEMA REGISTRY
+
+Define:
+
+order_created.proto
+
+Generate Java classes using the Protobuf compiler.
+
+Use the Protobuf serializer/deserializer integration.
+
+ADVANTAGE:
+Strongly defined contracts and efficient binary encoding.
+
+DISADVANTAGE:
+Requires schema/code-generation tooling and governance.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 12. WHICH STRATEGY SHOULD YOU CHOOSE?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+OPTION 1: JSON + INDEPENDENT DTOS
+
+Best for:
+Learning, prototypes, and relatively simple event contracts.
+
+Complexity:
+Low.
+
+Schema Registry:
+Not required.
+
+Java DTOs:
+Defined independently.
+
+OPTION 2: JSON + SHARED MAVEN CONTRACT
+
+Best for:
+Java-only services where sharing a versioned event contract
+is acceptable.
+
+Complexity:
+Low to medium.
+
+Schema Registry:
+Not required.
+
+Java DTOs:
+Shared through a dependency.
+
+OPTION 3: AVRO + SCHEMA REGISTRY
+
+Best for:
+Larger event-driven systems requiring explicit schema
+governance and compatibility controls.
+
+Complexity:
+Medium to high.
+
+Schema Registry:
+Required for the chosen registry-integrated serializers.
+
+Java DTOs:
+Can be generated from Avro schemas.
+
+OPTION 4: PROTOBUF + SCHEMA REGISTRY
+
+Best for:
+Systems already using Protobuf or requiring strongly defined,
+language-neutral message contracts.
+
+Complexity:
+Medium to high.
+
+Schema Registry:
+Required when using registry-integrated Protobuf serializers,
+but Protobuf itself can also operate without a registry.
+
+Java DTOs:
+Generated from .proto definitions.
+
+OPTION 5: JSON SCHEMA + SCHEMA REGISTRY
+
+Best for:
+Teams wanting to retain JSON payloads while introducing
+centralized schema management.
+
+Complexity:
+Medium.
+
+Schema Registry:
+Required for registry-integrated JSON Schema serialization.
+
+Java DTOs:
+Can be maintained or generated using suitable tooling.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 13. IMPORTANT: A SCHEMA REGISTRY IS NOT MAGIC
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+A common misunderstanding is:
+
+"If I install Schema Registry, Kafka will automatically
+understand every Java DTO in every microservice."
+
+❌ INCORRECT.
+
+You still need:
+
+1. A defined message schema.
+2. Compatible serializers and deserializers.
+3. Producer and consumer configuration.
+4. Application-level types or generic record handling.
+5. A schema evolution strategy.
+
+Also:
+
+Schema Registry does not automatically prevent all
+business-level incompatibilities.
+
+Example:
+
+You change quantity from "number of items" to
+"number of boxes".
+
+The field is still an integer.
+
+A schema compatibility check may accept the change,
+even though the business meaning has changed.
+
+Therefore:
+
+Schema compatibility ≠ Business compatibility.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 14. WHAT ABOUT DIFFERENT JAVA PACKAGES?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+This is especially important in microservices.
+
+Producer:
+
+com.shop.order.events.OrderCreatedEvent
+
+Consumer:
+
+com.shop.inventory.events.InventoryOrderEvent
+
+With JSON and explicit consumer target types:
+
+✅ Different Java packages are fine.
+
+With Java-class-based type headers:
+
+⚠️ The consumer may attempt to load the producer's class.
+
+With Avro or Protobuf:
+
+✅ The wire contract is defined by the serialization schema,
+not by the producer's runtime Java class identity.
+
+This is one reason schema-based contracts are attractive
+for independently developed microservices.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 15. HOW TO DESIGN EVENT CONTRACTS PROPERLY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+For your eCommerce project, avoid publishing database entities.
+
+Instead of:
+
+OrderEntity
+
+Publish:
+
+OrderCreatedEvent
+
+Example:
+
+public record OrderCreatedEvent(
+    String eventId,
+    String orderId,
+    String productId,
+    int quantity,
+    int eventVersion
+) {}
+
+WHY INCLUDE eventId?
+
+It can help consumers detect duplicate processing.
+
+WHY INCLUDE eventVersion?
+
+It can help your application identify different event
+contract versions when you deliberately support them.
+
+IMPORTANT:
+An eventVersion field is an application-level convention.
+
+It does not replace Schema Registry's schema IDs or
+compatibility enforcement.
+
+RECOMMENDED EVENT DESIGN:
+
+• Stable event name.
+• Clear business meaning.
+• Explicit field types.
+• Unique event identifier.
+• Documented versioning policy.
+• No unnecessary internal entity fields.
+• No secrets or sensitive data unless genuinely required.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 16. WHAT IF ONE TOPIC CONTAINS MULTIPLE DTO TYPES?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Suppose:
+
+orders.events topic contains:
+
+OrderCreatedEvent
+OrderCancelledEvent
+OrderShippedEvent
+
+Now a single fixed target DTO is insufficient.
+
+Possible solutions:
+
+SOLUTION A:
+Use separate topics.
+
+orders.created
+orders.cancelled
+orders.shipped
+
+Each consumer can configure its expected event type.
+
+This is often easiest to understand.
+
+SOLUTION B:
+Use logical type headers and type mappings.
+
+Spring Kafka can map logical identifiers to Java classes.
+
+SOLUTION C:
+Use an event envelope.
+
+Example:
+
+{
+  "eventType": "ORDER_CREATED",
+  "eventVersion": 1,
+  "payload": {
+    "orderId": "ORD-101"
+  }
+}
+
+The consumer inspects eventType and routes the payload.
+
+SOLUTION D:
+Use schema-based serialization with a suitable
+multi-event topic contract strategy.
+
+RECOMMENDATION FOR LEARNING:
+
+Start with one well-defined event type per topic.
+
+Later, introduce multiple event types when your
+architecture actually requires them.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 17. COMMON MISTAKES TO AVOID
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+❌ Mistake 1:
+Using StringSerializer for a Java DTO.
+
+✅ Fix:
+Use a compatible JSON, Avro, or Protobuf serializer.
+
+❌ Mistake 2:
+Producer uses JSON but consumer expects String or Avro.
+
+✅ Fix:
+Ensure both applications agree on the wire format.
+
+❌ Mistake 3:
+Consumer attempts to load the producer's Java class.
+
+✅ Fix:
+Use explicit target types or logical type mappings.
+
+❌ Mistake 4:
+Assuming Schema Registry is mandatory for Kafka.
+
+✅ Fix:
+Understand that plain JSON works without a registry.
+
+❌ Mistake 5:
+Assuming Schema Registry automatically generates Java DTOs.
+
+✅ Fix:
+Use appropriate schema code-generation tooling.
+
+❌ Mistake 6:
+Sharing database entities between microservices.
+
+✅ Fix:
+Create separate public event contracts.
+
+❌ Mistake 7:
+Changing event fields without checking consumers.
+
+✅ Fix:
+Apply a documented compatibility and versioning strategy.
+
+❌ Mistake 8:
+Configuring trusted packages as "*" unnecessarily.
+
+✅ Fix:
+Restrict trusted packages when type-based deserialization
+requires them, or use a fixed target type without trusting
+arbitrary producer-provided Java class names.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🏆 18. MY RECOMMENDATION FOR YOUR ECOMMERCE PROJECT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+You currently have:
+
+🛒 Order Service
+📦 Inventory Service
+🌐 API Gateway
+🔍 Eureka Discovery
+⚙️ Spring Cloud Config Server
+
+You are learning Kafka integration.
+
+I recommend implementing it in two stages.
+
+STAGE 1: START SIMPLE
+
+Use:
+
+Spring Kafka 4.x
+JacksonJsonSerializer
+JacksonJsonDeserializer
+Independent event DTOs
+Explicit consumer target types
+JSON payloads
+
+Architecture:
+
+[Order Service] → [JSON] → [Kafka] → [JSON] → [Inventory Service]
+
+You do not need Schema Registry at this stage.
+
+STAGE 2: INTRODUCE CONTRACT GOVERNANCE
+
+When you are comfortable with Kafka, explore:
+
+Avro
+Schema Registry
+Schema compatibility
+Generated event classes
+Backward/forward compatibility
+Contract testing
+
+Architecture:
+
+[Order Service] → [Avro] → [Kafka] → [Avro] → [Inventory Service]
+
+Both producer and consumer use Schema Registry
+to resolve and manage message schemas.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🎯 19. FINAL MENTAL MODEL
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+QUESTION:
+Does Kafka understand Java DTOs?
+
+ANSWER:
+No. Kafka stores serialized records.
+
+QUESTION:
+Must producer and consumer use identical Java classes?
+
+ANSWER:
+No. They need compatible message contracts.
+
+QUESTION:
+Do I need to manually create DTOs in both services?
+
+ANSWER:
+Not necessarily. You can define them independently,
+share a versioned contract library, or generate classes
+from a formal schema.
+
+QUESTION:
+Is Schema Registry mandatory?
+
+ANSWER:
+No. It is an optional contract-governance component.
+
+QUESTION:
+What is easiest for my project?
+
+ANSWER:
+JSON serialization with explicitly configured consumer DTOs.
+
+QUESTION:
+What is better for large-scale schema governance?
+
+ANSWER:
+A formal schema format such as Avro or Protobuf,
+combined with a compatible Schema Registry solution.
+
+FINAL SUMMARY:
+
+🟢 Serialization   = Java Object → Bytes
+🔵 Deserialization = Bytes → Java Object
+🟠 Schema          = Structure of the message
+🟣 Schema Registry = Central schema/version management
+🔴 DTO             = Java representation of event data
+
+MOST IMPORTANT LESSON:
+
+Kafka does not require both microservices to share
+the same Java DTO.
+
+What matters is that both applications understand
+the same serialized message contract.
+
+
+Verified references: Spring Kafka 4.x provides JacksonJsonSerializer and JacksonJsonDeserializer, while its older JsonSerializer and JsonDeserializer are deprecated. Confluent Schema Registry supports Avro, Protobuf, and JSON Schema with schema compatibility management.

@@ -1,0 +1,510 @@
+🌍 SPRING CLOUD API GATEWAY CONFIGURATION - THE COMPLETE STORY
+
+Most beginners memorize:
+
+routes
+uri
+predicates
+filters
+
+But get confused because they don't know WHO USES THEM and WHEN THEY EXECUTE.
+
+Let's understand the entire request journey.
+
+═══════════════════════════════════════════════════════════════════════════════
+1. SAMPLE CONFIGURATION
+═══════════════════════════════════════════════════════════════════════════════
+
+spring:
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          routes:
+            - id: order-service
+              uri: lb://ORDER-SERVICE
+              predicates:
+                - Path=/api/v1/orders/**
+              filters:
+                - StripPrefix=2
+
+Forget the syntax for now.
+
+Let's understand the STORY.
+
+═══════════════════════════════════════════════════════════════════════════════
+2. WHAT IS A ROUTE?
+═══════════════════════════════════════════════════════════════════════════════
+
+Think:
+
+Route = Rule
+
+Example:
+
+"If request path starts with /api/v1/orders,
+send it to Order Service"
+
+Diagram:
+
+Request ─────────► Route Rules ─────────► Destination
+
+A route contains:
+
+Route
+ ├── id
+ ├── predicates
+ ├── filters
+ └── uri
+
+Think:
+
+Route = if + process + destination
+
+═══════════════════════════════════════════════════════════════════════════════
+3. WHAT IS ID?
+═══════════════════════════════════════════════════════════════════════════════
+
+Example:
+
+id: order-service
+
+Purpose:
+
+Just a name.
+
+Diagram:
+
+Route #1
+  id = order-service
+
+Route #2
+  id = inventory-service
+
+Used for:
+
+✅ logs
+✅ debugging
+✅ monitoring
+
+It NEVER affects routing decisions.
+
+Gateway never says:
+
+"Because id is order-service, send there."
+
+No.
+
+It is only an identifier.
+
+═══════════════════════════════════════════════════════════════════════════════
+4. WHAT IS A PREDICATE?
+═══════════════════════════════════════════════════════════════════════════════
+
+Predicate = Condition
+
+Think:
+
+if(condition)
+
+in Java.
+
+Example:
+
+if(path starts with "/api/v1/orders")
+
+Then choose this route.
+
+Diagram:
+
+Incoming Request
+        │
+        ▼
+   Predicate Check
+        │
+        ▼
+True? ─────────► Route Selected
+False? ────────► Check Next Route
+
+Example:
+
+predicates:
+ - Path=/api/v1/orders/**
+
+Means:
+
+IF
+
+/api/v1/orders/1
+/api/v1/orders/2
+/api/v1/orders/anything
+
+THEN Select Route.
+
+Java equivalent:
+
+if(requestPath.startsWith("/api/v1/orders"))
+{
+    routeMatched=true;
+}
+
+═══════════════════════════════════════════════════════════════════════════════
+5. WHY IS IT CALLED PREDICATE?
+═══════════════════════════════════════════════════════════════════════════════
+
+In Computer Science:
+
+Predicate = function returning true/false
+
+Example:
+
+isAdult(age)
+
+returns:
+
+true
+false
+
+Gateway Predicate:
+
+matchesPath(path)
+
+returns:
+
+true
+false
+
+So:
+
+Predicate = Condition Checker
+
+═══════════════════════════════════════════════════════════════════════════════
+6. COMMON PREDICATES
+═══════════════════════════════════════════════════════════════════════════════
+
+Path Predicate
+
+Path=/api/v1/orders/**
+
+Matches URL path.
+
+Example:
+
+/api/v1/orders/1 ✅
+/api/v1/orders/all ✅
+/api/v1/products/1 ❌
+
+──────────────────────────────────────
+
+Method Predicate
+
+Method=GET
+
+Only GET requests.
+
+GET /orders ✅
+POST /orders ❌
+
+──────────────────────────────────────
+
+Header Predicate
+
+Header=X-USER
+
+Header present?
+
+Yes ✅
+
+No ❌
+
+──────────────────────────────────────
+
+Host Predicate
+
+Host=admin.company.com
+
+admin.company.com ✅
+
+api.company.com ❌
+
+═══════════════════════════════════════════════════════════════════════════════
+7. WHAT IS A URI?
+═══════════════════════════════════════════════════════════════════════════════
+
+URI = Destination
+
+Example:
+
+uri: lb://ORDER-SERVICE
+
+Meaning:
+
+"After selecting this route,
+forward request to ORDER-SERVICE"
+
+Diagram:
+
+Route Selected
+       │
+       ▼
+lb://ORDER-SERVICE
+       │
+       ▼
+Order Service
+
+═══════════════════════════════════════════════════════════════════════════════
+8. WHAT DOES lb:// MEAN?
+═══════════════════════════════════════════════════════════════════════════════
+
+lb = Load Balancer
+
+Example:
+
+uri: lb://ORDER-SERVICE
+
+Gateway understands:
+
+Step 1:
+Ask Eureka for ORDER-SERVICE instances
+
+Step 2:
+Get instance list
+
+Instance1 = 10.0.0.10:8081
+Instance2 = 10.0.0.11:8081
+Instance3 = 10.0.0.12:8081
+
+Step 3:
+Use Spring Cloud LoadBalancer
+
+Step 4:
+Choose one instance
+
+Request
+   │
+   ▼
+lb://ORDER-SERVICE
+   │
+   ▼
+Spring LoadBalancer
+   │
+   ├── Instance1
+   ├── Instance2
+   └── Instance3
+
+Chosen Instance
+   ▼
+Order Service
+
+═══════════════════════════════════════════════════════════════════════════════
+9. WHAT IF LB IS NOT USED?
+═══════════════════════════════════════════════════════════════════════════════
+
+Example:
+
+uri: http://localhost:8081
+
+Gateway directly calls:
+
+8081
+
+No Eureka
+
+No Discovery
+
+No Load Balancing
+
+Diagram:
+
+Gateway ─────────► localhost:8081
+
+Simple.
+
+But not scalable.
+
+═══════════════════════════════════════════════════════════════════════════════
+10. WHAT IS A FILTER?
+═══════════════════════════════════════════════════════════════════════════════
+
+Filter = Interceptor
+
+Filter executes:
+
+Before Request
+After Response
+
+Diagram:
+
+Request
+   │
+   ▼
+Filter
+   │
+   ▼
+Service
+   │
+   ▼
+Filter
+   │
+   ▼
+Response
+
+Filters modify traffic.
+
+═══════════════════════════════════════════════════════════════════════════════
+11. STRIPPREFIX FILTER
+═══════════════════════════════════════════════════════════════════════════════
+
+Config:
+
+filters:
+ - StripPrefix=2
+
+Request:
+
+/api/v1/orders/100
+
+Segments:
+
+api       ← 1
+v1        ← 2
+orders
+100
+
+Remove first 2.
+
+Result:
+
+/orders/100
+
+Diagram:
+
+/api/v1/orders/100
+        │
+        ▼
+ StripPrefix=2
+        │
+        ▼
+ /orders/100
+
+Forward to service.
+
+═══════════════════════════════════════════════════════════════════════════════
+12. COMPLETE REQUEST FLOW
+═══════════════════════════════════════════════════════════════════════════════
+
+User
+ │
+ ▼
+GET /api/v1/orders/100
+ │
+ ▼
+Gateway
+ │
+ ▼
+Predicate:
+Path=/api/v1/orders/**
+ │
+ ▼
+TRUE ✅
+ │
+ ▼
+Filter:
+StripPrefix=2
+ │
+ ▼
+/orders/100
+ │
+ ▼
+URI:
+lb://ORDER-SERVICE
+ │
+ ▼
+Eureka Lookup
+ │
+ ▼
+ORDER-SERVICE
+ ├── 10.0.0.1
+ ├── 10.0.0.2
+ └── 10.0.0.3
+ │
+ ▼
+Spring Cloud LoadBalancer
+ │
+ ▼
+Choose Instance #2
+ │
+ ▼
+Order Service
+ │
+ ▼
+Response
+ │
+ ▼
+Gateway
+ │
+ ▼
+User
+
+═══════════════════════════════════════════════════════════════════════════════
+13. INTERNAL GATEWAY ALGORITHM
+═══════════════════════════════════════════════════════════════════════════════
+
+for(request)
+{
+   for(each route)
+   {
+      if(predicate matches)
+      {
+          apply filters
+
+          destination=uri
+
+          if(destination starts with lb://)
+          {
+              query eureka
+
+              get instances
+
+              choose instance using
+              spring cloud loadbalancer
+          }
+
+          forward request
+
+          return response
+      }
+   }
+
+   return 404
+}
+
+═══════════════════════════════════════════════════════════════════════════════
+14. ONE LINE MEMORY TRICK
+═══════════════════════════════════════════════════════════════════════════════
+
+Route      = Complete routing rule
+Id         = Route name
+Predicate  = IF condition
+Filter     = Pre/Post processor
+URI        = Destination
+lb://      = Use Eureka + Spring LoadBalancer
+Path       = URL matching rule
+StripPrefix= Path modifier
+
+Golden Formula:
+
+ROUTE
+= Predicate (Should I use this route?)
++ Filter (Modify request/response)
++ URI (Where should I send it?)
+
+Example:
+
+Path=/api/v1/orders/**
+        +
+StripPrefix=2
+        +
+lb://ORDER-SERVICE
+        =
+"If request starts with /api/v1/orders, remove /api/v1 and forward to one of the ORDER-SERVICE instances discovered through Eureka."

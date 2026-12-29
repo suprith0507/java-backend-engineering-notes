@@ -1,0 +1,1232 @@
+For your Windows 11, IntelliJ, Docker Desktop and Spring Boot 4.2 microservices project, the easiest way to learn ELK is to first build a local file-based centralized logging pipeline. Your services will write structured JSON logs, Logstash will read those files, Elasticsearch will index them, and Kibana will let you search them.
+
+The walkthrough below uses a local Docker Compose lab with Elasticsearch, Logstash and Kibana. The configuration deliberately disables Elasticsearch authentication only for local learning. Production deployments should use TLS, authentication and restricted access. The setup follows Elastic's Docker and Logstash guidance, with Logback JSON encoding based on the Logstash Logback Encoder project.
+
+🌈 COMPLETE ELK STACK + CENTRALIZED LOGGING GUIDE
+=========================================================
+Spring Boot 4.2 | Java 25 | Maven | Windows 11
+Docker Desktop | Logback | Elasticsearch | Kibana | Logstash
+=========================================================
+
+🟦 1. WHAT PROBLEM DOES ELK SOLVE?
+---------------------------------------------------------
+Imagine your eCommerce project contains:
+
+🟣 API Gateway      : 8080
+🔵 Order Service    : 9020
+🟢 Inventory Service: 9010
+🟡 Eureka Server    : 8761
+🟠 Config Server    : 8888
+
+Each application produces its own logs.
+
+Example:
+
+Gateway:
+"Request received"
+
+Order Service:
+"Fetching orders"
+
+Inventory Service:
+"Fetching products"
+
+PROBLEM:
+To investigate a failed request, you currently
+open multiple IntelliJ consoles and search manually.
+
+ELK solves this by collecting logs centrally.
+
+🟩 CENTRALIZED LOGGING ARCHITECTURE
+---------------------------------------------------------
+🟣 Gateway ----\
+🔵 Order -------+--> 📁 JSON Logs --> Logstash
+🟢 Inventory ---/                      |
+                                        v
+                              Elasticsearch
+                                        |
+                                        v
+                                   🟣 Kibana
+
+✅ Search logs from all microservices in one place.
+✅ Filter by service, level, timestamp and trace ID.
+✅ Investigate exceptions across applications.
+
+🟦 2. WHAT DOES ELK STAND FOR?
+---------------------------------------------------------
+E = Elasticsearch
+L = Logstash
+K = Kibana
+
+🟢 ELASTICSEARCH
+   -> Search and analytics engine.
+   -> Stores indexed log documents.
+   -> Supports fast filtering and searching.
+   -> Exposes REST APIs.
+   -> Not a relational SQL database.
+
+🟠 LOGSTASH
+   -> Log ingestion and processing engine.
+   -> Reads logs from configured inputs.
+   -> Parses and transforms log events.
+   -> Sends processed events to Elasticsearch.
+
+🟣 KIBANA
+   -> Web interface for Elasticsearch.
+   -> Searches and visualizes stored logs.
+   -> Provides Discover, dashboards and filters.
+
+IMPORTANT:
+❌ Kibana does not normally read your log files.
+❌ Elasticsearch does not automatically read files.
+❌ Logstash does not need to be embedded in Spring Boot.
+
+✅ Logstash reads the files.
+✅ Elasticsearch stores indexed documents.
+✅ Kibana queries Elasticsearch.
+
+🟦 3. WHAT IS LOGBACK?
+---------------------------------------------------------
+Spring Boot uses SLF4J with Logback by default
+when the standard logging starter is present.
+
+Your application code:
+
+log.info("Fetching orders");
+
+Internal logging flow:
+
+Java log.info() -> SLF4J API -> Logback
+-> Appender -> Encoder -> Output
+
+COMPONENTS:
+
+SLF4J:
+Logging abstraction used by your Java code.
+
+Logback:
+Logging implementation.
+
+Logger:
+Creates logging events.
+
+Appender:
+Decides WHERE logs go.
+
+Encoder:
+Decides HOW logs are formatted.
+
+EXAMPLE APPENDERS:
+
+ConsoleAppender -> IntelliJ console
+FileAppender    -> Log file
+RollingFileAppender -> Rotating log files
+TCP Appender    -> Network destination
+
+For our project:
+
+Logger -> Logback -> RollingFileAppender
+       -> JSON Encoder -> File
+
+🟦 4. WHAT IS logback-spring.xml?
+---------------------------------------------------------
+A Spring Boot-aware Logback configuration file.
+
+Location:
+
+src/main/resources/logback-spring.xml
+
+It configures:
+- Log appenders
+- Log patterns
+- JSON encoding
+- File destinations
+- Rolling policies
+- Logging levels
+- Service-specific fields
+
+WHY JSON LOGS?
+
+Normal text:
+
+2026-12-18 INFO order-service Fetching orders
+
+Structured JSON:
+
+{
+  "@timestamp": "2026-12-18T20:00:00Z",
+  "level": "INFO",
+  "service": "order-service",
+  "message": "Fetching orders",
+  "traceId": "abc123"
+}
+
+Now Elasticsearch can index individual fields.
+
+For example:
+service = order-service
+level = ERROR
+
+Structured logs are easier to search than
+unstructured strings.
+
+🟦 5. TWO WAYS TO CONNECT LOGBACK AND LOGSTASH
+---------------------------------------------------------
+OPTION A: FILE-BASED LOGGING (OUR IMPLEMENTATION)
+
+Spring Boot -> JSON File -> Logstash File Input
+-> Elasticsearch -> Kibana
+
+✅ Easy to understand.
+✅ Logs remain available locally.
+✅ Logstash can resume reading files.
+✅ Good for learning the complete ELK pipeline.
+
+OPTION B: DIRECT TCP LOGGING
+
+Spring Boot -> Logback TCP Appender -> Logstash
+-> Elasticsearch -> Kibana
+
+✅ No intermediate application log file required.
+⚠️ Network failures and buffering must be handled.
+⚠️ Logstash listens for connections rather than
+   pulling files.
+
+WE WILL IMPLEMENT OPTION A.
+
+The Logstash File Input plugin reads growing files
+and tracks reading positions using sincedb.
+
+🟦 6. INSTALLATION STRATEGY
+---------------------------------------------------------
+You already have Docker Desktop.
+
+Therefore, you do NOT need to manually install
+Elasticsearch, Kibana and Logstash as Windows apps.
+
+Docker will download their images and run them
+as separate containers.
+
+We'll use matching Elastic Stack 9.6.0 images
+for this local learning example.
+
+Official download alternatives:
+- Elastic downloads page
+- Docker images from docker.elastic.co
+
+DOCKER PORTS:
+
+Elasticsearch -> 9200
+Kibana        -> 5601
+Logstash      -> No inbound port needed for file input
+
+⚠️ This example is LOCAL DEVELOPMENT ONLY.
+Elasticsearch security is disabled deliberately.
+Do not expose these containers to public networks.
+
+🟦 7. CREATE THE PROJECT DIRECTORY
+---------------------------------------------------------
+Open PowerShell:
+
+mkdir C:\elk-lab
+cd C:\elk-lab
+
+Create this structure:
+
+C:\elk-lab
+  |-- docker-compose.yml
+  |-- logstash.conf
+  |-- logs
+       |-- order-service.json
+       |-- inventory-service.json
+       |-- api-gateway.json
+
+The logs folder will be shared between Windows
+and the Logstash Docker container.
+
+Create it:
+
+mkdir logs
+
+You do not need to create the JSON files manually.
+Logback will create them when the services start.
+
+🟦 8. CREATE docker-compose.yml
+---------------------------------------------------------
+File: C:\elk-lab\docker-compose.yml
+
+version: "3.8"
+
+services:
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.6.0
+    container_name: elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms1g -Xmx1g
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    networks:
+      - elk-network
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:9.6.0
+    container_name: kibana
+    environment:
+      ELASTICSEARCH_HOSTS: '["http://elasticsearch:9200"]'
+    ports:
+      - "127.0.0.1:5601:5601"
+    depends_on:
+      - elasticsearch
+    networks:
+      - elk-network
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:9.6.0
+    container_name: logstash
+    volumes:
+      - ./logstash.conf:/usr/share/logstash/pipeline/logstash.conf:ro
+      - ./logs:/usr/share/logstash/input-logs:ro
+      - lsdata:/usr/share/logstash/data
+    depends_on:
+      - elasticsearch
+    networks:
+      - elk-network
+
+volumes:
+  esdata:
+  lsdata:
+
+networks:
+  elk-network:
+    driver: bridge
+
+WHAT DOES THIS CONFIGURATION DO?
+
+elasticsearch:
+Creates one local Elasticsearch node.
+
+discovery.type=single-node:
+Runs a standalone node without cluster discovery.
+
+xpack.security.enabled=false:
+Disables authentication for this isolated lab.
+
+esdata:
+Persists Elasticsearch data across container restarts.
+
+kibana:
+Connects to Elasticsearch using its Docker DNS name.
+
+logstash:
+Reads the mounted logstash.conf pipeline.
+
+./logs:
+Windows folder mounted inside Logstash container.
+
+lsdata:
+Persists Logstash file-reading checkpoints.
+
+IMPORTANT:
+Docker Desktop must have sufficient memory.
+Allocate at least several GB to Docker; 6-8 GB
+or more is a useful practical starting point for
+this three-container learning setup.
+
+The Compose example is intentionally simple.
+It does not configure production security,
+health-based startup dependencies or HA.
+
+🟦 9. CREATE THE LOGSTASH PIPELINE
+---------------------------------------------------------
+File: C:\elk-lab\logstash.conf
+
+input {
+  file {
+    path => "/usr/share/logstash/input-logs/*.json"
+    mode => "tail"
+    start_position => "beginning"
+    codec => json
+  }
+}
+
+filter {
+  if ![service] {
+    mutate {
+      add_field => {
+        "service" => "unknown-service"
+      }
+    }
+  }
+}
+
+output {
+  elasticsearch {
+    hosts => ["http://elasticsearch:9200"]
+    index => "microservices-logs-%{+YYYY.MM.dd}"
+    data_stream => false
+    ilm_enabled => false
+  }
+
+  stdout {
+    codec => rubydebug
+  }
+}
+
+UNDERSTAND THE THREE PIPELINE SECTIONS:
+
+🟢 INPUT
+Where should Logstash get the data?
+
+file:
+Reads log files.
+
+path:
+Matches all .json files in the mounted directory.
+
+mode=tail:
+Continues watching files for new lines.
+
+start_position=beginning:
+Reads new, previously unseen files from their start.
+
+codec=json:
+Decodes each JSON log line into an event.
+
+🟡 FILTER
+What should Logstash do with each event?
+
+Our example checks whether a service field exists.
+
+If missing:
+service = unknown-service
+
+Later you can use filters such as:
+- grok
+- mutate
+- date
+- json
+- dissect
+
+🟣 OUTPUT
+Where should Logstash send the events?
+
+elasticsearch:
+Writes events into Elasticsearch.
+
+stdout:
+Prints processed events in Logstash container logs
+for debugging.
+
+index:
+Creates date-based index names.
+
+Example:
+microservices-logs-2026.12.18
+
+data_stream=false:
+Uses conventional indices for this tutorial.
+
+ilm_enabled=false:
+Disables automatic ILM handling for this example.
+Production should have a retention strategy.
+
+🟦 10. START THE ELK STACK
+---------------------------------------------------------
+Open PowerShell inside C:\elk-lab.
+
+Run:
+
+docker compose up -d
+
+Docker downloads the images if needed.
+
+Check containers:
+
+docker compose ps
+
+Expected services:
+elasticsearch
+logstash
+kibana
+
+Check Elasticsearch:
+
+Invoke-RestMethod http://localhost:9200
+
+Expected:
+Elasticsearch cluster information in JSON.
+
+Check Kibana in browser:
+
+http://localhost:5601
+
+You should see the Kibana interface.
+
+If Kibana is not ready immediately, wait for
+Elasticsearch and Kibana startup to complete.
+
+Check logs:
+
+docker logs elasticsearch
+docker logs logstash
+docker logs kibana
+
+🟦 11. ADD JSON LOGGING DEPENDENCY TO SPRING BOOT
+---------------------------------------------------------
+In your microservice pom.xml, add:
+
+<dependency>
+    <groupId>net.logstash.logback</groupId>
+    <artifactId>logstash-logback-encoder</artifactId>
+    <version>9.0</version>
+</dependency>
+
+Version 9.0 supports Jackson 3 and Java 17+.
+
+It is suitable to evaluate with Spring Boot 4.2,
+which uses Jackson 3 in its default JSON stack.
+
+Verify Maven dependency resolution and startup.
+
+The encoder converts Logback logging events into
+structured JSON.
+
+It does NOT itself install Logstash or Elasticsearch.
+
+Add this dependency to each service that uses
+the JSON Logback configuration below.
+
+🟦 12. CREATE logback-spring.xml
+---------------------------------------------------------
+Location in EACH microservice:
+
+src/main/resources/logback-spring.xml
+
+Example for ORDER SERVICE:
+
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+
+    <springProperty
+        scope="context"
+        name="appName"
+        source="spring.application.name"
+        defaultValue="unknown-service"/>
+
+    <property
+        name="LOG_DIR"
+        value="C:/elk-lab/logs"/>
+
+    <!-- Console appender -->
+    <appender name="CONSOLE"
+              class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>
+                %d{HH:mm:ss.SSS} %-5level
+                [%thread] [%X{traceId:-}-%X{spanId:-}]
+                %logger{36} : %msg%n
+            </pattern>
+        </encoder>
+    </appender>
+
+    <!-- JSON rolling file appender -->
+    <appender name="JSON_FILE"
+              class="ch.qos.logback.core.rolling.RollingFileAppender">
+
+        ${LOG_DIR}/${appName}.json
+
+        <rollingPolicy
+            class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+
+            <fileNamePattern>
+                ${LOG_DIR}/${appName}.%d{yyyy-MM-dd}.json.gz
+            </fileNamePattern>
+
+            <maxHistory>7</maxHistory>
+        </rollingPolicy>
+
+        <encoder
+            class="net.logstash.logback.encoder.LogstashEncoder">
+
+            <customFields>
+                {"service":"${appName}"}
+            </customFields>
+
+        </encoder>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="JSON_FILE"/>
+    </root>
+
+</configuration>
+
+IMPORTANT:
+Use the same logback-spring.xml in all services.
+
+Because appName comes from:
+
+spring.application.name
+
+Order Service:
+order-service.json
+
+Inventory Service:
+inventory-service.json
+
+API Gateway:
+api-gateway.json
+
+Each service must have a distinct application name.
+
+This example assumes Spring Boot apps run directly
+on Windows, not inside Docker.
+
+⚠️ If the application fails during startup, check
+Logback configuration errors and the encoder's
+resolved Jackson/Logback dependencies.
+
+🟦 13. WHAT DOES THE LOGBACK CONFIGURATION DO?
+---------------------------------------------------------
+Consider this Java statement:
+
+log.info("Fetching orders");
+
+INTERNAL FLOW:
+
+SLF4J -> Logback Logger -> LoggingEvent
+-> JSON_FILE Appender -> LogstashEncoder
+-> order-service.json
+
+The encoder writes one JSON object per log event.
+
+Illustrative output:
+
+{
+  "@timestamp": "2026-12-18T20:30:00Z",
+  "level": "INFO",
+  "logger_name": "OrdersService",
+  "thread_name": "nio-9020-exec-1",
+  "message": "Fetching orders",
+  "service": "order-service",
+  "traceId": "abc123",
+  "spanId": "def456"
+}
+
+The actual timestamp, logger and trace IDs
+come from the running application.
+
+traceId and spanId are included when they exist
+in the logging MDC at the event creation point.
+
+You already configured Micrometer Tracing,
+so those correlation fields are useful.
+
+🟦 14. START YOUR MICROSERVICES
+---------------------------------------------------------
+Start:
+
+1. Config Server
+2. Eureka Server
+3. Inventory Service
+4. Order Service
+5. API Gateway
+
+Use your normal startup order/configuration.
+
+Execute:
+
+GET http://localhost:8080/api/v1/orders/core/allOrders
+
+Your application should create log events.
+
+Check the Windows directory:
+
+C:\elk-lab\logs
+
+Expected files after relevant services log:
+
+order-service.json
+inventory-service.json
+api-gateway.json
+
+Open one in IntelliJ or Notepad.
+
+Every line should be a separate JSON object.
+
+If the files are empty:
+- Check application name.
+- Check logback-spring.xml location.
+- Check appender initialization errors.
+- Check file permissions.
+- Check logging levels.
+
+🟦 15. HOW DOES LOGSTASH READ THESE FILES?
+---------------------------------------------------------
+This is the key internal working.
+
+Order Service writes:
+
+C:\elk-lab\logs\order-service.json
+
+Docker bind mount exposes it as:
+
+/usr/share/logstash/input-logs/order-service.json
+
+Logstash File Input watches the container path.
+
+FLOW:
+
+Logback -> Windows JSON File -> Docker Mount
+-> Logstash File Input -> JSON Codec -> Event
+
+Logstash doesn't need to access your IntelliJ console.
+
+It reads the file directly through the mount.
+
+The file input tracks reading positions in sincedb.
+
+This means:
+- New lines are processed as they arrive.
+- Already processed positions can be remembered.
+- Restarting Logstash does not normally require
+  rereading every old log entry.
+
+Note:
+start_position=beginning only affects files without
+an existing saved read position.
+
+⚠️ Do not delete the Logstash data volume casually.
+Resetting checkpoints can replay existing log lines.
+
+🟦 16. HOW DOES LOGSTASH PROCESS EACH EVENT?
+---------------------------------------------------------
+A new JSON line appears:
+
+{"level":"INFO","message":"Fetching orders",...}
+
+INTERNAL LOGSTASH PIPELINE:
+
+File Input -> JSON Codec -> Logstash Event
+-> Filter Plugins -> Elasticsearch Output
+
+The JSON codec converts JSON fields into
+structured event fields.
+
+For example:
+
+level = INFO
+service = order-service
+message = Fetching orders
+traceId = abc123
+
+The filter stage can add, remove, rename,
+parse or enrich fields.
+
+Then Elasticsearch output sends the event.
+
+🟦 17. HOW DOES ELASTICSEARCH STORE LOGS?
+---------------------------------------------------------
+Logstash sends a document to Elasticsearch.
+
+Elasticsearch indexes it.
+
+IMPORTANT CONCEPTS:
+
+CLUSTER:
+One or more Elasticsearch nodes.
+
+NODE:
+An Elasticsearch server instance.
+
+INDEX:
+Logical collection of documents.
+
+DOCUMENT:
+One JSON record.
+
+FIELD:
+One named value inside a document.
+
+SHARD:
+Partition of an index.
+
+REPLICA:
+Copy of a primary shard for redundancy.
+
+EXAMPLE:
+
+Index:
+microservices-logs-2026.12.18
+
+Document:
+{
+  "service": "order-service",
+  "level": "ERROR",
+  "message": "Inventory unavailable",
+  "traceId": "abc123"
+}
+
+Elasticsearch builds searchable structures
+for indexed fields.
+
+You can then search efficiently by:
+- Timestamp
+- Service name
+- Log level
+- Trace ID
+- Message text
+
+🟦 18. HOW DOES KIBANA READ THE LOGS?
+---------------------------------------------------------
+Kibana does not query Logstash.
+
+Kibana queries Elasticsearch directly.
+
+FLOW:
+
+👤 Browser -> Kibana -> Elasticsearch Search API
+           -> Matching Documents -> Kibana UI
+
+For example, you search:
+
+service = order-service
+
+Kibana sends a query to Elasticsearch.
+
+Elasticsearch returns matching log documents.
+
+Kibana displays them in Discover.
+
+🟦 19. CREATE A KIBANA DATA VIEW
+---------------------------------------------------------
+Open:
+
+http://localhost:5601
+
+Go to:
+
+Stack Management -> Data Views
+
+Create a data view.
+
+Name:
+Microservices Logs
+
+Index pattern:
+microservices-logs-*
+
+Timestamp field:
+@timestamp
+
+Save the data view.
+
+Then open:
+
+Analytics -> Discover
+
+Select:
+Microservices Logs
+
+Choose a time range that includes your logs.
+
+You should now see the ingested events.
+
+Note:
+Kibana menu locations can vary by version.
+Use the Kibana search/navigation menu if needed.
+
+🟦 20. SEARCH YOUR LOGS IN KIBANA
+---------------------------------------------------------
+Example KQL queries:
+
+ALL ORDER SERVICE LOGS:
+
+service : "order-service"
+
+ALL INVENTORY ERRORS:
+
+service : "inventory-service" and level : "ERROR"
+
+ALL GATEWAY WARNINGS:
+
+service : "api-gateway" and level : "WARN"
+
+ALL LOGS FOR A TRACE:
+
+traceId : "abc123"
+
+SEARCH BY MESSAGE:
+
+message : "Fetching orders"
+
+KQL = Kibana Query Language.
+
+KQL is useful for filtering indexed fields.
+
+You can also search by:
+- Date/time
+- Logger name
+- Thread name
+- Exception details
+
+🟦 21. HOW DOES THIS INTEGRATE WITH ZIPKIN?
+---------------------------------------------------------
+You already implemented distributed tracing.
+
+That makes centralized logging even more useful.
+
+Imagine one request:
+
+Gateway -> Order -> Inventory
+
+Micrometer propagates Trace ID AAA.
+
+Each service logs:
+
+Gateway:
+traceId=AAA, message="Request entered"
+
+Order:
+traceId=AAA, message="Fetching orders"
+
+Inventory:
+traceId=AAA, message="Fetching products"
+
+ELK stores all three log events.
+
+Kibana search:
+
+traceId : "AAA"
+
+RESULT:
+Logs from all participating services.
+
+Zipkin:
+Shows the spans, timings and relationships.
+
+Kibana:
+Shows the actual log messages.
+
+🎯 DIFFERENCE:
+
+ZIPKIN = What operations happened and how long?
+KIBANA = What did the applications log?
+
+Both can be correlated using Trace ID.
+
+⚠️ They are separate systems.
+Adding ELK does not automatically send Zipkin
+spans to Elasticsearch.
+
+🟦 22. LOG LEVELS
+---------------------------------------------------------
+TRACE -> Very detailed diagnostics
+DEBUG -> Development/debug information
+INFO  -> Normal application events
+WARN  -> Potential problem
+ERROR -> Failure
+
+Example:
+
+log.debug("Loading order {}", id);
+log.info("Order loaded successfully");
+log.warn("Inventory response is slow");
+log.error("Failed to fetch inventory", exception);
+
+In production, avoid excessive DEBUG/TRACE logging.
+
+Also avoid logging:
+- JWT bearer tokens
+- Passwords
+- Secret keys
+- Sensitive personal information
+- Complete confidential request bodies
+
+Your earlier Reactor Netty wiretap exposed a JWT.
+Keep wiretap disabled outside controlled testing.
+
+🟦 23. WHAT IS LOG ROTATION?
+---------------------------------------------------------
+Your logback-spring.xml uses:
+
+RollingFileAppender
+TimeBasedRollingPolicy
+
+Active file:
+order-service.json
+
+Older archive:
+order-service.2026-12-18.json.gz
+
+WHY ROTATE?
+Without rotation, log files can grow indefinitely.
+
+maxHistory=7:
+Keeps approximately seven daily archive periods
+under the configured rolling policy.
+
+Our Logstash input only matches *.json,
+not compressed *.json.gz archives.
+
+This prevents normal archived files from being
+re-ingested as new active log files.
+
+🟦 24. COMMON ERRORS AND FIXES
+---------------------------------------------------------
+❌ ERROR: KIBANA NOT OPENING
+
+Check:
+docker compose ps
+docker logs kibana
+docker logs elasticsearch
+
+Ensure Elasticsearch is ready.
+
+---------------------------------------------------------
+❌ ERROR: NO LOGS IN KIBANA
+
+Check in this order:
+
+1. Are JSON files being created?
+2. Does Logstash see the mounted files?
+3. Is Logstash pipeline running?
+4. Are JSON lines valid?
+5. Can Logstash reach Elasticsearch?
+6. Does the index exist?
+7. Does Kibana data view match?
+8. Is the time filter correct?
+
+---------------------------------------------------------
+❌ ERROR: LOGSTASH DOES NOT READ OLD LOGS
+
+Possible reason:
+sincedb already records their positions.
+
+start_position=beginning does not override
+existing checkpoints.
+
+For testing, append a NEW log entry first.
+
+---------------------------------------------------------
+❌ ERROR: JSON PARSE FAILURE
+
+Possible causes:
+- Plain text mixed into the JSON file
+- Multiline JSON instead of one event per line
+- Invalid encoding
+- Incorrect codec
+
+Our Logstash pipeline expects one JSON event
+per line.
+
+---------------------------------------------------------
+❌ ERROR: ELASTICSEARCH CONNECTION REFUSED
+
+Check:
+- Elasticsearch container running
+- Port 9200 available
+- Logstash uses Docker hostname elasticsearch
+- Both containers share elk-network
+
+Inside Docker:
+http://elasticsearch:9200
+
+From Windows host:
+http://localhost:9200
+
+These addresses are not interchangeable.
+
+---------------------------------------------------------
+❌ ERROR: NO TRACE ID IN LOGS
+
+Check:
+- Micrometer Tracing configured
+- Log statement executes within tracing context
+- MDC context propagation works
+- JSON encoder includes MDC fields
+
+For reactive Gateway:
+
+spring.reactor.context-propagation=auto
+
+---------------------------------------------------------
+❌ ERROR: LOG FILE CANNOT BE CREATED
+
+Check:
+- C:/elk-lab/logs exists
+- Windows user can write to it
+- Logback configuration is loaded
+- File is not locked by another process
+
+🟦 25. HOW IS THIS DONE IN PRODUCTION?
+---------------------------------------------------------
+Our learning setup:
+
+Spring Boot -> Local JSON File -> Logstash
+-> Elasticsearch -> Kibana
+
+Production commonly uses a log shipping agent:
+
+Spring Boot -> Log File -> Filebeat/Elastic Agent
+-> Logstash/Elasticsearch -> Kibana
+
+WHY USE AN AGENT?
+- Collects logs from multiple hosts.
+- Tracks files and rotation.
+- Can buffer/retry delivery.
+- Decouples application logging from ingestion.
+
+Other architectures use:
+- Container stdout collection
+- Kubernetes log collectors
+- Kafka between ingestion and indexing
+- Elasticsearch ingest pipelines
+- Data streams and lifecycle policies
+
+Production also needs:
+✅ TLS and authentication
+✅ Dedicated ingest credentials/API keys
+✅ Restricted network access
+✅ Persistent storage
+✅ Log retention
+✅ Monitoring and alerting
+✅ Resource sizing and backups
+
+Our example disables security for local learning.
+Never copy that security configuration directly
+into a production environment.
+
+🟦 26. WHAT IS THE DIFFERENCE BETWEEN ELK AND EFK?
+---------------------------------------------------------
+ELK:
+Elasticsearch + Logstash + Kibana
+
+EFK:
+Elasticsearch + Fluentd/Fluent Bit + Kibana
+
+Both are centralized logging architectures.
+
+Logstash:
+Flexible ingestion and transformation pipelines.
+
+Fluent Bit:
+Lightweight log collection/forwarding.
+
+For your current learning goal, ELK is a good
+starting point because you can clearly observe
+input, filter and output stages.
+
+🟦 27. MOST IMPORTANT INTERVIEW QUESTIONS
+---------------------------------------------------------
+Q: Does Elasticsearch read application log files?
+A: Not automatically. An ingestion component sends
+   documents to Elasticsearch.
+
+Q: What is Logstash?
+A: A data ingestion and processing pipeline engine.
+
+Q: What is Kibana?
+A: A UI for querying and visualizing Elastic data.
+
+Q: What is Logback?
+A: A Java logging implementation.
+
+Q: What is an Appender?
+A: It determines the log output destination.
+
+Q: What is an Encoder?
+A: It formats a logging event, such as JSON.
+
+Q: What is sincedb?
+A: Logstash file input's read-position tracking.
+
+Q: What is an Elasticsearch index?
+A: A logical collection of indexed documents.
+
+Q: What is a document?
+A: A JSON record stored in Elasticsearch.
+
+Q: Why structured logging?
+A: Fields can be searched and filtered reliably.
+
+Q: Why include Trace ID in logs?
+A: To correlate logs from the same request.
+
+Q: Does Kibana read Logstash directly?
+A: No. It queries Elasticsearch.
+
+Q: Is Logstash mandatory for Elasticsearch?
+A: No. Other clients and agents can ingest data.
+
+Q: Is ELK the same as Zipkin?
+A: No. ELK focuses on log ingestion/search;
+   Zipkin focuses on distributed traces.
+
+🟩 28. COMPLETE INTERNAL WORKING IN ONE DIAGRAM
+=========================================================
+🟣 Gateway log.info() ----\
+🔵 Order log.info() -------+--> SLF4J -> Logback
+🟢 Inventory log.info() --/          |
+                                     v
+                             JSON File Appender
+                                     |
+                                     v
+                              📁 *.json Files
+                                     |
+                                     v
+                           Logstash File Input
+                                     |
+                                     v
+                               JSON Codec
+                                     |
+                                     v
+                             Logstash Filter
+                                     |
+                                     v
+                           Elasticsearch Output
+                                     |
+                                     v
+                          Elasticsearch Index
+                                     |
+                                     v
+                             Kibana Discover
+                                     |
+                                     v
+                          👤 Search / Dashboard
+
+🟩 29. FINAL MEMORY TRICK
+=========================================================
+🟢 SLF4J       = Logging API
+🔵 LOGBACK     = Logging implementation
+🟡 APPENDER    = Where logs are written
+🟠 ENCODER     = How logs are formatted
+🟣 LOGSTASH    = Read, parse, transform, forward
+🔴 ELASTIC     = Index, store and search
+🟤 KIBANA      = Explore and visualize logs
+⚪ TRACE ID    = Correlate one request's logs
+
+🎯 THE COMPLETE STORY IN ONE LINE:
+
+Java log.info() -> SLF4J -> Logback -> JSON File
+-> Logstash -> Elasticsearch -> Kibana -> Search
+
+✅ ZIPKIN tells you WHERE time was spent.
+✅ KIBANA tells you WHAT your services logged.
+✅ TRACE ID connects the two investigations.
+
+=========================================================
+
+
+Official references for further study:
+
+Elastic Stack Docker Compose installation
+Elastic security configuration
+Logstash Logback Encoder documentation
+Elastic's Docker-based ELK tutorial

@@ -1,0 +1,701 @@
+🌟 RESILIENCE4J INTERNAL WORKING - WHAT ACTUALLY HAPPENS INSIDE 🌟
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Most tutorials teach:
+
+✅ Add Dependency
+✅ Add Annotation
+✅ Add Config
+
+And stop there.
+
+But nobody explains:
+
+❌ How @Retry actually works
+❌ How @CircuitBreaker intercepts your method
+❌ How Retry knows a call failed
+❌ How CircuitBreaker remembers failures
+❌ How Half-Open works internally
+❌ Where configs are stored
+❌ Why AOP dependency is mandatory
+
+Today we will learn what REALLY happens.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+STEP 1 : NORMAL SPRING BOOT
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Suppose we have:
+
+@Service
+public class OrderService {
+
+    public List<OrderDTO> getAllOrders() {
+        return repository.findAll();
+    }
+}
+
+Request Flow:
+
+Client ───► Controller ───► OrderService ───► Database
+
+Simple.
+
+Nothing special.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+STEP 2 : ADD @Retry
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+@Service
+public class OrderService {
+
+    @Retry(name = "retryProductsCall")
+    public List<OrderDTO> getAllOrders() {
+        ...
+    }
+}
+
+Most people think:
+
+Client ─► Controller ─► OrderService
+
+WRONG ❌
+
+Actual Flow:
+
+Client
+   │
+   ▼
+Controller
+   │
+   ▼
+Resilience4J Proxy
+   │
+   ▼
+OrderService
+
+The method is NOT called directly anymore.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+WHY IS AOP REQUIRED?
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Dependency:
+
+spring-boot-starter-aop
+
+Without AOP:
+
+Client ───► OrderService
+
+With AOP:
+
+Client ───► Proxy ───► OrderService
+
+The proxy sits in between.
+
+Think of security guard.
+
+Client
+  │
+  ▼
+Security Guard (Proxy)
+  │
+  ▼
+Real Building (Service)
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+SPRING STARTUP
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+At startup:
+
+Spring scans application.
+
+Finds:
+
+@Retry
+
+Spring creates:
+
+OrderServiceProxy
+
+instead of giving controller actual OrderService.
+
+Diagram:
+
+Controller
+     │
+     ▼
+OrderServiceProxy
+     │
+     ▼
+OrderService
+
+Controller doesn't know this.
+
+Controller thinks:
+
+"I'm calling OrderService."
+
+Actually:
+
+"I'm calling a proxy."
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+WHERE CONFIGS GO
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+application.yml
+
+retry:
+  instances:
+    retryProductsCall:
+      max-attempts: 3
+
+At startup:
+
+Spring reads YAML.
+
+Creates:
+
+RetryRegistry
+
+Diagram:
+
+application.yml
+       │
+       ▼
+RetryRegistry
+       │
+       ▼
+retryProductsCall
+(maxAttempts=3)
+
+Registry = Container of Configured Retries
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+WHAT HAPPENS DURING REQUEST?
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Client Calls:
+
+getAllOrders()
+
+Flow:
+
+Client
+  │
+  ▼
+Controller
+  │
+  ▼
+Proxy
+  │
+  ▼
+Lookup retryProductsCall
+  │
+  ▼
+Execute Method
+
+Diagram:
+
+Client ─► Controller ─► Proxy ─► RetryRegistry ─► getAllOrders()
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+WHEN METHOD SUCCEEDS
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Attempt 1
+
+getAllOrders()
+      │
+      ▼
+Success ✅
+
+Proxy receives success.
+
+Returns result.
+
+Diagram:
+
+Proxy ─► Method ✅ ─► Return Result
+
+Done.
+
+No retry.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+WHEN METHOD FAILS
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Suppose:
+
+throw new RuntimeException();
+
+Execution:
+
+Attempt #1
+
+Method
+   │
+   ▼
+Exception ❌
+
+Proxy catches exception.
+
+Diagram:
+
+Method ❌
+    │
+    ▼
+Proxy catches
+    │
+    ▼
+Retry Logic
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+THE RETRY LOOP
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+max-attempts: 3
+
+Internal Logic:
+
+for(int i=1;i<=3;i++){
+
+   try{
+      method();
+      break;
+   }
+   catch(Exception e){
+      retry
+   }
+}
+
+Conceptual Flow:
+
+Attempt1 ❌
+    │
+(wait)
+    ▼
+Attempt2 ❌
+    │
+(wait)
+    ▼
+Attempt3 ❌
+    │
+    ▼
+Fallback
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+HOW CIRCUIT BREAKER WORKS INTERNALLY
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+This is where the magic happens.
+
+Suppose:
+
+@CircuitBreaker(name="inventoryCB")
+
+Spring creates:
+
+CircuitBreaker Object
+
+Inside Registry.
+
+Diagram:
+
+CircuitBreakerRegistry
+          │
+          ▼
+ inventoryCB
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+INTERNAL DATA STRUCTURE
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Suppose:
+
+sliding-window-size = 10
+
+CircuitBreaker stores:
+
+✅ Success
+❌ Failure
+
+Last 10 Calls
+
+Example:
+
+[S,S,F,S,F,S,F,S,F,F]
+
+S = Success
+F = Failure
+
+This is called Sliding Window.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+CLOSED STATE INTERNALS
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+State:
+
+CLOSED
+
+Meaning:
+
+Traffic allowed.
+
+Diagram:
+
+Request ───► CircuitBreaker ───► Service
+
+Every call updates statistics.
+
+Call 1 ✅
+Call 2 ✅
+Call 3 ❌
+Call 4 ❌
+Call 5 ❌
+
+Stored in memory.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+FAILURE RATE CALCULATION
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Window:
+
+[S,S,F,F,F]
+
+Success = 2
+
+Failure = 3
+
+Rate:
+
+3 / 5 × 100
+
+= 60%
+
+Threshold:
+
+50%
+
+Result:
+
+OPEN Circuit
+
+Diagram:
+
+Failures > Threshold
+          │
+          ▼
+State Change
+          │
+          ▼
+OPEN
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+OPEN STATE INTERNALS
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Service Down.
+
+CircuitBreaker says:
+
+"Stop calling."
+
+Requests:
+
+Client
+   │
+   ▼
+CircuitBreaker
+   │
+   └──► Reject Immediately ❌
+
+No network call.
+
+Huge Performance Savings.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+HOW OPEN STATE IS TRACKED
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+When opened:
+
+CircuitBreaker remembers:
+
+openedTimestamp
+
+Example:
+
+20:00:00
+
+Config:
+
+wait-duration-in-open-state=10s
+
+Current Time?
+
+20:00:08
+
+Only 8 seconds passed.
+
+Remain OPEN.
+
+Current Time?
+
+20:00:11
+
+11 seconds passed.
+
+Move to HALF OPEN.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+HALF OPEN INTERNALS
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Config:
+
+permitted-number-of-calls-in-half-open-state = 3
+
+Circuit maintains counter:
+
+allowedTestCalls=3
+
+Diagram:
+
+HALF OPEN
+      │
+      ├──► Test Call #1
+      ├──► Test Call #2
+      └──► Test Call #3
+
+No other calls allowed.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+SUCCESSFUL RECOVERY
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+HALF OPEN
+
+Test1 ✅
+Test2 ✅
+Test3 ✅
+
+Result:
+
+HALF_OPEN ─────► CLOSED
+
+Statistics reset.
+
+Normal traffic resumes.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+FAILED RECOVERY
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+HALF OPEN
+
+Test1 ✅
+Test2 ❌
+Test3 ❌
+
+Result:
+
+HALF_OPEN ─────► OPEN
+
+Service still unhealthy.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+INTERNAL RETRY + CIRCUIT BREAKER COMBINATION
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+@Retry
+@CircuitBreaker
+
+Flow:
+
+Request
+   │
+   ▼
+Retry Proxy
+   │
+   ▼
+Circuit Breaker Proxy
+   │
+   ▼
+Service
+
+Diagram:
+
+Client ─► Retry ─► CircuitBreaker ─► Method
+
+If Failure:
+
+Method ❌
+  │
+  ▼
+CircuitBreaker records failure
+  │
+  ▼
+Retry retries
+
+Very Important:
+
+CircuitBreaker learns from every failed attempt.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+RATE LIMITER INTERNALLY
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Imagine Tokens.
+
+Config:
+
+limit-for-period=2
+limit-refresh-period=5s
+
+Internal Bucket:
+
+[Token][Token]
+
+Request1
+
+Consume Token.
+
+[Token]
+
+Request2
+
+Consume Token.
+
+[]
+
+Request3
+
+No Token.
+
+Rejected.
+
+After 5 seconds:
+
+Bucket Refilled
+
+[Token][Token]
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+BULKHEAD INTERNALLY
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Think Semaphore.
+
+Config:
+
+max-concurrent-calls=3
+
+Internal Counter:
+
+Available=3
+
+Request1
+
+Available=2
+
+Request2
+
+Available=1
+
+Request3
+
+Available=0
+
+Request4
+
+Rejected ❌
+
+Request finishes.
+
+Available=1
+
+New request allowed.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+FALLBACK INTERNALS
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+After retries exhausted:
+
+Proxy catches exception.
+
+Looks for:
+
+fallbackMethod
+
+Example:
+
+fallbackMethod="getAllOrdersFallback"
+
+Proxy executes:
+
+getAllOrdersFallback(exception)
+
+Diagram:
+
+Method ❌
+   │
+   ▼
+Retry Exhausted
+   │
+   ▼
+Fallback Method
+   │
+   ▼
+Response Returned
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+COMPLETE INTERNAL PIPELINE
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Client
+  ─► Controller
+  ─► Spring Proxy
+  ─► RateLimiter
+  ─► Bulkhead
+  ─► Retry
+  ─► CircuitBreaker
+  ─► Actual Method
+  ─► RestClient/OpenFeign
+  ─► Inventory Service
+
+Failure Path:
+
+Inventory Down ❌
+      │
+      ▼
+Exception
+      │
+      ▼
+CircuitBreaker records failure
+      │
+      ▼
+Retry retries
+      │
+      ▼
+Still Failed
+      │
+      ▼
+Fallback
+      │
+      ▼
+Return Safe Response
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 THE ENTIRE STORY IN ONE SENTENCE
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Resilience4J works by creating Spring AOP proxies around your methods; those proxies intercept every call, consult the configured Retry/CircuitBreaker/RateLimiter/Bulkhead objects stored in registries, decide whether the call is allowed, monitor the result, update internal statistics, perform retries or state transitions when needed, and finally invoke a fallback method if the original operation cannot be completed successfully.

@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mystatefulset
+  namespace: mynamespace
+spec:
+  selector:
+    matchLabels:
+      app: mynewdeployment1
+  serviceName: headlessservice
+  podManagementPolicy: OrderedReady
+  persistentVolumeClaimRetentionPolicy: 
+        whenDeleted: Retain
+        whenScaled: Retain   
+  replicas: 3
+  template:
+    metadata:
+      labels:
+        app: mynewdeployment1
+    spec:
+      containers:
+      - name: mynewdeployment1
+        image: nginx:latest
+        ports:
+        - containerPort: 80
+          name: web
+        volumeMounts:
+        - name: www
+          mountPath: /usr/share/nginx/html
+  volumeClaimTemplates:
+  - metadata:
+      name: www
+    spec:
+      accessModes: [ "ReadWriteOnce" ]
+      resources:
+        requests:
+          storage: 1Gi
+       

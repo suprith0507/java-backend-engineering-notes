@@ -1,0 +1,638 @@
+Your confusion comes from mixing up three different things: service discovery, actual HTTP request execution, and distributed tracing. Once you separate them, the entire Spring Cloud architecture becomes much easier to understand.
+
+🌈 COMPLETE NOTES: EUREKA + MICROMETER + ZIPKIN
+========================================================
+Spring Boot 4.2 | Spring Cloud 2026.0 | OpenFeign
+API Gateway | Eureka | LoadBalancer | Distributed Tracing
+========================================================
+
+🟦 1. FIRST UNDERSTAND THE BIG PICTURE
+--------------------------------------------------------
+Your project contains:
+
+🟣 API Gateway      : 8080
+🟡 Eureka Server    : 8761
+🔵 Order Service    : 9020
+🟢 Inventory Service: 9010
+🟠 Zipkin Server    : 9411
+⚪ Config Server    : 8888
+
+Each component has a DIFFERENT responsibility.
+
+👤 Client -> 🟣 Gateway -> 🔵 Order -> 🟢 Inventory
+                  |              |
+                  v              v
+             Eureka lookup   Eureka lookup
+                  |
+                  v
+             Routing decision
+
+⚠️ The Eureka lookups shown above are logical
+discovery operations, not necessarily HTTP calls
+to Eureka Server during every business request.
+
+🟦 2. WHAT DOES EUREKA ACTUALLY DO?
+--------------------------------------------------------
+Imagine you have an Order Service and Inventory Service.
+
+Without Eureka:
+
+Order Service must know:
+Inventory address = 192.168.192.1:9010
+
+Problem:
+What if the Inventory Service changes its IP/port?
+
+Eureka solves this using SERVICE DISCOVERY.
+
+🟢 Inventory -> Register -> 🟡 Eureka Registry
+🔵 Order     -> Register -> 🟡 Eureka Registry
+🟣 Gateway   -> Fetch Registry -> 🟡 Eureka Registry
+
+Eureka stores information such as:
+
+SERVICE NAME       ADDRESS
+--------------------------------------
+ORDER-SERVICE      192.168.192.1:9020
+INVENTORY-SERVICE  192.168.192.1:9010
+
+💡 Eureka is like a telephone directory.
+
+You ask the directory for someone's number,
+then call that number directly.
+
+You do NOT communicate through the directory
+while speaking to that person.
+
+🟦 3. EUREKA HAS TWO SEPARATE ACTIVITIES
+--------------------------------------------------------
+🟡 ACTIVITY A: BACKGROUND SERVICE DISCOVERY
+
+🟢 Inventory -> Register/Heartbeat -> 🟡 Eureka
+🔵 Order     -> Register/Heartbeat -> 🟡 Eureka
+🟣 Gateway   -> Registry Refresh  -> 🟡 Eureka
+
+These operations happen independently of
+individual business requests.
+
+🟢 ACTIVITY B: ACTUAL BUSINESS REQUEST
+
+👤 Client -> Gateway -> Order -> Inventory -> Response
+
+Eureka Server is NOT in this direct HTTP path.
+
+That distinction is the KEY to your confusion!
+
+🟦 4. WHAT HAPPENS WHEN YOU CALL YOUR API?
+--------------------------------------------------------
+Request:
+
+GET /api/v1/orders/core/allOrders
+
+STEP 1: Client sends request to Gateway.
+
+STEP 2: Gateway matches your configured route.
+
+uri: lb://ORDER-SERVICE
+
+STEP 3: Spring Cloud LoadBalancer identifies a
+usable Order Service instance using discovery data.
+
+An already cached service registry can be used.
+
+STEP 4: Gateway sends request directly to Order.
+
+STEP 5: Order processes the request.
+
+STEP 6: Order calls Inventory using OpenFeign.
+
+STEP 7: Inventory responds to Order.
+
+STEP 8: Order responds through Gateway to Client.
+
+ACTUAL HTTP COMMUNICATION:
+
+👤 Client -> 🟣 Gateway -> 🔵 Order -> 🟢 Inventory
+👤 Client <- 🟣 Gateway <- 🔵 Order <- 🟢 Inventory
+
+Where is Eureka Server?
+
+✅ It helped make service addresses discoverable.
+❌ It is not a proxy for these business HTTP calls.
+
+🟦 5. WHY IS EUREKA NOT IN THE SAME ZIPKIN TRACE?
+--------------------------------------------------------
+Understand what a distributed trace represents.
+
+ONE TRACE = One logical operation tracked across
+participating services using propagated context.
+
+For example:
+
+Client -> Gateway -> Order -> Inventory
+
+If tracing is configured correctly:
+
+Gateway   -> Trace ID = AAA
+Order     -> Trace ID = AAA
+Inventory -> Trace ID = AAA
+
+Why the same ID?
+
+Because tracing context is propagated via
+HTTP headers such as traceparent.
+
+But Eureka background requests are independent.
+
+Example:
+
+Gateway -> Eureka registry refresh -> Trace BBB
+Order   -> Eureka heartbeat        -> Trace CCC
+
+These activities are not children of Trace AAA.
+
+Therefore:
+
+✅ Eureka may have its OWN traces.
+❌ Eureka is not automatically included in AAA.
+
+IMPORTANT:
+Even if Eureka is instrumented and sends spans
+to Zipkin, those spans normally belong to
+separate operations.
+
+🟦 6. TRACE ID VS SPAN ID
+--------------------------------------------------------
+Suppose a request has:
+
+Trace ID = AAA
+
+Gateway   -> TRACE AAA | SPAN 111
+Order     -> TRACE AAA | SPAN 222
+Inventory -> TRACE AAA | SPAN 333
+
+TRACE ID:
+Identifies the overall distributed request.
+
+SPAN ID:
+Identifies an individual timed operation.
+
+PARENT SPAN:
+Represents the parent operation of another span.
+
+A single service can create multiple spans.
+
+Example:
+
+Gateway server span -> Gateway client span
+   -> Order server span -> Feign client span
+   -> Inventory server span
+
+All can share TRACE AAA.
+
+The actual number of spans depends on
+which operations are instrumented.
+
+🟦 7. THE EXACT PROBLEM YOU EXPERIENCED
+--------------------------------------------------------
+Initially your logs showed:
+
+🔴 API GATEWAY
+Trace ID = AAA
+
+🔴 ORDER SERVICE
+Trace ID = BBB
+
+🔴 INVENTORY SERVICE
+Trace ID = CCC
+
+Every service had tracing enabled.
+
+But enabling tracing in every service does NOT
+automatically guarantee distributed correlation.
+
+WHY?
+
+Because TWO things are required:
+
+1️⃣ Each service must create/record spans.
+2️⃣ Trace context must cross HTTP boundaries.
+
+Your initial problem was with requirement 2.
+
+🟦 8. HOW DOES TRACE CONTEXT CROSS SERVICES?
+--------------------------------------------------------
+Using an HTTP request header called traceparent.
+
+Example:
+
+traceparent: 00-<trace-id>-<span-id>-01
+
+This carries:
+00         -> Format version
+trace-id   -> Shared trace identity
+span-id    -> Parent context for next service
+01         -> Sampled flag
+
+Example:
+
+Gateway starts Trace AAA.
+Gateway sends an HTTP request to Order.
+
+Gateway -> traceparent: AAA -> Order
+
+Order extracts AAA and continues the trace.
+
+Order -> traceparent: AAA -> Inventory
+
+Inventory extracts AAA and continues the trace.
+
+✅ Same Trace ID across services.
+✅ Different spans for operations.
+
+Note: The actual traceparent header uses
+hexadecimal trace/span identifiers.
+
+🟦 9. YOUR FIRST ISSUE: GATEWAY MDC WAS EMPTY
+--------------------------------------------------------
+Your initial Gateway logs showed:
+
+[                         ]
+
+But Order logs contained Trace ID values.
+
+WHY?
+
+Gateway uses reactive WebFlux/Reactor.
+
+Reactive execution can switch between threads.
+MDC is thread-local logging context.
+
+Reactor uses its own Context mechanism for
+propagating information through a reactive chain.
+
+So trace context might exist even when MDC
+is empty at a particular logging location.
+
+THE CHANGE THAT WORKED FOR YOUR LOGS:
+
+application.properties:
+
+spring.reactor.context-propagation=auto
+
+After enabling it:
+
+✅ Gateway custom filter logs displayed trace IDs.
+✅ Request and response logs were correlated.
+
+IMPORTANT:
+This property helps restore observation context
+across reactive operators.
+
+It is different from exporting spans to Zipkin
+and different from injecting HTTP trace headers.
+
+🟦 10. SECOND ISSUE: OUTBOUND HEADERS WERE MISSING
+--------------------------------------------------------
+After MDC started working, your traces still differed.
+
+Gateway = Trace AAA
+Order   = Trace BBB
+
+You inspected incoming headers in Order Service:
+
+traceparent     = null
+b3              = null
+X-B3-TraceId    = null
+X-B3-SpanId     = null
+
+Meaning:
+
+Order had received no tracing headers among
+the standard formats you checked.
+
+Then you enabled Netty wiretap logging.
+
+Wiretap showed the ACTUAL outbound HTTP request.
+
+Initially:
+
+Gateway -> HTTP request WITHOUT traceparent -> Order
+
+✅ Routing worked.
+✅ Response was HTTP 200.
+❌ Distributed trace propagation was missing.
+
+This proves that successful HTTP routing and
+successful distributed tracing are separate things.
+
+🟦 11. THIRD ISSUE: GATEWAY OBSERVABILITY SETUP
+--------------------------------------------------------
+Your Gateway already contained:
+
+spring-boot-starter-zipkin
+
+And Maven confirmed:
+
+✅ micrometer-tracing
+✅ micrometer-tracing-bridge-brave
+✅ brave
+✅ context-propagation
+✅ reactor-netty-http
+✅ zipkin-reporter-brave
+
+But those dependencies alone did not establish
+that outbound Gateway observation was active.
+
+We then added:
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-actuator</artifactId>
+</dependency>
+
+After restarting, the outgoing request contained:
+
+traceparent: 00-6b2593849a02aebd2d7e69d0dca97fca-...
+
+And Gateway's active Trace ID was:
+
+6b2593849a02aebd2d7e69d0dca97fca
+
+✅ The IDs matched!
+✅ Gateway injected W3C tracing context.
+
+The observed change strongly points to the
+Actuator/observability setup as the missing piece.
+
+However, this test by itself does not identify
+the exact auto-configuration class responsible.
+
+🟦 12. WHAT DOES MICROMETER REALLY DO?
+--------------------------------------------------------
+Micrometer provides observation and tracing APIs.
+
+Brave provides the tracer implementation.
+
+A simplified internal sequence:
+
+HTTP Request -> Observation -> Brave -> Span
+                     |
+                     v
+              Trace Context
+
+Instrumented client -> Inject tracing headers
+Receiving server     -> Extract tracing headers
+
+Completed sampled spans -> Zipkin Reporter -> Zipkin
+
+REMEMBER:
+
+🟢 Micrometer Observation = Observe operations
+🟡 Micrometer Tracing     = Common tracing API
+🔵 Brave                  = Tracer implementation
+🟠 Zipkin Reporter        = Exports span data
+🟣 Zipkin                 = Stores/displays traces
+
+⚠️ Zipkin does not transport your business HTTP
+requests or generate your application's trace IDs.
+
+🟦 13. HOW DOES OPENFEIGN FIT INTO THIS?
+--------------------------------------------------------
+In your Order Service:
+
+OrdersService
+    |
+    v
+ProductsOpenFeignClient.getAllProducts()
+
+OpenFeign sends an HTTP request to Inventory.
+
+With Micrometer observation instrumentation,
+Feign can create an HTTP client span and
+propagate the trace context.
+
+Example:
+
+🔵 Order (AAA) -> OpenFeign (AAA) -> 🟢 Inventory (AAA)
+
+A relevant dependency is:
+
+<dependency>
+    <groupId>io.github.openfeign</groupId>
+    <artifactId>feign-micrometer</artifactId>
+</dependency>
+
+For Spring Cloud OpenFeign, verify that its
+MicrometerObservationCapability is active.
+
+This dependency belongs in services that use
+Feign. Your Gateway uses Netty routing, not Feign.
+
+🟦 14. WHY DID YOU SEE MULTIPLE INVENTORY CALLS?
+--------------------------------------------------------
+Your logs also revealed:
+
+OrdersService.getAllOrders() -> Called twice
+
+Inventory Service -> Multiple GET requests
+
+That is a SEPARATE diagnostic problem.
+
+Potential causes:
+- Controller invokes service more than once.
+- More than one HTTP client call is made.
+- A custom AOP aspect invokes methods again.
+- Resilience4j Retry causes another attempt.
+- Other concurrent callers invoke Inventory.
+
+Do not assume tracing itself caused the calls.
+
+To investigate:
+1. Check the controller method.
+2. Check service method calls.
+3. Check @Retry and other annotations.
+4. Check custom AOP advice.
+5. Correlate individual HTTP calls by trace ID.
+
+Your logs do not establish which cause applies.
+
+🟦 15. HOW CAN EUREKA APPEAR IN ZIPKIN?
+--------------------------------------------------------
+Scenario A: Normal business request
+
+Client -> Gateway -> Order -> Inventory
+
+Zipkin:
+Trace AAA
+- Gateway spans
+- Order spans
+- Inventory spans
+
+Eureka is absent from this business trace.
+
+Scenario B: Separate Eureka HTTP operation
+
+Gateway/Eureka Client -> Eureka Server
+
+If that operation is instrumented and its
+context is propagated, Zipkin can record
+Eureka-related client/server spans.
+
+But they normally belong to a DIFFERENT trace.
+
+Example:
+
+Trace BBB -> Eureka registry request
+Trace CCC -> Eureka heartbeat
+
+Merely adding Zipkin dependencies to Eureka
+does not force Eureka into Trace AAA.
+
+💡 Service usage and trace membership differ.
+
+A service can be vital to your architecture
+without executing inside every business request.
+
+🟦 16. WHAT ABOUT CONFIG SERVER?
+--------------------------------------------------------
+Config Server behaves similarly in this respect.
+
+At startup or configuration refresh:
+
+Order -> Config Server -> Configuration data
+
+During an ordinary business request:
+
+Client -> Gateway -> Order -> Inventory
+
+Config Server need not participate.
+
+Therefore Config Server is also not automatically
+part of every business trace.
+
+🟦 17. WHAT SHOULD YOU EXPECT IN YOUR PROJECT?
+--------------------------------------------------------
+EXPECTED BUSINESS TRACE:
+
+👤 Client -> 🟣 Gateway -> 🔵 Order -> 🟢 Inventory
+                 AAA          AAA           AAA
+
+BACKGROUND INFRASTRUCTURE:
+
+🟣 Gateway -> 🟡 Eureka      [Independent operation]
+🔵 Order   -> 🟡 Eureka      [Independent operation]
+🔵 Order   -> ⚪ Config      [Startup/refresh]
+
+OBSERVABILITY:
+
+Gateway spans   -> 🟠 Zipkin
+Order spans     -> 🟠 Zipkin
+Inventory spans -> 🟠 Zipkin
+
+Each service reports completed sampled spans.
+
+Zipkin correlates spans with matching trace IDs
+and their parent-child relationships.
+
+🟦 18. FINAL CONFIGURATION REMINDER
+--------------------------------------------------------
+Gateway application.properties:
+
+spring.reactor.context-propagation=auto
+management.tracing.sampling.probability=1.0
+management.tracing.propagation.type=w3c
+management.tracing.export.zipkin.endpoint=http://localhost:9411/api/v2/spans
+
+Dependencies:
+- spring-cloud-starter-gateway-server-webflux
+- spring-boot-starter-zipkin
+- spring-boot-starter-actuator
+- spring-cloud-starter-netflix-eureka-client
+
+For Order and Inventory:
+- Configure tracing and Zipkin export.
+- Use matching context propagation formats.
+- Instrument outbound HTTP clients.
+- Use identifiable spring.application.name values.
+
+Use sampling=1.0 for local learning/testing.
+
+🟦 19. HOW TO VERIFY EVERYTHING
+--------------------------------------------------------
+1️⃣ Call your API through Gateway.
+2️⃣ Read Gateway's trace ID.
+3️⃣ Verify outbound traceparent.
+4️⃣ Read Order Service's trace ID.
+5️⃣ Read Inventory Service's trace ID.
+6️⃣ Open Zipkin and find the trace.
+7️⃣ Verify related spans under one trace.
+
+Expected:
+
+Gateway TRACE = AAA
+Order TRACE   = AAA
+Inventory     = AAA
+
+If Gateway and Order IDs match, that HTTP
+boundary propagated context successfully.
+
+If Zipkin shows all relevant spans, collection
+and correlation are also working.
+
+🟩 20. MOST IMPORTANT INTERVIEW CONCEPTS
+--------------------------------------------------------
+Q: Does Eureka handle business HTTP traffic?
+A: No. It supplies service discovery information.
+
+Q: Is Eureka called for every Gateway request?
+A: Not necessarily. Eureka clients cache registry
+   information, and Gateway can use cached data.
+
+Q: Does Eureka have to appear in the same trace?
+A: No. Background discovery work is independent.
+
+Q: Why do Gateway, Order and Inventory share an ID?
+A: The tracing context is propagated over HTTP.
+
+Q: Can spans have different IDs in one trace?
+A: Yes. That is expected.
+
+Q: Does MDC create distributed traces?
+A: No. MDC holds log correlation information.
+
+Q: Does Zipkin intercept HTTP calls?
+A: No. Applications export span data to Zipkin.
+
+Q: Can Eureka have its own traces?
+A: Yes, if its operations are instrumented and
+   exported, but they need not match business traces.
+
+Q: Does adding Zipkin automatically trace everything?
+A: No. Relevant operations require instrumentation,
+   propagation and successful exporting.
+
+🟩 FINAL MEMORY TRICK
+========================================================
+🟡 EUREKA  = WHERE IS THE SERVICE?
+🟣 GATEWAY = WHERE SHOULD I ROUTE THE REQUEST?
+🔵 FEIGN   = HOW DO I CALL ANOTHER SERVICE?
+🟢 MICROMETER = HOW DO I OBSERVE THE OPERATION?
+🟠 BRAVE   = HOW IS TRACING IMPLEMENTED?
+🟪 ZIPKIN  = WHERE CAN I VIEW THE TRACE?
+
+THE WHOLE STORY IN ONE LINE:
+
+Eureka finds services -> Gateway/Feign call services
+-> Micrometer/Brave trace calls -> Zipkin displays spans.
+
+🎯 MOST IMPORTANT TAKEAWAY:
+Eureka helps BUILD the communication path.
+It is not necessarily PART of the execution path.
+
+That is why Eureka can work perfectly without
+appearing in your Order Service's Zipkin trace.
+========================================================
+
+
+The distinction to remember is discovery versus execution versus observation. That is the main conceptual correction that makes your Gateway, Eureka, Feign and Zipkin architecture fit together.

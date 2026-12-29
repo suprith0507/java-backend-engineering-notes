@@ -1,0 +1,100 @@
+🐳 DOCKER & LICENSED SOFTWARE: COMPLETE SHORT SUMMARY
+════════════════════════════════════════════════════════════════
+🟢 1. ARE LICENSED SOFTWARE IMAGES AVAILABLE IN DOCKER?
+════════════════════════════════════════════════════════════════
+✅ YES! Commercial software can be distributed as Docker images.
+Examples: Microsoft SQL Server, Oracle Database, IBM MQ.
+✅ Images may be hosted on Docker Hub or vendor registries.
+✅ Microsoft SQL Server → Microsoft Container Registry (MCR).
+✅ Downloading an image does NOT grant a commercial license.
+
+🟦 [Docker Registry] → [Docker Pull] → [Image] → [Container]
+
+════════════════════════════════════════════════════════════════
+🔵 2. CAN I RUN SQL SERVER ENTERPRISE WITHOUT A LICENSE?
+════════════════════════════════════════════════════════════════
+✅ Docker may allow the container to start.
+✅ SQL Server may function normally, depending on configuration.
+❌ Production use without appropriate licensing is unauthorized.
+⚠️ A running container does NOT prove licensing compliance.
+
+🟦 [Enterprise Image] → [Container Starts] → [SQL Server Runs]
+                                                    ↓
+                                      🔴 [License Still Required]
+
+════════════════════════════════════════════════════════════════
+🟡 3. HOW WILL MICROSOFT KNOW I AM USING IT?
+════════════════════════════════════════════════════════════════
+📡 TELEMETRY:
+SQL Server on Linux collects certain installation, usage,
+and diagnostic information by default.
+This does NOT establish automatic license-violation detection.
+
+🔍 LICENSING AUDITS:
+In business environments, software inventories and license
+records may reveal installations without valid entitlements.
+
+📋 COMPLIANCE VERIFICATION:
+Organizations may need to demonstrate that their software
+deployments match their purchased licenses.
+
+⚠️ Microsoft does not necessarily know immediately when you
+start an SQL Server container on your personal laptop.
+
+🟦 [SQL Server Usage] → [Possible Compliance Review]
+                                  ↓
+                         [License Verification]
+
+════════════════════════════════════════════════════════════════
+🔴 4. HOW WILL MICROSOFT IMPOSE A FINE?
+════════════════════════════════════════════════════════════════
+❌ There is no universal automatic fine when Docker starts.
+❌ Downloading an image does not automatically trigger a penalty.
+
+Possible enforcement process:
+
+🟦 [Evidence of Unlicensed Use] → [Compliance Investigation]
+             → [Licensing Review] → [Possible Payment/Legal Action]
+
+Consequences depend on the license agreement and circumstances.
+They may involve purchasing missing licenses or other remedies.
+
+════════════════════════════════════════════════════════════════
+🟣 5. WHAT IF I RUN IT ON MY PERSONAL LAPTOP?
+════════════════════════════════════════════════════════════════
+✅ The container might run successfully.
+✅ You might receive no immediate licensing warning.
+✅ No automatic fine is established merely by starting Docker.
+❌ Lack of detection does not make unlicensed use permissible.
+
+════════════════════════════════════════════════════════════════
+🟢 6. WHICH SQL SERVER EDITION SHOULD I USE?
+════════════════════════════════════════════════════════════════
+🟢 Developer   → FREE for development/testing, not production.
+🟢 Express     → FREE, including permitted production use.
+🟡 Evaluation  → FREE for 180 days, no production rights.
+🔴 Enterprise  → PAID license required for commercial production.
+🔴 Standard    → PAID license required for commercial production.
+
+For your Spring Boot learning projects:
+⭐ SQL Server Developer Edition is the best choice.
+
+════════════════════════════════════════════════════════════════
+🏆 FINAL TAKEAWAY
+════════════════════════════════════════════════════════════════
+📦 Docker Image = Packaged software.
+⚙️ Docker Container = Running software instance.
+📜 Software License = Legal permission to use the software.
+
+🟦 [Download] → [Run] → [Works Technically]
+                                ≠
+                      [Legally Licensed]
+
+🔥 REMEMBER:
+"Docker does not automatically enforce software licensing.
+ Software running successfully does not mean its usage is legal.
+ Licensing obligations still apply inside containers."
+════════════════════════════════════════════════════════════════
+
+
+Official references: SQL Server licensing and SQL Server telemetry documentation.

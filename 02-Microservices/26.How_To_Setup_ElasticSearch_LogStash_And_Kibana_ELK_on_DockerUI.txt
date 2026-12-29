@@ -1,0 +1,435 @@
+You can run all three containers directly from Docker Desktop's graphical interface, without Docker Compose or docker run. Docker Desktop supports running images with container names, port mappings, environment variables and volume mounts through its Images view.
+
+We'll keep your Spring Boot applications running in IntelliJ on Windows and use host.docker.internal for communication between the Docker containers.
+
+🌈 ELK STACK USING DOCKER DESKTOP UI
+==================================================
+Windows 11 | Docker Desktop | Spring Boot 4.2
+NO DOCKER COMPOSE | NO docker run COMMANDS
+==================================================
+
+🟦 1. FINAL ARCHITECTURE
+--------------------------------------------------
+🟣 Gateway ----\
+🔵 Order -------+-> 📁 JSON Files -> 🟠 Logstash
+🟢 Inventory --/                         |
+                                          v
+                                  🔵 Elasticsearch
+                                          |
+                                          v
+                                     🟣 Kibana
+
+Ports:
+Elasticsearch = 9200
+Kibana        = 5601
+Logstash      = No exposed port for file input
+
+All Spring Boot services run in IntelliJ.
+All ELK components run inside Docker Desktop.
+
+🟦 2. DOWNLOAD THE THREE IMAGES
+--------------------------------------------------
+STEP 1: Open Docker Desktop.
+STEP 2: Go to Images / Docker Hub search.
+STEP 3: Find or pull these official image names:
+
+ELASTICSEARCH:
+docker.elastic.co/elasticsearch/elasticsearch:9.6.0
+
+KIBANA:
+docker.elastic.co/kibana/kibana:9.6.0
+
+LOGSTASH:
+docker.elastic.co/logstash/logstash:9.6.0
+
+Use the same version for all three.
+
+After downloading:
+
+Docker Desktop -> Images
+
+You should see all three images.
+
+If your UI cannot pull an image from its full
+registry address, use the image's official
+registry pull option and then return to the UI.
+
+🟦 3. CREATE WINDOWS FOLDERS
+--------------------------------------------------
+In File Explorer, create:
+
+C:\elk-lab
+C:\elk-lab\logs
+C:\elk-lab\pipeline
+
+Create this file using Notepad or IntelliJ:
+
+C:\elk-lab\pipeline\logstash.conf
+
+We will fill it in Step 8.
+
+🟦 4. RUN ELASTICSEARCH FROM THE UI
+--------------------------------------------------
+Docker Desktop -> Images -> Elasticsearch -> Run
+
+Expand Optional settings.
+
+CONTAINER NAME:
+elasticsearch
+
+PORT MAPPING:
+Host port      = 9200
+Container port = 9200
+
+ENVIRONMENT VARIABLES:
+
+Name: discovery.type
+Value: single-node
+
+Name: xpack.security.enabled
+Value: false
+
+Name: ES_JAVA_OPTS
+Value: -Xms1g -Xmx1g
+
+VOLUME (recommended):
+Use a named volume such as elk-esdata.
+
+Container path:
+/usr/share/elasticsearch/data
+
+If your Docker Desktop version doesn't offer
+named-volume creation in the Run dialog, you
+can omit persistence for the initial test.
+
+Click RUN.
+
+⚠️ Security is disabled ONLY for this local lab.
+Do not expose Elasticsearch publicly.
+
+🟦 5. VERIFY ELASTICSEARCH
+--------------------------------------------------
+Docker Desktop -> Containers -> elasticsearch
+
+Status should be Running.
+
+Open your browser:
+
+http://localhost:9200
+
+Expected:
+JSON response containing Elasticsearch information.
+
+Example fields:
+name
+cluster_name
+version
+tagline
+
+✅ Elasticsearch is running.
+
+If unavailable:
+Check the container Logs tab.
+
+🟦 6. RUN KIBANA FROM THE UI
+--------------------------------------------------
+Docker Desktop -> Images -> Kibana -> Run
+
+Expand Optional settings.
+
+CONTAINER NAME:
+kibana
+
+PORT MAPPING:
+Host port      = 5601
+Container port = 5601
+
+ENVIRONMENT VARIABLE:
+
+Name:
+ELASTICSEARCH_HOSTS
+
+Value:
+http://host.docker.internal:9200
+
+Why host.docker.internal?
+
+Kibana is running INSIDE a Docker container.
+
+Elasticsearch is accessible through the
+published Windows host port 9200.
+
+Docker Desktop provides host.docker.internal
+to reach the host from a container.
+
+⚠️ Do not use localhost:9200 inside Kibana.
+That would refer to the Kibana container itself.
+
+Click RUN.
+
+🟦 7. VERIFY KIBANA
+--------------------------------------------------
+Docker Desktop -> Containers -> kibana
+
+Check its Logs tab.
+
+Once ready, open:
+
+http://localhost:5601
+
+Expected:
+Kibana web interface.
+
+If Kibana cannot connect to Elasticsearch:
+- Check Elasticsearch is running.
+- Check port 9200 is published.
+- Check ELASTICSEARCH_HOSTS spelling.
+- Check Kibana container logs.
+
+🟦 8. CREATE THE LOGSTASH PIPELINE
+--------------------------------------------------
+Open:
+
+C:\elk-lab\pipeline\logstash.conf
+
+Paste:
+
+input {
+  file {
+    path => "/usr/share/logstash/input-logs/*.json"
+    mode => "tail"
+    start_position => "beginning"
+    codec => json
+  }
+}
+
+filter {
+  if ![service] {
+    mutate {
+      add_field => {
+        "service" => "unknown-service"
+      }
+    }
+  }
+}
+
+output {
+  elasticsearch {
+    hosts => ["http://host.docker.internal:9200"]
+    index => "microservices-logs-%{+YYYY.MM.dd}"
+    data_stream => false
+    ilm_enabled => false
+  }
+
+  stdout {
+    codec => rubydebug
+  }
+}
+
+UNDERSTAND:
+
+INPUT  -> Read JSON log files.
+FILTER -> Add service field if missing.
+OUTPUT -> Send documents to Elasticsearch.
+
+Logstash will READ the files automatically.
+
+🟦 9. RUN LOGSTASH FROM THE UI
+--------------------------------------------------
+Docker Desktop -> Images -> Logstash -> Run
+
+Expand Optional settings.
+
+CONTAINER NAME:
+logstash
+
+PORT MAPPING:
+None needed.
+
+VOLUME MAPPING 1:
+
+Host path:
+C:\elk-lab\pipeline
+
+Container path:
+/usr/share/logstash/pipeline
+
+VOLUME MAPPING 2:
+
+Host path:
+C:\elk-lab\logs
+
+Container path:
+/usr/share/logstash/input-logs
+
+Select bind mounts and read-only access if
+your UI offers those options.
+
+IMPORTANT:
+Mount the pipeline FOLDER, not just an
+unrelated file path.
+
+The pipeline folder must contain logstash.conf.
+
+Click RUN.
+
+🟦 10. VERIFY LOGSTASH
+--------------------------------------------------
+Docker Desktop -> Containers -> logstash
+
+Open Logs.
+
+Look for:
+- Pipeline started
+- File input initialized
+- Elasticsearch connection established
+
+If Logstash reports connection refused,
+check that Elasticsearch is available from
+the host and that the output address is:
+
+http://host.docker.internal:9200
+
+🟦 11. SPRING BOOT CONFIGURATION
+--------------------------------------------------
+Your Spring Boot applications still run locally.
+
+Their Logback configuration should write files
+into this Windows folder:
+
+C:/elk-lab/logs
+
+Example active log files:
+
+C:/elk-lab/logs/order-service.json
+C:/elk-lab/logs/inventory-service.json
+C:/elk-lab/logs/api-gateway.json
+
+In logback-spring.xml, the important part is:
+
+<property
+    name="LOG_DIR"
+    value="C:/elk-lab/logs"/>
+
+And your RollingFileAppender should contain:
+
+${LOG_DIR}/${appName}.json
+
+Use the LogstashEncoder configuration from the
+previous guide.
+
+Every log event should be written as one JSON line.
+
+No ELK Docker changes are needed in the
+Spring Boot application's HTTP configuration.
+
+🟦 12. TEST THE COMPLETE PIPELINE
+--------------------------------------------------
+Start your microservices in IntelliJ.
+
+Call:
+
+GET http://localhost:8080/api/v1/orders/core/allOrders
+
+Expected flow:
+
+Order log.info() -> Logback -> order-service.json
+-> Logstash File Input -> JSON Codec
+-> Elasticsearch Index -> Kibana
+
+Check:
+1. JSON log files are growing.
+2. Logstash shows ingested events.
+3. Elasticsearch has an index.
+4. Kibana can search the documents.
+
+🟦 13. CREATE KIBANA DATA VIEW
+--------------------------------------------------
+Open Kibana:
+
+http://localhost:5601
+
+Go to:
+Stack Management -> Data Views -> Create
+
+Name:
+Microservices Logs
+
+Index pattern:
+microservices-logs-*
+
+Timestamp field:
+@timestamp
+
+Save.
+
+Open Discover.
+
+Choose:
+Microservices Logs
+
+Select a time range that includes your events.
+
+Example searches:
+
+service : "order-service"
+
+service : "inventory-service"
+
+level : "ERROR"
+
+traceId : "your-actual-trace-id"
+
+✅ You can now search logs from your services.
+
+🟦 14. COMMON DOCKER UI PROBLEMS
+--------------------------------------------------
+❌ Elasticsearch stops:
+Check memory allocation and container logs.
+
+❌ Kibana cannot connect:
+Use host.docker.internal:9200.
+
+❌ Logstash pipeline missing:
+Check the pipeline directory bind mount.
+
+❌ No files found:
+Check the Windows logs directory mount.
+
+❌ No logs in Kibana:
+Check JSON files -> Logstash -> Elasticsearch
+-> Data View -> Time Filter.
+
+❌ Logstash skips old log lines:
+File input remembers read positions.
+Append a NEW log event and test again.
+
+🟩 15. FINAL DOCKER DESKTOP SETUP
+==================================================
+CONTAINER       HOST PORT     PURPOSE
+--------------------------------------------------
+elasticsearch   9200          Store/search logs
+kibana          5601          View/search logs
+logstash        None          Read/process logs
+
+CONNECTIONS:
+
+Spring Boot -> C:\elk-lab\logs -> Logstash
+Logstash -> host.docker.internal:9200 -> Elasticsearch
+Kibana   -> host.docker.internal:9200 -> Elasticsearch
+
+🎯 MOST IMPORTANT:
+Docker Desktop UI replaces the Docker Compose
+container creation process.
+
+Your Logback and Logstash pipeline configuration
+remain essentially the same.
+
+No need to install Elasticsearch, Kibana or
+Logstash separately on Windows.
+==================================================
+
+
+One important detail: The UI setup above uses published host ports instead of a custom Docker network, so you can manage each container separately from Docker Desktop. For production, use secured Elasticsearch connections, dedicated credentials and persistent storage rather than this simplified local configuration.
+
+Official references: Docker Desktop Images UI, Elastic Docker installation, and Docker Desktop networking.

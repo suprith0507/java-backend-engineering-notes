@@ -1,0 +1,789 @@
+Suprith, let's understand Kubernetes Ingress using your existing GKE eCommerce microservices project, including its architecture, components, advantages, CLI commands, declarative YAML, request flow, and troubleshooting.
+
+The example below uses GKE's built-in Ingress controller, so you don't need to install a separate controller.
+
+ ═══════════════════════════════════════════════════════════════
+ 🌐 KUBERNETES INGRESS: COMPLETE GUIDE
+ 🎯 Project: eCommerce Microservices on Google GKE
+ ═══════════════════════════════════════════════════════════════
+
+ 🟢 1. WHAT IS INGRESS?
+ ───────────────────────────────────────────────────────────────
+ Ingress is a Kubernetes API resource that defines how external
+ HTTP/HTTPS requests are routed to Services inside a cluster.
+
+ Ingress supports:
+ ✅ Path-based routing
+ ✅ Host-based routing
+ ✅ HTTPS/TLS termination
+ ✅ Multiple Services behind one external entry point
+ ✅ Centralized HTTP routing configuration
+
+ IMPORTANT:
+ Ingress is NOT a Service type.
+ Ingress is NOT itself a load balancer.
+ Ingress contains routing rules.
+ An Ingress Controller implements those rules.
+
+ 🟢 2. WHAT PROBLEM DOES INGRESS SOLVE?
+ ───────────────────────────────────────────────────────────────
+ Imagine our eCommerce application has:
+
+ API Gateway       : 8080
+ Order Service     : 8081
+ Inventory Service : 8082
+ Product Service   : 8083
+
+ ❌ WITHOUT INGRESS: SEPARATE LOADBALANCER SERVICES
+
+ Internet
+    |
+    +-- LB1 (Public IP1) --> API Gateway
+    |
+    +-- LB2 (Public IP2) --> Order Service
+    |
+    +-- LB3 (Public IP3) --> Inventory Service
+    |
+    +-- LB4 (Public IP4) --> Product Service
+
+ Problems:
+ ❌ Multiple public entry points
+ ❌ Multiple cloud load balancers may increase costs
+ ❌ More external infrastructure to manage
+ ❌ HTTP routing rules distributed across applications
+
+ ✅ WITH INGRESS:
+
+ Internet
+    |
+    v
+ [One External Application Load Balancer]
+    |
+    v
+ [Ingress routing rules]
+    |
+    +-- /orders    --> Order Service
+    +-- /inventory --> Inventory Service
+    +-- /products  --> Product Service
+    +-- /          --> API Gateway
+
+ ✅ One external IP can serve multiple HTTP applications.
+ ✅ Centralized host/path routing.
+ ✅ Individual backend Services can remain ClusterIP.
+
+ NOTE:
+ One Ingress does not always mean one load balancer.
+ Actual infrastructure depends on the Ingress controller.
+
+ 🟢 3. INGRESS VS LOADBALANCER SERVICE
+ ───────────────────────────────────────────────────────────────
+ FEATURE                 LOADBALANCER       INGRESS
+ ---------------------------------------------------------------
+ Kubernetes resource     Service            Ingress
+ Primary purpose         Expose Service     HTTP routing
+ Typical routing         L4                 L7
+ HTTP path routing       Not inherent       Yes
+ Hostname routing        Not inherent       Yes
+ TLS termination         Provider-specific  Controller-specific
+ Multiple backends       Not inherent       Yes
+ External infrastructure Cloud-dependent    Controller-dependent
+ HTTP/HTTPS              Yes                Yes
+ Arbitrary TCP/UDP       Yes                Not via standard API
+
+ L4 = Transport layer (IP, TCP, UDP, ports)
+ L7 = Application layer (HTTP hostnames, paths, headers)
+
+ IMPORTANT:
+ Ingress does not eliminate the cloud load balancer.
+ On GKE, the Ingress controller provisions and configures
+ a Google Cloud Application Load Balancer.
+
+ 🟢 4. COMPONENTS OF INGRESS
+ ───────────────────────────────────────────────────────────────
+ 1️⃣ Ingress Resource
+    Kubernetes YAML object containing routing rules.
+
+ 2️⃣ Ingress Controller
+    Watches Kubernetes resources and configures routing.
+    Without a controller, Ingress rules do nothing.
+
+ 3️⃣ IngressClass
+    Identifies which controller should handle an Ingress.
+    IngressClass behavior is controller-dependent.
+
+ 4️⃣ Backend Services
+    Kubernetes Services receiving routed traffic.
+
+ 5️⃣ Pods
+    Applications that ultimately process requests.
+
+ 6️⃣ External Load Balancer
+    Receives internet traffic and forwards it to backends.
+
+ 7️⃣ DNS (Optional)
+    Maps a domain name to the external IP address.
+
+ 8️⃣ TLS Certificate (Optional)
+    Enables HTTPS and encrypted client connections.
+
+ 🟢 5. WHAT HAPPENS BEHIND THE SCENES ON GKE?
+ ───────────────────────────────────────────────────────────────
+ Step 1: You create an Ingress YAML resource.
+ Step 2: kubectl sends it to the Kubernetes API server.
+ Step 3: The API server stores the desired configuration.
+ Step 4: The GKE Ingress controller observes the resource.
+ Step 5: It reconciles Google Cloud load-balancing resources.
+ Step 6: Google Cloud configures forwarding and URL routing.
+ Step 7: The load balancer receives an external IP.
+ Step 8: GKE updates the Ingress status with that IP.
+ Step 9: External HTTP requests reach the configured backend.
+
+ GKE's external HTTP(S) load-balancing infrastructure includes:
+ - Forwarding rules
+ - Target HTTP/HTTPS proxies
+ - URL maps
+ - Backend services
+ - Health checks
+ - Instance groups or network endpoint groups (NEGs)
+
+ Example:
+
+ Browser
+    |
+    v
+ Public IP : 80/443
+    |
+    v
+ Google Cloud Application Load Balancer
+    |
+    v
+ URL Map: /orders --> order-service
+    |
+    v
+ Backend endpoint
+    |
+    v
+ Order Service Pod
+
+ With container-native load balancing, NEGs can identify
+ Pod endpoints directly. Traffic does not necessarily
+ pass through the Kubernetes ClusterIP virtual address.
+
+ 🟢 6. OUR CURRENT ECOMMERCE ARCHITECTURE
+ ───────────────────────────────────────────────────────────────
+ Existing environment:
+
+ Platform: Google Kubernetes Engine
+ Cluster : ecommercecluster
+ Region  : europe-west2
+ Namespace: default
+
+ Applications include:
+ API Gateway
+ Order Service
+ Inventory/Product services
+ Config Server
+ MySQL
+ Kafka
+ Zipkin
+
+ We previously decided:
+ ✅ Use Kubernetes Service DNS instead of Eureka.
+
+ RECOMMENDED ARCHITECTURE FOR OUR PROJECT:
+
+ Internet
+    |
+    v
+ [GKE Ingress / External Application Load Balancer]
+    |
+    v
+ [API Gateway ClusterIP Service : 8080]
+    |
+    +-- /api/v1/orders/* --> Order Service
+    |
+    +-- Other routes --> Appropriate Microservices
+    |
+    +-- Internal calls --> Kubernetes Service DNS
+
+ Internal supporting components:
+
+ Order Service --> MySQL
+ Order Service --> Kafka
+ Microservices --> Zipkin
+ Microservices --> Config Server
+
+ 🔴 IMPORTANT DESIGN DECISION:
+ Since our project already has a Spring Cloud API Gateway,
+ we do NOT need to expose every microservice through Ingress.
+
+ The simplest architecture is:
+
+ Internet --> Ingress --> API Gateway --> Internal Services
+
+ Advantages:
+ ✅ One public application entry point
+ ✅ API Gateway retains application routing
+ ✅ Internal services remain private
+ ✅ Minimal Ingress configuration
+ ✅ No unnecessary direct exposure of MySQL/Kafka/Zipkin
+
+ 🟢 7. STEP-BY-STEP CONFIGURATION ON GKE
+ ───────────────────────────────────────────────────────────────
+
+ STEP 1: VERIFY OUR CURRENT KUBERNETES CONTEXT
+
+ kubectl config current-context
+
+ Expected context:
+ gke_kubernetes-project-519016_europe-west2_ecommercecluster
+
+ Verify resources:
+
+ kubectl get deployments
+ kubectl get pods
+ kubectl get svc
+ kubectl get ingress
+
+ Check the actual API Gateway Service name and port.
+
+ For the example below, we ASSUME:
+ Service name = api-gateway
+ Service port = 8080
+ Namespace    = default
+
+ Replace these if your actual names differ.
+
+ STEP 2: VERIFY GKE HTTP LOAD BALANCING
+
+ gcloud container clusters describe ecommercecluster \
+   --region=europe-west2 \
+   --format="yaml(addonsConfig.httpLoadBalancing)"
+
+ Run the command on one line in Windows CMD if necessary.
+
+ The HttpLoadBalancing add-on should be enabled.
+ It is normally enabled by default.
+
+ STEP 3: ENSURE API GATEWAY HAS A CLUSTERIP SERVICE
+
+ Example api-gateway-service.yaml:
+
+ apiVersion: v1
+ kind: Service
+ metadata:
+   name: api-gateway
+   namespace: default
+ spec:
+   type: ClusterIP
+   selector:
+     app: api-gateway
+   ports:
+     - name: http
+       port: 8080
+       targetPort: 8080
+       protocol: TCP
+
+ IMPORTANT:
+ The selector must match your existing API Gateway Pod labels.
+
+ Check:
+ kubectl get pods --show-labels
+
+ Create/update:
+ kubectl apply -f api-gateway-service.yaml
+
+ Verify:
+ kubectl get svc api-gateway
+ kubectl get endpointslices -l kubernetes.io/service-name=api-gateway
+
+ STEP 4: CREATE INGRESS USING DECLARATIVE YAML
+
+ File: ecommerce-ingress.yaml
+
+ apiVersion: networking.k8s.io/v1
+ kind: Ingress
+ metadata:
+   name: ecommerce-ingress
+   namespace: default
+   annotations:
+     kubernetes.io/ingress.class: "gce"
+ spec:
+   defaultBackend:
+     service:
+       name: api-gateway
+       port:
+         number: 8080
+
+ Explanation:
+
+ apiVersion:
+   networking.k8s.io/v1 is the stable Ingress API.
+
+ kind:
+   Ingress creates an Ingress resource.
+
+ metadata.name:
+   Name of our Ingress resource.
+
+ kubernetes.io/ingress.class:
+   "gce" selects the GKE external Ingress controller.
+
+ defaultBackend:
+   Routes unmatched HTTP requests to API Gateway.
+
+ service.name:
+   References an existing Kubernetes Service.
+
+ service.port.number:
+   Refers to the Service port, NOT necessarily containerPort.
+
+ NOTE:
+ GKE Ingress commonly uses the legacy ingress.class annotation
+ rather than spec.ingressClassName for controller selection.
+
+ STEP 5: APPLY THE YAML
+
+ kubectl apply -f ecommerce-ingress.yaml
+
+ STEP 6: CHECK THE RESOURCE
+
+ kubectl get ingress
+
+ Example output after provisioning:
+
+ NAME                CLASS    HOSTS   ADDRESS        PORTS
+ ecommerce-ingress   <none>   *       34.x.x.x       80
+
+ The ADDRESS is illustrative, not your actual public IP.
+ CLASS may show <none> because GKE uses the annotation.
+
+ STEP 7: INSPECT INGRESS
+
+ kubectl describe ingress ecommerce-ingress
+
+ Look for:
+ - Backend Service
+ - External Address
+ - Events
+ - Load-balancer provisioning errors
+
+ STEP 8: TEST FROM YOUR WINDOWS COMPUTER
+
+ curl.exe http://<EXTERNAL-IP>/api/v1/orders/core/allOrders
+
+ Replace <EXTERNAL-IP> with the real address.
+
+ Expected:
+ The request reaches your Spring Cloud API Gateway.
+ The Gateway routes it to the Order Service.
+ The Order Service returns the API response.
+
+ IMPORTANT:
+ This assumes your existing Gateway route matches the path
+ and the Order Service is healthy.
+
+ 🟢 8. IMPERATIVE / INLINE CLI CONFIGURATION
+ ───────────────────────────────────────────────────────────────
+ Kubernetes also supports imperative Ingress creation.
+
+ Example:
+
+ kubectl create ingress ecommerce-ingress \
+   --class=gce \
+   --rule="/=api-gateway:8080"
+
+ ⚠️ GKE-SPECIFIC CAUTION:
+ --class=gce sets spec.ingressClassName.
+ GKE's built-in controller relies on its class annotation.
+ Therefore this command is NOT equivalent to our GKE YAML.
+
+ For GKE, use a generated YAML file and apply it:
+
+ kubectl create ingress ecommerce-ingress \
+   --rule="/=api-gateway:8080" \
+   --dry-run=client -o yaml > ecommerce-ingress.yaml
+
+ Then edit ecommerce-ingress.yaml to add:
+
+ metadata:
+   annotations:
+     kubernetes.io/ingress.class: "gce"
+
+ Then:
+
+ kubectl apply -f ecommerce-ingress.yaml
+
+ RECOMMENDATION:
+ Use declarative YAML for GKE.
+ It is easier to review, version-control and reproduce.
+
+ 🟢 9. PATH-BASED ROUTING EXAMPLE
+ ───────────────────────────────────────────────────────────────
+ Suppose we want to expose different backend Services.
+
+ Browser
+    |
+    v
+ Ingress
+    |
+    +-- /api/v1/orders    --> order-service
+    +-- /api/v1/products  --> product-service
+    +-- /                 --> api-gateway
+
+ Example YAML (illustrative Service names and ports):
+
+ apiVersion: networking.k8s.io/v1
+ kind: Ingress
+ metadata:
+   name: ecommerce-path-ingress
+   annotations:
+     kubernetes.io/ingress.class: "gce"
+ spec:
+   rules:
+     - http:
+         paths:
+           - path: /api/v1/orders
+             pathType: Prefix
+             backend:
+               service:
+                 name: order-service
+                 port:
+                   number: 8081
+           - path: /api/v1/products
+             pathType: Prefix
+             backend:
+               service:
+                 name: product-service
+                 port:
+                   number: 8083
+   defaultBackend:
+     service:
+       name: api-gateway
+       port:
+         number: 8080
+
+ ⚠️ Do not apply this alternative without checking:
+ 1. Actual Service names and ports
+ 2. Application controller URL mappings
+ 3. Whether the API Gateway is supposed to own these routes
+ 4. GKE URL-map and path-matching behavior
+
+ Ingress normally forwards the original request path.
+ It does NOT automatically remove /api/v1/orders.
+
+ Also, a GKE URL map's matching behavior is controller-
+ specific and should not be assumed identical to an
+ arbitrary NGINX Ingress controller.
+
+ 🟢 10. HOST-BASED ROUTING
+ ───────────────────────────────────────────────────────────────
+ Different domain names can target different Services.
+
+ Example:
+
+ orders.example.com   --> order-service
+ shop.example.com     --> api-gateway
+
+ YAML structure:
+
+ spec:
+   rules:
+     - host: orders.example.com
+       http:
+         paths:
+           - path: /
+             pathType: Prefix
+             backend:
+               service:
+                 name: order-service
+                 port:
+                   number: 8081
+
+ DNS must point the hostname to the load balancer's IP.
+ The hostname must be a domain you control.
+
+ 🟢 11. PATH TYPES
+ ───────────────────────────────────────────────────────────────
+ Kubernetes defines three path types:
+
+ Exact:
+   /orders matches exactly /orders.
+
+ Prefix:
+   /orders matches /orders and /orders/123.
+   It does not match /ordersxyz.
+
+ ImplementationSpecific:
+   Matching semantics depend on the controller.
+
+ GKE may implement routing with its own URL-map semantics.
+ Always validate actual matching behavior after deployment.
+
+ 🟢 12. HTTPS / TLS
+ ───────────────────────────────────────────────────────────────
+ HTTP  : Port 80
+ HTTPS : Port 443
+
+ TLS provides encrypted communication between the client
+ and the HTTPS endpoint.
+
+ Request flow with TLS termination:
+
+ Browser -- HTTPS --> Load Balancer -- HTTP/HTTPS --> Backend
+
+ HTTPS to the load balancer does NOT automatically guarantee
+ HTTPS encryption on the backend connection.
+
+ For GKE, a common option is Google-managed certificates.
+ A real domain and suitable certificate configuration are
+ needed before public HTTPS is ready.
+
+ Standard Ingress TLS syntax:
+
+ spec:
+   tls:
+     - hosts:
+         - shop.example.com
+       secretName: ecommerce-tls
+
+ This standard syntax is NOT a complete GKE-managed
+ certificate configuration.
+ GKE supports provider-specific certificate integrations.
+
+ 🟢 13. INGRESS CONTROLLER VS INGRESS RESOURCE
+ ───────────────────────────────────────────────────────────────
+ Ingress Resource:
+   WHAT routing rules do we want?
+
+ Ingress Controller:
+   HOW should those routing rules be implemented?
+
+ Example:
+
+ kubectl apply -f ecommerce-ingress.yaml
+           |
+           v
+ Kubernetes API Server
+           |
+           v
+ GKE Ingress Controller
+           |
+           v
+ Google Cloud Application Load Balancer configuration
+
+ The controller continuously reconciles desired state
+ against the infrastructure configuration.
+
+ 🟢 14. DOES INGRESS REPLACE KUBERNETES SERVICES?
+ ───────────────────────────────────────────────────────────────
+ ❌ No.
+
+ Ingress references Services.
+ Services identify application backends.
+ Pods run the actual applications.
+
+ For a typical controller:
+
+ Client --> Ingress entry point --> Service backend --> Pods
+
+ On GKE with NEGs, the actual data path can reach Pod
+ endpoints directly instead of traversing the ClusterIP.
+
+ 🟢 15. DOES INGRESS REPLACE SPRING CLOUD API GATEWAY?
+ ───────────────────────────────────────────────────────────────
+ ❌ Not necessarily.
+
+ Ingress responsibilities:
+ - External HTTP entry point
+ - Host/path routing
+ - TLS termination
+ - Cloud load-balancer integration
+
+ Spring Cloud Gateway responsibilities:
+ - Application-level routing
+ - Gateway filters
+ - Authentication integration
+ - Resilience and application policies
+ - Request/response transformations
+
+ For our project:
+
+ Internet --> Ingress --> Spring Cloud Gateway
+                                  |
+                                  +--> Order Service
+                                  +--> Inventory Service
+                                  +--> Product Service
+
+ This is a valid architecture.
+
+ But if the Gateway only performs basic path routing,
+ some functionality may overlap with Ingress.
+
+ 🟢 16. IMPORTANT LIMITATIONS
+ ───────────────────────────────────────────────────────────────
+ ❌ Standard Ingress is intended for HTTP/HTTPS.
+ ❌ It does not directly expose arbitrary Kafka/MySQL ports.
+ ❌ It requires a functioning Ingress controller.
+ ❌ Routing does not automatically provide authentication.
+ ❌ It does not automatically rewrite URLs.
+ ❌ Controller annotations are not universally portable.
+ ❌ External load-balancer provisioning may incur costs.
+ ❌ Backend health checks must succeed for reliable routing.
+
+ Kafka and MySQL should normally remain internal.
+
+ 🟢 17. TROUBLESHOOTING COMMANDS
+ ───────────────────────────────────────────────────────────────
+
+ View Ingress:
+ kubectl get ingress -o wide
+
+ Inspect Ingress:
+ kubectl describe ingress ecommerce-ingress
+
+ View YAML:
+ kubectl get ingress ecommerce-ingress -o yaml
+
+ Check Gateway Service:
+ kubectl get svc api-gateway
+
+ Check Pod labels:
+ kubectl get pods --show-labels
+
+ Check backend endpoints:
+ kubectl get endpointslices \
+   -l kubernetes.io/service-name=api-gateway
+
+ Check Gateway logs:
+ kubectl logs deployment/<GATEWAY-DEPLOYMENT-NAME>
+
+ Check all resources:
+ kubectl get pods,svc,ingress
+
+ Typical issues:
+
+ ADDRESS empty:
+   Load balancer still provisioning or controller error.
+
+ HTTP 404:
+   Wrong Ingress rule or application route.
+
+ HTTP 502/503:
+   Backend unhealthy, unreachable or misconfigured.
+
+ No endpoints:
+   Service selector mismatch or unavailable Pods.
+
+ HTTPS failure:
+   Certificate, DNS or TLS configuration problem.
+
+ 🟢 18. COST CONSIDERATIONS FOR OUR FREE TEST ACCOUNT
+ ───────────────────────────────────────────────────────────────
+ IMPORTANT:
+ A GKE Ingress can provision billable Google Cloud resources.
+
+ Potential charges include:
+ - Application Load Balancer
+ - Forwarding rules
+ - Data processing
+ - Public IP usage
+ - Other applicable networking resources
+
+ Free trial credits are not the same as zero infrastructure cost.
+
+ For our learning environment:
+ ✅ Prefer one Ingress instead of many external LBs.
+ ✅ Keep internal Services as ClusterIP.
+ ✅ Delete unused external load balancers.
+ ✅ Use kubectl port-forward for temporary local testing.
+
+ Delete the test Ingress:
+
+ kubectl delete ingress ecommerce-ingress
+
+ Verify cleanup:
+
+ kubectl get ingress
+
+ Cloud resource cleanup may take additional time.
+ Check Google Cloud load-balancing resources afterward.
+
+ 🟢 19. IMPORTANT: INGRESS VS GATEWAY API
+ ───────────────────────────────────────────────────────────────
+ Ingress:
+ - Stable Kubernetes API
+ - Widely supported
+ - Simpler routing model
+ - API feature development is frozen
+
+ Gateway API:
+ - Newer Kubernetes networking API
+ - More expressive routing model
+ - Separates infrastructure and route responsibilities
+ - Recommended by Kubernetes for new development
+
+ ALSO IMPORTANT:
+ The community ingress-nginx controller was retired in
+ March 2026. Do not confuse it with GKE's GCE controller
+ or other separately maintained NGINX-based controllers.
+
+ 🟢 20. FINAL UNDERSTANDING
+ ───────────────────────────────────────────────────────────────
+ ClusterIP:
+   Provides an internal Service endpoint.
+
+ NodePort:
+   Exposes a Service on a port of eligible cluster nodes.
+
+ LoadBalancer:
+   Requests external load-balancing infrastructure.
+
+ Ingress:
+   Defines HTTP/HTTPS routing rules to backend Services.
+
+ Ingress Controller:
+   Implements those rules using actual routing infrastructure.
+
+ 🎯 OUR RECOMMENDED ECOMMERCE DESIGN
+
+ Internet
+    |
+    v
+ GKE External Application Load Balancer
+    |
+    v
+ ecommerce-ingress
+    |
+    v
+ api-gateway (ClusterIP : 8080)
+    |
+    +--> Order Service --> MySQL
+    |
+    +--> Inventory Service
+    |
+    +--> Product Service
+    |
+    +--> Internal Kafka / Zipkin / Config Server integrations
+
+ ✅ One external entry point
+ ✅ Internal Kubernetes Service discovery
+ ✅ Existing Spring Cloud Gateway preserved
+ ✅ No Eureka required
+ ✅ Simple, maintainable HTTP routing architecture
+
+ ⭐ REMEMBER:
+ Ingress defines the routes.
+ Ingress Controller implements the routes.
+ Load Balancer receives external traffic.
+ Services identify backends.
+ Pods execute application code.
+ ═══════════════════════════════════════════════════════════════
+
+
+Official references:
+
+Kubernetes Ingress documentation
+GKE Ingress configuration
+Ingress controllers
+Ingress NGINX retirement

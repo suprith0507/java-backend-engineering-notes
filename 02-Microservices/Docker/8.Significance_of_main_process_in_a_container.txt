@@ -1,0 +1,827 @@
+No, Suprith. A Docker container can run multiple processes simultaneously. The term main process refers to the primary process Docker starts and tracks to determine the container's lifecycle.
+
+For your Nginx and Spring Boot applications, understanding this distinction will also clarify ENTRYPOINT, CMD, docker exec, docker attach, PID 1, and container shutdown.
+
+Below is the complete explanation in one copyable block, with compact horizontal diagrams and practical examples.
+
+🐳 DOCKER MAIN PROCESS, PID 1 & MULTIPLE PROCESSES
+══════════════════════════════════════════════════════════════════════
+🎯 MAIN PROCESS ≠ ONLY PROCESS INSIDE A CONTAINER
+══════════════════════════════════════════════════════════════════════
+
+📌 1. WHAT IS THE MAIN PROCESS?
+──────────────────────────────────────────────────────────────────────
+Every running Docker container has a primary process that Docker
+starts when the container is created and started.
+
+This is called the MAIN PROCESS or PRIMARY PROCESS.
+
+It is normally determined by:
+
+🔴 ENTRYPOINT + 🟡 CMD
+
+Example Dockerfile:
+
+FROM eclipse-temurin:25-jre
+
+WORKDIR /app
+
+COPY app.jar app.jar
+
+ENTRYPOINT ["java", "-jar", "app.jar"]
+
+When the container starts:
+
+[Docker Engine] → [Container] → [java -jar app.jar]
+                                       |
+                                       v
+                                  MAIN PROCESS
+
+The Java application is the container's main process.
+
+IMPORTANT:
+The main process determines the container's lifecycle.
+
+When the main process exits, the container normally stops.
+
+══════════════════════════════════════════════════════════════════════
+📌 2. DOES A CONTAINER SUPPORT ONLY ONE PROCESS?
+──────────────────────────────────────────────────────────────────────
+❌ NO!
+
+A container can run MULTIPLE processes simultaneously.
+
+However, it normally has ONE primary process whose lifecycle
+Docker tracks.
+
+Example:
+
+[Container] → [Main Process: PID 1]
+                    |
+                    +→ [Child Process: PID 7]
+                    |
+                    +→ [Child Process: PID 12]
+                    |
+                    +→ [Child Process: PID 18]
+
+All these processes can run inside the same container.
+
+✅ One primary process.
+✅ Multiple additional processes are allowed.
+✅ Additional processes can be created dynamically.
+✅ Processes can communicate and share container resources.
+
+Docker recommends one main SERVICE per container.
+
+This is different from saying one PROCESS per container.
+
+══════════════════════════════════════════════════════════════════════
+📌 3. WHAT IS PID 1?
+──────────────────────────────────────────────────────────────────────
+PID = Process Identifier.
+
+Every process has a process ID.
+
+In a typical Linux container:
+
+PID 1 = The first process in the container's PID namespace.
+
+Example:
+
+PID     PROCESS
+────────────────────────────
+1       java -jar app.jar
+15      helper-process
+22      sh
+29      another-process
+
+Here:
+
+PID 1  → Main Java process.
+PID 15 → Additional process.
+PID 22 → Shell process.
+PID 29 → Another process.
+
+IMPORTANT:
+PID numbers are relative to the container's PID namespace.
+
+The same process can have a different PID when viewed from
+the Docker host.
+
+⚠️ Exception:
+If Docker is started with --init, a tiny init process becomes
+PID 1 and launches the application as its child.
+
+══════════════════════════════════════════════════════════════════════
+📌 4. HOW DOES DOCKER DECIDE THE MAIN PROCESS?
+──────────────────────────────────────────────────────────────────────
+Docker uses the effective startup command.
+
+This comes from:
+
+• Dockerfile ENTRYPOINT
+• Dockerfile CMD
+• docker run command overrides
+
+Example 1:
+
+ENTRYPOINT ["java", "-jar", "app.jar"]
+
+Main process:
+java
+
+Example 2:
+
+CMD ["nginx", "-g", "daemon off;"]
+
+Main process:
+nginx
+
+Example 3:
+
+ENTRYPOINT ["sh", "-c"]
+CMD ["java -jar app.jar"]
+
+Main process:
+sh
+
+Java is launched by the shell.
+
+Example 4:
+
+ENTRYPOINT ["sh", "-c", "exec java -jar app.jar"]
+
+The shell replaces itself with Java using exec.
+
+Main process:
+java
+
+IMPORTANT:
+The startup command determines which executable becomes
+the primary process.
+
+══════════════════════════════════════════════════════════════════════
+📌 5. EXAMPLE: NGINX CONTAINER
+──────────────────────────────────────────────────────────────────────
+Consider your Nginx container:
+
+docker run -d --name mynginxcontainer2 -p 8082:80 nginx
+
+The official Nginx image starts Nginx in foreground mode.
+
+Nginx typically uses a master-worker process architecture.
+
+Example process structure:
+
+[Nginx Container]
+       |
+       +→ PID 1: Nginx Master Process
+                    |
+                    +→ Nginx Worker Process
+                    |
+                    +→ Nginx Worker Process
+
+🔷 COMPACT FLOW:
+
+[Docker] → [Nginx Master: PID 1] → [Worker 1 + Worker 2 + ...]
+
+Master process:
+• Manages Nginx worker processes.
+• Handles configuration reloads.
+• Coordinates shutdown.
+
+Worker processes:
+• Handle client connections.
+• Process HTTP requests.
+• Serve responses.
+
+IMPORTANT:
+Nginx can run multiple processes inside ONE container.
+
+The exact worker count depends on Nginx configuration
+and available resources.
+
+══════════════════════════════════════════════════════════════════════
+📌 6. EXAMPLE: SPRING BOOT CONTAINER
+──────────────────────────────────────────────────────────────────────
+Dockerfile:
+
+FROM eclipse-temurin:25-jre
+
+WORKDIR /app
+
+COPY app.jar app.jar
+
+ENTRYPOINT ["java", "-jar", "app.jar"]
+
+Run:
+
+docker run -d --name order-service order-service
+
+🔷 INTERNAL FLOW:
+
+[Docker Engine] → [Java Process: PID 1] → [Spring Boot]
+                                                |
+                                                v
+                                      [Application Threads]
+
+Spring Boot may have:
+• HTTP request-handling threads.
+• Garbage collection threads.
+• Scheduled task threads.
+• Database connection management threads.
+• Application background threads.
+
+IMPORTANT DISTINCTION:
+
+PROCESS ≠ THREAD
+
+A Java application can have many threads while remaining
+a single operating-system process.
+
+Example:
+
+[Java Process: PID 1] → [Thread A + Thread B + Thread C]
+
+These are threads inside one JVM process.
+
+They are NOT automatically separate operating-system processes.
+
+If the Java application launches another executable,
+that executable may become a separate child process.
+
+══════════════════════════════════════════════════════════════════════
+📌 7. PROCESS VS THREAD VS CONTAINER
+──────────────────────────────────────────────────────────────────────
+🐳 CONTAINER
+→ Isolated environment containing one or more processes.
+
+⚙️ PROCESS
+→ Running instance of a program.
+
+🧵 THREAD
+→ Execution unit within a process.
+
+Example:
+
+[Container] → [Java Process] → [Thread 1 + Thread 2 + Thread 3]
+
+Another example:
+
+[Container] → [Nginx Master] → [Worker Process 1 + Worker Process 2]
+
+Difference:
+
+Java threads:
+Multiple execution paths within one JVM process.
+
+Nginx workers:
+Separate operating-system processes.
+
+══════════════════════════════════════════════════════════════════════
+📌 8. WHAT HAPPENS WHEN WE USE docker exec?
+──────────────────────────────────────────────────────────────────────
+Suppose Nginx is running.
+
+Execute:
+
+docker exec -it mynginxcontainer2 sh
+
+Docker starts a NEW shell process inside the running container.
+
+BEFORE:
+
+[Container] → [Nginx Main Process]
+
+AFTER:
+
+[Container] → [Nginx Main Process] + [New Shell Process]
+
+Both processes can run simultaneously.
+
+The shell is NOT the container's main process.
+
+Example commands inside the shell:
+
+pwd
+ls
+ps
+exit
+
+When you type exit:
+
+• The additional shell exits.
+• Nginx continues running.
+• The container continues running.
+
+IMPORTANT:
+docker exec requires an already running container.
+
+It does not create a new container.
+
+══════════════════════════════════════════════════════════════════════
+📌 9. WHAT HAPPENS WHEN WE USE docker attach?
+──────────────────────────────────────────────────────────────────────
+Command:
+
+docker attach mynginxcontainer2
+
+Docker connects your terminal to the existing main process's
+standard input/output/error streams.
+
+BEFORE:
+
+[Container] → [Nginx Main Process]
+
+AFTER:
+
+[Your Terminal] ⇄ [Existing Nginx Main Process I/O]
+
+IMPORTANT:
+docker attach does NOT start a new process.
+
+It connects to the existing process.
+
+For Nginx:
+You may see logs or process output.
+
+You cannot execute Linux commands simply by typing ls or pwd,
+because Nginx is not a shell.
+
+══════════════════════════════════════════════════════════════════════
+📌 10. docker exec VS docker attach
+──────────────────────────────────────────────────────────────────────
+FEATURE                docker exec          docker attach
+──────────────────────────────────────────────────────────────────────
+Creates new process    ✅ Yes               ❌ No
+Uses existing process  No, starts another   ✅ Connects to its I/O
+Open new shell         ✅ With sh           ❌ Not automatically
+Execute commands       ✅ Yes               Depends on main process
+Main process changes   ❌ No                ❌ No
+Typical use            Debugging            Interactive process I/O
+
+EXAMPLE:
+
+docker exec -it mynginxcontainer2 sh
+
+→ Starts an additional shell.
+
+docker attach mynginxcontainer2
+
+→ Connects to Nginx's existing process I/O.
+
+For logs, prefer:
+
+docker logs -f mynginxcontainer2
+
+══════════════════════════════════════════════════════════════════════
+📌 11. WHY DOES A CONTAINER STOP WHEN PID 1 EXITS?
+──────────────────────────────────────────────────────────────────────
+Docker tracks the container's primary process.
+
+Example:
+
+ENTRYPOINT ["echo", "Hello Docker"]
+
+Run:
+
+docker run myimage
+
+Execution:
+
+[Container Starts] → [echo Hello Docker] → [echo Exits]
+                                               |
+                                               v
+                                        [Container Stops]
+
+Why?
+
+Because echo finishes immediately.
+
+There is no long-running primary process remaining.
+
+Another example:
+
+ENTRYPOINT ["java", "-jar", "app.jar"]
+
+Execution:
+
+[Container Starts] → [Java Application Running]
+                                |
+                                v
+                      [Container Remains Running]
+
+When Java exits:
+
+[Java Process Exits] → [Container Stops]
+
+IMPORTANT:
+Docker does not keep a container running merely because
+its filesystem exists.
+
+A running container requires its primary process to remain alive.
+
+══════════════════════════════════════════════════════════════════════
+📌 12. WHAT IF A CHILD PROCESS EXITS?
+──────────────────────────────────────────────────────────────────────
+Example:
+
+[PID 1: Nginx Master] → [Worker 1 + Worker 2]
+
+Suppose Worker 1 exits.
+
+The main Nginx process may remain alive.
+
+Result:
+The container can continue running.
+
+Nginx may create a replacement worker.
+
+Now suppose the Nginx master process exits.
+
+Result:
+The container normally stops.
+
+🔷 SUMMARY:
+
+[Child Exits] → [Main Still Running] → [Container Running]
+
+[Main Exits] → [Container Lifecycle Ends]
+
+══════════════════════════════════════════════════════════════════════
+📌 13. WHAT HAPPENS TO OTHER PROCESSES WHEN PID 1 EXITS?
+──────────────────────────────────────────────────────────────────────
+Example:
+
+[Container] → [PID 1: Main Process]
+                    |
+                    +→ [Child A]
+                    +→ [Child B]
+
+If PID 1 exits:
+
+• Docker considers the container stopped.
+• Remaining processes in the container's PID namespace
+  are normally terminated.
+• Docker does not automatically promote a child to PID 1.
+
+IMPORTANT:
+A child process remaining alive does not normally keep
+the container running after its primary process exits.
+
+══════════════════════════════════════════════════════════════════════
+📌 14. WHAT IS THE ROLE OF PID 1 IN SIGNAL HANDLING?
+──────────────────────────────────────────────────────────────────────
+When you execute:
+
+docker stop mynginxcontainer2
+
+Docker normally sends the configured stop signal
+(default SIGTERM on Linux) to the container's main process.
+
+🔷 FLOW:
+
+[docker stop] → [SIGTERM] → [PID 1] → [Graceful Shutdown]
+
+If the container does not stop within the timeout:
+
+[Timeout Expires] → [SIGKILL] → [Forced Termination]
+
+IMPORTANT:
+PID 1 has special signal-handling behavior in Linux.
+
+Applications running as PID 1 should handle shutdown signals
+correctly.
+
+A shell wrapper that fails to forward signals can interfere
+with graceful application shutdown.
+
+══════════════════════════════════════════════════════════════════════
+📌 15. WHY IS EXEC-FORM ENTRYPOINT RECOMMENDED?
+──────────────────────────────────────────────────────────────────────
+🟢 EXEC FORM:
+
+ENTRYPOINT ["java", "-jar", "app.jar"]
+
+Typical process:
+
+[Container PID 1: Java]
+
+Advantages:
+• Java runs directly.
+• Clear argument handling.
+• Easier signal handling.
+• No unnecessary shell wrapper.
+
+🟡 SHELL FORM:
+
+ENTRYPOINT java -jar app.jar
+
+Typical process:
+
+[Container PID 1: Shell] → [Java Process]
+
+Potential problem:
+The shell may not forward shutdown signals correctly.
+
+Better shell-based alternative:
+
+ENTRYPOINT ["sh", "-c", "exec java -jar app.jar"]
+
+The shell executes Java using exec.
+
+exec replaces the shell process with Java.
+
+🔷 FLOW:
+
+[PID 1: sh] → [exec java] → [PID 1: Java]
+
+IMPORTANT:
+The shell's exec command is different from docker exec.
+
+Shell exec:
+Replaces the current process with another executable.
+
+docker exec:
+Starts an additional process inside an existing container.
+
+══════════════════════════════════════════════════════════════════════
+📌 16. WHAT IS docker run --init?
+──────────────────────────────────────────────────────────────────────
+Docker supports an option:
+
+docker run --init IMAGE
+
+This inserts a small init process inside the container.
+
+Example:
+
+docker run -d --init --name order-service order-service
+
+Typical structure:
+
+[Container] → [PID 1: Tiny Init] → [Java Application]
+
+The init process helps:
+• Forward signals.
+• Reap orphaned child processes.
+• Prevent zombie-process accumulation.
+
+IMPORTANT:
+With --init, Java is not necessarily PID 1.
+
+The init process becomes PID 1.
+
+The application remains the primary workload managed by Docker.
+
+══════════════════════════════════════════════════════════════════════
+📌 17. WHAT ARE ZOMBIE PROCESSES?
+──────────────────────────────────────────────────────────────────────
+A zombie process is a process that has finished execution
+but whose exit status has not yet been collected by its parent.
+
+Example:
+
+[Parent Process] → [Child Process Exits]
+                           |
+                           v
+                 [Exit Status Not Collected]
+                           |
+                           v
+                    [Zombie Process]
+
+A correctly implemented parent or init process reaps
+terminated child processes.
+
+Docker's --init option can help with this responsibility.
+
+══════════════════════════════════════════════════════════════════════
+📌 18. HOW TO VIEW PROCESSES INSIDE A CONTAINER
+──────────────────────────────────────────────────────────────────────
+OPTION 1: Docker command
+
+docker top mynginxcontainer2
+
+Displays processes running inside the container.
+
+OPTION 2: Execute ps inside the container
+
+docker exec mynginxcontainer2 ps
+
+The command depends on utilities installed in the image.
+
+OPTION 3: Open a shell
+
+docker exec -it mynginxcontainer2 sh
+
+Then:
+
+ps
+ps -ef
+
+Note:
+Not every container image includes the same process utilities.
+
+OPTION 4: Inspect main process information
+
+docker inspect -f "{{.State.Pid}}" mynginxcontainer2
+
+This returns the main process PID as seen from the Docker host.
+
+Inside a typical Linux container, the primary process is PID 1.
+
+OPTION 5: Check running status
+
+docker inspect -f "{{.State.Running}}" mynginxcontainer2
+
+Output:
+true
+
+══════════════════════════════════════════════════════════════════════
+📌 19. PRACTICAL EXAMPLE USING ALPINE
+──────────────────────────────────────────────────────────────────────
+STEP 1: Start Alpine with a long-running main process.
+
+docker run -dit --name process-demo alpine sh
+
+Here:
+• -d → Detached mode.
+• -i → Keep standard input open.
+• -t → Allocate terminal.
+• sh → Main process.
+
+STEP 2: Check processes.
+
+docker top process-demo
+
+STEP 3: Start another shell.
+
+docker exec -it process-demo sh
+
+Now the container has:
+• Original main shell.
+• Additional shell started using docker exec.
+
+STEP 4: Exit additional shell.
+
+exit
+
+The original shell continues running.
+
+STEP 5: Verify container status.
+
+docker ps
+
+STEP 6: Stop container.
+
+docker stop process-demo
+
+STEP 7: Remove container.
+
+docker rm process-demo
+
+══════════════════════════════════════════════════════════════════════
+📌 20. SHOULD WE RUN MULTIPLE APPLICATIONS IN ONE CONTAINER?
+──────────────────────────────────────────────────────────────────────
+Technically, Docker supports multiple processes and services
+inside one container.
+
+However, the recommended design is generally:
+
+ONE MAIN SERVICE PER CONTAINER.
+
+Example Spring Boot microservices:
+
+✅ RECOMMENDED:
+
+[Order Container] + [Inventory Container] + [MySQL Container]
+
+Each container:
+• Has its own primary process.
+• Has an independent lifecycle.
+• Can be restarted separately.
+• Can be scaled separately.
+
+❌ GENERALLY AVOID:
+
+[One Container: Order + Inventory + MySQL]
+
+Why avoid this design?
+
+• More complicated process management.
+• Harder independent scaling.
+• Harder troubleshooting.
+• Coupled application lifecycles.
+• More complicated shutdown handling.
+
+IMPORTANT:
+One service per container does NOT mean one process per container.
+
+══════════════════════════════════════════════════════════════════════
+📌 21. COMMON MISUNDERSTANDINGS
+──────────────────────────────────────────────────────────────────────
+❓ Does a container support only one process?
+
+❌ No. Multiple processes are allowed.
+
+❓ Does a container have one primary process?
+
+✅ Normally yes.
+
+❓ Is the main process always PID 1?
+
+✅ Usually in a private Linux PID namespace.
+⚠️ With --init, the init process is PID 1.
+⚠️ Shared PID namespaces can change PID visibility.
+
+❓ Can the main process create child processes?
+
+✅ Yes.
+
+❓ Can docker exec create another process?
+
+✅ Yes.
+
+❓ Does docker attach create another process?
+
+❌ No.
+
+❓ Does exiting a docker exec shell stop the container?
+
+❌ Not normally.
+
+❓ Does exiting the main process stop the container?
+
+✅ Normally yes.
+
+❓ Are Java threads separate processes?
+
+❌ No. Threads are execution units within a process.
+
+❓ Can Nginx have multiple worker processes?
+
+✅ Yes.
+
+❓ Can one container run multiple services?
+
+✅ Technically yes, but separate containers are generally
+   preferred for independently managed services.
+
+❓ Can Docker automatically restart a stopped container?
+
+✅ Yes, if an appropriate restart policy is configured.
+
+Example:
+
+docker run -d --restart unless-stopped IMAGE
+
+══════════════════════════════════════════════════════════════════════
+🎯 22. FINAL SUMMARY
+══════════════════════════════════════════════════════════════════════
+
+🐳 CONTAINER
+   → Isolated environment for running processes.
+
+🔴 MAIN PROCESS
+   → Primary process whose lifecycle Docker tracks.
+
+🟢 PID 1
+   → First process in a typical private Linux PID namespace.
+
+🔵 CHILD PROCESS
+   → Additional process launched by another process.
+
+🟡 THREAD
+   → Execution unit within a process.
+
+🟣 docker exec
+   → Starts an additional process inside a running container.
+
+🟠 docker attach
+   → Connects to the existing main process's I/O.
+
+⚫ docker stop
+   → Requests graceful shutdown of the main process.
+
+🟢 --init
+   → Adds a small init process for signal forwarding and reaping.
+
+🔷 MOST IMPORTANT MENTAL MODEL:
+
+[Docker Container] → [Main Process] → [Child Processes / Threads]
+                           |
+                           v
+                    [Main Process Exits]
+                           |
+                           v
+                     [Container Stops]
+
+══════════════════════════════════════════════════════════════════════
+✅ ONE CONTAINER CAN RUN MANY PROCESSES.
+✅ DOCKER TRACKS THE PRIMARY PROCESS.
+✅ THE PRIMARY PROCESS CONTROLS THE CONTAINER LIFECYCLE.
+✅ ONE SERVICE PER CONTAINER IS THE GENERAL BEST PRACTICE.
+══════════════════════════════════════════════════════════════════════
+
+
+The most important distinction: A container is not limited to one process. It is designed around one primary workload, which can create multiple processes and threads. Docker's documentation explicitly supports multiple processes within a container while recommending separation of independently managed services.

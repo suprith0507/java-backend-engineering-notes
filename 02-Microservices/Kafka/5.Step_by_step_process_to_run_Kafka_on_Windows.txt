@@ -1,0 +1,1012 @@
+╔══════════════════════════════════════════════════════════════╗
+║      🚀 APACHE KAFKA 4.4 - WINDOWS MANUAL INSTALLATION       ║
+║       NO DOCKER | NO WSL | NO ZOOKEEPER                       ║
+╠══════════════════════════════════════════════════════════════╣
+║  2 BROKERS | 1 CONTROLLER | 5 PARTITIONS | REPLICATION = 2   ║
+║  1 PRODUCER | GROUP A = 3 | GROUP B = 1                      ║
+╚══════════════════════════════════════════════════════════════╝
+
+🟢 STEP 1: UNDERSTAND WHAT WE ARE BUILDING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+We will run THREE separate Kafka server processes
+on your Windows computer.
+
+   Process 1 → KRaft Controller
+   Process 2 → Kafka Broker 1
+   Process 3 → Kafka Broker 2
+
+PORT CONFIGURATION:
+
+   Controller → localhost:9093
+   Broker 1   → localhost:9092
+   Broker 2   → localhost:9094
+
+TOPIC:
+   orders
+
+PARTITIONS:
+   P0, P1, P2, P3, P4
+
+REPLICATION FACTOR:
+   2
+
+PRODUCER:
+   One console producer.
+
+CONSUMERS:
+   GroupA:
+      Consumer A1
+      Consumer A2
+      Consumer A3
+
+   GroupB:
+      Consumer B1
+
+ARCHITECTURE:
+
+   ┌──────────┐  ┌───────────────┐  ┌─────────────┐
+   │ Producer │─▶│ Kafka Cluster │─▶│  Consumers  │
+   └──────────┘  └───────────────┘  └─────────────┘
+
+The controller manages cluster metadata.
+
+The brokers store Kafka topic partitions.
+
+The consumers read the events.
+
+IMPORTANT:
+   Replication factor 2 means TWO copies in total.
+
+   One leader replica + one follower replica.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 STEP 2: VERIFY JAVA INSTALLATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+You already use Java for Spring Boot development.
+
+Open PowerShell.
+
+Execute:
+
+java -version
+
+Expected:
+   Java 17 or later.
+
+For example:
+   Java 21
+   Java 25
+
+Check:
+
+echo $env:JAVA_HOME
+
+If Java is not configured:
+
+1. Install a supported JDK.
+2. Set JAVA_HOME to the JDK installation directory.
+3. Add %JAVA_HOME%\bin to the Windows Path.
+4. Restart PowerShell.
+
+Verify again:
+
+java -version
+
+IMPORTANT:
+   Kafka 4.4 requires Java 17+.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 STEP 3: DOWNLOAD APACHE KAFKA
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open the official Apache Kafka downloads page.
+
+Select:
+
+   Apache Kafka 4.4.0
+
+Download the binary distribution:
+
+   kafka_2.13-4.4.0.tgz
+
+Do not download the source-code archive.
+
+Extract the downloaded archive using 7-Zip.
+
+Recommended final location:
+
+   C:\kafka
+
+After extraction, ensure this structure exists:
+
+   C:\kafka\bin
+   C:\kafka\config
+   C:\kafka\libs
+
+IMPORTANT:
+   Do not accidentally create:
+
+   C:\kafka\kafka_2.13-4.4.0\kafka_2.13-4.4.0
+
+Keep the Kafka installation path short.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 STEP 4: VERIFY KAFKA INSTALLATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell.
+
+Execute:
+
+cd C:\kafka
+
+Check:
+
+dir
+
+You should see:
+
+   bin
+   config
+   libs
+
+Check Windows scripts:
+
+dir .\bin\windows
+
+Look for:
+
+   kafka-storage.bat
+   kafka-server-start.bat
+   kafka-topics.bat
+   kafka-console-producer.bat
+   kafka-console-consumer.bat
+   kafka-consumer-groups.bat
+
+If these scripts are missing, stop and inspect
+the downloaded Kafka distribution.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟡 STEP 5: CREATE THREE CONFIGURATION FILES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+We need separate configuration files because
+three Kafka processes will run on the same computer.
+
+Create:
+
+   C:\kafka\config\controller.properties
+   C:\kafka\config\broker1.properties
+   C:\kafka\config\broker2.properties
+
+We will configure them individually.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟡 STEP 6: CONFIGURE THE KRAFT CONTROLLER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+File:
+
+C:\kafka\config\controller.properties
+
+Paste:
+
+process.roles=controller
+node.id=3
+
+listeners=CONTROLLER://localhost:9093
+controller.listener.names=CONTROLLER
+
+listener.security.protocol.map=CONTROLLER:PLAINTEXT
+
+controller.quorum.voters=3@localhost:9093
+
+log.dirs=C:/kafka/data/controller
+
+EXPLANATION:
+
+process.roles=controller
+   This process manages cluster metadata.
+
+node.id=3
+   Unique ID of the controller.
+
+listeners
+   Controller listens on port 9093.
+
+controller.quorum.voters
+   Defines the controller quorum.
+
+log.dirs
+   Directory storing controller metadata.
+
+IMPORTANT:
+   We have only one controller.
+
+   This is suitable for learning but does not
+   provide controller-quorum fault tolerance.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟡 STEP 7: CONFIGURE BROKER 1
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+File:
+
+C:\kafka\config\broker1.properties
+
+Paste:
+
+process.roles=broker
+node.id=1
+
+listeners=PLAINTEXT://localhost:9092
+advertised.listeners=PLAINTEXT://localhost:9092
+
+listener.security.protocol.map=PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+
+inter.broker.listener.name=PLAINTEXT
+controller.listener.names=CONTROLLER
+
+controller.quorum.voters=3@localhost:9093
+
+log.dirs=C:/kafka/data/broker1
+
+num.partitions=5
+
+offsets.topic.replication.factor=2
+
+transaction.state.log.replication.factor=2
+transaction.state.log.min.isr=1
+
+group.initial.rebalance.delay.ms=0
+
+EXPLANATION:
+
+process.roles=broker
+   This process stores Kafka data.
+
+node.id=1
+   Broker 1 ID.
+
+listeners
+   Broker 1 listens on port 9092.
+
+log.dirs
+   Broker 1 stores partition logs here.
+
+offsets.topic.replication.factor=2
+   Consumer offset topic has two replicas.
+
+num.partitions=5
+   Default partition count for auto-created topics.
+
+NOTE:
+   We will explicitly create our orders topic
+   with five partitions later.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟡 STEP 8: CONFIGURE BROKER 2
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+File:
+
+C:\kafka\config\broker2.properties
+
+Paste:
+
+process.roles=broker
+node.id=2
+
+listeners=PLAINTEXT://localhost:9094
+advertised.listeners=PLAINTEXT://localhost:9094
+
+listener.security.protocol.map=PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+
+inter.broker.listener.name=PLAINTEXT
+controller.listener.names=CONTROLLER
+
+controller.quorum.voters=3@localhost:9093
+
+log.dirs=C:/kafka/data/broker2
+
+num.partitions=5
+
+offsets.topic.replication.factor=2
+
+transaction.state.log.replication.factor=2
+transaction.state.log.min.isr=1
+
+group.initial.rebalance.delay.ms=0
+
+EXPLANATION:
+
+Broker 2 uses:
+   node.id=2
+   port=9094
+
+Broker 1 uses:
+   node.id=1
+   port=9092
+
+Both brokers communicate with the same controller.
+
+Both brokers belong to the same Kafka cluster.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 STEP 9: CREATE DATA DIRECTORIES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell.
+
+Execute:
+
+New-Item -ItemType Directory -Force C:\kafka\data\controller
+
+New-Item -ItemType Directory -Force C:\kafka\data\broker1
+
+New-Item -ItemType Directory -Force C:\kafka\data\broker2
+
+DIRECTORY STRUCTURE:
+
+   C:\kafka\data\controller
+   C:\kafka\data\broker1
+   C:\kafka\data\broker2
+
+IMPORTANT:
+   Each process must have its own storage directory.
+
+   Never configure both brokers to use
+   the same log.dirs directory.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 STEP 10: GENERATE ONE CLUSTER ID
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell.
+
+Execute:
+
+cd C:\kafka
+
+.\bin\windows\kafka-storage.bat random-uuid
+
+Example output:
+
+   MkU3OEVBNTcwNTJENDM2Qk
+   kXNY25LnS7WpHt9Ur6LJdw
+
+This is an illustrative ID.
+
+Copy the actual ID generated on your machine.
+
+IMPORTANT:
+   Generate the cluster ID only once.
+
+   Use the SAME cluster ID for:
+      Controller
+      Broker 1
+      Broker 2
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟠 STEP 11: FORMAT KRAFT STORAGE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Use your generated cluster ID.
+
+For the commands below, replace:
+
+   YOUR_CLUSTER_ID
+
+with your actual generated ID.
+
+FIRST: FORMAT CONTROLLER
+
+.\bin\windows\kafka-storage.bat format --standalone -t YOUR_CLUSTER_ID -c .\config\controller.properties
+.\bin\windows\kafka-storage.bat format --standalone -t kXNY25LnS7WpHt9Ur6LJdw -c .\config\controller.properties
+
+SECOND: FORMAT BROKER 1
+
+.\bin\windows\kafka-storage.bat format --no-initial-controllers -t YOUR_CLUSTER_ID -c .\config\broker1.properties
+.\bin\windows\kafka-storage.bat format --no-initial-controllers -t kXNY25LnS7WpHt9Ur6LJdw -c .\config\broker1.properties
+
+THIRD: FORMAT BROKER 2
+
+.\bin\windows\kafka-storage.bat format --no-initial-controllers -t YOUR_CLUSTER_ID -c .\config\broker2.properties
+.\bin\windows\kafka-storage.bat format --no-initial-controllers -t kXNY25LnS7WpHt9Ur6LJdw -c .\config\broker2.properties
+
+IMPORTANT:
+   --standalone
+      Initializes the single-controller quorum.
+
+   --no-initial-controllers
+      Formats broker-only nodes without
+      initializing another controller quorum.
+
+   All three processes use the same cluster ID.
+
+WARNING:
+   Formatting is an initial provisioning operation.
+
+   Do not format existing Kafka data directories
+   whenever you restart Kafka.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 STEP 12: START THE CONTROLLER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell terminal 1.
+
+Execute:
+
+cd C:\kafka
+
+.\bin\windows\kafka-server-start.bat .\config\controller.properties
+
+Keep this terminal running.
+
+The controller starts on port 9093.
+
+Do not close the terminal.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 STEP 13: START BROKER 1
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell terminal 2.
+
+Execute:
+
+cd C:\kafka
+
+.\bin\windows\kafka-server-start.bat .\config\broker1.properties
+
+Keep the terminal running.
+
+Broker 1 listens on:
+
+   localhost:9092
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 STEP 14: START BROKER 2
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell terminal 3.
+
+Execute:
+
+cd C:\kafka
+
+.\bin\windows\kafka-server-start.bat .\config\broker2.properties
+
+Keep the terminal running.
+
+Broker 2 listens on:
+
+   localhost:9094
+
+NOW RUNNING:
+
+   Controller → 9093
+   Broker 1   → 9092
+   Broker 2   → 9094
+
+All three processes run independently.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 STEP 15: VERIFY THE PORTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell terminal 4.
+
+Execute:
+
+Test-NetConnection localhost -Port 9093
+
+Test-NetConnection localhost -Port 9092
+
+Test-NetConnection localhost -Port 9094
+
+Expected:
+
+   TcpTestSucceeded : True
+
+for all three ports.
+
+IMPORTANT:
+   Open TCP ports alone do not prove Kafka is healthy.
+
+   We will verify Kafka metadata next.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔵 STEP 16: VERIFY THE KRAFT CONTROLLER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Execute:
+
+cd C:\kafka
+
+.\bin\windows\kafka-metadata-quorum.bat --bootstrap-controller localhost:9093 describe --status
+
+Expected:
+   Cluster ID
+   Leader ID
+   Current voters
+   Metadata quorum information
+
+For this setup:
+   Controller node ID = 3
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 STEP 17: CREATE ONE TOPIC WITH FIVE PARTITIONS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Execute:
+
+.\bin\windows\kafka-topics.bat --create --topic orders --bootstrap-server localhost:9092,localhost:9094 --partitions 5 --replication-factor 2
+
+EXPLANATION:
+
+--topic orders
+   Topic name.
+
+--partitions 5
+   Five partitions.
+
+--replication-factor 2
+   Two replicas of every partition.
+
+Expected:
+
+   Created topic orders.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 STEP 18: VERIFY TOPIC PARTITIONS AND REPLICATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Execute:
+
+.\bin\windows\kafka-topics.bat --describe --topic orders --bootstrap-server localhost:9092,localhost:9094
+
+Expected:
+
+   Topic: orders
+   PartitionCount: 5
+   ReplicationFactor: 2
+
+Possible partition placement:
+
+   P0 → Leader 1 → Replicas 1,2
+   P1 → Leader 2 → Replicas 2,1
+   P2 → Leader 1 → Replicas 1,2
+   P3 → Leader 2 → Replicas 2,1
+   P4 → Leader 1 → Replicas 1,2
+
+Actual leader distribution may differ.
+
+IMPORTANT:
+   Replicas 1,2 means both brokers
+   store a copy of that partition.
+
+   ISR should eventually include both brokers
+   when replication is synchronized.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟣 STEP 19: START ONE PRODUCER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell terminal 5.
+
+Execute:
+
+cd C:\kafka
+
+.\bin\windows\kafka-console-producer.bat --bootstrap-server localhost:9092,localhost:9094 --topic orders
+
+Now type:
+
+Order-101
+Order-102
+Order-103
+Order-104
+Order-105
+Order-106
+Order-107
+Order-108
+Order-109
+Order-110
+
+Press Enter after each message.
+
+Producer flow:
+
+   ┌──────────┐  ┌─────────┐  ┌───────────┐
+   │ Producer │─▶│ Broker  │─▶│ Partition │
+   └──────────┘  └─────────┘  └───────────┘
+
+The producer selects the partition for each record.
+
+The leader broker appends the record.
+
+The follower replicates it.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟤 STEP 20: START GROUP A - CONSUMER 1
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell terminal 6.
+
+Execute:
+
+cd C:\kafka
+
+.\bin\windows\kafka-console-consumer.bat --bootstrap-server localhost:9092,localhost:9094 --topic orders --group GroupA --consumer-property auto.offset.reset=earliest --property print.partition=true --property print.offset=true
+
+This starts Consumer A1.
+
+Consumer Group:
+   GroupA
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟤 STEP 21: START GROUP A - CONSUMER 2
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell terminal 7.
+
+Execute:
+
+cd C:\kafka
+
+.\bin\windows\kafka-console-consumer.bat --bootstrap-server localhost:9092,localhost:9094 --topic orders --group GroupA --consumer-property auto.offset.reset=earliest --property print.partition=true --property print.offset=true
+
+This starts Consumer A2.
+
+Now GroupA has:
+   A1
+   A2
+
+Kafka redistributes partition assignments.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟤 STEP 22: START GROUP A - CONSUMER 3
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell terminal 8.
+
+Execute:
+
+cd C:\kafka
+
+.\bin\windows\kafka-console-consumer.bat --bootstrap-server localhost:9092,localhost:9094 --topic orders --group GroupA --consumer-property auto.offset.reset=earliest --property print.partition=true --property print.offset=true
+
+Now GroupA contains:
+
+   Consumer A1
+   Consumer A2
+   Consumer A3
+
+EXAMPLE ASSIGNMENT:
+
+   A1 → P0, P1
+   A2 → P2, P3
+   A3 → P4
+
+Actual assignment depends on the group assignor.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟤 STEP 23: START GROUP B - ONE CONSUMER
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell terminal 9.
+
+Execute:
+
+cd C:\kafka
+
+.\bin\windows\kafka-console-consumer.bat --bootstrap-server localhost:9092,localhost:9094 --topic orders --group GroupB --consumer-property auto.offset.reset=earliest --property print.partition=true --property print.offset=true
+
+This starts Consumer B1.
+
+GroupB contains only one consumer.
+
+Therefore:
+
+   B1 → P0, P1, P2, P3, P4
+
+IMPORTANT:
+   GroupA and GroupB are independent.
+
+   GroupA shares the topic partitions
+   among three consumers.
+
+   GroupB independently reads all partitions.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 STEP 24: VERIFY CONSUMER GROUP ASSIGNMENTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open PowerShell terminal 10.
+
+Execute:
+
+cd C:\kafka
+
+GROUP A:
+
+.\bin\windows\kafka-consumer-groups.bat --bootstrap-server localhost:9092,localhost:9094 --describe --group GroupA --members --verbose
+
+GROUP B:
+
+.\bin\windows\kafka-consumer-groups.bat --bootstrap-server localhost:9092,localhost:9094 --describe --group GroupB --members --verbose
+
+These commands show:
+   Consumer members.
+   Consumer IDs.
+   Partition assignments.
+
+To inspect consumer lag:
+
+.\bin\windows\kafka-consumer-groups.bat --bootstrap-server localhost:9092,localhost:9094 --describe --group GroupA
+
+Repeat for GroupB.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 STEP 25: TEST THE COMPLETE ARCHITECTURE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Return to the producer terminal.
+
+Publish:
+
+Order-111
+Order-112
+Order-113
+Order-114
+Order-115
+Order-116
+Order-117
+Order-118
+Order-119
+Order-120
+
+Observe the four consumer terminals.
+
+GROUP A:
+   Each record is assigned to one of
+   the three consumers during normal processing.
+
+GROUP B:
+   The independent consumer reads
+   the complete event stream.
+
+EXAMPLE:
+
+   Kafka receives Order-115.
+
+   GroupA:
+      Consumer A2 receives Order-115.
+
+   GroupB:
+      Consumer B1 also receives Order-115.
+
+This is the key consumer-group behavior.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 STEP 26: TEST CONSUMER REBALANCING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Stop Consumer A3:
+
+   Press Ctrl+C in terminal 8.
+
+Now GroupA contains:
+   Consumer A1
+   Consumer A2
+
+Kafka reassigns the five partitions.
+
+Possible result:
+
+   A1 → P0, P1, P2
+   A2 → P3, P4
+
+Restart Consumer A3.
+
+Kafka rebalances the group again.
+
+GroupB remains independent.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 STEP 27: TEST BROKER REPLICATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Before the test:
+
+1. Verify both brokers are running.
+2. Verify all five partitions have ISR 1,2.
+3. Keep the controller running.
+
+Stop Broker 1:
+
+   Press Ctrl+C in Broker 1 terminal.
+
+Broker 2 still has replicas of all five partitions.
+
+Kafka can elect eligible replicas as partition leaders.
+
+Verify:
+
+.\bin\windows\kafka-topics.bat --describe --topic orders --bootstrap-server localhost:9094
+
+If leader failover succeeds, partitions should
+have Broker 2 as their leader.
+
+IMPORTANT:
+   With only two brokers, availability depends
+   on replication and minimum ISR configuration.
+
+   Some writes may fail depending on durability settings.
+
+Restart Broker 1.
+
+Wait until it rejoins the cluster.
+
+Verify ISR again.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 STEP 28: WINDOWS TROUBLESHOOTING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+PROBLEM 1:
+   'java' is not recognized.
+
+FIX:
+   Verify JAVA_HOME and Path.
+
+PROBLEM 2:
+   The input line is too long.
+
+POSSIBLE FIX:
+   Keep Kafka installed at C:\kafka.
+
+   Windows batch scripts can exceed command-line limits.
+
+PROBLEM 3:
+   'wmic' is not recognized.
+
+CAUSE:
+   Some Windows Kafka startup scripts or environments
+   may depend on legacy Windows utilities.
+
+   Do not assume installing Java fixes this.
+
+   Inspect the exact failing batch script and error.
+
+PROBLEM 4:
+   Address already in use.
+
+FIX:
+   Check ports:
+
+   netstat -ano | findstr :9092
+   netstat -ano | findstr :9093
+   netstat -ano | findstr :9094
+
+   Stop conflicting processes or choose unused ports.
+
+PROBLEM 5:
+   Inconsistent cluster ID.
+
+FIX:
+   Verify that all nodes were initialized
+   using the same cluster ID.
+
+   Do not delete existing Kafka data casually.
+
+PROBLEM 6:
+   No leader available.
+
+CHECK:
+   Controller running?
+   Both brokers registered?
+   Topic replication status?
+   Kafka logs showing errors?
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 STEP 29: CONNECT YOUR SPRING BOOT APPLICATION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Because Kafka runs directly on Windows,
+your Spring Boot applications can use:
+
+spring.kafka.bootstrap-servers=localhost:9092,localhost:9094
+
+PRODUCER:
+   Order Service
+
+CONSUMER GROUP A:
+   Three Inventory Service instances.
+
+CONSUMER GROUP B:
+   One Analytics Service instance.
+
+All consumers subscribe to:
+
+   orders
+
+GroupA and GroupB use different group IDs.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟢 STEP 30: STOP AND RESTART KAFKA
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+STOP ORDER:
+
+1. Stop producer and consumer terminals.
+2. Stop Broker 1.
+3. Stop Broker 2.
+4. Stop Controller.
+
+RESTART ORDER:
+
+1. Start Controller.
+2. Start Broker 1.
+3. Start Broker 2.
+4. Start producers and consumers.
+
+IMPORTANT:
+   Do not regenerate the cluster ID.
+
+   Do not reformat Kafka storage.
+
+   Existing topic data should remain in the
+   configured storage directories.
+
+══════════════════════════════════════════════════════════════
+🏆 FINAL ARCHITECTURE
+══════════════════════════════════════════════════════════════
+
+   Controller:
+      node.id=3
+      port=9093
+
+   Broker 1:
+      node.id=1
+      port=9092
+
+   Broker 2:
+      node.id=2
+      port=9094
+
+   Topic:
+      orders
+
+   Partitions:
+      5
+
+   Replication Factor:
+      2
+
+   Producer:
+      1
+
+   GroupA:
+      3 consumers
+
+   GroupB:
+      1 consumer
+
+FINAL CONCEPT:
+
+   Kafka Brokers → Store events.
+
+   Topic Partitions → Divide event storage.
+
+   Replication → Protect partition data.
+
+   Consumer Groups → Divide processing work.
+
+   Different Groups → Independently read events.
+
+══════════════════════════════════════════════════════════════

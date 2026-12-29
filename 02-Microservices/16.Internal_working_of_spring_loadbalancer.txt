@@ -1,0 +1,678 @@
+🌟 SPRING CLOUD LOADBALANCER - THE COMPLETE INTERNAL STORY 🌟
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Most tutorials teach:
+
+✅ Add dependency
+✅ Annotate RestClient with @LoadBalanced
+✅ Use service name
+
+And stop there.
+
+But nobody explains:
+
+❌ Why LoadBalancer exists
+❌ Why Eureka alone is not enough
+❌ How service instance selection happens
+❌ How Round Robin works internally
+❌ How OpenFeign uses LoadBalancer
+❌ How RestClient uses LoadBalancer
+❌ How failed instances are handled
+❌ How Eureka and LoadBalancer work together
+
+Let's learn the WHOLE STORY.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+FIRST UNDERSTAND THE PROBLEM
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Suppose:
+
+Inventory Service
+
+Running on:
+
+Instance1 = 9010
+
+Instance2 = 9011
+
+Instance3 = 9012
+
+Diagram:
+
+Inventory-Service
+    ├──► 9010
+    ├──► 9011
+    └──► 9012
+
+Now Order Service wants Inventory Service.
+
+Question:
+
+Which instance should it call?
+
+9010 ?
+
+9011 ?
+
+9012 ?
+
+Someone must decide.
+
+That someone is:
+
+SPRING CLOUD LOAD BALANCER
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+WITHOUT LOAD BALANCER
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Order Service
+      │
+      ▼
+Inventory:9010
+
+All requests hit:
+
+9010
+
+Diagram:
+
+Request1 ─────► 9010
+Request2 ─────► 9010
+Request3 ─────► 9010
+Request4 ─────► 9010
+
+Problems:
+
+❌ Uneven load
+❌ Server overload
+❌ Poor scalability
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+WITH LOAD BALANCER
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Inventory Instances:
+
+9010
+
+9011
+
+9012
+
+Diagram:
+
+Request1 ─► 9010
+
+Request2 ─► 9011
+
+Request3 ─► 9012
+
+Request4 ─► 9010
+
+Request5 ─► 9011
+
+Request6 ─► 9012
+
+Load is spread evenly.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+VERY IMPORTANT
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Many beginners think:
+
+Eureka does load balancing.
+
+WRONG ❌
+
+Eureka's job:
+
+✅ Registration
+✅ Discovery
+
+LoadBalancer's job:
+
+✅ Instance Selection
+
+Diagram:
+
+Eureka ─────────► Gives Instance List
+
+LoadBalancer ───► Chooses One Instance
+
+They work together.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+WHO DOES WHAT?
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Eureka Registry
+
+inventory-service
+
+ ├── 9010
+ ├── 9011
+ └── 9012
+
+LoadBalancer asks:
+
+"Give me all inventory instances."
+
+Eureka returns:
+
+[9010,9011,9012]
+
+LoadBalancer chooses:
+
+9011
+
+Diagram:
+
+OrderService
+      │
+      ▼
+LoadBalancer
+      │
+      ▼
+Eureka Cache
+      │
+      ▼
+[9010,9011,9012]
+      │
+      ▼
+Choose 9011
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+HOW RESTCLIENT USES LOAD BALANCER
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+You write:
+
+@Bean
+@LoadBalanced
+public RestClient.Builder builder() {
+    return RestClient.builder();
+}
+
+And later:
+
+restClient.get()
+          .uri("http://inventory-service/products")
+          .retrieve();
+
+Question:
+
+inventory-service is not an IP.
+
+How does it work?
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+INTERNAL FLOW
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Developer Code
+
+http://inventory-service/products
+
+      │
+      ▼
+LoadBalancer Interceptor
+      │
+      ▼
+Ask Discovery Client
+      │
+      ▼
+Get Instances
+      │
+      ▼
+Choose One Instance
+      │
+      ▼
+Replace URL
+      │
+      ▼
+Send HTTP Request
+
+Diagram:
+
+inventory-service
+        │
+        ▼
+[9010,9011,9012]
+        │
+        ▼
+9011 Selected
+        │
+        ▼
+http://localhost:9011/products
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+WHAT REALLY HAPPENS?
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+You write:
+
+http://inventory-service
+
+Spring transforms:
+
+http://inventory-service
+
+into
+
+http://localhost:9011
+
+or
+
+http://localhost:9012
+
+before the request is sent.
+
+Developer never sees this.
+
+The interceptor does all the work.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+INTERNAL COMPONENTS
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Spring Creates:
+
+LoadBalancerClient
+
+ServiceInstanceListSupplier
+
+DiscoveryClient
+
+RoundRobinLoadBalancer
+
+Diagram:
+
+RestClient
+     │
+     ▼
+LoadBalancerClient
+     │
+     ▼
+ServiceInstanceListSupplier
+     │
+     ▼
+DiscoveryClient
+     │
+     ▼
+Eureka
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+SERVICEINSTANCELISTSUPPLIER
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Most people never hear about this component.
+
+Its job:
+
+Provide available instances.
+
+Example:
+
+inventory-service
+
+Returns:
+
+[9010,9011,9012]
+
+Diagram:
+
+ServiceInstanceListSupplier
+               │
+               ▼
+[9010,9011,9012]
+
+Nothing more.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+ROUND ROBIN ALGORITHM
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Default strategy.
+
+Maintains:
+
+AtomicCounter
+
+Example:
+
+counter=0
+
+Instances:
+
+[9010,9011,9012]
+
+Formula:
+
+counter % size
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+REQUEST #1
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+counter=0
+
+0 % 3 = 0
+
+Choose:
+
+9010
+
+Counter becomes:
+
+1
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+REQUEST #2
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+counter=1
+
+1 % 3 = 1
+
+Choose:
+
+9011
+
+Counter becomes:
+
+2
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+REQUEST #3
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+counter=2
+
+2 % 3 = 2
+
+Choose:
+
+9012
+
+Counter becomes:
+
+3
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+REQUEST #4
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+counter=3
+
+3 % 3 = 0
+
+Choose:
+
+9010
+
+Diagram:
+
+Req1 ─► 9010
+
+Req2 ─► 9011
+
+Req3 ─► 9012
+
+Req4 ─► 9010
+
+Req5 ─► 9011
+
+Req6 ─► 9012
+
+Perfect distribution.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+HOW OPENFEIGN USES LOAD BALANCER
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+You write:
+
+@FeignClient("inventory-service")
+
+public interface ProductsClient {
+
+}
+
+Question:
+
+How does Feign know location?
+
+It DOESN'T.
+
+It delegates to LoadBalancer.
+
+Flow:
+
+Feign
+  │
+  ▼
+LoadBalancer
+  │
+  ▼
+DiscoveryClient
+  │
+  ▼
+Eureka Cache
+  │
+  ▼
+Instances Returned
+  │
+  ▼
+Choose Instance
+  │
+  ▼
+Make HTTP Call
+
+Diagram:
+
+Feign ─► LoadBalancer ─► Eureka ─► Selected Instance
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+WHAT YOU DID EARLIER
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+You manually wrote:
+
+var instance =
+    discoveryClient
+       .getInstances("inventory-service")
+       .getFirst();
+
+String uri =
+     instance.getUri().toString();
+
+Problem:
+
+No Load Balancing.
+
+Diagram:
+
+getFirst()
+    │
+    ▼
+Always 9010
+
+All traffic:
+
+────────────► 9010
+
+Other instances idle.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+BETTER APPROACH
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Use:
+
+@LoadBalanced
+
+RestClient
+
+Then:
+
+http://inventory-service
+
+Let Spring choose instance.
+
+Diagram:
+
+Order Service
+      │
+      ▼
+LoadBalancer
+      │
+      ▼
+9010 / 9011 / 9012
+
+Automatically.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+WHAT HAPPENS WHEN INSTANCE DIES?
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Before:
+
+[9010,9011,9012]
+
+9011 Crashes 💥
+
+No Heartbeats.
+
+Eureka Evicts Instance.
+
+Registry Becomes:
+
+[9010,9012]
+
+LoadBalancer Next Refresh:
+
+[9010,9012]
+
+Diagram:
+
+Before
+
+9010
+9011
+9012
+
+After Failure
+
+9010
+9012
+
+LoadBalancer automatically stops routing to 9011.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+CACHING
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Calling Eureka every request:
+
+Too expensive.
+
+Instead:
+
+LoadBalancer Cache
+
+Diagram:
+
+LoadBalancer
+      │
+      ▼
+Local Instance Cache
+      │
+      ▼
+[9010,9011,9012]
+
+Much faster.
+
+This is why your startup log showed:
+
+Spring Cloud LoadBalancer is currently working with the default cache
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+COMPLETE REQUEST FLOW
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Client
+  │
+  ▼
+OrderController
+  │
+  ▼
+OrderService
+  │
+  ▼
+RestClient/OpenFeign
+  │
+  ▼
+LoadBalancer
+  │
+  ▼
+ServiceInstanceSupplier
+  │
+  ▼
+DiscoveryClient
+  │
+  ▼
+Eureka Cache
+  │
+  ▼
+[9010,9011,9012]
+  │
+  ▼
+RoundRobin Selection
+  │
+  ▼
+Chosen Instance
+  │
+  ▼
+Inventory Service
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+WHAT HAPPENS INTERNALLY WHEN YOU CALL:
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+http://inventory-service/products
+
+Internally:
+
+inventory-service
+        │
+        ▼
+DiscoveryClient
+        │
+        ▼
+[9010,9011,9012]
+        │
+        ▼
+RoundRobin Algorithm
+        │
+        ▼
+9011 Selected
+        │
+        ▼
+Request URL Rewritten
+        │
+        ▼
+http://localhost:9011/products
+        │
+        ▼
+Actual HTTP Call
+
+All of this happens automatically.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 ENTIRE STORY IN ONE SENTENCE
+══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Spring Cloud LoadBalancer sits between your RestClient/OpenFeign client and Eureka, obtains the list of running service instances from DiscoveryClient, caches them locally, selects one instance using Round Robin (or another algorithm), rewrites the service-name URL into a real host and port, and then sends the actual HTTP request to the chosen service instance, thereby distributing traffic evenly across all healthy instances.

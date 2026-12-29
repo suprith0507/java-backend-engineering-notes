@@ -1,0 +1,1453 @@
+Suprith, since you've already learned Pods, Deployments, ReplicaSets, Services, PVs, PVCs, and StorageClasses, StatefulSet is the next important concept for deploying databases and other stateful applications in Kubernetes.
+
+I'll explain it using your Windows + Minikube environment, with a complete YAML example, commands, internal working, scaling, updates, storage persistence, and troubleshooting.
+
+The explanation is based on the official Kubernetes StatefulSet documentation and StatefulSet tutorial.
+
+☸️ Kubernetes StatefulSet: Complete Guide
+══════════════════════════════════════════════════════════════════════
+🟢 01. WHAT IS A STATEFULSET?
+══════════════════════════════════════════════════════════════════════
+
+StatefulSet is a Kubernetes workload controller.
+
+It creates, manages, scales, updates, and replaces Pods.
+
+It is similar to a Deployment, but it provides additional
+guarantees needed by applications that maintain state.
+
+A StatefulSet provides:
+
+✅ Stable Pod names
+✅ Stable network identities
+✅ Persistent storage association
+✅ Ordered Pod creation
+✅ Ordered Pod termination during scaling
+✅ Controlled rolling updates
+✅ Automatic replacement of failed Pods
+
+Example:
+
+StatefulSet name: mysql
+Replicas: 3
+
+Kubernetes creates:
+
+    mysql-0
+    mysql-1
+    mysql-2
+
+If mysql-1 is deleted:
+
+    mysql-1 ❌ → mysql-1 ✅
+
+The replacement retains the same logical Pod name.
+
+If the Pod has an associated PVC, it can reuse that PVC.
+
+This is called STICKY IDENTITY.
+
+IMPORTANT:
+
+StatefulSet does not automatically configure database
+replication, clustering, primary election, or backups.
+
+
+══════════════════════════════════════════════════════════════════════
+🔴 02. WHY DO WE NEED STATEFULSET?
+══════════════════════════════════════════════════════════════════════
+
+Consider your eCommerce application.
+
+    Order Service → MySQL Database
+
+Suppose MySQL requires three database instances.
+
+Each instance may need:
+
+1. Its own identity.
+2. Its own persistent data directory.
+3. A predictable network address.
+4. Controlled startup and shutdown.
+
+PROBLEM WITH DEPLOYMENT:
+
+Deployment Pods are interchangeable.
+
+Example:
+
+    mysql-7d8f-abc
+    mysql-7d8f-def
+    mysql-7d8f-xyz
+
+Suppose the first Pod is deleted.
+
+Old Pod:
+    mysql-7d8f-abc
+
+Replacement:
+    mysql-7d8f-pqr
+
+The name changes.
+
+Deployments do not provide stable per-replica Pod identities.
+
+SOLUTION WITH STATEFULSET:
+
+    mysql-0
+    mysql-1
+    mysql-2
+
+If mysql-1 is deleted:
+
+    mysql-1 → Deleted
+       ↓
+    StatefulSet controller notices the missing Pod.
+       ↓
+    Kubernetes creates a replacement named mysql-1.
+       ↓
+    Existing PVC can be mounted again.
+       ↓
+    Application can access its previous data.
+
+This solves the stable identity and storage association problem.
+
+
+══════════════════════════════════════════════════════════════════════
+🔵 03. DEPLOYMENT VS STATEFULSET
+══════════════════════════════════════════════════════════════════════
+
+DEPLOYMENT:
+
+• Designed for interchangeable Pods.
+• Replacement Pods receive generated names.
+• Does not guarantee Pod creation order.
+• Supports PVCs but not volumeClaimTemplates.
+• Suitable for most stateless Spring Boot services.
+
+STATEFULSET:
+
+• Designed for Pods requiring stable identities.
+• Pod names follow predictable ordinal numbering.
+• Supports ordered startup and scaling.
+• Supports volumeClaimTemplates.
+• Suitable for stateful applications.
+
+Example:
+
+Deployment:
+
+    order-service-7d8f-abc
+    order-service-7d8f-def
+
+StatefulSet:
+
+    mysql-0
+    mysql-1
+
+IMPORTANT:
+
+A Deployment CAN use persistent storage.
+
+A StatefulSet does NOT necessarily require persistent storage.
+
+Choose based on application requirements, not simply
+whether a database or PVC exists.
+
+
+══════════════════════════════════════════════════════════════════════
+🟣 04. STATEFULSET INTERNAL ARCHITECTURE
+══════════════════════════════════════════════════════════════════════
+
+                 ┌────────────────────────┐
+                 │ StatefulSet: mysql     │
+                 │ Replicas: 3            │
+                 └───────────┬────────────┘
+                             │
+             ┌───────────────┼───────────────┐
+             ▼               ▼               ▼
+        ┌─────────┐     ┌─────────┐     ┌─────────┐
+        │ mysql-0 │     │ mysql-1 │     │ mysql-2 │
+        └────┬────┘     └────┬────┘     └────┬────┘
+             │               │               │
+             ▼               ▼               ▼
+          PVC-0           PVC-1           PVC-2
+             │               │               │
+             ▼               ▼               ▼
+           PV-0            PV-1            PV-2
+
+Each Pod receives:
+
+• Stable ordinal identity.
+• Stable DNS identity through a governing Service.
+• Separate persistent storage when using volumeClaimTemplates.
+
+All three Pods use the same container template.
+
+But each Pod has its own identity and storage.
+
+
+══════════════════════════════════════════════════════════════════════
+🟡 05. WHAT IS AN ORDINAL?
+══════════════════════════════════════════════════════════════════════
+
+Ordinal = Numerical identity of a StatefulSet Pod.
+
+Example:
+
+StatefulSet name: mysql
+Replicas: 3
+
+Pod name      Ordinal
+----------------------
+mysql-0       0
+mysql-1       1
+mysql-2       2
+
+Default numbering starts at zero.
+
+Pod naming format:
+
+    <statefulset-name>-<ordinal>
+
+If mysql-1 is deleted, Kubernetes recreates mysql-1.
+
+It does not create mysql-3 as its replacement.
+
+
+══════════════════════════════════════════════════════════════════════
+🟢 06. HOW STATEFULSET CREATES PODS
+══════════════════════════════════════════════════════════════════════
+
+Default Pod management policy:
+
+    OrderedReady
+
+Suppose replicas = 3.
+
+Kubernetes follows this sequence:
+
+STEP 1:
+    Create mysql-0.
+
+STEP 2:
+    Wait until mysql-0 becomes Running and Ready.
+
+STEP 3:
+    Create mysql-1.
+
+STEP 4:
+    Wait until mysql-1 becomes Running and Ready.
+
+STEP 5:
+    Create mysql-2.
+
+Flow:
+
+    mysql-0 Ready → mysql-1 Ready → mysql-2 Ready
+
+WHY?
+
+Some distributed applications require ordered initialization.
+
+For example:
+
+    Start the first database member.
+       ↓
+    Initialize application-specific configuration.
+       ↓
+    Start the next member.
+       ↓
+    Allow it to discover existing members.
+
+IMPORTANT:
+
+Kubernetes only controls Pod creation order.
+
+The application must implement its own clustering logic.
+
+
+══════════════════════════════════════════════════════════════════════
+🔵 07. POD MANAGEMENT POLICIES
+══════════════════════════════════════════════════════════════════════
+
+There are two Pod management policies.
+
+1. OrderedReady
+
+Default behavior.
+
+Creates Pods sequentially.
+
+    Pod-0 → Pod-1 → Pod-2
+
+During scale-down:
+
+    Pod-2 → Pod-1 → Pod-0
+
+Kubernetes waits for appropriate readiness or termination
+conditions before continuing.
+
+Useful when startup order matters.
+
+
+2. Parallel
+
+Creates Pods without waiting for previous Pods to become Ready.
+
+    Pod-0
+    Pod-1    → Creation can proceed concurrently
+    Pod-2
+
+Configure:
+
+    podManagementPolicy: Parallel
+
+IMPORTANT:
+
+Parallel affects scaling and Pod management.
+
+It does not disable ordered rolling-update behavior.
+
+
+══════════════════════════════════════════════════════════════════════
+🟠 08. WHAT IS A HEADLESS SERVICE?
+══════════════════════════════════════════════════════════════════════
+
+A StatefulSet uses a governing Service for stable DNS identity.
+
+Normally, this is a Headless Service.
+
+A Headless Service is configured using:
+
+    clusterIP: None
+
+A normal ClusterIP Service provides a virtual Service IP.
+
+A Headless Service does not allocate that virtual ClusterIP.
+
+Instead, DNS can expose individual backing Pod addresses.
+
+Example:
+
+StatefulSet:
+    mysql
+
+Headless Service:
+    mysql-headless
+
+Namespace:
+    default
+
+Pod DNS names:
+
+    mysql-0.mysql-headless.default.svc.cluster.local
+
+    mysql-1.mysql-headless.default.svc.cluster.local
+
+    mysql-2.mysql-headless.default.svc.cluster.local
+
+These names remain predictable even if Pod IPs change.
+
+IMPORTANT:
+
+The DNS identity is stable.
+
+The underlying Pod IP is not guaranteed to remain unchanged.
+
+A Headless Service does not automatically configure
+database replication or provide conventional ClusterIP
+load balancing.
+
+
+══════════════════════════════════════════════════════════════════════
+🟣 09. HOW PV, PVC AND STATEFULSET WORK TOGETHER
+══════════════════════════════════════════════════════════════════════
+
+You already learned:
+
+    Pod → PVC → PV → Actual Storage
+
+StatefulSet adds automatic PVC creation through:
+
+    volumeClaimTemplates
+
+Example:
+
+StatefulSet:
+    mysql
+
+Replicas:
+    3
+
+Volume claim template:
+    data
+
+Kubernetes creates:
+
+    data-mysql-0
+    data-mysql-1
+    data-mysql-2
+
+Each PVC can bind to a separate PV.
+
+Flow:
+
+    StatefulSet
+         ↓
+    volumeClaimTemplates
+         ↓
+    One PVC per Pod
+         ↓
+    StorageClass
+         ↓
+    Storage Provisioner
+         ↓
+    One PV per PVC
+
+The PVC naming convention is:
+
+    <claim-template-name>-<pod-name>
+
+Example:
+
+    data-mysql-0
+
+A PVC can survive deletion and recreation of its Pod.
+
+
+══════════════════════════════════════════════════════════════════════
+🟢 10. PRACTICAL IMPLEMENTATION USING MINIKUBE
+══════════════════════════════════════════════════════════════════════
+
+We will create:
+
+✅ One Headless Service
+✅ One StatefulSet
+✅ Three Nginx Pods
+✅ Three PVCs
+✅ Three PVs through dynamic provisioning
+
+We use Nginx because it makes StatefulSet behavior easy
+to demonstrate without configuring database replication.
+
+Your environment:
+
+    Windows 11
+    PowerShell
+    Minikube
+    kubectl
+
+Use a dedicated namespace for this exercise.
+
+
+══════════════════════════════════════════════════════════════════════
+🟡 STEP 1: VERIFY MINIKUBE
+══════════════════════════════════════════════════════════════════════
+
+PowerShell:
+
+    minikube status
+
+    kubectl get nodes
+
+    kubectl config current-context
+
+Check available StorageClasses:
+
+    kubectl get storageclass
+
+For this example, we assume your Minikube cluster has
+a working StorageClass named:
+
+    standard
+
+If it has a different name, update storageClassName
+in the YAML below.
+
+Create a namespace:
+
+    kubectl create namespace stateful-demo
+
+Verify:
+
+    kubectl get namespaces
+
+
+══════════════════════════════════════════════════════════════════════
+🔵 STEP 2: CREATE HEADLESS SERVICE
+══════════════════════════════════════════════════════════════════════
+
+Create file:
+
+    nginx-headless.yaml
+
+Copy the following YAML into that file:
+
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: nginx-headless
+      namespace: stateful-demo
+    spec:
+      clusterIP: None
+      selector:
+        app: nginx-stateful
+      ports:
+        - name: http
+          port: 80
+          targetPort: 80
+
+Explanation:
+
+apiVersion: v1
+    API version for the Service.
+
+kind: Service
+    Creates a Kubernetes Service.
+
+metadata.name:
+    nginx-headless
+
+metadata.namespace:
+    stateful-demo
+
+clusterIP: None
+    Makes the Service headless.
+
+selector:
+    app: nginx-stateful
+
+    Selects Pods with this label.
+
+port: 80
+    Service port.
+
+targetPort: 80
+    Container port.
+
+Apply:
+
+    kubectl apply -f nginx-headless.yaml
+
+Verify:
+
+    kubectl get svc -n stateful-demo
+
+Expected:
+
+    NAME             TYPE        CLUSTER-IP
+    nginx-headless   ClusterIP   None
+
+
+══════════════════════════════════════════════════════════════════════
+🟣 STEP 3: CREATE STATEFULSET
+══════════════════════════════════════════════════════════════════════
+
+Create file:
+
+    nginx-statefulset.yaml
+
+Copy the following YAML:
+
+    apiVersion: apps/v1
+    kind: StatefulSet
+    metadata:
+      name: nginx-stateful
+      namespace: stateful-demo
+    spec:
+      serviceName: nginx-headless
+      replicas: 3
+      podManagementPolicy: OrderedReady
+      selector:
+        matchLabels:
+          app: nginx-stateful
+      template:
+        metadata:
+          labels:
+            app: nginx-stateful
+        spec:
+          containers:
+            - name: nginx
+              image: nginx:stable
+              ports:
+                - containerPort: 80
+                  name: http
+              volumeMounts:
+                - name: data
+                  mountPath: /usr/share/nginx/html
+              readinessProbe:
+                tcpSocket:
+                  port: 80
+                initialDelaySeconds: 2
+                periodSeconds: 5
+      volumeClaimTemplates:
+        - metadata:
+            name: data
+          spec:
+            accessModes:
+              - ReadWriteOnce
+            storageClassName: standard
+            resources:
+              requests:
+                storage: 1Gi
+
+IMPORTANT:
+
+The indentation shown above is part of the YAML structure.
+
+When creating the file, start apiVersion at column 1.
+
+
+══════════════════════════════════════════════════════════════════════
+🟢 STEP 4: UNDERSTAND EVERY IMPORTANT YAML PROPERTY
+══════════════════════════════════════════════════════════════════════
+
+apiVersion: apps/v1
+
+    StatefulSet belongs to the apps API group.
+
+kind: StatefulSet
+
+    Creates a StatefulSet resource.
+
+metadata.name: nginx-stateful
+
+    Name of the StatefulSet.
+
+namespace: stateful-demo
+
+    Namespace where the StatefulSet runs.
+
+serviceName: nginx-headless
+
+    References the governing Headless Service.
+
+replicas: 3
+
+    Requests three Pods.
+
+podManagementPolicy: OrderedReady
+
+    Creates Pods sequentially.
+
+selector.matchLabels:
+
+    Determines which Pods belong to the StatefulSet.
+
+template.metadata.labels:
+
+    Assigns labels to the created Pods.
+
+IMPORTANT:
+
+    selector.matchLabels must match template.metadata.labels.
+
+containers:
+
+    Defines the application container.
+
+image: nginx:stable
+
+    Container image.
+
+volumeMounts:
+
+    Specifies where persistent storage appears
+    inside the container.
+
+mountPath: /usr/share/nginx/html
+
+    Nginx web content directory.
+
+readinessProbe:
+
+    Checks whether the container's TCP port 80 accepts
+    connections.
+
+    This is a simple demonstration readiness check.
+    Production applications need meaningful health checks.
+
+volumeClaimTemplates:
+
+    Defines the PVC template for every StatefulSet Pod.
+
+metadata.name: data
+
+    Name of the claim template.
+
+storageClassName: standard
+
+    Requests Minikube's standard StorageClass.
+
+storage: 1Gi
+
+    Requests 1Gi for each Pod.
+
+Because replicas = 3:
+
+    Three PVCs are requested.
+
+Total requested capacity:
+
+    3 × 1Gi = 3Gi
+
+Actual storage allocation depends on the provisioner.
+
+
+══════════════════════════════════════════════════════════════════════
+🔵 STEP 5: DEPLOY THE STATEFULSET
+══════════════════════════════════════════════════════════════════════
+
+Run:
+
+    kubectl apply -f nginx-statefulset.yaml
+
+Check StatefulSet:
+
+    kubectl get statefulset -n stateful-demo
+
+Check Pods:
+
+    kubectl get pods -n stateful-demo
+
+Expected names:
+
+    nginx-stateful-0
+    nginx-stateful-1
+    nginx-stateful-2
+
+Check PVCs:
+
+    kubectl get pvc -n stateful-demo
+
+Expected names:
+
+    data-nginx-stateful-0
+    data-nginx-stateful-1
+    data-nginx-stateful-2
+
+Check PVs:
+
+    kubectl get pv
+
+The dynamically created PV names are generated
+by the provisioner.
+
+Wait for rollout:
+
+    kubectl rollout status statefulset/nginx-stateful -n stateful-demo --timeout=180s
+
+
+══════════════════════════════════════════════════════════════════════
+🟡 STEP 6: WHAT HAPPENS INTERNALLY?
+══════════════════════════════════════════════════════════════════════
+
+When you execute:
+
+    kubectl apply -f nginx-statefulset.yaml
+
+Kubernetes performs these operations:
+
+1. kubectl sends the StatefulSet definition to the API server.
+
+2. API server validates and stores the StatefulSet object.
+
+3. StatefulSet controller observes the desired state.
+
+4. Controller determines that three Pods are required.
+
+5. Controller creates the first Pod and associated PVC.
+
+6. Storage provisioning creates/binds a suitable PV.
+
+7. Kubernetes schedules the Pod to a node.
+
+8. Kubelet starts the container and mounts storage.
+
+9. Kubernetes evaluates Pod readiness.
+
+10. Once nginx-stateful-0 is Ready, the controller
+    proceeds to nginx-stateful-1.
+
+11. The same process continues for nginx-stateful-2.
+
+12. Kubernetes maintains the desired three replicas.
+
+Simplified flow:
+
+    kubectl
+       ↓
+    API Server
+       ↓
+    StatefulSet Controller
+       ↓
+    Pod + PVC
+       ↓
+    Storage Provisioner → PV
+       ↓
+    Scheduler → Node
+       ↓
+    Kubelet → Container + Mounted Storage
+
+
+══════════════════════════════════════════════════════════════════════
+🟢 STEP 7: TEST INDEPENDENT PERSISTENT STORAGE
+══════════════════════════════════════════════════════════════════════
+
+Write different data into each Pod.
+
+Pod 0:
+
+    kubectl exec -n stateful-demo nginx-stateful-0 -- sh -c "echo POD-0 > /usr/share/nginx/html/index.html"
+
+Pod 1:
+
+    kubectl exec -n stateful-demo nginx-stateful-1 -- sh -c "echo POD-1 > /usr/share/nginx/html/index.html"
+
+Pod 2:
+
+    kubectl exec -n stateful-demo nginx-stateful-2 -- sh -c "echo POD-2 > /usr/share/nginx/html/index.html"
+
+Read the data:
+
+    kubectl exec -n stateful-demo nginx-stateful-0 -- cat /usr/share/nginx/html/index.html
+
+Expected:
+
+    POD-0
+
+    kubectl exec -n stateful-demo nginx-stateful-1 -- cat /usr/share/nginx/html/index.html
+
+Expected:
+
+    POD-1
+
+    kubectl exec -n stateful-demo nginx-stateful-2 -- cat /usr/share/nginx/html/index.html
+
+Expected:
+
+    POD-2
+
+Each Pod has its own PVC and PV.
+
+The data is independent.
+
+
+══════════════════════════════════════════════════════════════════════
+🔴 STEP 8: DELETE A POD AND VERIFY RECOVERY
+══════════════════════════════════════════════════════════════════════
+
+Delete Pod 1:
+
+    kubectl delete pod nginx-stateful-1 -n stateful-demo
+
+What happens?
+
+1. Pod nginx-stateful-1 is deleted.
+
+2. StatefulSet controller detects that a replica is missing.
+
+3. It creates a replacement Pod named nginx-stateful-1.
+
+4. The replacement references data-nginx-stateful-1.
+
+5. Kubernetes mounts the existing persistent volume.
+
+6. The application accesses its previous files.
+
+Wait:
+
+    kubectl wait --for=condition=Ready pod/nginx-stateful-1 -n stateful-demo --timeout=180s
+
+Read:
+
+    kubectl exec -n stateful-demo nginx-stateful-1 -- cat /usr/share/nginx/html/index.html
+
+Expected:
+
+    POD-1
+
+SUCCESS!
+
+The Pod was recreated.
+
+The Pod name remained stable.
+
+The persistent data remained available.
+
+
+══════════════════════════════════════════════════════════════════════
+🔵 STEP 9: UNDERSTAND STABLE NETWORK IDENTITY
+══════════════════════════════════════════════════════════════════════
+
+StatefulSet name:
+
+    nginx-stateful
+
+Headless Service:
+
+    nginx-headless
+
+Namespace:
+
+    stateful-demo
+
+DNS identities:
+
+    nginx-stateful-0.nginx-headless.stateful-demo.svc.cluster.local
+
+    nginx-stateful-1.nginx-headless.stateful-demo.svc.cluster.local
+
+    nginx-stateful-2.nginx-headless.stateful-demo.svc.cluster.local
+
+Applications inside the cluster can use these names.
+
+The DNS name identifies a particular StatefulSet Pod.
+
+Even when the Pod IP changes, its logical DNS name
+remains predictable.
+
+IMPORTANT:
+
+DNS publication depends on the Service endpoints
+and readiness configuration.
+
+A Pod that is not Ready may not be published in DNS
+unless publishNotReadyAddresses is enabled.
+
+
+══════════════════════════════════════════════════════════════════════
+🟣 STEP 10: SCALE THE STATEFULSET
+══════════════════════════════════════════════════════════════════════
+
+Current replicas:
+
+    3
+
+Scale to 5:
+
+    kubectl scale statefulset nginx-stateful --replicas=5 -n stateful-demo
+
+Kubernetes creates:
+
+    nginx-stateful-3
+    nginx-stateful-4
+
+New PVCs:
+
+    data-nginx-stateful-3
+    data-nginx-stateful-4
+
+Each new PVC requests storage independently.
+
+Verify:
+
+    kubectl get pods -n stateful-demo
+
+    kubectl get pvc -n stateful-demo
+
+Scale down to 2:
+
+    kubectl scale statefulset nginx-stateful --replicas=2 -n stateful-demo
+
+With OrderedReady, higher ordinal Pods are removed first.
+
+Typical order:
+
+    nginx-stateful-4
+       ↓
+    nginx-stateful-3
+       ↓
+    nginx-stateful-2
+
+Remaining Pods:
+
+    nginx-stateful-0
+    nginx-stateful-1
+
+IMPORTANT:
+
+By default, the PVCs belonging to removed Pods
+are retained.
+
+This protects their stored data.
+
+Scaling back to 5 can reuse the retained PVCs.
+
+
+══════════════════════════════════════════════════════════════════════
+🟡 11. STATEFULSET UPDATE STRATEGIES
+══════════════════════════════════════════════════════════════════════
+
+Two main update strategies:
+
+1. RollingUpdate
+
+    Default strategy.
+
+    Kubernetes updates Pods in reverse ordinal order.
+
+    Example:
+
+        nginx-stateful-2
+              ↓
+        nginx-stateful-1
+              ↓
+        nginx-stateful-0
+
+    Kubernetes waits for updated Pods to become Ready
+    before continuing under the normal ordered strategy.
+
+2. OnDelete
+
+    Updating the StatefulSet template does not automatically
+    replace existing Pods.
+
+    You manually delete a Pod to allow its replacement
+    to use the updated template.
+
+Configuration examples:
+
+    updateStrategy:
+      type: RollingUpdate
+
+Or:
+
+    updateStrategy:
+      type: OnDelete
+
+USE CASE:
+
+RollingUpdate:
+    Controlled automatic updates.
+
+OnDelete:
+    Applications requiring manually coordinated updates.
+
+
+══════════════════════════════════════════════════════════════════════
+🟢 12. HOW TO UPDATE A STATEFULSET
+══════════════════════════════════════════════════════════════════════
+
+For a practical update, change the container image tag
+in nginx-statefulset.yaml to another compatible,
+available Nginx version.
+
+Apply:
+
+    kubectl apply -f nginx-statefulset.yaml
+
+Watch:
+
+    kubectl rollout status statefulset/nginx-stateful -n stateful-demo
+
+Check:
+
+    kubectl get pods -n stateful-demo
+
+View rollout history:
+
+    kubectl rollout history statefulset/nginx-stateful -n stateful-demo
+
+IMPORTANT:
+
+Use tested, pinned image versions for production.
+
+Avoid assuming that a newer image version is compatible
+with existing application data.
+
+
+══════════════════════════════════════════════════════════════════════
+🔵 13. PVC RETENTION POLICIES
+══════════════════════════════════════════════════════════════════════
+
+StatefulSet supports persistentVolumeClaimRetentionPolicy.
+
+It controls what happens to template-created PVCs
+when a StatefulSet is deleted or scaled down.
+
+Example:
+
+    persistentVolumeClaimRetentionPolicy:
+      whenDeleted: Retain
+      whenScaled: Retain
+
+Options:
+
+Retain:
+    Keep PVCs.
+
+Delete:
+    Delete the applicable PVCs.
+
+Default behavior:
+
+    whenDeleted: Retain
+    whenScaled: Retain
+
+Alternative:
+
+    persistentVolumeClaimRetentionPolicy:
+      whenDeleted: Delete
+      whenScaled: Delete
+
+CAUTION:
+
+Deleting PVCs can cause underlying storage deletion,
+depending on the PV reclaim policy.
+
+For databases, use retention settings carefully.
+
+Deleting a StatefulSet Pod alone is not equivalent
+to deleting the StatefulSet.
+
+
+══════════════════════════════════════════════════════════════════════
+🟠 14. STATEFULSET VS REPLICASET
+══════════════════════════════════════════════════════════════════════
+
+ReplicaSet:
+
+    Maintains a desired number of interchangeable Pods.
+
+Deployment:
+
+    Manages ReplicaSets and application rollouts.
+
+StatefulSet:
+
+    Directly manages its own stable-identity Pods.
+
+IMPORTANT:
+
+A StatefulSet does not create a ReplicaSet to manage its Pods.
+
+It uses the StatefulSet controller.
+
+Kubernetes also uses ControllerRevision objects
+to track StatefulSet template revisions.
+
+
+══════════════════════════════════════════════════════════════════════
+🟣 15. STATEFULSET WITH MYSQL
+══════════════════════════════════════════════════════════════════════
+
+For your eCommerce project:
+
+    Spring Boot Order Service
+               ↓
+         MySQL Service
+               ↓
+         MySQL StatefulSet
+               ↓
+           MySQL Pod
+               ↓
+              PVC
+               ↓
+              PV
+               ↓
+        Persistent Storage
+
+For a single MySQL instance:
+
+    replicas: 1
+
+Pod:
+
+    mysql-0
+
+PVC:
+
+    data-mysql-0
+
+The database writes to its persistent data directory.
+
+If mysql-0 is recreated, it can mount the same PVC.
+
+IMPORTANT:
+
+Increasing replicas from 1 to 3 does NOT automatically
+create a working MySQL replication cluster.
+
+Three independent MySQL containers do not automatically
+share or synchronize database records.
+
+A production MySQL cluster needs:
+
+• Database replication configuration.
+• Primary/replica management.
+• Appropriate readiness and health checks.
+• Backup and recovery procedures.
+• Security and credentials management.
+• Suitable storage and failure recovery.
+
+For production, a database operator or managed database
+may be preferable to manually configuring replication.
+
+
+══════════════════════════════════════════════════════════════════════
+🔴 16. COMMON STATEFULSET PROBLEMS
+══════════════════════════════════════════════════════════════════════
+
+PROBLEM 1:
+
+    nginx-stateful-0 remains Pending.
+
+Check:
+
+    kubectl describe pod nginx-stateful-0 -n stateful-demo
+
+    kubectl get pvc -n stateful-demo
+
+Possible causes:
+
+    Storage provisioning failure.
+    No available storage.
+    Scheduling restrictions.
+
+
+PROBLEM 2:
+
+    nginx-stateful-1 is not created.
+
+Possible cause:
+
+    nginx-stateful-0 is not Ready.
+
+Why?
+
+    OrderedReady waits for the earlier Pod.
+
+Check:
+
+    kubectl get pods -n stateful-demo
+
+    kubectl describe pod nginx-stateful-0 -n stateful-demo
+
+
+PROBLEM 3:
+
+    PVC remains Pending.
+
+Check:
+
+    kubectl describe pvc data-nginx-stateful-0 -n stateful-demo
+
+    kubectl get storageclass
+
+Possible causes:
+
+    StorageClass does not exist.
+    Provisioner is unavailable.
+    Storage cannot be provisioned.
+
+
+PROBLEM 4:
+
+    Pod cannot mount storage.
+
+Check:
+
+    kubectl describe pod nginx-stateful-0 -n stateful-demo
+
+Possible causes:
+
+    Volume attachment restrictions.
+    Node-specific storage limitations.
+    Filesystem permissions.
+
+
+PROBLEM 5:
+
+    StatefulSet update gets stuck.
+
+Possible causes:
+
+    Updated Pod fails readiness.
+    Application startup fails.
+    Storage mount fails.
+
+Check:
+
+    kubectl rollout status statefulset/nginx-stateful -n stateful-demo
+
+    kubectl describe pod nginx-stateful-0 -n stateful-demo
+
+    kubectl logs nginx-stateful-0 -n stateful-demo
+
+
+══════════════════════════════════════════════════════════════════════
+🟢 17. IMPORTANT STATEFULSET COMMANDS
+══════════════════════════════════════════════════════════════════════
+
+List StatefulSets:
+
+    kubectl get statefulsets -A
+
+List StatefulSets in our namespace:
+
+    kubectl get sts -n stateful-demo
+
+Describe:
+
+    kubectl describe sts nginx-stateful -n stateful-demo
+
+List Pods:
+
+    kubectl get pods -n stateful-demo
+
+List PVCs:
+
+    kubectl get pvc -n stateful-demo
+
+List PVs:
+
+    kubectl get pv
+
+Scale:
+
+    kubectl scale sts nginx-stateful --replicas=4 -n stateful-demo
+
+Rollout status:
+
+    kubectl rollout status sts/nginx-stateful -n stateful-demo
+
+Restart Pods through a rolling restart:
+
+    kubectl rollout restart sts/nginx-stateful -n stateful-demo
+
+View rollout history:
+
+    kubectl rollout history sts/nginx-stateful -n stateful-demo
+
+View logs:
+
+    kubectl logs nginx-stateful-0 -n stateful-demo
+
+Describe a Pod:
+
+    kubectl describe pod nginx-stateful-0 -n stateful-demo
+
+
+══════════════════════════════════════════════════════════════════════
+🟡 18. CLEANUP
+══════════════════════════════════════════════════════════════════════
+
+CAUTION:
+
+These commands remove the demo resources.
+
+First scale down:
+
+    kubectl scale sts nginx-stateful --replicas=0 -n stateful-demo
+
+Delete StatefulSet:
+
+    kubectl delete sts nginx-stateful -n stateful-demo
+
+Delete Headless Service:
+
+    kubectl delete svc nginx-headless -n stateful-demo
+
+Check retained PVCs:
+
+    kubectl get pvc -n stateful-demo
+
+When you no longer need the demo data:
+
+    kubectl delete namespace stateful-demo
+
+Deleting the namespace deletes its PVC resources.
+
+Depending on reclaim policies, underlying storage
+may also be deleted.
+
+Do not use this cleanup procedure on production data.
+
+
+══════════════════════════════════════════════════════════════════════
+🏆 19. FINAL SUMMARY
+══════════════════════════════════════════════════════════════════════
+
+STATEFULSET:
+
+    Manages Pods with stable identities.
+
+HEADLESS SERVICE:
+
+    Provides the DNS infrastructure for individual Pod identities.
+
+ORDINAL:
+
+    Identifies each StatefulSet Pod.
+
+VOLUME CLAIM TEMPLATE:
+
+    Defines PVC creation for each Pod.
+
+PVC:
+
+    Requests persistent storage.
+
+PV:
+
+    Represents the persistent storage resource.
+
+STORAGECLASS:
+
+    Defines dynamic provisioning behavior.
+
+ORDEREDREADY:
+
+    Creates and scales Pods in a controlled order.
+
+PARALLEL:
+
+    Allows concurrent Pod creation during scaling.
+
+ROLLINGUPDATE:
+
+    Updates StatefulSet Pods automatically in controlled order.
+
+ONDELETE:
+
+    Requires manual Pod deletion to adopt template updates.
+
+
+FINAL ARCHITECTURE:
+
+    StatefulSet
+         │
+         ├── Headless Service → Stable Pod DNS
+         │
+         ├── Pod-0 → PVC-0 → PV-0
+         │
+         ├── Pod-1 → PVC-1 → PV-1
+         │
+         └── Pod-2 → PVC-2 → PV-2
+
+
+🎯 REMEMBER:
+
+Deployment:
+    "I need three interchangeable application Pods."
+
+StatefulSet:
+    "I need three Pods with stable individual identities,
+     predictable networking, and optionally separate
+     persistent storage."
+
+══════════════════════════════════════════════════════════════════════
+✅ END OF STATEFULSET GUIDE
+══════════════════════════════════════════════════════════════════════
+
+🎯 My recommendation for your Kubernetes learning
+
+For your eCommerce microservices project:
+
+Deployment: API Gateway, Order Service, Product Service, and other stateless applications.
+StatefulSet: A self-hosted MySQL instance requiring stable storage.
+volumeClaimTemplates: Automatic PVC creation for individual StatefulSet replicas.
+
+The most important distinction: StatefulSet manages stable Kubernetes identities and storage associations. Your database software is still responsible for database replication, consistency, and recovery.

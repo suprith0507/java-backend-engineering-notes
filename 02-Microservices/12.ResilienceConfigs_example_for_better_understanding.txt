@@ -1,0 +1,523 @@
+my config:
+
+resilience4j:
+  retry:
+    configs:
+      default:
+        max-attempts: 3
+        wait-duration: 2s
+      instances:
+        retryProductsCall:
+          base-config: default
+          wait-duration: 3s
+  ratelimiter:
+    configs:
+      default:
+        limit-for-period: 2
+        limit-refresh-period: 5s
+        timeout-duration: 1s
+      myownconfig:
+        limit-for-period: 1
+        limit-refresh-period: 5s
+        timeout-duration: 1s
+      instances:
+        ratelimitProductsCall:
+          base-config: myownconfig
+          limit-refresh-period: 6s
+  circuitbreaker:
+    configs:
+      default:
+          sliding-window-size: 10
+          minimum-number-of-calls: 5
+          failure-rate-threshold: 50
+          wait-duration-in-open-state: 5s
+          permitted-number-of-calls-in-half-open-state: 3
+          automatic-transition-from-open-to-half-open-enabled: true
+      myCustomconfig:
+        permitted-number-of-calls-in-half-open-state: 4
+
+      instances:
+        circuitBreakProductCall:
+          base-config: default
+          permitted-number-of-calls-in-half-open-state: 5
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,circuitbreakers,circuitbreakerevents,retries,ratelimiters,bulkheads
+
+  endpoint:
+    health:
+      show-details: always
+	  
+
+
+http://localhost:9020/orders/actuator/circuitbreakers
+
+  "circuitBreakers": {
+    "circuitBreakProductCall": {
+      "bufferedCalls": 5,
+      "failedCalls": 0,
+      "failureRate": "0.0%",
+      "failureRateThreshold": "50.0%",
+      "notPermittedCalls": 0,
+      "slowCallRate": "0.0%",
+      "slowCallRateThreshold": "100.0%",
+      "slowCalls": 0,
+      "slowFailedCalls": 0,
+      "state": "CLOSED"  // this will fluctuate between closed to open and then open to halfopen or closed based on the error rate
+    }
+  }
+}	  
+
+=================================
+
+Analysis is done as below:
+
+
+
+🎯 LET'S TRACE YOUR EXACT CONFIG STEP BY STEP
+
+Many people think:
+
+"default -> custom config -> instance"
+
+But that's NOT how Resilience4J works.
+
+The actual hierarchy is:
+
+Instance Override
+        ↑
+Base Config
+        ↑
+Default Config (only if explicitly inherited)
+
+══════════════════════════════════════════════════════════════════════════════════════
+1️⃣ RETRY SECTION
+══════════════════════════════════════════════════════════════════════════════════════
+
+Your Config:
+
+retry:
+  configs:
+    default:
+      max-attempts: 3
+      wait-duration: 2s
+
+  instances:
+    retryProductsCall:
+      base-config: default
+      wait-duration: 3s
+
+Diagram:
+
+default config
+     │
+     ├── max-attempts = 3
+     └── wait-duration = 2s
+              │
+              ▼
+retryProductsCall
+              │
+              └── overrides wait-duration = 3s
+
+Final Configuration Used:
+
+retryProductsCall
+
+max-attempts = 3
+wait-duration = 3s
+
+Why?
+
+Because instance properties override inherited values.
+
+Think:
+
+default says:
+wait 2 seconds
+
+instance says:
+No, wait 3 seconds
+
+Final answer:
+
+3 seconds ✅
+
+══════════════════════════════════════════════════════════════════════════════════════
+Visual Picture
+══════════════════════════════════════════════════════════════════════════════════════
+
+default
+ ├─ maxAttempts=3
+ └─ waitDuration=2s
+         │
+         ▼
+retryProductsCall
+ └─ waitDuration=3s (override)
+         │
+         ▼
+Final
+ ├─ maxAttempts=3
+ └─ waitDuration=3s
+
+══════════════════════════════════════════════════════════════════════════════════════
+2️⃣ RATE LIMITER SECTION
+══════════════════════════════════════════════════════════════════════════════════════
+
+Your Config:
+
+ratelimiter:
+  configs:
+
+    default:
+      limit-for-period: 2
+      limit-refresh-period: 5s
+      timeout-duration: 1s
+
+    myownconfig:
+      limit-for-period: 1
+      limit-refresh-period: 5s
+      timeout-duration: 1s
+
+  instances:
+
+    ratelimitProductsCall:
+      base-config: myownconfig
+      limit-refresh-period: 6s
+
+VERY IMPORTANT:
+
+myownconfig DOES NOT inherit default.
+
+These are two separate templates.
+
+Diagram:
+
+configs
+ │
+ ├── default
+ │
+ └── myownconfig
+
+No connection between them.
+
+══════════════════════════════════════════════════════════════════════════════════════
+Spring Processing
+══════════════════════════════════════════════════════════════════════════════════════
+
+ratelimitProductsCall
+           │
+           ▼
+base-config = myownconfig
+           │
+           ▼
+load myownconfig
+
+limit-for-period = 1
+limit-refresh-period = 5s
+timeout-duration = 1s
+
+           │
+           ▼
+apply instance override
+
+limit-refresh-period = 6s
+
+══════════════════════════════════════════════════════════════════════════════════════
+Final Configuration
+══════════════════════════════════════════════════════════════════════════════════════
+
+ratelimitProductsCall
+
+limit-for-period = 1
+limit-refresh-period = 6s
+timeout-duration = 1s
+
+✅ final result
+
+══════════════════════════════════════════════════════════════════════════════════════
+What Happens At Runtime?
+══════════════════════════════════════════════════════════════════════════════════════
+
+limit-for-period = 1
+
+Means:
+
+Only ONE request allowed.
+
+limit-refresh-period = 6s
+
+Means:
+
+New permission generated every 6 seconds.
+
+Timeline:
+
+Time 0s ─► Request #1 ✅
+
+Time 1s ─► Request #2 ❌
+
+Time 2s ─► Request #3 ❌
+
+Time 6s ─► Permission Refreshed
+
+Time 6s ─► Request #4 ✅
+
+══════════════════════════════════════════════════════════════════════════════════════
+3️⃣ CIRCUIT BREAKER SECTION
+══════════════════════════════════════════════════════════════════════════════════════
+
+Your Config:
+
+configs:
+
+  default:
+      sliding-window-size: 10
+      minimum-number-of-calls: 5
+      failure-rate-threshold: 50
+      wait-duration-in-open-state: 5s
+      permitted-number-of-calls-in-half-open-state: 3
+      automatic-transition-from-open-to-half-open-enabled: true
+
+  myCustomconfig:
+      permitted-number-of-calls-in-half-open-state: 4
+
+instances:
+
+  circuitBreakProductCall:
+      base-config: default
+      permitted-number-of-calls-in-half-open-state: 5
+
+══════════════════════════════════════════════════════════════════════════════════════
+VERY IMPORTANT
+══════════════════════════════════════════════════════════════════════════════════════
+
+Your myCustomconfig is NEVER USED.
+
+Spring completely ignores it.
+
+Why?
+
+Because:
+
+circuitBreakProductCall:
+  base-config: default
+
+NOT
+
+circuitBreakProductCall:
+  base-config: myCustomconfig
+
+Diagram:
+
+default  ◄──── USED ✅
+
+myCustomconfig ◄──── NOT USED ❌
+
+══════════════════════════════════════════════════════════════════════════════════════
+What Spring Actually Does
+══════════════════════════════════════════════════════════════════════════════════════
+
+Step 1
+
+Load default:
+
+sliding-window-size = 10
+minimum-number-of-calls = 5
+failure-rate-threshold = 50
+wait-duration-open-state = 5s
+half-open-calls = 3
+automatic-transition = true
+
+Step 2
+
+Apply instance overrides
+
+half-open-calls = 5
+
+Step 3
+
+Done
+
+══════════════════════════════════════════════════════════════════════════════════════
+Final Circuit Breaker Values
+══════════════════════════════════════════════════════════════════════════════════════
+
+circuitBreakProductCall
+
+sliding-window-size = 10
+
+minimum-number-of-calls = 5
+
+failure-rate-threshold = 50
+
+wait-duration-in-open-state = 5s
+
+automatic-transition-from-open-to-half-open-enabled = true
+
+permitted-number-of-calls-in-half-open-state = 5
+
+✅ Final Result
+
+══════════════════════════════════════════════════════════════════════════════════════
+Runtime Example
+══════════════════════════════════════════════════════════════════════════════════════
+
+Last 10 calls monitored
+
+sliding-window-size = 10
+
+Calls:
+
+✅ ✅ ❌ ❌ ❌ ❌ ✅ ❌ ✅ ❌
+
+Failures = 6
+
+Failure Rate
+
+6/10 = 60%
+
+Threshold = 50%
+
+Circuit Opens
+
+CLOSED
+   │
+   ▼
+OPEN
+
+Stay OPEN:
+
+5 seconds
+
+wait-duration-in-open-state=5s
+
+After 5 seconds
+
+OPEN
+   │
+   ▼
+HALF OPEN
+
+How many test requests?
+
+permitted-number-of-calls-in-half-open-state=5
+
+So:
+
+Test #1
+Test #2
+Test #3
+Test #4
+Test #5
+
+All Success?
+
+HALF OPEN ─────► CLOSED
+
+Any significant failures?
+
+HALF OPEN ─────► OPEN
+
+══════════════════════════════════════════════════════════════════════════════════════
+🔥 BIGGEST MISTAKE PEOPLE MAKE
+══════════════════════════════════════════════════════════════════════════════════════
+
+Many developers think:
+
+configs:
+   default
+
+   myCustomconfig
+
+automatically means
+
+myCustomconfig inherits default
+
+❌ WRONG
+
+Resilience4J DOES NOT DO THIS.
+
+This:
+
+configs:
+  default
+
+  myCustomconfig
+
+means
+
+Template A
+Template B
+
+Separate templates.
+
+Diagram:
+
+configs
+   │
+   ├── default
+   │
+   └── myCustomconfig
+
+They know nothing about each other.
+
+══════════════════════════════════════════════════════════════════════════════════════
+If You Really Want myCustomconfig To Be Used
+══════════════════════════════════════════════════════════════════════════════════════
+
+instances:
+  circuitBreakProductCall:
+    base-config: myCustomconfig
+
+Then:
+
+Final values become:
+
+permitted-number-of-calls-in-half-open-state = 4
+
+And ALL OTHER SETTINGS disappear because
+myCustomconfig only defines ONE property.
+
+So you'd need:
+
+myCustomconfig:
+  sliding-window-size: 10
+  minimum-number-of-calls: 5
+  failure-rate-threshold: 50
+  wait-duration-in-open-state: 5s
+  permitted-number-of-calls-in-half-open-state: 4
+
+Otherwise the other properties won't come from your default template automatically.
+
+══════════════════════════════════════════════════════════════════════════════════════
+🎯 FINAL RESULT SUMMARY
+══════════════════════════════════════════════════════════════════════════════════════
+
+retryProductsCall
+├─ max-attempts = 3
+└─ wait-duration = 3s
+
+ratelimitProductsCall
+├─ limit-for-period = 1
+├─ limit-refresh-period = 6s
+└─ timeout-duration = 1s
+
+circuitBreakProductCall
+├─ sliding-window-size = 10
+├─ minimum-number-of-calls = 5
+├─ failure-rate-threshold = 50
+├─ wait-duration-in-open-state = 5s
+├─ automatic-transition = true
+└─ permitted-number-of-calls-in-half-open-state = 5
+
+Rule To Remember Forever:
+
+INSTANCE VALUE
+      ↓ overrides
+BASE CONFIG VALUE
+      ↓ provides defaults
+FINAL RUNTIME CONFIG
+
+The instance configuration always wins over the inherited base-config values.

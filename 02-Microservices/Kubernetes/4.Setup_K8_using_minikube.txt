@@ -1,0 +1,900 @@
+╔══════════════════════════════════════════════════════════════════════╗
+║          ☸️ KUBERNETES LOCAL INSTALLATION USING MINIKUBE           ║
+║          Windows 11 + Docker Desktop + Minikube + kubectl          ║
+╚══════════════════════════════════════════════════════════════════════╝
+
+🟢 1. WHAT ARE THE DIFFERENT WAYS TO RUN KUBERNETES?
+═══════════════════════════════════════════════════════════════════════
+
+OPTION                  PURPOSE
+───────────────────────────────────────────────────────────────────────
+Minikube                Local Kubernetes learning/development
+kind                    Kubernetes clusters using Docker containers
+Docker Desktop K8s      Built-in local Kubernetes environment
+k3s                     Lightweight Kubernetes distribution
+MicroK8s                Lightweight Kubernetes distribution
+kubeadm                 Bootstrap and manage Kubernetes clusters
+Amazon EKS              Managed Kubernetes on AWS
+Azure AKS               Managed Kubernetes on Azure
+Google GKE              Managed Kubernetes on Google Cloud
+
+🎯 WHICH IS BEST?
+
+For your Windows 11 + Docker Desktop setup:
+
+🥇 MINIKUBE
+   Best recommendation for structured Kubernetes learning.
+
+🥈 DOCKER DESKTOP KUBERNETES
+   Convenient for quickly running a local cluster.
+
+🥉 KIND
+   Excellent for creating disposable clusters,
+   multi-node experiments and automated testing.
+
+AWS EKS:
+   Learn later when moving toward cloud deployment.
+
+IMPORTANT:
+All these options run Kubernetes.
+They differ in installation, infrastructure and management.
+
+
+🟢 2. WHAT EXACTLY IS MINIKUBE?
+═══════════════════════════════════════════════════════════════════════
+
+Minikube is a tool that creates and manages a local
+Kubernetes cluster.
+
+It installs and configures Kubernetes components
+so you can practice without manually building a cluster.
+
+Minikube is NOT Kubernetes itself.
+
+Minikube = Tool for creating local Kubernetes clusters.
+Kubernetes = Container orchestration platform.
+kubectl     = CLI used to communicate with Kubernetes.
+
+Example:
+
+Windows Laptop
+      │
+      ▼
+Minikube
+      │
+      ▼
+Kubernetes Cluster
+      │
+      ├── Control Plane
+      └── Worker Node functionality
+              │
+              ▼
+         Application Pods
+
+By default, Minikube commonly creates a single-node cluster.
+
+That node can run both control-plane and application workloads.
+
+
+🟢 3. HOW MINIKUBE WORKS WITH DOCKER DESKTOP
+═══════════════════════════════════════════════════════════════════════
+
+YOUR WINDOWS 11 MACHINE
+│
+├── 🐳 DOCKER DESKTOP
+│       │
+│       └── Docker Engine (Linux environment)
+│              │
+│              └── 📦 Minikube Node Container
+│                     │
+│                     ├── 🔵 CONTROL PLANE
+│                     │      ├── API Server
+│                     │      ├── etcd
+│                     │      ├── Scheduler
+│                     │      └── Controller Manager
+│                     │
+│                     └── 🟢 NODE COMPONENTS
+│                            ├── Kubelet
+│                            ├── Container Runtime
+│                            └── Application Pods
+│
+├── minikube.exe
+│       └── Creates/manages the local cluster
+│
+└── kubectl.exe
+        └── Communicates with Kubernetes API Server
+
+IMPORTANT:
+
+With the Docker driver:
+
+✅ Minikube creates a Docker container acting as a K8s node.
+✅ Kubernetes components run inside that environment.
+✅ Your application Pods run inside the Minikube node.
+✅ Docker Desktop provides the underlying Docker environment.
+
+⚠️ Kubernetes Pods are NOT ordinary Docker containers
+   created directly by your Windows Docker CLI.
+
+   Their lifecycle is managed by Kubernetes.
+
+⚠️ Do not confuse:
+   Docker Desktop's built-in Kubernetes cluster
+   with the separate Minikube Kubernetes cluster.
+
+
+🟢 4. SYSTEM REQUIREMENTS
+═══════════════════════════════════════════════════════════════════════
+
+OFFICIAL MINIMUM:
+✅ 2 CPUs
+✅ 2 GB free RAM
+✅ 20 GB free disk space
+✅ Internet connection
+✅ Supported container or VM manager
+
+RECOMMENDED FOR YOUR LEARNING:
+
+Windows 11 x64
+Docker Desktop installed
+Docker Linux containers enabled
+At least 8 GB total system RAM (16 GB preferable)
+4 CPU cores preferable
+Sufficient free disk space
+
+For a basic Minikube cluster, allocate approximately:
+CPU    = 2
+Memory = 4096 MB
+
+These are suggested learning settings, not mandatory minimums.
+
+For your five Spring Boot microservices plus MySQL and Kafka,
+you will likely need more memory.
+
+Start with one small application before deploying everything.
+
+
+🟢 5. STEP 1: VERIFY DOCKER DESKTOP
+═══════════════════════════════════════════════════════════════════════
+
+Open Docker Desktop.
+
+Ensure:
+✅ Docker Engine is running.
+✅ Linux containers are enabled.
+✅ Docker commands work.
+
+Open Windows PowerShell.
+
+Execute:
+
+docker version
+
+docker info
+
+docker ps
+
+EXPECTED:
+
+Docker client and server information should be displayed.
+
+IMPORTANT:
+If Docker Engine is not running, Minikube's Docker driver
+cannot start successfully.
+
+You do NOT need to enable Docker Desktop's own Kubernetes
+feature when using Minikube.
+
+
+🟢 6. STEP 2: INSTALL MINIKUBE
+═══════════════════════════════════════════════════════════════════════
+
+Open Windows PowerShell.
+
+OPTION A: WINDOWS PACKAGE MANAGER
+
+winget install -e --id Kubernetes.minikube
+
+After installation, reopen PowerShell.
+
+Verify:
+
+minikube version
+
+EXPECTED:
+Minikube version information.
+
+
+OPTION B: MANUAL INSTALLATION
+
+Download the official Windows x64 Minikube executable.
+
+Rename it to:
+
+minikube.exe
+
+Place it in a directory included in Windows PATH.
+
+Example:
+
+C:\Tools\Minikube\minikube.exe
+
+Add C:\Tools\Minikube to PATH.
+
+Open a new terminal and execute:
+
+minikube version
+
+🎯 RECOMMENDATION:
+Use winget for simpler installation.
+
+
+🟢 7. STEP 3: INSTALL KUBECTL
+═══════════════════════════════════════════════════════════════════════
+
+kubectl is the Kubernetes command-line client.
+
+It communicates with the Kubernetes API Server.
+
+Install using Windows Package Manager:
+
+winget install -e --id Kubernetes.kubectl
+
+Restart PowerShell.
+
+Verify:
+
+kubectl version --client
+
+IMPORTANT:
+
+Minikube also provides a bundled kubectl option:
+
+minikube kubectl -- get pods
+
+Therefore, a separate kubectl installation is convenient
+but not strictly required for your first experiments.
+
+Keep kubectl within the supported Kubernetes version skew
+of your cluster.
+
+
+🟢 8. STEP 4: CONFIGURE MINIKUBE DRIVER
+═══════════════════════════════════════════════════════════════════════
+
+Minikube supports multiple drivers.
+
+DRIVER       MEANING
+───────────────────────────────────────────────────────────────────────
+docker       Creates Kubernetes nodes using Docker
+hyperv       Creates Kubernetes nodes using Hyper-V VMs
+virtualbox   Creates Kubernetes nodes using VirtualBox VMs
+
+For your existing Docker Desktop environment:
+
+minikube config set driver docker
+
+This makes Docker the default driver.
+
+Verify configuration:
+
+minikube config view
+
+IMPORTANT:
+
+The Docker driver does not mean Kubernetes requires
+Docker Engine as its internal container runtime.
+
+Docker provides the environment hosting the Minikube node.
+
+
+🟢 9. STEP 5: CREATE YOUR FIRST KUBERNETES CLUSTER
+═══════════════════════════════════════════════════════════════════════
+
+Execute:
+
+minikube start --driver=docker --cpus=2 --memory=4096
+
+WHAT HAPPENS INTERNALLY?
+
+STEP 1:
+Minikube checks Docker availability.
+
+STEP 2:
+Minikube prepares the Kubernetes node environment.
+
+STEP 3:
+Docker creates the Minikube node container.
+
+STEP 4:
+Minikube initializes Kubernetes components.
+
+STEP 5:
+Kubernetes Control Plane starts.
+
+STEP 6:
+Kubelet and container runtime become available.
+
+STEP 7:
+Cluster networking and essential addons are configured.
+
+STEP 8:
+Minikube configures kubectl access to the cluster.
+
+STEP 9:
+Kubernetes becomes ready for workloads.
+
+CONCEPTUAL FLOW:
+
+minikube start
+      │
+      ▼
+Docker Engine
+      │
+      ▼
+Minikube Node Container
+      │
+      ▼
+Kubernetes Components
+      │
+      ▼
+Kubernetes Cluster Ready
+
+NOTE:
+First startup can take longer because images must be downloaded.
+
+
+🟢 10. STEP 6: VERIFY CLUSTER INSTALLATION
+═══════════════════════════════════════════════════════════════════════
+
+Execute:
+
+minikube status
+
+EXPECTED:
+Host, kubelet and API Server should report running.
+
+Check cluster:
+
+kubectl cluster-info
+
+Check nodes:
+
+kubectl get nodes
+
+EXPECTED EXAMPLE:
+
+NAME       STATUS   ROLES           AGE   VERSION
+minikube   Ready    control-plane   ...   v1.x.x
+
+Check system Pods:
+
+kubectl get pods -n kube-system
+
+You should see Kubernetes system components.
+
+Check all namespaces:
+
+kubectl get namespaces
+
+Check Kubernetes context:
+
+kubectl config current-context
+
+EXPECTED:
+
+minikube
+
+IMPORTANT:
+kubectl commands operate against the selected context.
+
+If Docker Desktop Kubernetes is also enabled,
+verify the context before deploying applications.
+
+
+🟢 11. STEP 7: UNDERSTAND WHAT WAS CREATED
+═══════════════════════════════════════════════════════════════════════
+
+After Minikube starts:
+
+WINDOWS
+  │
+  ├── Docker Desktop
+  │       │
+  │       └── Minikube Node Container
+  │                │
+  │                ├── Kubernetes Control Plane
+  │                ├── Kubelet
+  │                ├── Container Runtime
+  │                └── Kubernetes Workloads
+  │
+  └── kubectl
+          │
+          └── Communicates with Kubernetes API Server
+
+Execute:
+
+docker ps
+
+You should see a Minikube node container.
+
+Execute:
+
+kubectl get nodes
+
+You should see a Kubernetes node.
+
+IMPORTANT DIFFERENCE:
+
+docker ps
+→ Shows containers visible to the Docker Engine.
+
+kubectl get pods
+→ Shows Kubernetes Pods.
+
+docker ps and kubectl get pods are NOT interchangeable.
+
+
+🟢 12. STEP 8: DEPLOY YOUR FIRST APPLICATION
+═══════════════════════════════════════════════════════════════════════
+
+Let's deploy NGINX before using Spring Boot.
+
+Create Deployment:
+
+kubectl create deployment mynginx --image=nginx:stable
+
+Verify:
+
+kubectl get deployments
+
+kubectl get replicasets
+
+kubectl get pods
+
+EXPECTED LOGICAL FLOW:
+
+Deployment: mynginx
+       │
+       ▼
+ReplicaSet
+       │
+       ▼
+NGINX Pod
+       │
+       ▼
+NGINX Container
+
+Inspect Pod:
+
+kubectl describe pod <pod-name>
+
+View application logs:
+
+kubectl logs deployment/mynginx
+
+
+🟢 13. STEP 9: EXPOSE THE APPLICATION
+═══════════════════════════════════════════════════════════════════════
+
+Create a Kubernetes Service:
+
+kubectl expose deployment mynginx --type=NodePort --port=80
+
+Verify:
+
+kubectl get services
+
+Access application:
+
+minikube service mynginx
+
+Minikube opens or provides access to the NGINX application.
+
+Alternative:
+
+minikube service mynginx --url
+
+This prints an accessible URL.
+
+IMPORTANT FOR WINDOWS + DOCKER DRIVER:
+
+Minikube's node IP may not be directly reachable
+from Windows.
+
+Use minikube service or kubectl port-forward.
+
+For --url, keep the command's terminal open when
+Minikube establishes a temporary forwarding tunnel.
+
+
+🟢 14. STEP 10: PRACTICE SCALING
+═══════════════════════════════════════════════════════════════════════
+
+Initially:
+
+kubectl get pods
+
+One NGINX Pod exists.
+
+Scale to three replicas:
+
+kubectl scale deployment mynginx --replicas=3
+
+Verify:
+
+kubectl get pods -o wide
+
+EXPECTED:
+
+NGINX Pod 1
+NGINX Pod 2
+NGINX Pod 3
+
+Kubernetes maintains three desired replicas.
+
+IMPORTANT:
+
+All three Pods can run on the same Minikube node.
+
+Three Pods do NOT mean three virtual machines.
+
+
+🟢 15. STEP 11: TEST SELF-HEALING
+═══════════════════════════════════════════════════════════════════════
+
+Check Pods:
+
+kubectl get pods
+
+Delete one Pod:
+
+kubectl delete pod <pod-name>
+
+Check again:
+
+kubectl get pods
+
+WHAT HAPPENS?
+
+Desired replicas = 3
+
+Actual replicas = 2
+
+ReplicaSet Controller detects the difference.
+
+A replacement Pod is created.
+
+Desired replicas = 3
+Actual replicas = 3
+
+This demonstrates Kubernetes reconciliation.
+
+
+🟢 16. STEP 12: ACCESS THE KUBERNETES DASHBOARD
+═══════════════════════════════════════════════════════════════════════
+
+Minikube provides a Kubernetes Dashboard addon.
+
+Enable it:
+
+minikube addons enable dashboard
+
+Open it:
+
+minikube dashboard
+
+The dashboard allows you to inspect Kubernetes resources
+through a graphical interface.
+
+Useful for learning:
+✅ Pods
+✅ Deployments
+✅ Services
+✅ Workloads
+✅ Resource status
+
+
+🟢 17. STEP 13: LEARN MINIKUBE ADDONS
+═══════════════════════════════════════════════════════════════════════
+
+List available addons:
+
+minikube addons list
+
+Enable Metrics Server:
+
+minikube addons enable metrics-server
+
+Check resource usage after metrics become available:
+
+kubectl top nodes
+
+kubectl top pods
+
+Useful addon examples:
+Dashboard
+Metrics Server
+Ingress
+Registry
+
+NOTE:
+Addon availability and support depend on the driver
+and Minikube version.
+
+Do not assume every addon works identically on Windows.
+
+
+🟢 18. STEP 14: ACCESS THE MINIKUBE NODE
+═══════════════════════════════════════════════════════════════════════
+
+Execute:
+
+minikube ssh
+
+You enter the Minikube node environment.
+
+Inside the node:
+
+hostname
+
+pwd
+
+ls
+
+exit
+
+IMPORTANT:
+
+minikube ssh
+→ Accesses the Kubernetes node environment.
+
+kubectl exec
+→ Executes a command inside an application container.
+
+They serve different purposes.
+
+
+🟢 19. STEP 15: DEPLOY YOUR SPRING BOOT APPLICATION
+═══════════════════════════════════════════════════════════════════════
+
+You already have Docker images on Docker Hub.
+
+Example:
+
+suprith0507/order-service:1.0
+
+Create a Deployment:
+
+kubectl create deployment order-service --image=suprith0507/order-service:1.0
+
+Expose it:
+
+kubectl expose deployment order-service --type=ClusterIP --port=8080
+
+Verify:
+
+kubectl get pods
+
+kubectl get services
+
+Access locally:
+
+kubectl port-forward service/order-service 8080:8080
+
+Then access your application's endpoint through:
+
+localhost:8080
+
+IMPORTANT:
+
+The image name/tag above is illustrative.
+
+Use the actual image name and tag from Docker Hub.
+
+Your Spring Boot application may require:
+✅ MySQL
+✅ Kafka
+✅ Config Server
+✅ Environment variables
+✅ Application configuration
+
+Deploying the image alone does not automatically
+configure those dependencies.
+
+For your microservices, YAML manifests are preferable
+to repeatedly creating resources with kubectl commands.
+
+
+🟢 20. IMPORTANT MINIKUBE MANAGEMENT COMMANDS
+═══════════════════════════════════════════════════════════════════════
+
+COMMAND                         PURPOSE
+───────────────────────────────────────────────────────────────────────
+minikube start                  Start cluster
+minikube stop                   Stop cluster
+minikube status                 Check cluster status
+minikube delete                 Delete cluster
+minikube profile list           List Minikube profiles
+minikube ip                     Show node IP
+minikube ssh                    Enter node environment
+minikube dashboard              Open dashboard
+minikube addons list            List addons
+minikube service mynginx        Access a Service
+minikube logs                   View Minikube diagnostic logs
+
+IMPORTANT:
+
+minikube stop
+→ Stops the cluster while retaining its configuration/data.
+
+minikube delete
+→ Removes the cluster and its cluster-local resources.
+
+Deleting a cluster can destroy locally stored application data.
+
+Do not delete a cluster containing important data.
+
+
+🟢 21. STOP VS DELETE VS RESTART
+═══════════════════════════════════════════════════════════════════════
+
+STOP:
+
+minikube stop
+
+Use when:
+You finish studying for the day.
+
+START AGAIN:
+
+minikube start
+
+Use when:
+You want to continue learning.
+
+DELETE:
+
+minikube delete
+
+Use when:
+You intentionally want to remove the cluster.
+
+RESET FROM SCRATCH:
+
+minikube delete
+minikube start --driver=docker --cpus=2 --memory=4096
+
+WARNING:
+Resetting destroys the existing Minikube cluster.
+
+
+🟢 22. COMMON PROBLEMS
+═══════════════════════════════════════════════════════════════════════
+
+❌ Docker Engine not running
+
+Fix:
+Start Docker Desktop.
+Verify using docker version.
+
+
+❌ Insufficient memory
+
+Fix:
+Stop unnecessary applications.
+Allocate fewer resources or increase available RAM.
+
+
+❌ kubectl cannot connect
+
+Check:
+
+minikube status
+kubectl config current-context
+
+Switch context if necessary:
+
+kubectl config use-context minikube
+
+
+❌ Pod stuck in ImagePullBackOff
+
+Possible causes:
+Incorrect image name/tag.
+Private image without credentials.
+Registry/network access failure.
+
+Inspect:
+
+kubectl describe pod <pod-name>
+
+
+❌ Pod stuck in Pending
+
+Possible causes:
+Insufficient CPU/memory.
+Scheduling constraints.
+Unavailable storage.
+
+Inspect:
+
+kubectl describe pod <pod-name>
+
+
+❌ Application shows CrashLoopBackOff
+
+Possible causes:
+Application startup failure.
+Missing configuration.
+Unavailable database.
+Incorrect startup command.
+
+Inspect:
+
+kubectl logs <pod-name> --previous
+
+
+🟢 23. WHAT SHOULD YOU PRACTICE NEXT?
+═══════════════════════════════════════════════════════════════════════
+
+1. Create Pods and Deployments.
+2. Scale replicas.
+3. Delete Pods and observe recovery.
+4. Create ClusterIP and NodePort Services.
+5. Practice kubectl commands.
+6. Write Deployment and Service YAML.
+7. Create ConfigMaps and Secrets.
+8. Configure liveness/readiness probes.
+9. Explore PersistentVolumes and PVCs.
+10. Deploy your Spring Boot microservices.
+11. Configure internal service discovery.
+12. Experiment with rolling updates and rollbacks.
+
+
+🏆 FINAL SUMMARY
+═══════════════════════════════════════════════════════════════════════
+
+WINDOWS 11
+    │
+    ▼
+DOCKER DESKTOP
+    │
+    ▼
+MINIKUBE (Docker Driver)
+    │
+    ▼
+LOCAL KUBERNETES CLUSTER
+    │
+    ├── Control Plane
+    │      ├── API Server
+    │      ├── etcd
+    │      ├── Scheduler
+    │      └── Controller Manager
+    │
+    └── Kubernetes Node
+           │
+           ├── Kubelet
+           ├── Container Runtime
+           └── Application Pods
+                  │
+                  ▼
+             Spring Boot
+
+🎯 REMEMBER:
+
+Docker Desktop → Provides the container environment.
+
+Minikube       → Creates/manages local Kubernetes.
+
+kubectl        → Communicates with Kubernetes.
+
+Kubernetes     → Orchestrates application workloads.
+
+Pods           → Run application containers.
+
+Services       → Provide stable network access.
+
+Deployments    → Manage replicas and updates.
+
+═══════════════════════════════════════════════════════════════════════

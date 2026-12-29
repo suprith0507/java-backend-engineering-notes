@@ -1,0 +1,608 @@
+🌍 SPRING CLOUD API GATEWAY SETUP FROM SCRATCH (THE COMPLETE STORY FOR BEGINNERS)
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🎯 FINAL ARCHITECTURE WE WANT
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Browser ───► API-GATEWAY ───► ORDER-SERVICE
+                          └──► INVENTORY-SERVICE
+
+ORDER-SERVICE ──────► EUREKA
+INVENTORY-SERVICE ──► EUREKA
+API-GATEWAY ────────► EUREKA
+
+Goal:
+
+GET /api/v1/orders/core/allOrders
+             │
+             ▼
+        API Gateway
+             │
+             ▼
+        ORDER-SERVICE
+
+Client only knows:
+
+http://localhost:8080
+
+Client NEVER knows:
+
+8081
+8082
+8083
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+STEP 1 : CREATE EUREKA SERVER
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+
+Store service locations.
+
+Think:
+
+Eureka = Service Phone Book 📒
+
+Dependency:
+
+spring-cloud-starter-netflix-eureka-server
+
+Main Class:
+
+@EnableEurekaServer
+@SpringBootApplication
+public class DiscoveryServiceApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(DiscoveryServiceApplication.class, args);
+    }
+}
+
+application.yml
+
+server:
+  port: 8761
+
+spring:
+  application:
+    name: discovery-service
+
+eureka:
+  client:
+    register-with-eureka: false
+    fetch-registry: false
+
+Start Server:
+
+http://localhost:8761
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+STEP 2 : CREATE ORDER SERVICE
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+
+Actual business logic.
+
+Dependency:
+
+spring-cloud-starter-netflix-eureka-client
+spring-boot-starter-web
+
+application.yml
+
+server:
+  port: 8081
+
+spring:
+  application:
+    name: ORDER-SERVICE
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+
+Controller:
+
+@RestController
+@RequestMapping("/orders")
+public class OrderController {
+
+    @GetMapping("/core/allOrders")
+    public String getOrders() {
+        return "Orders Response";
+    }
+}
+
+Start Service.
+
+Registers in Eureka:
+
+ORDER-SERVICE ✅
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+STEP 3 : CREATE INVENTORY SERVICE
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+server:
+  port: 8082
+
+spring:
+  application:
+    name: INVENTORY-SERVICE
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+
+Controller:
+
+@RestController
+@RequestMapping("/products")
+public class ProductController {
+
+    @GetMapping("/all")
+    public String getProducts() {
+        return "Products Response";
+    }
+}
+
+Start Service.
+
+Registers:
+
+INVENTORY-SERVICE ✅
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+STEP 4 : CREATE API GATEWAY
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+
+Single Entry Point.
+
+Diagram:
+
+Browser ─► Gateway ─► Services
+
+Dependency:
+
+spring-cloud-starter-gateway-server-webmvc
+
+spring-cloud-starter-netflix-eureka-client
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+STEP 5 : GATEWAY MAIN CLASS
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+@SpringBootApplication
+public class ApiGatewayApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(ApiGatewayApplication.class,args);
+    }
+
+}
+
+Nothing special needed.
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+STEP 6 : GATEWAY APPLICATION.YML
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+server:
+  port: 8080
+
+spring:
+  application:
+    name: API-GATEWAY
+
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          routes:
+
+            - id: order-service
+
+              uri: lb://ORDER-SERVICE
+
+              predicates:
+                - Path=/api/v1/orders/**
+
+              filters:
+                - StripPrefix=2
+
+            - id: inventory-service
+
+              uri: lb://INVENTORY-SERVICE
+
+              predicates:
+                - Path=/api/v1/products/**
+
+              filters:
+                - StripPrefix=2
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+STEP 7 : UNDERSTAND ROUTE CONFIGURATION
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Route Structure:
+
+Route
+ ├── id
+ ├── predicates
+ ├── filters
+ └── uri
+
+Think:
+
+IF Request Matches
+      ▼
+Apply Changes
+      ▼
+Forward Somewhere
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+STEP 8 : ID
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+id: order-service
+
+Purpose:
+
+Only a Route Name.
+
+Example:
+
+id: order-service
+
+id: inventory-service
+
+Used for:
+
+✅ Logging
+✅ Debugging
+✅ Monitoring
+
+Does NOT affect routing.
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+STEP 9 : PREDICATE
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Predicate = IF Condition
+
+Example:
+
+predicates:
+  - Path=/api/v1/orders/**
+
+Java Equivalent:
+
+if(path.startsWith("/api/v1/orders"))
+{
+   routeMatched=true;
+}
+
+Diagram:
+
+Request
+   │
+   ▼
+Predicate Check
+   │
+   ├── True ► Route Selected
+   │
+   └── False ► Next Route
+
+Example:
+
+/api/v1/orders/1 ✅
+
+/api/v1/orders/core/allOrders ✅
+
+/api/v1/products/1 ❌
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+STEP 10 : FILTER
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Filter = Modify Request or Response
+
+Think:
+
+Interceptor
+
+Request
+   │
+   ▼
+Filter
+   │
+   ▼
+Service
+
+Example:
+
+StripPrefix=2
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+STEP 11 : STRIPPREFIX=2
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Incoming URL:
+
+/api/v1/orders/core/allOrders
+
+Split into segments:
+
+api        ← 1
+v1         ← 2
+orders
+core
+allOrders
+
+Remove first 2.
+
+Result:
+
+/orders/core/allOrders
+
+Diagram:
+
+/api/v1/orders/core/allOrders
+              │
+              ▼
+        StripPrefix=2
+              │
+              ▼
+/orders/core/allOrders
+
+Forwarded to Order Service.
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+STEP 12 : URI
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+uri: lb://ORDER-SERVICE
+
+Means:
+
+Forward request to ORDER-SERVICE.
+
+But not directly.
+
+Gateway performs:
+
+Gateway
+   │
+   ▼
+Ask Eureka
+   │
+   ▼
+Get Instances
+   │
+   ▼
+LoadBalancer Chooses One
+   │
+   ▼
+Forward Request
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+STEP 13 : WHAT DOES lb:// MEAN?
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+lb = Load Balancer
+
+Example:
+
+uri: lb://ORDER-SERVICE
+
+Gateway understands:
+
+Use:
+
+Spring Cloud LoadBalancer
+
+and
+
+Eureka
+
+First ask Eureka:
+
+ORDER-SERVICE instances?
+
+Reply:
+
+8081
+8083
+8085
+
+Then choose one.
+
+Diagram:
+
+lb://ORDER-SERVICE
+         │
+         ▼
+      Eureka
+         │
+         ▼
+8081 | 8083 | 8085
+         │
+         ▼
+ Spring LoadBalancer
+         │
+         ▼
+      8083
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+STEP 14 : COMPLETE REQUEST FLOW
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+GET /api/v1/orders/core/allOrders
+
+Gateway receives request
+
+Step 1
+
+Check Predicate:
+
+Path=/api/v1/orders/**
+
+Result:
+
+TRUE ✅
+
+Step 2
+
+Apply Filter:
+
+StripPrefix=2
+
+Before:
+
+/api/v1/orders/core/allOrders
+
+After:
+
+/orders/core/allOrders
+
+Step 3
+
+Read URI:
+
+lb://ORDER-SERVICE
+
+Step 4
+
+Ask Eureka:
+
+Where is ORDER-SERVICE?
+
+Eureka Response:
+
+Instance1 = 8081
+Instance2 = 8084
+
+Step 5
+
+LoadBalancer picks instance
+
+Example:
+
+8084
+
+Step 6
+
+Gateway forwards
+
+/orders/core/allOrders
+
+to
+
+ORDER-SERVICE(8084)
+
+Step 7
+
+Controller executes
+
+@GetMapping("/core/allOrders")
+
+Step 8
+
+Response comes back
+
+Order Service
+      │
+      ▼
+Gateway
+      │
+      ▼
+Browser
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+STEP 15 : MOST COMMON BEGINNER MISTAKES
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+❌ Wrong
+
+-Path=/api/v1/orders/**
+
+✅ Correct
+
+- Path=/api/v1/orders/**
+
+────────────────────────────────────
+
+❌ Wrong
+
+-StripPrefix=2
+
+✅ Correct
+
+- StripPrefix=2
+
+────────────────────────────────────
+
+❌ Controller
+
+@RequestMapping("/api/v1/orders")
+
+and
+
+StripPrefix=2
+
+Together cause mismatch.
+
+Because Gateway forwards:
+
+/orders/...
+
+but controller expects:
+
+/api/v1/orders/...
+
+────────────────────────────────────
+
+❌ Wrong service name
+
+uri: lb://ORDER-SERVICE
+
+But Eureka contains:
+
+order-service
+
+Must match exactly.
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+STEP 16 : PRODUCTION ARCHITECTURE
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Browser ─► AWS ALB ─► API Gateway ─► ORDER-SERVICE
+                                      ├─► INVENTORY-SERVICE
+                                      ├─► PAYMENT-SERVICE
+                                      └─► USER-SERVICE
+
+ORDER-SERVICE ──────► EUREKA
+INVENTORY-SERVICE ──► EUREKA
+PAYMENT-SERVICE ────► EUREKA
+USER-SERVICE ───────► EUREKA
+API-GATEWAY ────────► EUREKA
+
+Golden Formula:
+
+Eureka = "Who is available?"
+Gateway = "Where should request go?"
+Predicate = "Should I use this route?"
+Filter = "Modify request/response"
+URI = "Destination"
+lb:// = "Use Eureka + Spring Cloud LoadBalancer"
+StripPrefix = "Remove path segments before forwarding"
+API Gateway = "Single Front Door For Entire System"
