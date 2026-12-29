@@ -1,0 +1,773 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║      ENTITY LIFECYCLE + TRANSACTION + PERSISTENCE CONTEXT MASTER NOTES   ║
+║            (MOST IMPORTANT JPA/HIBERNATE INTERVIEW TOPIC)               ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+🟩 COMPLETE SCENARIO
+
+@Transactional
+public void process() {
+
+    Product p1 = repo.findById(1L).get();     // Call #1
+
+    Product p2 = repo.findById(2L).get();     // Call #2
+
+    Product p3 = repo.findById(1L).get();     // Call #3
+
+    p1.setPrice(5000);                        // Call #4
+
+    Product p4 = new Product("Monitor");
+
+    repo.save(p4);                            // Call #5
+
+    repo.findAll();                           // Call #6
+
+    repo.findByName("Laptop");                // Call #7
+
+    repo.deleteById(10L);                     // Call #8
+
+    repo.findById(2L);                        // Call #9
+
+    repo.findAll();                           // Call #10
+}
+
+Transaction Count      = 1
+EntityManager Count    = 1
+Persistence Context    = 1
+JDBC Connection        = Usually 1
+
+════════════════════════════════════════════════════════════════════════════
+
+🟦 COMPLETE ENTITY LIFECYCLE
+
+                    NEW
+                     │
+             persist/save
+                     │
+                     ▼
+                 MANAGED
+                     │
+         ┌───────────┼───────────┐
+         │           │           │
+         │           │           │
+      modify      commit      remove
+         │           │           │
+         ▼           ▼           ▼
+      DIRTY      DETACHED     REMOVED
+         │                       │
+         │                       ▼
+         └──────flush──────► DELETE SQL
+
+════════════════════════════════════════════════════════════════════════════
+
+🟨 STATE #1 : NEW (TRANSIENT)
+
+Example:
+
+Product product = new Product();
+
+Current State:
+
+NEW
+(also called TRANSIENT)
+
+Characteristics:
+
+✅ Java Object Exists
+✅ JVM Knows It
+✅ Heap Memory Contains It
+
+❌ Persistence Context Doesn't Know
+❌ Database Doesn't Know
+❌ No Row Exists
+
+Visual:
+
+Memory
+ │
+ ▼
+Product Object
+
+Database
+ │
+ ▼
+Nothing
+
+════════════════════════════════════════════════════════════════════════════
+
+🟩 STATE #2 : MANAGED
+
+Call #1
+
+Product p1 =
+repo.findById(1L).get();
+
+Flow:
+
+DB
+ │
+ ▼
+SELECT Product #1
+ │
+ ▼
+Create Product Object
+ │
+ ▼
+Put Into Persistence Context
+ │
+ ▼
+MANAGED
+
+Visual:
+
+Persistence Context
+
+id=1
+ │
+ ▼
+Product Object
+
+════════════════════════════════════════════════════════════════════════════
+
+🟩 CALL #2
+
+Product p2 =
+repo.findById(2L).get();
+
+Persistence Context
+
+┌──────────────────────────┐
+│ id=1 → Product #1        │
+│ id=2 → Product #2        │
+└──────────────────────────┘
+
+Both Entities Are:
+
+MANAGED
+
+════════════════════════════════════════════════════════════════════════════
+
+🟦 CALL #3
+
+Product p3 =
+repo.findById(1L).get();
+
+Question:
+
+Does Hibernate fire another SQL?
+
+Answer:
+
+❌ NO
+
+Reason:
+
+Persistence Context already contains:
+
+id=1
+
+Flow:
+
+findById(1)
+      │
+      ▼
+Check Persistence Context
+      │
+      ▼
+Entity Found
+      │
+      ▼
+Return Existing Object
+
+No Database Query
+
+════════════════════════════════════════════════════════════════════════════
+
+🟨 IDENTITY GUARANTEE
+
+Product p1 =
+repo.findById(1L).get();
+
+Product p2 =
+repo.findById(1L).get();
+
+Result:
+
+p1 == p2
+
+returns
+
+TRUE
+
+Visual:
+
+Persistence Context
+
+id=1
+ │
+ ▼
+Product Object A
+
+p1 ─┐
+    │
+    ▼
+Product Object A
+
+p2 ─┘
+
+Same Java Object
+
+════════════════════════════════════════════════════════════════════════════
+
+🟩 STATE #3 : DIRTY
+
+Call #4
+
+p1.setPrice(5000);
+
+Current State:
+
+Still MANAGED
+
+BUT
+
+Hibernate marks it as:
+
+DIRTY
+
+Meaning:
+
+Entity Changed
+
+Database Not Updated Yet
+
+Visual:
+
+Managed Entity
+      │
+price changed
+      ▼
+DIRTY ENTITY
+
+════════════════════════════════════════════════════════════════════════════
+
+🟦 STATE #4 : NEW → MANAGED
+
+Call #5
+
+Product p4 =
+new Product();
+
+repo.save(p4);
+
+Before save:
+
+NEW
+
+After save:
+
+MANAGED
+
+Visual:
+
+NEW
+ │
+save()
+ ▼
+MANAGED
+
+Persistence Context:
+
+┌──────────────────────────┐
+│ Product #1 DIRTY         │
+│ Product #2 MANAGED       │
+│ Product #4 MANAGED       │
+└──────────────────────────┘
+
+════════════════════════════════════════════════════════════════════════════
+
+🟥 IMPORTANT SAVE CONCEPT
+
+Many developers think:
+
+save()
+   ↓
+INSERT immediately
+
+Not always.
+
+Hibernate frequently delays SQL.
+
+Example:
+
+repo.save(product);
+
+At this moment:
+
+❌ INSERT may not execute
+
+Instead:
+
+Persistence Context stores entity.
+
+Actual INSERT may happen at:
+
+✅ Flush
+✅ Commit
+
+════════════════════════════════════════════════════════════════════════════
+
+🟩 STATE #5 : REMOVED
+
+Call #8
+
+repo.deleteById(10L);
+
+Before:
+
+MANAGED
+
+After:
+
+REMOVED
+
+Visual:
+
+MANAGED
+   │
+remove()
+   ▼
+REMOVED
+
+Important:
+
+Database Row Still Exists.
+
+Delete SQL not yet executed.
+
+════════════════════════════════════════════════════════════════════════════
+
+🟦 REMOVED STATE DETAILS
+
+REMOVED means:
+
+✅ Persistence Context Knows It
+
+✅ Scheduled For Deletion
+
+❌ Not Yet Deleted From DB
+
+Actual DELETE happens during:
+
+Flush
+or
+Commit
+
+════════════════════════════════════════════════════════════════════════════
+
+🟨 TRANSACTION END
+
+Transaction Ends
+
+Flow:
+
+Commit
+   │
+   ▼
+Flush Persistence Context
+   │
+   ▼
+Generate SQL
+   │
+   ▼
+UPDATE Product #1
+   │
+   ▼
+INSERT Product #4
+   │
+   ▼
+DELETE Product #10
+   │
+   ▼
+COMMIT
+   │
+   ▼
+Destroy Persistence Context
+   │
+   ▼
+Entities Become Detached
+
+════════════════════════════════════════════════════════════════════════════
+
+🟪 STATE #6 : DETACHED
+
+After Transaction Ends:
+
+Product p1
+Product p2
+Product p4
+
+still exist.
+
+But now:
+
+DETACHED
+
+Visual:
+
+Persistence Context Destroyed
+          │
+          ▼
+Managed Entity
+          │
+          ▼
+Detached Entity
+
+════════════════════════════════════════════════════════════════════════════
+
+🟦 DETACHED CHARACTERISTICS
+
+Entity Exists?
+
+✅ YES
+
+Object Accessible?
+
+✅ YES
+
+Can Read Fields?
+
+✅ YES
+
+Managed By Hibernate?
+
+❌ NO
+
+Dirty Checking?
+
+❌ NO
+
+Auto Update?
+
+❌ NO
+
+Persistence Context Tracking?
+
+❌ NO
+
+════════════════════════════════════════════════════════════════════════════
+
+🟥 MOST IMPORTANT QUESTION
+
+HOW CAN DETACHED ENTITY BECOME MANAGED AGAIN?
+
+Answer:
+
+A Detached Entity can become Managed again
+if it enters a Persistence Context again.
+
+There are several ways.
+
+════════════════════════════════════════════════════════════════════════════
+
+🟩 WAY #1 : ENTITY RELOADED FROM DATABASE
+
+Transaction 1
+
+@Transactional
+public Product getProduct(){
+
+   return repo.findById(1L).get();
+}
+
+Transaction Ends
+
+State:
+
+DETACHED
+
+────────────────────────────
+
+Transaction 2
+
+@Transactional
+public void update() {
+
+   Product p =
+      repo.findById(1L).get();
+}
+
+New Persistence Context.
+
+New Managed Entity.
+
+State:
+
+MANAGED AGAIN
+
+════════════════════════════════════════════════════════════════════════════
+
+🟨 WAY #2 : ENTITYMANAGER.MERGE()
+
+Detached Entity:
+
+Product product =
+someOldObject;
+
+product.setPrice(9000);
+
+EntityManager:
+
+Product managedProduct =
+entityManager.merge(product);
+
+State Transformation:
+
+DETACHED
+     │
+ merge()
+     ▼
+MANAGED
+
+════════════════════════════════════════════════════════════════════════════
+
+🟥 VERY IMPORTANT MERGE BEHAVIOR
+
+Most developers misunderstand merge().
+
+Example:
+
+Product detached =
+oldProduct;
+
+Product managed =
+entityManager.merge(detached);
+
+Question:
+
+Is detached object managed now?
+
+Answer:
+
+❌ NO
+
+Hibernate creates/returns another managed instance.
+
+Example:
+
+detached == managed
+
+FALSE
+
+Visual:
+
+Detached Object
+       │
+       ▼
+merge()
+       │
+       ▼
+Managed Clone
+
+════════════════════════════════════════════════════════════════════════════
+
+🟦 MERGE INTERNAL FLOW
+
+Detached Entity
+      │
+      ▼
+Find Existing Row
+      │
+      ▼
+Create/Get Managed Entity
+      │
+      ▼
+Copy Values
+      │
+      ▼
+Return Managed Instance
+
+Visual:
+
+Detached Product
+       │
+       ▼
+Copy Data
+       │
+       ▼
+Managed Product
+
+════════════════════════════════════════════════════════════════════════════
+
+🟩 WAY #3 : SAVE() ON DETACHED ENTITY
+
+Spring Data JPA
+
+repo.save(detachedEntity);
+
+Internally:
+
+Spring usually uses:
+
+EntityManager.merge()
+
+for existing entities.
+
+Result:
+
+Detached Entity
+       │
+       ▼
+save()
+       │
+       ▼
+merge()
+       │
+       ▼
+Managed Entity
+
+════════════════════════════════════════════════════════════════════════════
+
+🟨 WAY #4 : CLEAR + RELOAD
+
+@Transactional
+public void process() {
+
+   Product p =
+      repo.findById(1L).get();
+
+   entityManager.clear();
+
+}
+
+After clear():
+
+DETACHED
+
+────────────────────────────
+
+Later:
+
+repo.findById(1L);
+
+New Entity Loaded
+
+MANAGED Again
+
+════════════════════════════════════════════════════════════════════════════
+
+🟥 WHAT MAKES ENTITY DETACHED?
+
+1. Transaction Ends
+
+2. Persistence Context Closed
+
+3. EntityManager Closed
+
+4. entityManager.clear()
+
+5. entityManager.detach(entity)
+
+All lead to:
+
+DETACHED
+
+════════════════════════════════════════════════════════════════════════════
+
+🟦 ENTITY STATE TRANSITION MASTER DIAGRAM
+
+NEW (TRANSIENT)
+      │
+      │ save/persist
+      ▼
+MANAGED
+      │
+      ├──── modify
+      │         │
+      │         ▼
+      │      DIRTY
+      │
+      ├──── remove
+      │         │
+      │         ▼
+      │      REMOVED
+      │
+      └──── transaction end
+                │
+                ▼
+            DETACHED
+
+════════════════════════════════════════════════════════════════════════════
+
+🟩 DETACHED TO MANAGED DIAGRAM
+
+DETACHED
+    │
+    ├── findById()
+    │
+    ├── merge()
+    │
+    ├── save()
+    │
+    └── reload
+           │
+           ▼
+        MANAGED
+
+════════════════════════════════════════════════════════════════════════════
+
+🎯 ULTIMATE INTERVIEW ANSWER
+
+Within a single @Transactional method, entities loaded from the database enter
+the MANAGED state and are stored in the Persistence Context (First Level
+Cache). Repeated retrievals of the same entity return the same Java object
+without additional SQL execution. When a managed entity is modified,
+Hibernate marks it as DIRTY and automatically synchronizes changes during
+Flush/Commit through Dirty Checking. New entities transition from NEW to
+MANAGED through persist/save operations, while deleted entities transition
+from MANAGED to REMOVED. At transaction completion Hibernate flushes pending
+changes, commits the transaction, destroys the Persistence Context, and all
+remaining managed entities become DETACHED. Detached entities can become
+managed again through reloading from the database, EntityManager.merge(),
+Spring Data save() on an existing entity, or by re-entering a new
+Persistence Context.
+
+════════════════════════════════════════════════════════════════════════════
+
+🔥 GOLDEN RULES
+
+NEW (TRANSIENT)
+ = Only JVM Knows
+
+MANAGED
+ = Persistence Context Tracks
+
+DIRTY
+ = Managed Entity Modified
+
+REMOVED
+ = Scheduled For Deletion
+
+DETACHED
+ = Entity Exists But Hibernate Doesn't Track It
+
+merge()
+ = Detached → Managed Copy
+
+save(existingEntity)
+ = Usually Uses Merge
+
+findById()
+ = Returns Managed Entity
+
+Same Transaction
+ = Same Persistence Context
+
+Same Entity Loaded Twice
+ = Same Java Object
+
+Transaction End
+ = Flush → Commit → Detach
+
+Persistence Context
+ = First Level Cache + Entity Lifecycle Manager

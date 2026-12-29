@@ -1,0 +1,461 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║                    JPA REPOSITORY → ENTITYMANAGER → SESSION FLOW                    ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+DATABASE (100 TABLES)
+        │
+        ▼
+100 ENTITY CLASSES
+        │
+        ▼
+100 REPOSITORIES (Possible)
+        │
+        ▼
+┌───────────────────────────────┐
+│ EmployeeRepository            │
+│ DepartmentRepository          │
+│ ProjectRepository             │
+│ CustomerRepository            │
+│ ...                           │
+│ 100 Repositories              │
+└───────────────────────────────┘
+
+IMPORTANT:
+100 Repositories ≠ 100 EntityManagers
+100 Repositories ≠ 100 Sessions
+100 Repositories ≠ 100 Persistence Contexts
+100 Repositories ≠ 100 Database Connections
+
+Repositories are lightweight Spring beans/proxies which delegate work to an EntityManager.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 SCENARIO 1: SERVICE HAS @Transactional
+
+@Service
+public class CompanyService {
+
+    @Transactional
+    public void process() {
+
+        employeeRepository.findById(1L);
+        departmentRepository.findById(10L);
+        projectRepository.findById(20L);
+    }
+}
+
+FLOW:
+
+Transaction T1 Starts
+        │
+        ▼
+EntityManager EM1 Created
+        │
+        ▼
+Persistence Context PC1 Created
+        │
+        ├────────► EmployeeRepository
+        │
+        ├────────► DepartmentRepository
+        │
+        └────────► ProjectRepository
+        │
+        ▼
+All use SAME EntityManager
+All use SAME Session
+All use SAME Persistence Context
+        │
+        ▼
+Commit T1
+Close EM1
+
+VISUAL:
+
+┌──────────────────────────────────────────────┐
+│ Transaction T1                               │
+│                                               │
+│   EntityManager EM1                           │
+│          │                                    │
+│          ▼                                    │
+│     Session S1                               │
+│          │                                    │
+│          ▼                                    │
+│ Persistence Context PC1                      │
+│          │                                    │
+│          ├── EmployeeRepository               │
+│          ├── DepartmentRepository             │
+│          └── ProjectRepository                │
+└──────────────────────────────────────────────┘
+
+RESULT:
+✅ One Transaction
+✅ One EntityManager
+✅ One Session
+✅ One Persistence Context
+✅ Shared by all repositories
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟨 SCENARIO 2: SERVICE HAS NO @Transactional
+
+@Service
+public class CompanyService {
+
+    public void process() {
+
+        employeeRepository.findById(1L);
+        departmentRepository.findById(10L);
+        projectRepository.findById(20L);
+    }
+}
+
+FLOW:
+
+employeeRepository.findById()
+        │
+        ▼
+Transaction T1
+EntityManager EM1
+Query
+Close
+
+departmentRepository.findById()
+        │
+        ▼
+Transaction T2
+EntityManager EM2
+Query
+Close
+
+projectRepository.findById()
+        │
+        ▼
+Transaction T3
+EntityManager EM3
+Query
+Close
+
+RESULT:
+
+❌ No shared transaction
+❌ No shared persistence context
+❌ No shared cache
+
+But IMPORTANT:
+
+This does NOT mean 3 EntityManagers exist simultaneously.
+
+It means:
+
+EM1 Created → Used → Destroyed
+EM2 Created → Used → Destroyed
+EM3 Created → Used → Destroyed
+
+Sequential, not parallel.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 WHY REPOSITORY METHODS STILL WORK WITHOUT @Transactional?
+
+Spring Data JPA internally provides transactions.
+
+Example:
+
+findById()
+findAll()
+
+are roughly configured as:
+
+@Transactional(readOnly=true)
+
+save()
+delete()
+
+are roughly configured as:
+
+@Transactional
+
+Therefore:
+
+employeeRepository.findById(1L);
+
+If no transaction exists:
+
+Repository creates one.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟪 DEFAULT PROPAGATION = REQUIRED
+
+Repository methods use:
+
+Propagation.REQUIRED
+
+Meaning:
+
+"If transaction exists → Join it"
+"If transaction does not exist → Create it"
+
+Rule:
+
+┌─────────────────────────────┐
+│ Existing Transaction ?      │
+└──────────────┬──────────────┘
+               │
+        YES    │    NO
+               │
+               ▼
+      Join Existing TX       Create New TX
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 WITH SERVICE TRANSACTION
+
+@Transactional
+public void process() {
+
+    employeeRepository.findById(1L);
+    departmentRepository.findById(1L);
+}
+
+FLOW:
+
+Create T1
+        │
+        ▼
+employeeRepository
+        │
+        ▼
+Transaction already exists
+Join T1
+
+departmentRepository
+        │
+        ▼
+Transaction already exists
+Join T1
+
+RESULT:
+
+One Transaction T1
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟥 WITHOUT SERVICE TRANSACTION
+
+public void process() {
+
+    employeeRepository.findById(1L);
+    departmentRepository.findById(1L);
+}
+
+FLOW:
+
+employeeRepository
+        │
+        ▼
+No Transaction
+Create T1
+
+departmentRepository
+        │
+        ▼
+No Transaction
+Create T2
+
+RESULT:
+
+Multiple independent transactions
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 FIRST LEVEL CACHE (Persistence Context Cache)
+
+WITH @Transactional
+
+@Transactional
+public void process() {
+
+    Employee e1 =
+        employeeRepository.findById(1L).get();
+
+    Employee e2 =
+        employeeRepository.findById(1L).get();
+}
+
+FLOW:
+
+Query #1 → Database
+        │
+        ▼
+Employee stored in Persistence Context
+
+Query #2
+        │
+        ▼
+Returned from Persistence Context
+
+RESULT:
+
+✅ Only one DB hit
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+WITHOUT @Transactional
+
+public void process() {
+
+    Employee e1 =
+        employeeRepository.findById(1L).get();
+
+    Employee e2 =
+        employeeRepository.findById(1L).get();
+}
+
+FLOW:
+
+Query #1 → Database
+EM Closed
+
+Query #2 → Database Again
+EM Closed
+
+RESULT:
+
+❌ Two DB hits
+❌ No Persistence Context reuse
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟨 SAVE OPERATION EXAMPLE
+
+WITHOUT @Transactional
+
+employeeRepository.save(emp);
+departmentRepository.save(dept);
+
+FLOW:
+
+TX1
+Save Employee
+Commit
+
+TX2
+Save Department
+Exception
+
+RESULT:
+
+✅ Employee Saved
+❌ Department Failed
+
+Database becomes inconsistent.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 WITH @Transactional
+
+@Transactional
+public void process() {
+
+    employeeRepository.save(emp);
+    departmentRepository.save(dept);
+}
+
+FLOW:
+
+TX1 Start
+
+Save Employee
+Save Department
+
+Exception Occurs
+
+Rollback TX1
+
+RESULT:
+
+✅ Employee Rollback
+✅ Department Rollback
+✅ Database Consistent
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 REAL RELATIONSHIP BETWEEN COMPONENTS
+
+DataSource
+     │
+     ▼
+EntityManagerFactory (Usually One)
+     │
+     ▼
+Creates EntityManagers
+     │
+     ▼
+EntityManager
+     │
+     ▼
+Hibernate Session
+     │
+     ▼
+Persistence Context
+     │
+     ▼
+Repository Uses It
+
+VISUAL:
+
+Database
+   ▲
+   │
+DataSource
+   ▲
+   │
+EntityManagerFactory
+   ▲
+   │
+EntityManager
+   ▲
+   │
+Hibernate Session
+   ▲
+   │
+Persistence Context
+   ▲
+   │
+Repositories
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 INTERVIEW SUMMARY
+
+Q. If I have 100 tables, do I need 100 repositories?
+
+A. Potentially yes. A repository is usually created for every entity requiring direct database access.
+
+Q. Do 100 repositories create 100 EntityManagers?
+
+A. No. Repositories are lightweight Spring beans and typically share the same transaction-bound EntityManager.
+
+Q. Do 100 repositories create 100 Sessions?
+
+A. No. Multiple repositories can use the same Hibernate Session.
+
+Q. Do 100 repositories create 100 Persistence Contexts?
+
+A. No. Within a single transaction they share the same Persistence Context.
+
+Q. What happens if no transaction exists?
+
+A. Repository methods create their own transaction because they use Propagation.REQUIRED.
+
+Q. What happens if a service method has @Transactional?
+
+A. Repository methods join the existing transaction instead of creating a new one.
+
+Q. Why should transactions usually be placed at Service layer?
+
+A. Because a service coordinates multiple repository calls as one business operation, enabling a shared transaction, shared persistence context, rollback consistency, and first-level cache benefits.
+
+ONE-LINE MEMORY TRICK:
+Repositories are just lightweight proxies. Transactions create EntityManagers. EntityManagers own Sessions. Sessions own Persistence Contexts. Multiple repositories inside the same @Transactional method share the same Transaction, EntityManager, Session, and Persistence Context.

@@ -1,0 +1,106 @@
+┌─────────────────────────────────────────────┐
+│          ENTITY LIFE CYCLE                  │
+└─────────────────────────────────────────────┘
+
+new Employee()
+      │
+      ▼
+TRANSIENT
+      │
+persist()/save()
+      ▼
+MANAGED
+      │
+      ├── modify field
+      │        ▼
+      │    Dirty Checking
+      │
+      ├── remove()
+      │        ▼
+      │     REMOVED
+      │
+      └── session closed
+               ▼
+           DETACHED
+		   
+		   
+┌──────────────────────────────────────────┐
+│ TRANSIENT                                │
+│ new Patient()                            │
+└───────────────┬──────────────────────────┘
+                │ persist/save
+                ▼
+┌──────────────────────────────────────────┐
+│ MANAGED                                  │
+│ Persistence Context tracks entity        │
+│ Dirty Checking active                    │
+└──────┬─────────────────┬─────────────────┘
+       │                 │
+       │ remove()        │ detach()/clear()
+       │                 │
+       ▼                 ▼
+
+┌───────────────┐   ┌──────────────────────┐
+│ REMOVED       │   │ DETACHED             │
+│ delete queued │   │ no tracking          │
+│ for commit    │   │ no dirty checking    │
+└──────┬────────┘   └──────────────────────┘
+       │
+       ▼
+DELETE SQL
+
+
+
+TRANSIENT
+ = Hibernate doesn't know entity exists
+
+MANAGED
+ = Hibernate tracks every change
+
+DETACHED
+ = Entity exists but Hibernate stopped tracking
+
+REMOVED
+ = Entity scheduled for deletion
+
+Dirty Checking
+ = Works ONLY for MANAGED entities
+
+
+
+MANAGED  -> Dirty Checking Works
+
+DETACHED -> Dirty Checking Stops
+
+
+
+Patient patient = new Patient();
+
+System.out.println(entityManager.contains(patient));   false
+
+patientRepository.save(patient);
+
+System.out.println(entityManager.contains(patient)); true
+
+
+But this only tells:
+MANAGED    -> true
+
+NOT MANAGED -> false
+              (Transient OR Detached OR Removed)
+			  
+			  It cannot differentiate between:
+				Transient
+				Detached
+				Removed
+				
+entityManager.remove(patient); //observe remove is on entititymanager not on patientRepository. we are using em method remove here directly.
+
+System.out.println(entityManager.remove(patient))	DELETED or REMOVED depending on hibernate version.
+
+
+entityManager.detach(patient);
+			
+				
+
+ 

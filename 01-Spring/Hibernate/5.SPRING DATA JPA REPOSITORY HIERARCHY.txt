@@ -1,0 +1,738 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                  SPRING DATA JPA REPOSITORY HIERARCHY                       ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+
+Repository
+    │
+    ▼
+CrudRepository
+    │
+    ▼
+PagingAndSortingRepository
+    │
+    ▼
+JpaRepository
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+┌──────────────────────────────────────────────────────────────┐
+│                      Repository<T,ID>                       │
+└──────────────────────────────────────────────────────────────┘
+
+Purpose:
+
+✅ Marker Interface
+
+✅ Base Interface For All Repositories
+
+✅ Helps Spring Detect Repository Types
+
+✅ Enables Repository Proxy Creation
+
+Contains:
+
+❌ No Methods
+
+Example:
+
+public interface EmployeeRepository
+extends Repository<Employee,Long>
+{
+}
+
+Use When:
+
+✅ You Want To Expose Only Specific Methods
+
+✅ You Want Full Control
+
+✅ Rarely Used In Real Projects
+
+Important:
+
+Repository itself does NOTHING.
+
+It only tells Spring:
+
+"This Interface Represents A Repository"
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+┌──────────────────────────────────────────────────────────────┐
+│                  CrudRepository<T,ID>                       │
+└──────────────────────────────────────────────────────────────┘
+
+Purpose:
+
+✅ Basic CRUD Operations
+
+Contains:
+
+save()
+
+saveAll()
+
+findById()
+
+findAll()
+
+existsById()
+
+count()
+
+delete()
+
+deleteById()
+
+deleteAll()
+
+Hierarchy:
+
+Repository
+      │
+      ▼
+CrudRepository
+
+Visual:
+
+Repository
+      │
+      ▼
+CrudRepository
+
+      ├── save()
+      ├── saveAll()
+      ├── findById()
+      ├── findAll()
+      ├── delete()
+      ├── deleteById()
+      ├── existsById()
+      └── count()
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+MOST IMPORTANT CRUD METHODS
+
+1. save()
+
+Employee emp =
+new Employee();
+
+employeeRepository.save(emp);
+
+Purpose:
+
+✅ Insert New Record
+
+✅ Update Existing Record
+
+How Hibernate Decides?
+
+id == null
+      │
+      ▼
+INSERT
+
+id exists
+      │
+      ▼
+UPDATE
+
+
+Example
+
+save()
+
+        │
+        ▼
+
+Entity
+
+        │
+        ▼
+
+Hibernate
+
+        │
+        ▼
+
+INSERT/UPDATE
+
+
+Key Interview Point:
+
+save() is used for BOTH insert and update.
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+2. findById()
+
+Optional<Employee> employee =
+employeeRepository.findById(1L);
+
+Returns:
+
+Optional<Employee>
+
+Why Optional?
+
+Employee Exists
+      │
+      ▼
+Return Employee
+
+Employee Not Found
+      │
+      ▼
+Return Empty Optional
+
+Use When:
+
+✅ Primary Key Lookup
+
+✅ Single Entity Fetch
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+3. findAll()
+
+List<Employee> employees =
+employeeRepository.findAll();
+
+Returns:
+
+All Records
+
+SQL:
+
+select *
+from employee;
+
+Use When:
+
+✅ Need Entire Table
+
+⚠ Dangerous For Large Tables
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+4. existsById()
+
+boolean exists =
+employeeRepository.existsById(1L);
+
+Purpose:
+
+Check Existence
+
+Without Fetching Full Entity
+
+Faster Than:
+
+findById()
+
+when you only want existence check.
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+5. count()
+
+long count =
+employeeRepository.count();
+
+Purpose:
+
+Returns Total Number Of Records
+
+SQL:
+
+select count(*)
+from employee;
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+6. deleteById()
+
+employeeRepository.deleteById(1L);
+
+Purpose:
+
+Delete By Primary Key
+
+SQL:
+
+delete
+from employee
+where id=1;
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+┌──────────────────────────────────────────────────────────────┐
+│          PagingAndSortingRepository<T,ID>                   │
+└──────────────────────────────────────────────────────────────┘
+
+Purpose:
+
+✅ Pagination
+
+✅ Sorting
+
+Inherits:
+
+Repository
+      │
+      ▼
+CrudRepository
+      │
+      ▼
+PagingAndSortingRepository
+
+Adds:
+
+findAll(Pageable pageable)
+
+findAll(Sort sort)
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+findAll(Pageable)
+
+Page<Employee> employeePage =
+employeeRepository.findAll(
+PageRequest.of(0,10)
+);
+
+Meaning:
+
+Page Number = 0
+
+Records = 10
+
+SQL:
+
+select *
+from employee
+limit 10
+
+Use When:
+
+✅ Large Tables
+
+✅ Grid Data
+
+✅ UI Pagination
+
+✅ REST APIs
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+findAll(Sort)
+
+employeeRepository.findAll(
+Sort.by("salary")
+);
+
+SQL:
+
+select *
+from employee
+order by salary;
+
+Use When:
+
+✅ Sorted Reports
+
+✅ Sorting APIs
+
+✅ UI Sorting
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+┌──────────────────────────────────────────────────────────────┐
+│                    JpaRepository<T,ID>                      │
+└──────────────────────────────────────────────────────────────┘
+
+Purpose:
+
+✅ Full JPA Functionality
+
+✅ Most Common Repository
+
+✅ Extends Everything Below It
+
+Hierarchy:
+
+Repository
+      │
+      ▼
+CrudRepository
+      │
+      ▼
+PagingAndSortingRepository
+      │
+      ▼
+JpaRepository
+
+
+Contains Everything Above Plus:
+
+flush()
+
+saveAndFlush()
+
+saveAllAndFlush()
+
+deleteAllInBatch()
+
+deleteAllByIdInBatch()
+
+getReferenceById()
+
+findAll(Pageable)
+
+findAll(Sort)
+
+CRUD Methods
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+MOST IMPORTANT JPA METHODS
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+1. flush()
+
+employeeRepository.flush();
+
+Purpose:
+
+Force Hibernate To Send SQL Immediately
+
+Normal Flow:
+
+Entity Changed
+      │
+      ▼
+Hibernate Waits
+      │
+      ▼
+Flush During Commit
+
+flush()
+
+Entity Changed
+      │
+      ▼
+SQL Immediately Generated
+
+
+Important:
+
+✅ Executes SQL
+
+❌ Does NOT Commit Transaction
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+2. saveAndFlush()
+
+employeeRepository.saveAndFlush(emp);
+
+Equivalent To:
+
+save()
+      │
+      ▼
+flush()
+
+Purpose:
+
+Save Object
+
+Immediately Execute SQL
+
+Use When:
+
+✅ Data Must Reach Database Immediately
+
+✅ Stored Procedure Calls After Save
+
+✅ Validation After Insert
+
+
+Visual:
+
+saveAndFlush()
+
+      │
+      ▼
+
+SAVE
+
+      │
+      ▼
+
+FLUSH
+
+      │
+      ▼
+
+SQL EXECUTED
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+3. getReferenceById()
+
+Employee employee =
+employeeRepository.getReferenceById(1L);
+
+Very Important.
+
+Does NOT Immediately Hit Database.
+
+Returns:
+
+Hibernate Proxy Object
+
+Instead Of:
+
+Employee Object
+
+Visual:
+
+getReferenceById()
+
+      │
+      ▼
+
+Proxy Created
+
+      │
+      ▼
+
+No SQL Yet
+
+      │
+      ▼
+
+Access Field
+
+      │
+      ▼
+
+SQL Executed
+
+
+Example:
+
+Employee emp =
+repo.getReferenceById(1L);
+
+No Query Yet
+
+emp.getName();
+
+Now Query Executes
+
+
+Use When:
+
+✅ Need Only Foreign Key Relationship
+
+✅ Lazy Lookup
+
+✅ Better Performance
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+4. deleteAllInBatch()
+
+employeeRepository.deleteAllInBatch();
+
+Purpose:
+
+Delete Everything In Single Query
+
+SQL:
+
+delete from employee;
+
+
+Normal deleteAll()
+
+Load Entity
+      │
+      ▼
+Delete Entity
+      │
+      ▼
+Repeat
+
+Batch Delete
+
+Single Query
+
+Much Faster
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+5. deleteAllByIdInBatch()
+
+employeeRepository
+.deleteAllByIdInBatch(ids);
+
+Purpose:
+
+Delete Multiple IDs
+
+Single Batch Query
+
+Much Faster Than Looping
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+REAL WORLD RECOMMENDATION
+
+┌──────────────────────────┐
+│ Repository               │
+└────────────┬─────────────┘
+             │
+             ▼
+
+Used Rarely
+
+════════════════════════════════════
+
+┌──────────────────────────┐
+│ CrudRepository           │
+└────────────┬─────────────┘
+             │
+             ▼
+
+Basic CRUD Applications
+
+════════════════════════════════════
+
+┌──────────────────────────┐
+│ PagingAndSortingRepo     │
+└────────────┬─────────────┘
+             │
+             ▼
+
+Pagination Focused Apps
+
+════════════════════════════════════
+
+┌──────────────────────────┐
+│ JpaRepository            │
+└────────────┬─────────────┘
+             │
+             ▼
+
+95% Of Spring Boot Projects
+
+Most Recommended
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+INTERNAL EXECUTION FLOW
+
+You Write:
+
+employeeRepository.findById(1L);
+
+Actual Runtime Flow:
+
+EmployeeRepository
+        │
+        ▼
+Repository Proxy
+        │
+        ▼
+SimpleJpaRepository
+        │
+        ▼
+EntityManager
+        │
+        ▼
+Hibernate Session
+        │
+        ▼
+Persistence Context
+        │
+        ▼
+JDBC
+        │
+        ▼
+Database
+
+
+Important:
+
+Your Repository Interface
+Contains NO Implementation.
+
+Spring Generates Proxy.
+
+Actual Execution Happens Inside:
+
+✅ SimpleJpaRepository
+
+which is the default implementation used by Spring Data JPA.
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+🔥 INTERVIEW ONE-LINE SUMMARY
+
+Repository is only a marker interface, CrudRepository adds basic CRUD operations, PagingAndSortingRepository adds pagination and sorting capabilities, JpaRepository adds JPA-specific functionality like flush(), saveAndFlush(), batch operations and lazy references. In real-world Spring Boot applications, JpaRepository is the most commonly used repository because it includes all features from the lower-level repository interfaces.

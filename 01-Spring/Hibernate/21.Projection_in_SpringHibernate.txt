@@ -1,0 +1,1603 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║          SPRING DATA JPA PROJECTIONS - COMPLETE MASTER NOTES             ║
+║      Interface Projection vs DTO Projection vs @Query vs Mapping         ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+🟩 1. WHAT IS A PROJECTION?
+
+Projection = Fetch only required columns from DB instead of loading the
+entire entity.
+
+Goal:
+✅ Less data fetched
+✅ Better performance
+✅ Less memory usage
+✅ Faster read operations
+✅ Smaller SQL result set
+
+Example Entity:
+
+@Entity
+class Product {
+   Long id;
+   String name;
+   Double price;
+   String description;
+   String manufacturer;
+}
+
+Without Projection:
+
+SELECT *
+FROM product_table
+
+Result:
+id,name,price,description,manufacturer
+
+Everything loaded.
+
+With Projection:
+
+SELECT
+   name,
+   price
+FROM product_table
+
+Only required columns loaded.
+
+════════════════════════════════════════════════════════════════════════════
+
+🟦 PROJECTION TYPES
+
+1. Interface Projection
+2. Constructor DTO Projection
+3. Open Projection
+4. Closed Projection
+5. Nested Projection
+6. Dynamic Projection
+7. Record/Class Based Projection
+
+════════════════════════════════════════════════════════════════════════════
+
+╔════════════════════════╗
+║ INTERFACE PROJECTION   ║
+╚════════════════════════╝
+
+public interface ProductView {
+
+    String getName();
+
+    Double getPrice();
+}
+
+Repository:
+public interface InterfaceProjectionRepository extends JpaRepository<ProductEntity,Long>
+{
+
+List<ProductView>
+findByName(String name);
+}
+
+observe that we are passing ProductEntity not the ProductView to the repo class. 
+This is where we are telling JPA to look at product table and pick selected data and map it to ProductView.
+
+Spring analyzes:
+
+getName()
+getPrice()
+
+and understands:
+
+Need Columns:
+------------
+name
+price
+
+Spring creates query automatically.
+
+Generated SQL (conceptually):
+
+SELECT
+   name,
+   price
+FROM product_table
+WHERE name=?
+
+Advantages:
+
+✅ Simple
+✅ Less code
+✅ No DTO class needed
+✅ Partial fetch
+✅ Most common projection type
+
+════════════════════════════════════════════════════════════════════════════
+
+🟨 HOW INTERFACE PROJECTION WORKS INTERNALLY
+
+Spring DOES NOT create:
+
+new ProductView()
+
+Because interfaces cannot be instantiated.
+
+Instead Spring creates:
+
+PROXY OBJECT
+
+Internally:
+
+Map<String,Object> data = {
+
+   "name"  -> "Laptop",
+   "price" -> 50000
+};
+
+Generated Proxy:
+
+getName()
+    →
+data.get("name")
+
+getPrice()
+    →
+data.get("price")
+
+Therefore:
+
+✅ No DTO object
+✅ No constructor
+✅ Proxy implementation
+
+════════════════════════════════════════════════════════════════════════════
+
+╔══════════════════════════╗
+║ DTO CONSTRUCTOR PROJECTION ║
+╚══════════════════════════╝
+
+DTO:
+
+public class ProductDTO {
+
+   private String name;
+   private Double price;
+
+   public ProductDTO(
+         String name,
+         Double price){
+      this.name=name;
+      this.price=price;
+   }
+}
+
+Repository:
+
+@Query("""
+select new ProductDTO(
+       p.name,
+       p.price)
+from Product p
+""")
+List<ProductDTO> getProducts();
+
+Result:
+
+Hibernate executes:
+
+new ProductDTO(
+      "Laptop",
+      50000
+);
+
+Real DTO object created.
+
+════════════════════════════════════════════════════════════════════════════
+
+🟥 WHY "new" IS REQUIRED IN DTO PROJECTION
+
+Without:
+
+select p.name,p.price
+
+Hibernate returns:
+
+List<Object[]>
+
+Because:
+
+Object[] row = {
+
+   "Laptop",
+   50000
+};
+
+Hibernate only knows raw values.
+
+With:
+
+select new ProductDTO(
+       p.name,
+       p.price)
+
+Hibernate knows:
+
+row[0]
+   →
+DTO constructor parameter 1
+
+row[1]
+   →
+DTO constructor parameter 2
+
+Result:
+
+List<ProductDTO>
+
+════════════════════════════════════════════════════════════════════════════
+
+🟪 BIGGEST DIFFERENCE
+
+Interface Projection
+
+Spring creates:
+     PROXY
+
+DTO Projection
+
+Hibernate creates:
+     REAL OBJECT
+
+════════════════════════════════════════════════════════════════════════════
+
+╔══════════════════════════════╗
+║ WHY INTERFACE NEEDS NO @QUERY ║
+╚══════════════════════════════╝
+
+Projection:
+
+public interface ProductView {
+
+    String getName();
+
+    Double getPrice();
+}
+
+Spring already knows:
+
+Required Fields:
+----------------
+
+name
+price
+
+because of:
+
+getName()
+getPrice()
+
+Therefore Spring can generate query automatically.
+
+Example:
+
+List<ProductView>
+findByPriceGreaterThan(Double price);
+
+Spring derives:
+
+SELECT
+  name,
+  price
+FROM product_table
+WHERE price > ?
+
+No @Query needed.
+
+════════════════════════════════════════════════════════════════════════════
+
+╔══════════════════════════════╗
+║ WHY DTO USUALLY NEEDS @QUERY ║
+╚══════════════════════════════╝
+
+DTO:
+
+public class ProductDTO {
+
+   public ProductDTO(
+        String name,
+        Double price){}
+}
+
+Spring sees:
+
+ProductDTO
+
+Question:
+
+Which constructor?
+
+Maybe:
+
+ProductDTO(String name)
+
+Maybe:
+
+ProductDTO(
+   String name,
+   Double price)
+
+Maybe:
+
+ProductDTO(
+   Long id,
+   String name,
+   Double price)
+
+Spring cannot safely guess.
+
+Therefore:
+
+@Query("""
+select new ProductDTO(
+       p.name,
+       p.price)
+""")
+
+is often required.
+
+Developer explicitly specifies:
+
+✅ Constructor
+✅ Parameters
+✅ Order
+
+════════════════════════════════════════════════════════════════════════════
+
+🟩 VERY IMPORTANT DISCOVERY
+
+Many developers think:
+
+Interface Projection
+       ↓
+No @Query
+
+DTO Projection
+       ↓
+Always @Query
+
+This is NOT fully true.
+
+════════════════════════════════════════════════════════════════════════════
+
+╔══════════════════════════════╗
+║ RECORD / CLASS PROJECTIONS   ║
+╚══════════════════════════════╝
+
+Example:
+
+public record ProductDTO(
+      String name,
+      Double price
+){}
+
+Spring sees:
+
+Constructor Parameters:
+
+name
+price
+
+Entity Fields:
+
+name
+price
+
+Perfect Match.
+
+Spring can infer mapping.
+
+Repository:
+
+List<ProductDTO>
+findByPriceGreaterThan(Double price);
+
+No @Query required.
+
+Spring internally matches:
+
+Entity.name
+      ↓
+DTO.name
+
+Entity.price
+      ↓
+DTO.price
+
+════════════════════════════════════════════════════════════════════════════
+
+🟨 WHY RECORDS WORK BETTER
+
+Record:
+
+public record ProductDTO(
+      String name,
+      Double price
+){}
+
+Generated by Java:
+
+public ProductDTO(
+      String name,
+      Double price)
+
+Only ONE constructor.
+
+Therefore:
+
+✅ No ambiguity
+✅ Constructor known
+✅ Parameter names known
+✅ Immutable
+
+Spring can infer mapping easier.
+
+════════════════════════════════════════════════════════════════════════════
+
+🟥 LIMITATION OF RECORD PROJECTION
+
+Works:
+
+Entity:
+
+name
+price
+
+DTO:
+
+record ProductDTO(
+     String name,
+     Double price)
+
+✅ Match found
+
+─────────────────────────
+
+Does NOT work well automatically:
+
+record ProductDTO(
+      String productName,
+      Double productPrice)
+
+Spring searches:
+
+Entity.productName
+
+Entity.productPrice
+
+Not found.
+
+Then use:
+
+@Query("""
+select new ProductDTO(
+       p.name,
+       p.price)
+""")
+
+════════════════════════════════════════════════════════════════════════════
+
+╔════════════════════════╗
+║ PROJECTION vs @QUERY  ║
+╚════════════════════════╝
+
+Most Important Concept
+
+Projection answers:
+
+"WHAT should be returned?"
+
+Example:
+
+Entity
+
+OR
+
+Interface Projection
+
+OR
+
+DTO
+
+─────────────────────────
+
+@Query answers:
+
+"HOW should data be fetched?"
+
+JPQL
+
+Native SQL
+
+Join
+
+Subquery
+
+Aggregation
+
+etc.
+
+════════════════════════════════════════════════════════════════════════════
+
+🟪 PROJECTION AND @QUERY ARE INDEPENDENT
+
+Many developers incorrectly think:
+
+Projection
+      ↔
+@Query
+
+Wrong.
+
+Actually:
+
+Query Source
+────────────
+Method Name
+JPQL
+Native SQL
+
+can work with
+
+Return Type
+───────────
+Entity
+Interface Projection
+DTO Projection
+
+They are separate concerns.
+
+════════════════════════════════════════════════════════════════════════════
+
+╔══════════════════════════════════════╗
+║ WHY USE @QUERY WITH INTERFACE PROJECTION? ║
+╚══════════════════════════════════════╝
+
+NOT because projection needs it.
+
+Projection already works.
+
+Use @Query because query becomes complex.
+
+Examples:
+
+✅ Joins
+✅ Group By
+✅ Count
+✅ Avg
+✅ Sum
+✅ Subquery
+✅ Native SQL
+✅ Database Function
+✅ Complex Conditions
+
+Projection still works.
+
+Only query generation changes.
+
+════════════════════════════════════════════════════════════════════════════
+
+🟦 NATIVE QUERY WITH INTERFACE PROJECTION
+
+Projection:
+
+public interface ProductView {
+
+   String getName();
+
+   Double getPrice();
+}
+
+Repository:
+
+@Query(
+value="""
+SELECT
+ product_name AS name,
+ product_price AS price
+FROM product_table
+""",
+nativeQuery=true)
+List<ProductView> getProducts();
+
+Works because aliases match:
+
+product_name AS name
+      ↓
+getName()
+
+product_price AS price
+      ↓
+getPrice()
+
+Spring builds proxy.
+
+════════════════════════════════════════════════════════════════════════════
+
+🟥 NATIVE QUERY WITH DTO CONSTRUCTOR
+
+Many developers try:
+
+@Query(
+value="""
+select new ProductDTO(
+   product_name,
+   product_price
+)
+from product_table
+""",
+nativeQuery=true)
+
+❌ Fails
+
+Reason:
+
+select new ...
+
+is JPQL syntax.
+
+Database understands:
+
+SELECT
+
+FROM
+
+WHERE
+
+GROUP BY
+
+But database DOES NOT understand:
+
+new ProductDTO()
+
+════════════════════════════════════════════════════════════════════════════
+
+🟩 DTO CONSTRUCTOR PROJECTION SUPPORT
+
+JPQL
+
+✅ Supported
+
+Example:
+
+select new ProductDTO(
+       p.name,
+       p.price)
+
+─────────────────────────
+
+Native SQL
+
+❌ Not Supported
+
+Need:
+
+✅ Interface Projection
+OR
+✅ SqlResultSetMapping
+OR
+✅ Object[]
+OR
+✅ Manual Mapping
+
+════════════════════════════════════════════════════════════════════════════
+
+╔══════════════════════════╗
+║ MAPSTRUCT vs PROJECTION  ║
+╚══════════════════════════╝
+
+Projection
+
+Purpose:
+Reduce columns fetched
+
+Generated SQL:
+
+SELECT
+ name,
+ price
+
+Only required data.
+
+─────────────────────────
+
+MapStruct
+
+Purpose:
+Convert object
+
+Entity
+   ↓
+DTO
+
+No SQL optimization.
+
+════════════════════════════════════════════════════════════════════════════
+
+╔════════════════════════════╗
+║ MODELMAPPER vs PROJECTION  ║
+╚════════════════════════════╝
+
+Flow:
+
+DB
+ ↓
+Entity
+ ↓
+ModelMapper
+ ↓
+DTO
+
+Entire entity already loaded.
+
+Projection:
+
+DB
+ ↓
+Required Columns Only
+ ↓
+Projection/DTO
+
+Difference:
+
+Projection
+   =
+Database Optimization
+
+ModelMapper
+   =
+Object Conversion
+
+════════════════════════════════════════════════════════════════════════════
+
+🟥 WHY NOT CREATE A LIGHTWEIGHT ENTITY?
+
+Example:
+
+Product
+ProductLight
+
+Both mapped to same table.
+
+Technically:
+
+✅ Possible
+
+Practically:
+
+❌ Not Recommended
+
+Problems:
+
+1. Duplicate Maintenance
+2. Multiple Entity Definitions
+3. Persistence Context Complexity
+4. Poor Design
+5. Entity Used As View Object
+
+Use:
+
+✅ Projection
+✅ DTO
+
+instead.
+
+════════════════════════════════════════════════════════════════════════════
+
+🎯 ULTIMATE INTERVIEW ANSWERS
+
+Q. Why does Interface Projection usually not need @Query?
+
+A.
+Because Spring can inspect getter methods such as getName() and getPrice()
+and automatically determine which entity attributes are required. It then
+creates the appropriate query and generates a proxy implementation.
+
+─────────────────────────
+
+Q. Why does Constructor DTO Projection usually need @Query?
+
+A.
+Because Hibernate must know exactly which constructor to invoke, which
+fields to pass, and in what order. The JPQL expression
+"select new DTO(...)" provides that information explicitly.
+
+─────────────────────────
+
+Q. Why can Interface Projection work with Native Queries?
+
+A.
+Because Spring maps selected column aliases to interface getter names and
+creates a proxy object. No DTO constructor invocation is required.
+
+─────────────────────────
+
+Q. Why does "select new DTO(...)" fail in Native SQL?
+
+A.
+Because "new DTO(...)" is a JPQL feature interpreted by Hibernate. Native
+SQL is executed directly by the database, and databases do not understand
+Java object construction syntax.
+
+════════════════════════════════════════════════════════════════════════════
+
+🔥 GOLDEN RULES
+
+Entity
+   = Complete Database Object
+
+Interface Projection
+   = Proxy Object + Partial Fetch
+
+Constructor DTO Projection
+   = Real DTO Object + Partial Fetch
+
+Record Projection
+   = DTO Projection With Automatic Constructor Mapping
+
+MapStruct
+   = Object Conversion
+
+ModelMapper
+   = Reflection-Based Object Conversion
+
+Projection
+   = Optimizes Database Queries
+
+MapStruct / ModelMapper
+   = Optimizes Object Transformation
+
+Projection decides WHAT is returned.
+@Query decides HOW data is fetched.
+They solve different problems.
+
+
+=====================================================
+
+
+
+
+
+╔════════════════════════════════════════════════════════════════════════════╗
+║                SPRING DATA JPA PROJECTIONS - COMPLETE GUIDE              ║
+║                   TYPES, INTERNALS, USAGE & INTERVIEWS                   ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+🟩 WHAT IS A PROJECTION?
+
+Projection = Fetch only required fields from the database instead of loading
+the complete entity.
+
+Example Entity:
+
+@Entity
+public class Product {
+
+    @Id
+    private Long id;
+
+    private String name;
+    private Double price;
+    private String description;
+    private String manufacturer;
+    private LocalDate createdDate;
+}
+
+UI Requirement:
+
+name
+price
+
+Only these are needed.
+
+Without Projection:
+
+SELECT *
+FROM product_table;
+
+Fetched:
+
+id
+name
+price
+description
+manufacturer
+created_date
+
+With Projection:
+
+SELECT
+ name,
+ price
+FROM product_table;
+
+Fetched:
+
+name
+price
+
+Only.
+
+════════════════════════════════════════════════════════════════════════════
+
+🟦 PROJECTION FAMILY TREE
+
+Projection
+│
+├── Interface Projection
+│   ├── Closed Projection---------------->Query Optional. supports JPQL and SQL Query
+│   ├── Open Projection------------------>Query Optional.supports JPQL and SQL Query
+│   └── Nested Projection---------------->Query Optional.supports JPQL and SQL Query
+│
+├── DTO/Class Projection------------------>
+│   ├── Constructor DTO Projection--------------->Query mandatory with new keyword. Hence supports only JPQL
+│   └── Record Projection----------------------->Query Optional
+│
+└── Dynamic Projection
+
+════════════════════════════════════════════════════════════════════════════
+
+╔══════════════════════════════════════╗
+║ 1. INTERFACE PROJECTION             ║
+╚══════════════════════════════════════╝
+
+Definition:
+
+Projection represented using an Interface.
+
+Example:
+
+public interface ProductView {
+
+    String getName();
+
+    Double getPrice();
+}
+
+Repository:
+
+List<ProductView>
+findByPriceGreaterThan(Double price);
+
+Usage:
+
+List<ProductView> products =
+      repo.findByPriceGreaterThan(1000.0);
+
+for(ProductView p : products) {
+
+    System.out.println(p.getName());
+
+    System.out.println(p.getPrice());
+}
+
+════════════════════════════════════════════════════════════════════════════
+
+🟨 HOW IT WORKS INTERNALLY
+
+Spring sees:
+
+getName()
+getPrice()
+
+Spring understands:
+
+Required Columns:
+
+name
+price
+
+Spring creates:
+
+SELECT
+  name,
+  price
+FROM product_table
+WHERE price > ?
+
+Result:
+
+name
+price
+
+Spring does NOT create:
+
+new ProductView()
+
+because interface cannot be instantiated.
+
+Instead it creates:
+
+PROXY OBJECT
+
+Internally:
+
+Map<String,Object>
+
+{
+  "name"  : "Laptop",
+  "price" : 50000
+}
+
+Proxy:
+
+getName()
+   → value of "name"
+
+getPrice()
+   → value of "price"
+
+════════════════════════════════════════════════════════════════════════════
+
+🟩 BENEFITS OF INTERFACE PROJECTION
+
+✅ Less code
+✅ No DTO creation
+✅ Faster development
+✅ Partial fetch
+✅ Works with Derived Queries
+✅ Works with JPQL
+✅ Works with Native SQL
+✅ Most commonly used
+
+════════════════════════════════════════════════════════════════════════════
+
+🟥 LIMITATIONS
+
+❌ Read only
+❌ No business logic
+❌ Not suitable for complex calculations
+❌ Proxy based
+
+════════════════════════════════════════════════════════════════════════════
+
+╔══════════════════════════════════════╗
+║ 2. CLOSED PROJECTION                ║
+╚══════════════════════════════════════╝
+
+Most common projection.
+
+Only existing entity properties exposed.
+
+Example:
+
+public interface ProductView {
+
+    String getName();
+
+    Double getPrice();
+}
+
+Entity:
+
+private String name;
+private Double price;
+
+Projection fields exactly match entity fields.
+
+Spring directly reads entity values.
+
+════════════════════════════════════════════════════════════════════════════
+
+🟩 FLOW
+
+Product Entity
+      │
+      ▼
+name
+price
+      │
+      ▼
+Projection
+
+No calculations.
+
+No custom logic.
+
+Only exposes fields.
+
+════════════════════════════════════════════════════════════════════════════
+
+🟦 ADVANTAGES
+
+✅ Fastest Projection
+✅ Simple
+✅ Least overhead
+✅ Most widely used
+
+════════════════════════════════════════════════════════════════════════════
+
+╔══════════════════════════════════════╗
+║ 3. OPEN PROJECTION                  ║
+╚══════════════════════════════════════╝
+
+Allows calculated/derived fields.
+
+Example:
+
+public interface ProductView {
+
+    String getName();
+
+    Double getPrice();
+
+    @Value("#{target.name + ' - ' + target.price}")
+    String getDisplayText();
+}
+
+Usage:
+
+view.getDisplayText();
+
+Output:
+
+Laptop - 50000
+
+════════════════════════════════════════════════════════════════════════════
+
+🟨 HOW IT WORKS
+
+Spring uses:
+
+SpEL
+(Spring Expression Language)
+
+Expression:
+
+@Value("#{target.name + ' - ' + target.price}")
+
+target
+
+means
+
+Current Entity
+
+Product
+   ↓
+name + price
+   ↓
+Display String
+
+════════════════════════════════════════════════════════════════════════════
+
+🟥 DISADVANTAGES
+
+❌ Slower than Closed Projection
+❌ Runs SpEL expression
+❌ Avoid on huge datasets
+
+════════════════════════════════════════════════════════════════════════════
+
+🟩 USE CASE
+
+When UI needs:
+
+Product Name
+Price
+Custom Display String
+
+Without creating DTO.
+
+════════════════════════════════════════════════════════════════════════════
+
+╔══════════════════════════════════════╗
+║ 4. NESTED PROJECTION                ║
+╚══════════════════════════════════════╝
+
+Used when related entities are involved.
+
+Example:
+
+Category
+    ▲
+    │
+Product
+
+Entity:
+
+@Entity
+class Category {
+
+    private Long id;
+
+    private String categoryName;
+}
+
+@Entity
+class Product {
+
+    private String name;
+
+    @ManyToOne
+    private Category category;
+}
+
+════════════════════════════════════════════════════════════════════════════
+
+PROJECTION
+
+public interface ProductProjection {
+
+    String getName();
+
+    CategoryProjection getCategory();
+}
+
+public interface CategoryProjection {
+
+    String getCategoryName();
+}
+
+Usage:
+
+product.getCategory()
+       .getCategoryName();
+
+════════════════════════════════════════════════════════════════════════════
+
+FLOW
+
+Product
+  │
+  ├── name
+  │
+  └── Category
+          │
+          ▼
+   categoryName
+
+Projection returns:
+
+Product Name
+Category Name
+
+Only.
+
+════════════════════════════════════════════════════════════════════════════
+
+🟩 BENEFITS
+
+✅ Relationship Data
+✅ Partial Fetch
+✅ Avoids Full Entity Loading
+✅ Clean Structure
+
+════════════════════════════════════════════════════════════════════════════
+
+╔══════════════════════════════════════╗
+║ 5. CONSTRUCTOR DTO PROJECTION       ║
+╚══════════════════════════════════════╝
+
+Most important DTO projection.
+
+DTO:
+
+public class ProductDTO {
+
+    private String name;
+
+    private Double price;
+
+    public ProductDTO(
+            String name,
+            Double price) {
+
+        this.name=name;
+        this.price=price;
+    }
+}
+
+Repository:
+
+@Query("""
+select new ProductDTO(
+       p.name,
+       p.price)
+from Product p
+""")
+List<ProductDTO> getProducts();
+
+════════════════════════════════════════════════════════════════════════════
+
+🟨 HOW IT WORKS
+
+Hibernate executes:
+
+SELECT
+ name,
+ price
+FROM product
+
+Receives:
+
+Object[] row
+
+{
+ "Laptop",
+ 50000
+}
+
+Then:
+
+new ProductDTO(
+      row[0],
+      row[1]
+);
+
+Result:
+
+Real DTO objects.
+
+════════════════════════════════════════════════════════════════════════════
+
+🟩 ADVANTAGES
+
+✅ Type Safe
+✅ Real DTO object
+✅ Immutable DTO support
+✅ Ideal for APIs
+✅ Official JPA Feature
+
+════════════════════════════════════════════════════════════════════════════
+
+🟥 LIMITATIONS
+
+Requires:
+
+select new ...
+
+Requires:
+
+@Query
+
+for traditional DTO projection.
+
+════════════════════════════════════════════════════════════════════════════
+
+╔══════════════════════════════════════╗
+║ 6. RECORD PROJECTION                ║
+╚══════════════════════════════════════╝
+
+Java Record DTO.
+
+Example:
+
+public record ProductDTO(
+
+    String name,
+    Double price
+
+) {}
+
+Repository:
+
+List<ProductDTO>
+findByName(String name);
+
+Sometimes no @Query required.
+
+════════════════════════════════════════════════════════════════════════════
+
+🟨 WHY THIS WORKS
+
+Spring sees:
+
+record ProductDTO(
+       String name,
+       Double price)
+
+Entity:
+
+private String name;
+
+private Double price;
+
+Names match.
+
+Spring can infer:
+
+Entity.name
+      ↓
+DTO.name
+
+Entity.price
+      ↓
+DTO.price
+
+Automatically.
+
+════════════════════════════════════════════════════════════════════════════
+
+🟩 BENEFITS
+
+✅ Immutable
+✅ Less Boilerplate
+✅ One Constructor Only
+✅ Easy Mapping
+✅ Cleaner than DTO Classes
+
+════════════════════════════════════════════════════════════════════════════
+
+🟥 LIMITATION
+
+Works best when names match.
+
+Entity:
+
+name
+
+DTO:
+
+productName
+
+Automatic mapping may fail.
+
+════════════════════════════════════════════════════════════════════════════
+
+╔══════════════════════════════════════╗
+║ 7. DYNAMIC PROJECTION               ║
+╚══════════════════════════════════════╝
+
+Most flexible projection.
+
+Repository:
+
+<T> List<T>
+findByName(
+      String name,
+      Class<T> type);
+
+════════════════════════════════════════════════════════════════════════════
+
+USAGE 1 - ENTITY
+
+repo.findByName(
+    "Laptop",
+    Product.class);
+
+Returns:
+
+List<Product>
+
+════════════════════════════════════════════════════════════════════════════
+
+USAGE 2 - INTERFACE PROJECTION
+
+repo.findByName(
+    "Laptop",
+    ProductView.class);
+
+Returns:
+
+List<ProductView>
+
+════════════════════════════════════════════════════════════════════════════
+
+USAGE 3 - DTO
+
+repo.findByName(
+    "Laptop",
+    ProductDTO.class);
+
+Returns:
+
+List<ProductDTO>
+
+════════════════════════════════════════════════════════════════════════════
+
+🟩 HOW IT WORKS
+
+Repository Method
+          │
+          ▼
+Runtime Type Passed
+          │
+          ▼
+Entity ?
+Projection ?
+DTO ?
+          │
+          ▼
+Spring Creates Appropriate Object
+
+════════════════════════════════════════════════════════════════════════════
+
+🟦 WHEN TO USE WHICH PROJECTION?
+
+┌─────────────────────┬────────────────────────────────┐
+│ Scenario            │ Recommendation                 │
+├─────────────────────┼────────────────────────────────┤
+│ Simple Read Screen  │ Interface Projection          │
+│ REST API Response   │ DTO Projection               │
+│ Derived Value Field │ Open Projection              │
+│ Related Entities    │ Nested Projection            │
+│ Runtime Flexibility │ Dynamic Projection           │
+│ Immutable DTO       │ Record Projection            │
+│ Maximum Performance │ Closed Interface Projection  │
+└─────────────────────┴────────────────────────────────┘
+
+════════════════════════════════════════════════════════════════════════════
+
+🟪 INTERFACE PROJECTION vs DTO PROJECTION
+
+┌──────────────────────┬─────────────────────────────┐
+│ Interface Projection │ DTO Projection             │
+├──────────────────────┼─────────────────────────────┤
+│ Proxy Object         │ Real Object                │
+│ No Constructor       │ Constructor Required       │
+│ Less Code            │ More Code                  │
+│ Easy Setup           │ More Explicit              │
+│ Read Only            │ Fully Controlled DTO       │
+│ Spring Proxy         │ Hibernate Creates Object   │
+│ Usually No @Query    │ Usually Uses @Query        │
+└──────────────────────┴─────────────────────────────┘
+
+════════════════════════════════════════════════════════════════════════════
+
+🎯 INTERVIEW SUMMARY
+
+Closed Projection
+→ Existing Fields Only
+
+Open Projection
+→ Existing Fields + Calculated Fields
+
+Nested Projection
+→ Related Entity Fields
+
+Interface Projection
+→ Proxy Based Projection
+
+Constructor DTO Projection
+→ Real DTO Created Using "select new"
+
+Record Projection
+→ Class Based Projection Using Java Records
+
+Dynamic Projection
+→ Projection Chosen At Runtime
+
+════════════════════════════════════════════════════════════════════════════
+
+🔥 GOLDEN RULES
+
+Interface Projection
+→ Spring Creates Proxy
+
+DTO Projection
+→ Hibernate Creates DTO
+
+Closed Projection
+→ Fastest
+
+Open Projection
+→ Flexible but Slightly Slower
+
+Nested Projection
+→ Relationships
+
+Record Projection
+→ Modern DTO Style
+
+Dynamic Projection
+→ Runtime Selection
+
+Projection
+→ SQL Optimization
+
+MapStruct
+→ Object Conversion
+
+ModelMapper
+→ Reflection-Based Object Conversion
+
+Projection reduces the data fetched from the database.
+MapStruct/ModelMapper only transform data after it has already been fetched.

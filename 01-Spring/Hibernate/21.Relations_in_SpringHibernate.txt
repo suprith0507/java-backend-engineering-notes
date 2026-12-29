@@ -1,0 +1,984 @@
+🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦
+█          SPRING DATA JPA RELATIONSHIPS MASTER NOTES          █
+█     (Mappings + Cascade + Fetch + Lazy + N+1 + var)        █
+🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦
+
+════════════════════════════════════════════════════════════════════
+🟩 1. WHY DO WE NEED RELATIONSHIP MAPPINGS?
+════════════════════════════════════════════════════════════════════
+
+DATABASE TABLES ARE RELATED USING PRIMARY KEYS AND FOREIGN KEYS.
+
+Example:
+
+CUSTOMER
+--------------------------------
+ID | NAME
+--------------------------------
+1  | SUPRITH
+
+ORDER
+--------------------------------
+ID  | PRODUCT | CUSTOMER_ID
+--------------------------------
+101 | LAPTOP  | 1
+102 | MOBILE  | 1
+
+Database Relationship:
+
+Customer
+   │
+   ├── Order 101
+   └── Order 102
+
+Java Objects:
+
+Customer customer;
+Order order;
+
+Need:
+
+customer.getOrders()
+order.getCustomer()
+
+JPA Relationship Mappings make Hibernate understand how
+objects are related and how tables are related.
+
+Think:
+
+DATABASE RELATIONSHIP
+          ↓
+JPA MAPPING
+          ↓
+OBJECT RELATIONSHIP
+
+════════════════════════════════════════════════════════════════════
+🟨 2. COMPLETE RELATIONSHIP HIERARCHY
+════════════════════════════════════════════════════════════════════
+
+                    RELATIONSHIPS
+                          │
+      ┌───────────────────┼───────────────────┐
+      │                   │                   │
+      ▼                   ▼                   ▼
+
+   @OneToOne        @OneToMany         @ManyToMany
+      │                  │                  │
+      ▼                  ▼                  ▼
+
+Person-Passport   Customer-Orders   Student-Courses
+
+                         ▲
+                         │
+                         ▼
+
+                    @ManyToOne
+                    Order-Customer
+
+════════════════════════════════════════════════════════════════════
+🟦 3. @OneToOne RELATIONSHIP
+════════════════════════════════════════════════════════════════════
+
+Example:
+
+ONE PERSON ↔ ONE PASSPORT
+
+Person
+   │
+   └── Passport
+
+Database:
+
+PERSON
+-----------------------------
+ID | NAME | PASSPORT_ID
+
+PASSPORT
+-----------------------------
+ID | PASSPORT_NUMBER
+
+Mapping:
+
+@OneToOne
+@JoinColumn(name="passport_id")
+private Passport passport;
+
+Characteristics:
+
+✅ One parent ↔ One child
+✅ Usually small relationship
+✅ Default Fetch = EAGER
+✅ Foreign key generally stored in owner table
+
+════════════════════════════════════════════════════════════════════
+🟩 4. @OneToMany AND @ManyToOne
+════════════════════════════════════════════════════════════════════
+
+Most Common Mapping In Real Projects
+
+Customer
+   │
+   ├── Order1
+   ├── Order2
+   └── Order3
+
+Database:
+
+CUSTOMER
+-----------------
+1 | SUPRITH
+
+ORDER
+-------------------------
+101 | LAPTOP | 1
+102 | MOBILE | 1
+103 | WATCH  | 1
+
+Customer Entity
+
+@OneToMany(mappedBy="customer")
+private List<Order> orders;
+
+Order Entity
+
+@ManyToOne
+@JoinColumn(name="customer_id")
+private Customer customer;
+
+Relationship:
+
+One Customer
+        ↓
+Many Orders
+
+Many Orders
+        ↓
+One Customer
+
+════════════════════════════════════════════════════════════════════
+🟥 5. OWNING SIDE vs INVERSE SIDE
+════════════════════════════════════════════════════════════════════
+
+CUSTOMER SIDE
+
+@OneToMany(mappedBy="customer")
+
+      ↓
+
+INVERSE SIDE
+
+ORDER SIDE
+
+@ManyToOne
+@JoinColumn(name="customer_id")
+
+      ↓
+
+OWNING SIDE
+
+Rule:
+
+SIDE HAVING @JoinColumn
+            ↓
+      OWNING SIDE
+
+Owning Side Controls:
+
+✅ Foreign Key Updates
+✅ Insert Statements
+✅ Update Statements
+✅ Relationship Synchronization
+
+Important:
+
+Changing only inverse side may not update DB.
+
+Always maintain owning side correctly.
+
+════════════════════════════════════════════════════════════════════
+🟨 6. IMPORTANCE OF mappedBy
+════════════════════════════════════════════════════════════════════
+
+WITHOUT mappedBy
+
+@OneToMany
+private List<Order> orders;
+
+Hibernate Generates:
+
+CUSTOMER
+ORDER
+CUSTOMER_ORDER
+
+Extra Join Table Created ❌
+
+WITH mappedBy
+
+@OneToMany(mappedBy="customer")
+
+Hibernate Generates:
+
+CUSTOMER
+ORDER
+
+Only customer_id Used ✅
+
+Benefits:
+
+✅ No Additional Table
+✅ Better Performance
+✅ Less Storage
+✅ Cleaner Design
+
+════════════════════════════════════════════════════════════════════
+🟪 7. @ManyToMany
+════════════════════════════════════════════════════════════════════
+
+Example
+
+Student A → Java
+Student A → Spring
+
+Student B → Java
+Student B → Hibernate
+
+Relationship:
+
+Many Students
+       ↔
+Many Courses
+
+Database:
+
+STUDENT
+
+COURSE
+
+STUDENT_COURSE
+-----------------------
+STUDENT_ID | COURSE_ID
+
+Mapping:
+
+@ManyToMany
+@JoinTable(
+name="student_course",
+joinColumns=@JoinColumn(name="student_id"),
+inverseJoinColumns=@JoinColumn(name="course_id")
+)
+
+Characteristics:
+
+✅ Join Table Mandatory
+✅ Both sides can have multiple records
+✅ Default Fetch = LAZY
+
+════════════════════════════════════════════════════════════════════
+🟦 8. CASCADING
+════════════════════════════════════════════════════════════════════
+
+Meaning:
+
+PARENT OPERATION
+        ↓
+AUTOMATICALLY APPLIED
+        ↓
+CHILD OPERATION
+
+Without Cascade:
+
+customerRepository.save(customer);
+
+Result:
+
+CUSTOMER SAVED ✅
+ORDERS NOT SAVED ❌
+
+Possible Error:
+
+TransientObjectException
+
+Reason:
+
+Child Object Not Managed.
+
+════════════════════════════════════════════════════════════════════
+🟩 9. CASCADE TYPES
+════════════════════════════════════════════════════════════════════
+
+CascadeType.ALL
+      │
+      ├── PERSIST
+      ├── MERGE
+      ├── REMOVE
+      ├── REFRESH
+      └── DETACH
+
+────────────────────────────────────────
+
+🔵 PERSIST
+
+save(parent)
+      ↓
+save(children)
+
+Automatically inserts child records.
+
+────────────────────────────────────────
+
+🟢 MERGE
+
+update(parent)
+       ↓
+update(children)
+
+Automatically updates child records.
+
+────────────────────────────────────────
+
+🔴 REMOVE
+
+delete(parent)
+       ↓
+delete(children)
+
+Deletes child records too.
+
+────────────────────────────────────────
+
+🟡 REFRESH
+
+Reload entity state from database.
+
+Database Value
+      ↓
+Entity Overwritten
+
+────────────────────────────────────────
+
+🟣 DETACH
+
+Removes entity from persistence context.
+
+Parent detached
+      ↓
+Children detached
+
+────────────────────────────────────────
+
+⚫ ALL
+
+Combination Of:
+
+PERSIST
+MERGE
+REMOVE
+REFRESH
+DETACH
+
+════════════════════════════════════════════════════════════════════
+🟥 10. DANGERS OF CASCADE.ALL
+════════════════════════════════════════════════════════════════════
+
+Customer
+   │
+   └── Orders
+
+delete(customer)
+
+Result:
+
+DELETE ORDERS
+DELETE CUSTOMER
+
+Possible Risk:
+
+💥 Accidental Mass Deletion
+
+Best Practice:
+
+✅ Use Specific Cascades When Possible
+❌ Avoid Blindly Using Cascade.ALL
+
+════════════════════════════════════════════════════════════════════
+🟦 11. FETCH TYPES
+════════════════════════════════════════════════════════════════════
+
+Meaning:
+
+When Parent Loads
+
+Should Children Also Load?
+
+Controlled By:
+
+FetchType.LAZY
+FetchType.EAGER
+
+════════════════════════════════════════════════════════════════════
+🟩 12. EAGER FETCHING
+════════════════════════════════════════════════════════════════════
+
+Load Parent
+      ↓
+Immediately Load Child
+
+Customer Loaded
+      ↓
+Orders Loaded
+
+Advantages:
+
+✅ Easy To Use
+✅ No LazyInitializationException
+
+Disadvantages:
+
+❌ More SQL
+❌ More Memory Usage
+❌ Possible Performance Issues
+
+
+════════════════════════════════════════════════════════════════════
+🟨 13. LAZY FETCHING
+════════════════════════════════════════════════════════════════════
+
+Load Parent
+      ↓
+STOP
+
+Child Loaded Only On Demand
+
+customer.getOrders()
+        ↓
+Hibernate Executes SQL
+
+Advantages:
+
+✅ Faster Initial Loading
+✅ Less Memory
+✅ Better Scalability
+
+Disadvantages:
+
+❌ LazyInitializationException
+❌ N+1 Query Problem
+
+════════════════════════════════════════════════════════════════════
+🟪 14. DEFAULT FETCH TYPES
+════════════════════════════════════════════════════════════════════
+
+┌────────────────┬─────────────┐
+│ MAPPING        │ DEFAULT     │
+├────────────────┼─────────────┤
+│ @OneToOne      │ EAGER       │
+│ @ManyToOne     │ EAGER       │
+│ @OneToMany     │ LAZY        │
+│ @ManyToMany    │ LAZY        │
+└────────────────┴─────────────┘
+
+Why?
+
+@OneToOne
+
+Person
+  │
+  └── Passport
+
+Only One Child Object
+
+Hence EAGER ✅
+
+------------------------------------------------
+
+@ManyToOne
+
+Order
+  │
+  └── Customer
+
+Only One Parent
+
+Hence EAGER ✅
+
+------------------------------------------------
+
+@OneToMany
+
+Customer
+  │
+  ├── 10 Orders
+  ├── 100 Orders
+  ├── 1000 Orders
+  └── 10000 Orders
+
+Potentially Huge Dataset
+
+Hence LAZY ✅
+
+------------------------------------------------
+
+@ManyToMany
+
+Student
+   │
+   └── Hundreds Of Courses
+
+Potentially Massive Graph
+
+Hence LAZY ✅
+
+════════════════════════════════════════════════════════════════════
+🟦 15. LAZY LOADING INTERNALS
+════════════════════════════════════════════════════════════════════
+
+findById()
+
+Customer Loaded
+
+Actual Structure:
+
+Customer
+   │
+   └── Hibernate Proxy
+
+Proxy = Placeholder Object
+
+Orders Not Yet Loaded.
+
+Access:
+
+customer.getOrders()
+
+Hibernate Detects:
+
+Proxy Not Initialized
+         ↓
+Execute SQL
+         ↓
+Load Actual Orders
+
+This Mechanism Is Called:
+
+LAZY LOADING
+
+════════════════════════════════════════════════════════════════════
+🟥 16. LazyInitializationException
+════════════════════════════════════════════════════════════════════
+
+Flow:
+
+Transaction Open
+       ↓
+Customer Loaded
+       ↓
+Transaction Closed
+       ↓
+customer.getOrders()
+
+Result:
+
+LazyInitializationException
+
+Reason:
+
+Proxy Requires Database Access
+Session Already Closed
+
+Solutions:
+
+✅ @Transactional
+✅ JOIN FETCH
+✅ EntityGraph
+✅ DTO Projection
+
+════════════════════════════════════════════════════════════════════
+🟩 17. N+1 QUERY PROBLEM
+════════════════════════════════════════════════════════════════════
+
+Most Common Hibernate Performance Issue
+
+Code:
+
+List<Customer> customers = findAll();
+
+for(Customer c : customers){
+    c.getOrders();
+}
+
+Generated SQL:
+
+Query 1
+
+select * from customer;
+
+Query 2
+
+select * from orders where customer_id=1;
+
+Query 3
+
+select * from orders where customer_id=2;
+
+Query 4
+
+select * from orders where customer_id=3;
+
+...
+
+Query 101
+
+select * from orders where customer_id=100;
+
+Result:
+
+1 Query
++
+100 Queries
+
+=
+101 Queries
+
+Formula:
+
+1 Parent Query
++
+N Child Queries
+
+=
+N+1 Problem
+
+Issues:
+
+❌ High DB Round Trips
+❌ Increased CPU
+❌ Increased Network Cost
+❌ Poor Response Times
+
+════════════════════════════════════════════════════════════════════
+🟦 18. N+1 SOLUTIONS
+════════════════════════════════════════════════════════════════════
+
+✅ JOIN FETCH
+
+@Query("""
+select distinct c
+from Customer c
+join fetch c.orders
+""")
+
+Result:
+
+Single Query
+
+─────────────────────────
+
+✅ EntityGraph
+
+@EntityGraph(attributePaths="orders")
+
+Cleaner Alternative
+
+─────────────────────────
+
+✅ DTO Projection
+
+select new CustomerDTO(...)
+
+Fastest Read Performance
+
+Loads Only Required Columns
+
+════════════════════════════════════════════════════════════════════
+🟪 19. CASCADE vs FETCH
+════════════════════════════════════════════════════════════════════
+
+CASCADE
+========
+
+Controls:
+
+Save
+Update
+Delete
+Refresh
+Detach
+
+Entity Lifecycle Propagation
+
+--------------------------------
+
+FETCH
+======
+
+Controls:
+
+How Data Loads
+
+EAGER
+LAZY
+
+Data Retrieval Behaviour
+
+--------------------------------
+
+Example
+
+@OneToMany(
+cascade = CascadeType.ALL,
+fetch = FetchType.LAZY
+)
+
+Meaning:
+
+Save Parent
+     ↓
+Save Children
+
+Load Parent
+     ↓
+Do Not Load Children Yet
+
+Important:
+
+CASCADE AND FETCH ARE COMPLETELY INDEPENDENT.
+
+════════════════════════════════════════════════════════════════════
+🟦 20. JAVA var (LOCAL VARIABLE TYPE INFERENCE)
+════════════════════════════════════════════════════════════════════
+
+Introduced:
+
+Java 10
+
+Purpose:
+
+Reduce Repetitive Type Declarations
+
+Example:
+
+Before
+
+String name = "Suprith";
+
+After
+
+var name = "Suprith";
+
+Compiler Converts To:
+
+String name = "Suprith";
+
+─────────────────────────
+
+var age = 25;
+
+Compiler Infers:
+
+int
+
+─────────────────────────
+
+var salary = 20000.50;
+
+Compiler Infers:
+
+double
+
+─────────────────────────
+
+var list = new ArrayList<String>();
+
+Compiler Infers:
+
+ArrayList<String>
+
+════════════════════════════════════════════════════════════════════
+🟩 21. TYPE INFERENCE
+════════════════════════════════════════════════════════════════════
+
+Definition:
+
+Compiler Determines Datatype
+During Compilation.
+
+Examples
+
+var count = 10;
+         ↓
+int
+
+var name = "Java";
+         ↓
+String
+
+var price = 100.5;
+          ↓
+double
+
+var watch = new WatchEntity();
+           ↓
+WatchEntity
+
+This Process Is Called:
+
+TYPE INFERENCE
+
+════════════════════════════════════════════════════════════════════
+🟨 22. WHERE var IS ALLOWED
+════════════════════════════════════════════════════════════════════
+
+✅ Local Variables
+
+var name = "Spring";
+
+─────────────────────────
+
+✅ For Loop Variables
+
+for(var i=0;i<10;i++)
+
+─────────────────────────
+
+✅ Enhanced For Loop
+
+for(var item : list)
+
+─────────────────────────
+
+✅ Try-With-Resources
+
+try(var br = new BufferedReader(...))
+
+════════════════════════════════════════════════════════════════════
+🟥 23. WHERE var IS NOT ALLOWED
+════════════════════════════════════════════════════════════════════
+
+❌ Entity Fields
+
+private var name;
+
+❌ Class Variables
+
+private var salary;
+
+❌ Method Parameters
+
+public void save(var name)
+
+❌ Return Types
+
+public var getName()
+
+Reason:
+
+Compiler Can Infer Type Only For
+Local Variable Declarations.
+
+════════════════════════════════════════════════════════════════════
+🟪 24. WHY var WAS INTRODUCED
+════════════════════════════════════════════════════════════════════
+
+Before
+
+Map<String,List<Customer>> customerMap =
+new HashMap<String,List<Customer>>();
+
+After
+
+var customerMap =
+new HashMap<String,List<Customer>>();
+
+Benefits:
+
+✅ Less Repetition
+✅ Cleaner Code
+✅ Better Readability
+✅ Maintains Type Safety
+✅ Compilation Still Strongly Typed
+
+════════════════════════════════════════════════════════════════════
+🎯 ULTIMATE INTERVIEW REVISION BOX
+════════════════════════════════════════════════════════════════════
+
+RELATIONSHIPS
+-------------
+@OneToOne   → Person-Passport
+@OneToMany  → Customer-Orders
+@ManyToOne  → Order-Customer
+@ManyToMany → Student-Courses
+
+OWNING SIDE
+-----------
+@JoinColumn Side
+
+INVERSE SIDE
+------------
+mappedBy Side
+
+CASCADE TYPES
+-------------
+PERSIST
+MERGE
+REMOVE
+REFRESH
+DETACH
+ALL
+
+DEFAULT FETCH TYPES
+-------------------
+@OneToOne  → EAGER
+@ManyToOne → EAGER
+@OneToMany → LAZY
+@ManyToMany→ LAZY
+
+LAZY LOADING
+------------
+Proxy Objects Created
+Data Loaded On Demand
+
+COMMON EXCEPTION
+----------------
+LazyInitializationException
+
+N+1 PROBLEM
+-----------
+1 Parent Query
++
+N Child Queries
+
+SOLUTIONS
+---------
+JOIN FETCH
+@EntityGraph
+DTO Projection
+
+CASCADE
+--------
+Controls Save/Update/Delete Propagation
+
+FETCH
+------
+Controls Loading Behaviour
+
+JAVA var
+---------
+Local Variable Type Inference
+Compile Time Feature
+Not Allowed For Fields
+Not Allowed For Parameters
+Not Allowed For Return Types
+
+GOLDEN RULE
+-----------
+✅ Prefer LAZY Over EAGER
+✅ Use JOIN FETCH For Reads
+✅ Use DTOs For APIs
+✅ Understand Owning Side
+✅ Use mappedBy Properly
+✅ Don't Blindly Use Cascade.ALL
+✅ Monitor Generated SQL
+✅ Learn Persistence Context Next
+✅ Learn Entity States Next
+✅ Learn orphanRemoval Next
+✅ Master N+1 Detection In Logs

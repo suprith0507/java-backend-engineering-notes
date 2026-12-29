@@ -1,0 +1,452 @@
+╔══════════════════════════════════════════════════════════════════════╗
+║                  DOES HIBERNATE MAGIC WORK ONLY                    ║
+║               FOR JPAREPOSITORY BUILT-IN METHODS ?                 ║
+╚══════════════════════════════════════════════════════════════════════╝
+
+
+❌ WRONG UNDERSTANDING
+
+JpaRepository
+      │
+      ▼
+First Level Cache
+
+JpaRepository
+      │
+      ▼
+Dirty Checking
+
+JpaRepository
+      │
+      ▼
+Persistence Context
+
+
+This is WRONG.
+
+
+══════════════════════════════════════════════════════════════════════
+
+
+✅ CORRECT UNDERSTANDING
+
+Hibernate Features Belong To:
+
+┌─────────────────────┐
+│ Transaction         │
+└─────────┬───────────┘
+          ▼
+┌─────────────────────┐
+│ EntityManager       │
+└─────────┬───────────┘
+          ▼
+┌─────────────────────┐
+│ Hibernate Session   │
+└─────────┬───────────┘
+          ▼
+┌─────────────────────┐
+│ Persistence Context │
+└─────────┬───────────┘
+          ▼
+┌─────────────────────┐
+│ First Level Cache   │
+├─────────────────────┤
+│ Dirty Checking      │
+├─────────────────────┤
+│ Flush               │
+├─────────────────────┤
+│ Lazy Loading        │
+├─────────────────────┤
+│ Entity Tracking     │
+└─────────────────────┘
+
+
+✅ THIS IS WHERE THE MAGIC LIVES
+
+NOT IN JPAREPOSITORY
+
+
+
+══════════════════════════════════════════════════════════════════════
+
+
+CASE 1 : BUILT-IN METHOD
+
+
+@Transactional
+       │
+       ▼
+
+repository.findById(1)
+
+       │
+       ▼
+
+EntityManager
+
+       │
+       ▼
+
+Hibernate Session
+
+       │
+       ▼
+
+Persistence Context
+
+       │
+       ▼
+
+Dirty Checking Works ✅
+
+Cache Works ✅
+
+Flush Works ✅
+
+Connection Pool Works ✅
+
+
+
+══════════════════════════════════════════════════════════════════════
+
+
+CASE 2 : CUSTOM METHOD
+
+
+@Transactional
+public void processEmployee()
+{
+    Employee employee =
+        entityManager.find(...);
+
+    employee.setName("ABC");
+}
+
+
+Flow
+
+
+@Transactional
+       │
+       ▼
+
+Custom Method
+
+       │
+       ▼
+
+EntityManager
+
+       │
+       ▼
+
+Hibernate Session
+
+       │
+       ▼
+
+Persistence Context
+
+       │
+       ▼
+
+Dirty Checking Works ✅
+
+Cache Works ✅
+
+Flush Works ✅
+
+Connection Pool Works ✅
+
+
+Same Behavior.
+
+
+
+══════════════════════════════════════════════════════════════════════
+
+
+CASE 3 : VERY COMPLEX BUSINESS LOGIC
+
+
+@Transactional
+public void process()
+{
+    Employee e = ...
+    Department d = ...
+    Project p = ...
+
+    e.setName("John");
+
+    d.setName("IT");
+
+    p.setStatus("ACTIVE");
+}
+
+
+What Happens?
+
+
+┌─────────────────────────────┐
+│ Persistence Context         │
+├─────────────────────────────┤
+│ Employee                    │
+├─────────────────────────────┤
+│ Department                  │
+├─────────────────────────────┤
+│ Project                     │
+└─────────────────────────────┘
+
+
+Hibernate Tracks All Of Them.
+
+At Commit:
+
+
+Dirty Checking
+      │
+      ▼
+
+Employee Changed ? YES
+
+Department Changed ? YES
+
+Project Changed ? YES
+
+      │
+      ▼
+
+Generate SQL
+
+update employee...
+
+update department...
+
+update project...
+
+
+Automatically.
+
+
+
+══════════════════════════════════════════════════════════════════════
+
+
+FIRST LEVEL CACHE EXAMPLE
+
+
+@Transactional
+public void test()
+{
+    Employee e1 =
+      repository.findById(1L).get();
+
+    Employee e2 =
+      repository.findById(1L).get();
+}
+
+
+What Happens?
+
+
+First Call
+      │
+      ▼
+Database
+      │
+      ▼
+Persistence Context
+
+
+Second Call
+      │
+      ▼
+Persistence Context
+      │
+      ▼
+No Database Hit
+
+
+✅ Only One SQL Query
+
+
+
+══════════════════════════════════════════════════════════════════════
+
+
+EVEN USING ENTITYMANAGER DIRECTLY
+
+
+@Transactional
+public void test()
+{
+    Employee e1 =
+      entityManager.find(
+      Employee.class,1L);
+
+    Employee e2 =
+      entityManager.find(
+      Employee.class,1L);
+}
+
+
+Result
+
+
+First Call
+      │
+      ▼
+Database
+
+
+Second Call
+      │
+      ▼
+Persistence Context Cache
+
+
+✅ Only One SQL Query
+
+
+Reason:
+
+Cache Belongs To
+
+Persistence Context
+
+NOT Repository.
+
+
+
+══════════════════════════════════════════════════════════════════════
+
+
+CONNECTION POOLING
+
+
+Custom Method
+      │
+      ▼
+EntityManager
+      │
+      ▼
+Session
+      │
+      ▼
+Connection Pool
+      │
+      ▼
+Database
+
+
+Connection Still Comes From
+
+✅ HikariCP
+
+✅ WebLogic Pool
+
+✅ JBoss Pool
+
+Exactly Same Way.
+
+
+
+══════════════════════════════════════════════════════════════════════
+
+
+WHEN DOES HIBERNATE MAGIC STOP?
+
+
+@Transactional
+       │
+       ▼
+
+EntityManager
+
+       │
+       ▼
+
+Session
+
+       │
+       ▼
+
+Persistence Context
+
+       │
+       ▼
+
+✅ Hibernate Magic Works
+
+
+-----------------------------------
+
+
+NO @Transactional
+       │
+       ▼
+
+Session May Close Early
+
+       │
+       ▼
+
+Entity Becomes Detached
+
+       │
+       ▼
+
+Dirty Checking May Not Work
+
+Lazy Loading May Fail
+
+Persistence Context Ends
+
+
+❌ Hibernate Magic Can Break
+
+
+
+══════════════════════════════════════════════════════════════════════
+
+
+🌟 GOLDEN INTERVIEW DIAGRAM
+
+
+JpaRepository
+      │
+      │ Uses
+      ▼
+EntityManager
+      │
+      ▼
+Hibernate Session
+      │
+      ▼
+Persistence Context
+      │
+      ├── First Level Cache
+      │
+      ├── Dirty Checking
+      │
+      ├── Flush
+      │
+      ├── Lazy Loading
+      │
+      └── Entity Tracking
+
+
+IMPORTANT:
+
+JpaRepository Is Just A Consumer
+
+Persistence Context Is The Real Owner Of Hibernate Features
+
+
+
+══════════════════════════════════════════════════════════════════════
+
+
+🔥 GOLDEN ONE-LINE SUMMARY
+
+Hibernate features such as Persistence Context, First Level Cache, Dirty Checking, Flush, Lazy Loading, Entity Tracking and Connection Management do NOT belong to JpaRepository methods. They belong to the EntityManager, Hibernate Session and Persistence Context associated with the current transaction. Therefore, whether entities are loaded using JpaRepository methods, EntityManager methods, JPQL, Criteria API or custom repository methods, the same Hibernate machinery applies as long as the entities are managed within the same active transaction and persistence context.

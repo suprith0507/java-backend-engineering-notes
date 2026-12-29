@@ -1,0 +1,92 @@
+
+
+Sorting with Dynamic method queries:
+=====================================
+OrderBy
+
+
+@Repository
+public interface EmployeeRepository extends JpaRepository<Employee,
+Long> {
+List<Employee> findAllByOrderByNameAsc();
+List<Employee> findAllByOrderByNameDesc();
+
+}
+
+Advantages: It is quick and no need to write one single line of code also. Spring Data JPA's default dynamic methods handle the sorting.
+Disadvantages:we need to create different different methods to sort based on different fields.
+              what if we make the order by a dynamic field provided by the user runtime during the execution?
+			  That is when Sort and Pagination Interfaces come into help.
+			  
+			  
+Sorting with the Sort class
+===============================
+Sort Parameter In Query Methods
+
+@Repository
+public interface EmployeeRepository extends JpaRepository<Employee,
+Long> {
+List<Employee> findByDepartment(String department, Sort sort);
+}			  
+	
+Using the Sort class
+Sort sort = Sort.by(Sort.Direction.ASC, sortField);
+Sort sort = Sort.by(Sort.Order.asc("name"), Sort.Order.desc("salary"));	
+
+syntax:
+==========
+Sort sort = Sort.by(Sort.Direction.ASC/DESC field1 ,field2,filed3...)====> 
+use this if you want to single or  multiple fields together in either asc or desc order
+
+
+Sort sort = Sort.by(Sort.Order.asc("field1"),Sort.Order.asc("field2"),Sort.order.desc("field3")....)
+use this if you want to single or  multiple fields each one on its own in either asc or desc order
+
+Sort sort =Sort.by("field1").ascending();
+			  
+			  
+====================================================================================
+
+                                  Key Concepts of Pagination
+								  
+• Page: A single chunk of data that contains a subset of the total
+dataset. It is an interface representing a page of data, including
+information about the total number of pages, total number of
+
+
+elements, and the current page's data.
+• Pageable: An interface that provides pagination information such as
+page number, page size, and sorting options.
+
+
+• PageRequest: A concrete implementation of Pageable that provides
+methods to create pagination and sorting information.
+
+page number starts from 0
+
+
+Pageable pageable =PageRequest.of(Int pagesize, Int pagenumber);
+Pageable pageable =PageRequest.of(Int pagesize, Int pagenumber,Sort sort);
+
+
+eg:
+
+ VVIMP:we can pass pageable /sort as a parameter to all the DYNAMIC SPRING REPOSITORY METHODS ALSO to achieve sortting and pagination.
+ 
+ public List<WatchEntity> getAllByName( String name ,Sort sort);
+ public List<WatchEntity> getAllByName( String name ,Pageable pageable	);
+
+ 
+ Repository method:
+ public Page<WatchEntity> getAllBy(Pageable pageable); 
+ // we can return a Page of entity and then extract content using getter
+ 
+ 
+ public List<WatchEntity> getAllBy(Pageable pageable);
+ //we can directly return a list of entities also directly
+ 
+ 
+
+ 
+ 
+ 

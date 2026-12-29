@@ -1,0 +1,754 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║              ENTITYMANAGER MASTER NOTES (LIFECYCLE FOCUSED)              ║
+║          MOST IMPORTANT METHODS + ENTITY STATE TRANSITIONS               ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+🟩 WHAT IS ENTITYMANAGER?
+
+EntityManager is the core JPA interface responsible for:
+
+✅ Managing Entity Lifecycle
+✅ Managing Persistence Context
+✅ Executing JPQL Queries
+✅ Dirty Checking
+✅ Flush Operations
+✅ Entity State Transitions
+✅ First Level Cache Management
+
+Think:
+
+Database
+   ▲
+   │
+JDBC Connection
+   ▲
+   │
+Hibernate Session
+   ▲
+   │
+EntityManager
+   ▲
+   │
+Application
+
+════════════════════════════════════════════════════════════════════════════
+
+🟦 ENTITY STATES
+
+NEW (TRANSIENT)
+      │
+      ▼
+MANAGED
+      │
+      ├── modify
+      │
+      ├── dirty checking
+      │
+      ├── flush
+      │
+      ▼
+DETACHED
+      │
+      ▼
+MANAGED AGAIN
+      │
+      ▼
+REMOVED
+
+The EntityManager controls all these transitions.
+
+════════════════════════════════════════════════════════════════════════════
+
+╔════════════════════════════════════╗
+║ 1. persist()                       ║
+╚════════════════════════════════════╝
+
+Purpose:
+
+NEW → MANAGED
+
+Example:
+
+Product p = new Product();
+
+p.setName("Laptop");
+
+entityManager.persist(p);
+
+Before:
+
+State = NEW
+
+After:
+
+State = MANAGED
+
+Visual:
+
+NEW
+ │
+persist()
+ ▼
+MANAGED
+
+════════════════════════════════════════════════════════════════════════════
+
+🟨 IMPORTANT
+
+persist()
+
+does NOT always execute INSERT immediately.
+
+INSERT usually happens during:
+
+✅ Flush
+✅ Commit
+
+Example:
+
+entityManager.persist(p);
+
+System.out.println("Done");
+
+At this point:
+
+Entity is MANAGED
+
+Database may still have NO row.
+
+════════════════════════════════════════════════════════════════════════════
+
+╔════════════════════════════════════╗
+║ 2. find()                          ║
+╚════════════════════════════════════╝
+
+Purpose:
+
+Load Entity And Make It Managed
+
+Example:
+
+Product p =
+entityManager.find(
+       Product.class,
+       1L);
+
+Flow:
+
+DB
+ │
+ ▼
+SELECT
+ │
+ ▼
+Entity Created
+ │
+ ▼
+Stored In Persistence Context
+ │
+ ▼
+MANAGED
+
+════════════════════════════════════════════════════════════════════════════
+
+🟦 SPECIAL BEHAVIOR
+
+Product p1 =
+entityManager.find(Product.class,1L);
+
+Product p2 =
+entityManager.find(Product.class,1L);
+
+Only one SQL executes.
+
+Why?
+
+Because:
+
+Persistence Context Cache
+
+already contains entity.
+
+p1 == p2
+
+returns TRUE
+
+════════════════════════════════════════════════════════════════════════════
+
+╔════════════════════════════════════╗
+║ 3. merge()                         ║
+╚════════════════════════════════════╝
+
+Purpose:
+
+DETACHED → MANAGED
+
+Most misunderstood JPA method.
+
+Example:
+
+Product detached =
+oldProduct;
+
+Product managed =
+entityManager.merge(detached);
+
+Visual:
+
+DETACHED
+    │
+ merge()
+    ▼
+MANAGED
+
+════════════════════════════════════════════════════════════════════════════
+
+🟥 VERY IMPORTANT MERGE RULE
+
+Product detached =
+oldProduct;
+
+Product managed =
+entityManager.merge(detached);
+
+Question:
+
+Is detached object managed now?
+
+Answer:
+
+❌ NO
+
+detached == managed
+
+returns FALSE
+
+════════════════════════════════════════════════════════════════════════════
+
+MERGE INTERNALS
+
+Detached Entity
+       │
+       ▼
+Find/Create Managed Entity
+       │
+       ▼
+Copy Values
+       │
+       ▼
+Return Managed Entity
+
+Visual:
+
+Detached Product
+       │
+       ▼
+Value Copy
+       │
+       ▼
+Managed Product
+
+Original Object Still Detached
+
+════════════════════════════════════════════════════════════════════════════
+
+🟨 SPRING DATA SAVE()
+
+repo.save(existingEntity);
+
+internally usually results in:
+
+entityManager.merge()
+
+for existing entities.
+
+Therefore:
+
+save(existingEntity)
+       ↓
+merge()
+       ↓
+Managed Entity
+
+════════════════════════════════════════════════════════════════════════════
+
+╔════════════════════════════════════╗
+║ 4. remove()                        ║
+╚════════════════════════════════════╝
+
+Purpose:
+
+MANAGED → REMOVED
+
+Example:
+
+Product p =
+entityManager.find(
+       Product.class,
+       1L);
+
+entityManager.remove(p);
+
+Before:
+
+MANAGED
+
+After:
+
+REMOVED
+
+Visual:
+
+MANAGED
+   │
+remove()
+   ▼
+REMOVED
+
+════════════════════════════════════════════════════════════════════════════
+
+🟦 IMPORTANT
+
+remove()
+
+does NOT always execute SQL immediately.
+
+DELETE usually executed at:
+
+✅ Flush
+✅ Commit
+
+State after remove:
+
+REMOVED
+
+Database row may still exist temporarily.
+
+════════════════════════════════════════════════════════════════════════════
+
+╔════════════════════════════════════╗
+║ 5. detach()                        ║
+╚════════════════════════════════════╝
+
+Purpose:
+
+MANAGED → DETACHED
+
+Example:
+
+Product p =
+entityManager.find(
+    Product.class,
+    1L);
+
+entityManager.detach(p);
+
+Visual:
+
+MANAGED
+    │
+detach()
+    ▼
+DETACHED
+
+════════════════════════════════════════════════════════════════════════════
+
+🟨 EFFECT
+
+Before:
+
+Dirty Checking Active
+
+After:
+
+Dirty Checking Disabled
+
+Example:
+
+p.setPrice(1000);
+
+Database never updated.
+
+Because entity is detached.
+
+════════════════════════════════════════════════════════════════════════════
+
+╔════════════════════════════════════╗
+║ 6. clear()                         ║
+╚════════════════════════════════════╝
+
+Purpose:
+
+Detach ALL Managed Entities
+
+Example:
+
+entityManager.clear();
+
+Visual:
+
+Persistence Context
+
+Entity #1
+Entity #2
+Entity #3
+
+     │
+clear()
+     ▼
+
+EMPTY
+
+════════════════════════════════════════════════════════════════════════════
+
+🟥 RESULT
+
+Before:
+
+MANAGED
+MANAGED
+MANAGED
+
+After:
+
+DETACHED
+DETACHED
+DETACHED
+
+Every entity becomes detached.
+
+════════════════════════════════════════════════════════════════════════════
+
+╔════════════════════════════════════╗
+║ 7. contains()                      ║
+╚════════════════════════════════════╝
+
+Purpose:
+
+Check if entity is Managed
+
+Example:
+
+Product p =
+entityManager.find(
+     Product.class,
+     1L);
+
+entityManager.contains(p);
+
+Output:
+
+true
+
+════════════════════════════════════════════════════════════════════════════
+
+After detach()
+
+entityManager.detach(p);
+
+entityManager.contains(p);
+
+Output:
+
+false
+
+Visual:
+
+contains()
+      │
+      ▼
+Is Entity Inside Persistence Context?
+
+════════════════════════════════════════════════════════════════════════════
+
+╔════════════════════════════════════╗
+║ 8. flush()                         ║
+╚════════════════════════════════════╝
+
+Purpose:
+
+Synchronize Persistence Context
+With Database
+
+Example:
+
+product.setPrice(5000);
+
+entityManager.flush();
+
+════════════════════════════════════════════════════════════════════════════
+
+FLOW
+
+MANAGED ENTITY
+      │
+price changed
+      ▼
+DIRTY
+      │
+flush()
+      ▼
+UPDATE SQL GENERATED
+      │
+      ▼
+Database Updated
+
+════════════════════════════════════════════════════════════════════════════
+
+🟨 IMPORTANT
+
+flush()
+
+≠ commit()
+
+flush()
+
+Generates SQL
+
+commit()
+
+Finalizes transaction
+
+Visual:
+
+flush()
+   ↓
+SQL Sent
+
+commit()
+   ↓
+Transaction Permanent
+
+════════════════════════════════════════════════════════════════════════════
+
+╔════════════════════════════════════╗
+║ 9. refresh()                       ║
+╚════════════════════════════════════╝
+
+Purpose:
+
+Reload Entity From Database
+
+Discard Local Changes
+
+Example:
+
+Product p =
+entityManager.find(
+       Product.class,
+       1L);
+
+p.setPrice(9999);
+
+entityManager.refresh(p);
+
+Result:
+
+Price restored from DB.
+
+════════════════════════════════════════════════════════════════════════════
+
+FLOW
+
+Managed Entity
+      │
+Local Changes
+      │
+refresh()
+      ▼
+Read From DB Again
+      ▼
+Overwrite Entity
+
+════════════════════════════════════════════════════════════════════════════
+
+╔════════════════════════════════════╗
+║ 10. getReference()                 ║
+╚════════════════════════════════════╝
+
+Purpose:
+
+Returns Proxy Instead Of Entity
+
+Example:
+
+Product proxy =
+entityManager.getReference(
+      Product.class,
+      1L);
+
+At this point:
+
+No SQL
+
+════════════════════════════════════════════════════════════════════════════
+
+SQL Executes Only When
+
+proxy.getName();
+
+or
+
+proxy.getPrice();
+
+Visual:
+
+getReference()
+      │
+      ▼
+Proxy
+      │
+Access Property
+      ▼
+SQL Executes
+
+Lazy Loading Style.
+
+════════════════════════════════════════════════════════════════════════════
+
+╔════════════════════════════════════╗
+║ 11. createQuery()                  ║
+╚════════════════════════════════════╝
+
+Purpose:
+
+Execute JPQL
+
+Example:
+
+List<Product> products =
+entityManager.createQuery(
+      "from Product",
+      Product.class)
+      .getResultList();
+
+Used For:
+
+✅ JPQL
+✅ DTO Projection
+✅ Aggregates
+✅ Custom Queries
+
+════════════════════════════════════════════════════════════════════════════
+
+╔════════════════════════════════════╗
+║ 12. createNativeQuery()            ║
+╚════════════════════════════════════╝
+
+Purpose:
+
+Execute Native SQL
+
+Example:
+
+entityManager
+.createNativeQuery(
+     "select * from product_table")
+.getResultList();
+
+Used When:
+
+✅ Database Specific SQL
+✅ Stored Procedures
+✅ Vendor Features
+
+════════════════════════════════════════════════════════════════════════════
+
+🟪 COMPLETE ENTITY LIFECYCLE WITH ENTITYMANAGER
+
+NEW
+ │
+persist()
+ ▼
+MANAGED
+ │
+ ├── find()
+ │
+ ├── contains()
+ │
+ ├── modify()
+ │
+ ├── refresh()
+ │
+ ├── flush()
+ │
+ ├── clear()
+ │
+ ├── detach()
+ │
+ ├── remove()
+ │
+ ▼
+DETACHED
+ │
+merge()
+ │
+ ▼
+MANAGED AGAIN
+ │
+remove()
+ ▼
+REMOVED
+ │
+commit
+ ▼
+Deleted From Database
+
+════════════════════════════════════════════════════════════════════════════
+
+🟩 IMPORTANT ENTITYMANAGER METHODS & STATE TRANSITIONS
+
+┌────────────────┬───────────────────────────────┐
+│ Method         │ State Change                  │
+├────────────────┼───────────────────────────────┤
+│ persist()      │ NEW → MANAGED                │
+│ find()         │ DB → MANAGED                 │
+│ merge()        │ DETACHED → MANAGED           │
+│ remove()       │ MANAGED → REMOVED            │
+│ detach()       │ MANAGED → DETACHED           │
+│ clear()        │ ALL MANAGED → DETACHED       │
+│ contains()     │ State Check                  │
+│ flush()        │ Sync To Database             │
+│ refresh()      │ Reload From Database         │
+│ getReference() │ Proxy Creation               │
+│ createQuery()  │ JPQL Execution               │
+│ createNativeQuery() │ Native SQL Execution    │
+└────────────────┴───────────────────────────────┘
+
+════════════════════════════════════════════════════════════════════════════
+
+🎯 INTERVIEW ANSWER
+
+EntityManager is the central JPA interface responsible for managing the lifecycle of entities inside the Persistence Context. Methods such as persist(), find(), merge(), remove(), detach(), clear(), flush(), refresh(), and getReference() control how entities move between NEW, MANAGED, DETACHED, and REMOVED states. The EntityManager also manages the First Level Cache, Dirty Checking, JPQL execution, and synchronization of entity state with the database. Understanding how each EntityManager method affects entity state transitions is crucial for mastering JPA and Hibernate internals.
+
+🔥 MOST IMPORTANT INTERVIEW METHODS
+
+persist()
+   = NEW → MANAGED
+
+find()
+   = Load + MANAGED
+
+merge()
+   = DETACHED → MANAGED
+
+remove()
+   = MANAGED → REMOVED
+
+detach()
+   = MANAGED → DETACHED
+
+clear()
+   = Detach Everything
+
+flush()
+   = Generate SQL
+
+refresh()
+   = Reload From DB
+
+contains()
+   = Is Managed?
+
+getReference()
+   = Proxy Without Immediate SQL

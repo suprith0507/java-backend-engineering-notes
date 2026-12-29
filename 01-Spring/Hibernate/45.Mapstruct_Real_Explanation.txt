@@ -1,0 +1,676 @@
+🟦🟦🟦🟦🟦🟦🟦🟦🟦 MAPSTRUCT COMPLETE END-TO-END ENTERPRISE MASTER SHEET 🟦🟦🟦🟦🟦🟦🟦🟦🟦
+
+🔵 MAPSTRUCT = A COMPILE-TIME OBJECT MAPPING FRAMEWORK USED TO AUTOMATICALLY CONVERT ONE JAVA OBJECT INTO ANOTHER JAVA OBJECT. ITS PRIMARY PURPOSE IS DTO ↔ ENTITY MAPPING. INSTEAD OF WRITING MANUAL CODE LIKE dto.setName(entity.getName()), dto.setCategory(entity.getCategory()), dto.setPrice(entity.getPrice()) FOR EVERY FIELD, MAPSTRUCT GENERATES THIS CODE AUTOMATICALLY AT COMPILE TIME. THIS ELIMINATES BOILERPLATE CODE, REDUCES HUMAN ERRORS, IMPROVES PERFORMANCE, AND PROVIDES COMPILE-TIME TYPE SAFETY.
+
+🟢 WHY MAPSTRUCT EXISTS?
+
+WITHOUT MAPSTRUCT:
+
+```java
+ProductDTO dto = new ProductDTO();
+dto.setId(entity.getId());
+dto.setProductName(entity.getProductName());
+dto.setCategory(entity.getCategory());
+dto.setPrice(entity.getPrice());
+```
+
+IF A PROJECT HAS:
+200 ENTITIES
+100 DTOs
+100+ FIELDS EACH
+
+THEN THOUSANDS OF LINES OF REPETITIVE MAPPING CODE MUST BE WRITTEN.
+
+PROBLEMS:
+❌ BOILERPLATE CODE
+❌ MAINTENANCE PROBLEMS
+❌ COPY-PASTE ERRORS
+❌ HARD TO SCALE
+
+WITH MAPSTRUCT:
+
+```java
+ProductDTO dto =
+        mapper.entityToDto(entity);
+
+ProductEntity entity =
+        mapper.dtoToEntity(dto);
+```
+
+✅ CLEAN CODE
+✅ HIGH PERFORMANCE
+✅ COMPILE-TIME SAFETY
+✅ ENTERPRISE STANDARD
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟨 COMPLETE ARCHITECTURE
+
+Client Request
+      │
+      ▼
+JSON
+      │
+      ▼
+ProductDTO
+      │
+      ▼
+Controller
+      │
+      ▼
+Service
+      │
+      ▼
+MapStruct Mapper
+      │
+      ▼
+ProductEntity
+      │
+      ▼
+Repository
+      │
+      ▼
+Database
+
+Response Flow
+
+Database
+      │
+      ▼
+ProductEntity
+      │
+      ▼
+MapStruct Mapper
+      │
+      ▼
+ProductDTO
+      │
+      ▼
+JSON Response
+
+MAPSTRUCT IS THE CONVERSION BRIDGE BETWEEN DTO LAYER AND DATABASE ENTITY LAYER.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟣 HOW MAPSTRUCT WORKS INTERNALLY
+
+STEP 1: DEVELOPER WRITES ONLY AN INTERFACE
+
+```java
+@Mapper(componentModel = "spring")
+public interface ProductMapper {
+
+    ProductDTO entityToDto(
+            ProductEntity entity);
+
+    ProductEntity dtoToEntity(
+            ProductDTO dto);
+}
+```
+
+STEP 2: MAVEN COMPILATION STARTS
+
+STEP 3: MAPSTRUCT PROCESSOR SCANS @Mapper
+
+STEP 4: MAPSTRUCT GENERATES IMPLEMENTATION
+
+```java
+ProductMapperImpl.java
+```
+
+STEP 5: JAVA COMPILER COMPILES GENERATED FILE
+
+STEP 6: SPRING REGISTERS GENERATED CLASS AS A BEAN
+
+STEP 7: INJECTION BECOMES AVAILABLE
+
+FLOW:
+
+Developer Writes Interface
+          │
+          ▼
+@Mapper
+          │
+          ▼
+MapStruct Processor Runs
+          │
+          ▼
+ProductMapperImpl Generated
+          │
+          ▼
+Java Compiler Compiles It
+          │
+          ▼
+Spring Creates Bean
+          │
+          ▼
+Autowired / Constructor Injection Works
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟩 REQUIRED DEPENDENCIES
+
+DEPENDENCY 1 (MAPSTRUCT API)
+
+```xml
+<dependency>
+    <groupId>org.mapstruct</groupId>
+    <artifactId>mapstruct</artifactId>
+    <version>1.6.3</version>
+</dependency>
+```
+
+PROVIDES:
+
+✅ @Mapper
+✅ @Mapping
+✅ MapStruct API
+
+DEPENDENCY 2 (MAPSTRUCT PROCESSOR)
+
+```xml
+<dependency>
+    <groupId>org.mapstruct</groupId>
+    <artifactId>mapstruct-processor</artifactId>
+    <version>1.6.3</version>
+    <scope>provided</scope>
+</dependency>
+```
+
+PROVIDES:
+
+✅ ANNOTATION PROCESSOR
+✅ CODE GENERATOR
+✅ IMPLEMENTATION CREATOR
+
+IMPORTANT:
+
+mapstruct
+=
+ANNOTATION/API LIBRARY
+
+mapstruct-processor
+=
+ACTUAL CODE GENERATOR
+
+WITHOUT PROCESSOR:
+
+```java
+@Mapper
+public interface ProductMapper {
+}
+```
+
+REMAINS ONLY AN INTERFACE.
+
+RESULT:
+
+❌ NO IMPLEMENTATION
+❌ NO BEAN
+❌ NO DEPENDENCY INJECTION
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 MAVEN COMPILER CONFIGURATION
+
+```xml
+<annotationProcessorPaths>
+
+    <path>
+        <groupId>org.projectlombok</groupId>
+        <artifactId>lombok</artifactId>
+        <version>1.18.48</version>
+    </path>
+
+    <path>
+        <groupId>org.mapstruct</groupId>
+        <artifactId>mapstruct-processor</artifactId>
+        <version>1.6.3</version>
+    </path>
+
+</annotationProcessorPaths>
+```
+
+ALSO ENABLE:
+
+IntelliJ
+→ Settings
+→ Compiler
+→ Annotation Processors
+→ ✅ Enable Annotation Processing
+
+WITHOUT ANNOTATION PROCESSING:
+
+❌ ProductMapperImpl NOT GENERATED
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟩 COMPLETE PROJECT EXAMPLE
+
+ENTITY
+
+```java
+@Entity
+@Getter
+@Setter
+public class ProductEntity {
+
+    private Long id;
+
+    private String productName;
+
+    private String category;
+
+    private Double price;
+}
+```
+
+DTO
+
+```java
+@Getter
+@Setter
+public class ProductDTO {
+
+    private Long id;
+
+    private String productName;
+
+    private String category;
+
+    private Double price;
+}
+```
+
+MAPPER
+
+```java
+@Mapper(componentModel = "spring")
+public interface ProductMapper {
+
+    ProductDTO entityToDto(
+            ProductEntity entity);
+
+    ProductEntity dtoToEntity(
+            ProductDTO dto);
+}
+```
+
+SERVICE
+
+```java
+@Service
+@RequiredArgsConstructor
+public class ProductService {
+
+    private final ProductMapper productMapper;
+
+}
+```
+
+USAGE
+
+```java
+ProductDTO dto =
+        productMapper.entityToDto(entity);
+
+ProductEntity entity =
+        productMapper.dtoToEntity(dto);
+```
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟨 GENERATED IMPLEMENTATION
+
+MAPSTRUCT AUTOMATICALLY GENERATES:
+
+```java
+@Component
+public class ProductMapperImpl
+        implements ProductMapper {
+
+    @Override
+    public ProductDTO entityToDto(
+            ProductEntity entity) {
+
+        ProductDTO dto =
+                new ProductDTO();
+
+        dto.setId(entity.getId());
+        dto.setProductName(entity.getProductName());
+        dto.setCategory(entity.getCategory());
+        dto.setPrice(entity.getPrice());
+
+        return dto;
+    }
+
+    @Override
+    public ProductEntity dtoToEntity(
+            ProductDTO dto) {
+
+        ProductEntity entity =
+                new ProductEntity();
+
+        entity.setId(dto.getId());
+        entity.setProductName(dto.getProductName());
+        entity.setCategory(dto.getCategory());
+        entity.setPrice(dto.getPrice());
+
+        return entity;
+    }
+}
+```
+
+YOU NEVER WRITE THIS CLASS.
+
+MAPSTRUCT WRITES IT.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟪 WHY componentModel="spring" IS CRITICAL?
+
+WITHOUT:
+
+```java
+@Mapper
+```
+
+MAPSTRUCT GENERATES:
+
+```java
+ProductMapperImpl
+```
+
+BUT SPRING DOES NOT REGISTER IT.
+
+RESULT:
+
+```text
+No qualifying bean of type ProductMapper
+```
+
+WITH:
+
+```java
+@Mapper(componentModel = "spring")
+```
+
+GENERATED CLASS CONTAINS:
+
+```java
+@Component
+```
+
+NOW SPRING REGISTERS IT AUTOMATICALLY.
+
+FLOW:
+
+@Mapper(componentModel="spring")
+          │
+          ▼
+ProductMapperImpl Generated
+          │
+Contains @Component
+          ▼
+Spring Creates Bean
+          │
+          ▼
+Dependency Injection Works
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 FIELD NAME MISMATCH HANDLING
+
+ENTITY:
+
+```java
+private String productName;
+```
+
+DTO:
+
+```java
+private String name;
+```
+
+AUTOMATIC MAPPING FAILS.
+
+USE:
+
+```java
+@Mapping(
+    source = "productName",
+    target = "name"
+)
+ProductDTO entityToDto(
+        ProductEntity entity);
+```
+
+GENERATED:
+
+```java
+dto.setName(
+        entity.getProductName());
+```
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟩 MULTIPLE FIELD MAPPINGS
+
+```java
+@Mapping(
+    source = "productName",
+    target = "name"
+)
+@Mapping(
+    source = "category",
+    target = "productCategory"
+)
+ProductDTO entityToDto(
+        ProductEntity entity);
+```
+
+USED WHEN MULTIPLE PROPERTY NAMES DIFFER.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟨 IGNORING FIELDS
+
+ENTITY:
+
+```java
+private String secretBarcode;
+```
+
+IGNORE:
+
+```java
+@Mapping(
+    target = "secretBarcode",
+    ignore = true
+)
+```
+
+USEFUL FOR:
+
+✅ Passwords
+✅ Audit Columns
+✅ Security Fields
+✅ Internal Values
+✅ Sensitive Fields
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟣 @MappingTarget (MOST IMPORTANT ENTERPRISE FEATURE)
+
+NORMAL MAPPING:
+
+```java
+ProductEntity entity =
+        mapper.dtoToEntity(dto);
+```
+
+CREATES A NEW OBJECT.
+
+ENTERPRISE UPDATE OPERATIONS NEED:
+
+Existing Entity
++
+Incoming DTO
+=
+Update Existing Entity
+
+```java
+@Mapping(
+    target = "id",
+    ignore = true
+)
+void updateEntity(
+        ProductDTO dto,
+        @MappingTarget ProductEntity entity);
+```
+
+USAGE:
+
+```java
+ProductEntity entity =
+        repository.findById(id)
+                  .orElseThrow();
+
+mapper.updateEntity(dto, entity);
+```
+
+GENERATED CODE:
+
+```java
+entity.setProductName(
+        dto.getProductName());
+
+entity.setCategory(
+        dto.getCategory());
+
+entity.setPrice(
+        dto.getPrice());
+```
+
+COMMONLY USED IN:
+
+✅ PUT APIs
+✅ PATCH APIs
+✅ UPDATE SERVICES
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟥 WHAT HAPPENED IN YOUR PROJECT?
+
+YOUR SERVICE HAD:
+
+```java
+private final MapStructUtility mapStructUtility;
+```
+
+SPRING NEEDED:
+
+```java
+MapStructUtilityImpl
+```
+
+BUT mapstruct-processor WAS MISSING.
+
+FLOW:
+
+MapStructUtility Interface
+          │
+          ▼
+No Processor
+          │
+          ▼
+No MapStructUtilityImpl
+          │
+          ▼
+No Spring Bean
+          │
+          ▼
+Application Startup Failure
+
+ERROR:
+
+```text
+No qualifying bean of type
+'MapStructUtility'
+```
+
+AFTER ADDING:
+
+```xml
+mapstruct-processor
+```
+
+FLOW CHANGED TO:
+
+Interface
+     │
+     ▼
+Processor Runs
+     │
+     ▼
+MapStructUtilityImpl Generated
+     │
+     ▼
+Spring Registers Bean
+     │
+     ▼
+Injection Successful
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 MAPSTRUCT vs MODELMAPPER
+
+MAPSTRUCT
+
+✅ Compile-Time Mapping
+✅ Generated Java Code
+✅ No Reflection
+✅ Faster
+✅ Type Safe
+✅ Compile-Time Validation
+✅ Enterprise Preferred
+
+MODELMAPPER
+
+✅ Runtime Mapping
+✅ Reflection Based
+✅ Flexible
+✅ Less Initial Setup
+❌ Slightly Slower
+❌ Runtime Mapping Errors Possible
+
+WORKING STYLE:
+
+MODELMAPPER
+
+Request
+  │
+Reflection
+  │
+Field Discovery
+  │
+Runtime Mapping
+
+MAPSTRUCT
+
+Compilation
+  │
+Generate Java Code
+  │
+Compile Java Code
+  │
+Normal Java Method Call
+
+NO REFLECTION AT RUNTIME.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🏆 FINAL INTERVIEW ANSWER
+
+MAPSTRUCT IS A COMPILE-TIME OBJECT MAPPING FRAMEWORK USED TO PERFORM DTO ↔ ENTITY CONVERSIONS. THE @Mapper ANNOTATION MARKS A MAPPING INTERFACE, WHILE mapstruct-processor GENERATES THE IMPLEMENTATION CLASS DURING COMPILATION. THE GENERATED IMPLEMENTATION (ProductMapperImpl) CONTAINS ACTUAL FIELD-COPYING LOGIC. componentModel="spring" MAKES THE GENERATED CLASS A SPRING BEAN. @Mapping IS USED WHEN FIELD NAMES DIFFER. @MappingTarget IS USED TO UPDATE EXISTING ENTITIES. MAPSTRUCT IS FASTER THAN MODELMAPPER BECAUSE IT GENERATES PLAIN JAVA CODE AND DOES NOT USE REFLECTION AT RUNTIME. GOLDEN FORMULA: mapstruct + mapstruct-processor + annotation processing enabled + @Mapper(componentModel="spring") = COMPLETE PRODUCTION-READY MAPSTRUCT SETUP.

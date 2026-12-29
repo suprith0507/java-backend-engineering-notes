@@ -1,0 +1,512 @@
+╔════════════════════════════════════════════════════════════════════════════════════╗
+║                  QUERY vs NAMEDQUERY vs PROCEDURE vs NAMEDPROC                    ║
+║                     THE COMPLETE HIERARCHY AND PURPOSE                            ║
+╚════════════════════════════════════════════════════════════════════════════════════╝
+
+Think of these in pairs:
+
+SELECT WORLD
+────────────
+
+@Query
+@NamedQuery
+
+PROCEDURE WORLD
+────────────────
+
+@Procedure
+@NamedStoredProcedureQuery
+
+==============================================================================
+🟦 PART 1 : @Query
+==============================================================================
+
+Suppose you have:
+
+@Entity
+public class ProductEntity {
+    private Long id;
+    private String name;
+    private Double price;
+}
+
+Repository:
+
+@Query("""
+       select p
+       from ProductEntity p
+       where p.name=?1
+       """)
+List<ProductEntity> findProducts(String name);
+
+Question:
+
+What is @Query doing?
+
+Answer:
+
+@Query contains the JPQL query directly inside the repository.
+
+Visual:
+
+Repository
+    │
+    ▼
+┌──────────────────────────┐
+│ @Query                   │
+│ select p from Product... │
+└──────────────────────────┘
+    │
+    ▼
+Hibernate
+    │
+    ▼
+SQL
+    │
+    ▼
+Database
+
+Characteristics:
+
+✅ Query lives in repository
+✅ Written directly
+✅ No central registration
+✅ Easy for small queries
+✅ Repository owns query
+
+==============================================================================
+🟩 PART 2 : @NamedQuery
+==============================================================================
+
+Instead of writing query inside repository:
+
+Repository
+
+@Query("""
+       select p from ProductEntity p
+       where p.name=?1
+       """)
+List<ProductEntity> findProducts(String name);
+
+We define query once at startup.
+
+@Entity
+
+@NamedQuery(
+    name="Product.findByName",
+    query="""
+          select p
+          from ProductEntity p
+          where p.name=:name
+          """
+)
+
+public class ProductEntity
+{
+}
+
+Now repository:
+
+@Query(name="Product.findByName")
+List<ProductEntity> findProducts(
+        @Param("name") String name);
+
+Visual:
+
+@Entity
+     │
+     ▼
+┌─────────────────────────┐
+│ @NamedQuery             │
+│ Product.findByName      │
+└──────────┬──────────────┘
+           │
+           ▼
+Hibernate Startup
+           │
+           ▼
+Metadata Registry
+           │
+           ▼
+Repository References It
+
+==============================================================================
+🟨 WHY NAMEDQUERY EXISTS
+==============================================================================
+
+Without NamedQuery:
+
+Repository A
+    Query Definition
+
+Repository B
+    Query Definition
+
+Repository C
+    Query Definition
+
+Duplicate logic.
+
+With NamedQuery:
+
+One Definition
+       ↓
+Reusable Everywhere
+
+Benefits:
+
+✅ Centralized
+✅ Reusable
+✅ Parsed at Startup
+✅ Query validation at startup
+✅ No duplicated query strings
+
+==============================================================================
+🟪 QUERY WORLD SUMMARY
+==============================================================================
+
+@Query
+    ↓
+Actual Query String
+
+Example:
+
+@Query("select p from ProductEntity p")
+
+
+
+
+@NamedQuery
+    ↓
+Stored Query Metadata
+
+Example:
+
+@NamedQuery(
+ name="Product.findAll",
+ query="select p from ProductEntity p"
+)
+
+@Query(name="Product.findAll")
+
+Think:
+
+@Query
+    = Query Body
+
+@NamedQuery
+    = Query Definition Registry
+
+==============================================================================
+🟥 PART 3 : @Procedure
+==============================================================================
+
+Now enter Stored Procedure world.
+
+MySQL:
+
+CREATE PROCEDURE getProductCount(
+    OUT total_count INT
+)
+BEGIN
+    SELECT COUNT(*)
+    INTO total_count
+    FROM product_table;
+END;
+
+Repository:
+
+@Procedure("getProductCount")
+Integer getProductCount();
+
+Visual:
+
+Repository
+    │
+    ▼
+┌────────────────────┐
+│ @Procedure         │
+│ getProductCount    │
+└─────────┬──────────┘
+          │
+          ▼
+Hibernate
+          │
+          ▼
+CallableStatement
+          │
+          ▼
+Stored Procedure
+          │
+          ▼
+OUT Parameter
+          │
+          ▼
+Java
+
+==============================================================================
+🟨 WHAT IS @Procedure?
+==============================================================================
+
+@Procedure does NOT store metadata.
+
+It simply says:
+
+Execute this procedure.
+
+Example:
+
+@Procedure("getProductCount")
+
+Hibernate knows only:
+
+Procedure Name
+
+It may not know:
+
+✅ IN Parameters
+✅ OUT Parameters
+✅ Types
+✅ Directions
+
+unless other metadata exists.
+
+==============================================================================
+🟩 PART 4 : @NamedStoredProcedureQuery
+==============================================================================
+
+This is procedure equivalent of NamedQuery.
+
+Think:
+
+@NamedQuery
+      =
+Metadata for JPQL
+
+@NamedStoredProcedureQuery
+      =
+Metadata for Procedure
+
+Example:
+
+@Entity
+
+@NamedStoredProcedureQuery(
+
+    name="Product.productSummary",
+
+    procedureName="getProductSummary",
+
+    parameters = {
+
+        @StoredProcedureParameter(
+            mode=ParameterMode.IN,
+            name="p_product_id",
+            type=Long.class
+        ),
+
+        @StoredProcedureParameter(
+            mode=ParameterMode.IN,
+            name="p_tax",
+            type=Double.class
+        ),
+
+        @StoredProcedureParameter(
+            mode=ParameterMode.OUT,
+            name="o_name",
+            type=String.class
+        ),
+
+        @StoredProcedureParameter(
+            mode=ParameterMode.OUT,
+            name="o_price",
+            type=Double.class
+        )
+    }
+)
+
+public class ProductEntity
+{
+}
+
+==============================================================================
+🟨 WHAT IS HAPPENING HERE?
+==============================================================================
+
+You are registering procedure metadata.
+
+Hibernate Startup:
+
+@Entity
+      ↓
+@NamedStoredProcedureQuery found
+      ↓
+Store Metadata
+
+Stored Metadata:
+
+Procedure Name
+IN Params
+OUT Params
+Java Types
+Parameter Directions
+
+Now Hibernate remembers everything.
+
+==============================================================================
+🟦 REPOSITORY USING NAMED STORED PROC
+==============================================================================
+
+Repository:
+
+@Procedure(
+    name="Product.productSummary"
+)
+Map<String,Object> getSummary(
+        Long productId,
+        Double tax);
+
+During Runtime:
+
+Repository
+      ↓
+Look up:
+      ↓
+Product.productSummary
+      ↓
+Metadata Found
+      ↓
+Procedure Name Found
+      ↓
+Parameter Definitions Found
+      ↓
+Execute Procedure
+
+Hibernate doesn't need to rediscover anything.
+
+==============================================================================
+🟩 WHY NAMEDSTOREDPROCEDUREQUERY EXISTS
+==============================================================================
+
+Without It:
+
+Hibernate must manually know:
+
+IN p_product_id
+IN p_tax
+OUT o_name
+OUT o_price
+OUT o_final_price
+
+every time.
+
+With It:
+
+All metadata defined once.
+
+Visual:
+
+Without Named Proc
+
+Repository
+     │
+     ▼
+Register Param
+Register Param
+Register Param
+Register Param
+Register Param
+Register Param
+
+Lots Of Boilerplate
+
+
+
+
+With Named Proc
+
+Repository
+     │
+     ▼
+Reference Name
+     │
+     ▼
+Metadata Already Registered
+
+Much Cleaner
+
+==============================================================================
+🟪 THE FULL RELATIONSHIP
+==============================================================================
+
+SELECT SIDE
+
+┌─────────────────────┐
+│ @Query              │
+└─────────┬───────────┘
+          │
+          ▼
+Direct JPQL
+
+┌─────────────────────┐
+│ @NamedQuery         │
+└─────────┬───────────┘
+          │
+          ▼
+JPQL Metadata Registry
+
+
+
+PROCEDURE SIDE
+
+┌─────────────────────┐
+│ @Procedure          │
+└─────────┬───────────┘
+          │
+          ▼
+Direct Procedure Call
+
+┌─────────────────────────────┐
+│ @NamedStoredProcedureQuery  │
+└─────────────┬───────────────┘
+              │
+              ▼
+Procedure Metadata Registry
+
+==============================================================================
+🟨 MOST IMPORTANT INTERVIEW ANSWER
+==============================================================================
+
+@Query
+    ↓
+Contains actual JPQL/SQL query.
+
+@NamedQuery
+    ↓
+Stores JPQL query metadata at startup and makes it reusable.
+
+@Procedure
+    ↓
+Executes a database stored procedure.
+
+@NamedStoredProcedureQuery
+    ↓
+Registers a stored procedure definition (name, IN params,
+OUT params, Java types, parameter directions) at startup,
+allowing Hibernate to execute the procedure later using
+metadata instead of manually registering every parameter.
+
+MEMORY TRICK:
+
+@Query                     = Query Body
+@NamedQuery                = Query Definition
+
+@Procedure                 = Procedure Call
+@NamedStoredProcedureQuery = Procedure Definition
+
+===============================================================================================
+
+
+
+
+

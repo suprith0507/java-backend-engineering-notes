@@ -1,0 +1,790 @@
+╔═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║                            COMPLETE THREAD → TRANSACTION → ENTITYMANAGER → PERSISTENCE CONTEXT MODEL                                      ║
+║                                          (FINAL INTERVIEW DIAGRAM)                                                                        ║
+╚═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+                                              🖥️ TOMCAT / WEBLOGIC
+                                                        │
+                                                        ▼
+                                         THREAD POOL CREATED AT STARTUP
+                                                        │
+      ┌─────────────────────────────────────┬─────────────────────────────────────┬─────────────────────────────────────┐
+      ▼                                     ▼                                     ▼
+┌──────────────────────┐         ┌──────────────────────┐         ┌──────────────────────┐
+│ 🧵 THREAD-1          │         │ 🧵 THREAD-2          │         │ 🧵 THREAD-3          │
+│ GET /employees/101   │         │ POST /employees      │         │ PUT /employees/500   │
+└──────────┬───────────┘         └──────────┬───────────┘         └──────────┬───────────┘
+           │                                │                                │
+           ▼                                ▼                                ▼
+
+┌──────────────────────┐         ┌──────────────────────┐         ┌──────────────────────┐
+│ 💳 TRANSACTION-T1    │         │ 💳 TRANSACTION-T2    │         │ 💳 TRANSACTION-T3    │
+└──────────┬───────────┘         └──────────┬───────────┘         └──────────┬───────────┘
+           │                                │                                │
+           ▼                                ▼                                ▼
+
+┌──────────────────────┐         ┌──────────────────────┐         ┌──────────────────────┐
+│ ⚙️ EntityManager-1   │         │ ⚙️ EntityManager-2   │         │ ⚙️ EntityManager-3   │
+└──────────┬───────────┘         └──────────┬───────────┘         └──────────┬───────────┘
+           │                                │                                │
+           ▼                                ▼                                ▼
+
+┌──────────────────────┐         ┌──────────────────────┐         ┌──────────────────────┐
+│ 📦 PersistenceCtx-1  │         │ 📦 PersistenceCtx-2  │         │ 📦 PersistenceCtx-3  │
+├──────────────────────┤         ├──────────────────────┤         ├──────────────────────┤
+│ Employee(101)        │         │ Employee(202)        │         │ Employee(500)        │
+│ Dept(10)             │         │ Salary(900)          │         │ Address(55)          │
+│ Address(55)          │         │                      │         │                      │
+├──────────────────────┤         ├──────────────────────┤         ├──────────────────────┤
+│ ✅ L1 Cache          │         │ ✅ L1 Cache          │         │ ✅ L1 Cache          │
+│ ✅ Dirty Checking    │         │ ✅ Dirty Checking    │         │ ✅ Dirty Checking    │
+│ ✅ Snapshots         │         │ ✅ Snapshots         │         │ ✅ Snapshots         │
+│ ✅ State Tracking    │         │ ✅ State Tracking    │         │ ✅ State Tracking    │
+└──────────────────────┘         └──────────────────────┘         └──────────────────────┘
+
+RESULT:
+✅ Each thread has its own transaction.
+✅ Each transaction has its own EntityManager.
+✅ Each EntityManager has its own Persistence Context.
+✅ Persistence Contexts are completely isolated.
+✅ Thread-1 cannot see Thread-2 cache.
+✅ Thread-2 cannot see Thread-3 cache.
+
+
+═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+CASE-1 : MULTIPLE @TRANSACTIONAL SERVICES (DEFAULT PROPAGATION = REQUIRED)
+═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Controller
+    │
+    ▼
+ServiceA(@Transactional)
+    │
+    ▼
+ServiceB(@Transactional)
+    │
+    ▼
+ServiceC(@Transactional)
+
+ACTUAL RUNTIME:
+
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│ 🧵 THREAD-1                                                                                  │
+├──────────────────────────────────────────────────────────────────────────────────────────────┤
+│ 💳 TRANSACTION-T1                                                                            │
+│                                                                                              │
+│   ┌─────────────────────┐                                                                    │
+│   │ ServiceA            │                                                                    │
+│   └──────────┬──────────┘                                                                    │
+│              │                                                                               │
+│              ▼                                                                               │
+│   ┌─────────────────────┐                                                                    │
+│   │ ServiceB            │                                                                    │
+│   └──────────┬──────────┘                                                                    │
+│              │                                                                               │
+│              ▼                                                                               │
+│   ┌─────────────────────┐                                                                    │
+│   │ ServiceC            │                                                                    │
+│   └─────────────────────┘                                                                    │
+│                                                                                              │
+│ ⚙️ EntityManager-1                                                                           │
+│ 📦 PersistenceContext-1                                                                      │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+
+RESULT:
+✅ 1 Thread
+✅ 1 Transaction
+✅ 1 EntityManager
+✅ 1 Persistence Context
+
+IMPORTANT:
+Default propagation = REQUIRED.
+ServiceB and ServiceC DO NOT create new transactions.
+They join the existing transaction.
+
+
+═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+CASE-2 : SERVICE B THROWS EXCEPTION
+═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+┌────────────────────────────────────────────────────────────────────┐
+│ 🧵 THREAD-1                                                       │
+├────────────────────────────────────────────────────────────────────┤
+│ 💳 TRANSACTION-T1                                                 │
+│                                                                    │
+│ ServiceA                                                          │
+│   │                                                               │
+│   ├── Save Employee ✅                                             │
+│   │                                                               │
+│   ▼                                                               │
+│ ServiceB                                                          │
+│   │                                                               │
+│   └── RuntimeException ❌                                          │
+│                                                                    │
+│ Entire Transaction Rolled Back                                    │
+└────────────────────────────────────────────────────────────────────┘
+
+RESULT:
+
+Employee Save      ❌ Rollback
+Department Save    ❌ Rollback
+Address Save       ❌ Rollback
+
+BECAUSE:
+All services participated in the SAME transaction.
+
+
+═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+CASE-3 : REQUIRES_NEW PROPAGATION
+═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+ServiceA
+@Transactional
+
+ServiceB
+@Transactional(REQUIRES_NEW)
+
+ACTUAL RUNTIME:
+
+┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ 🧵 THREAD-1                                                                                    │
+├──────────────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                                 │
+│ 💳 TRANSACTION-T1                                                                              │
+│ ServiceA                                                                                        │
+│                                                                                                 │
+│        suspended                                                                               │
+│             │                                                                                   │
+│             ▼                                                                                   │
+│ ┌──────────────────────────────┐                                                               │
+│ │ 💳 TRANSACTION-T2            │                                                               │
+│ │ ServiceB(REQUIRES_NEW)       │                                                               │
+│ │                              │                                                               │
+│ │ ⚙️ EntityManager-2          │                                                               │
+│ │ 📦 PersistenceContext-2     │                                                               │
+│ └──────────────────────────────┘                                                               │
+│                                                                                                 │
+│ Commit T2                                                                                        │
+│                                                                                                 │
+│ Resume T1                                                                                        │
+│                                                                                                 │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+RESULT:
+✅ 1 Thread
+✅ 2 Transactions
+✅ 2 EntityManagers
+✅ 2 Persistence Contexts
+
+IMPORTANT:
+REQUIRES_NEW always creates a new transaction.
+Each new transaction gets a new EntityManager and new Persistence Context.
+
+
+═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+WHAT EXISTS INSIDE A PERSISTENCE CONTEXT ?
+═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+┌────────────────────────────────────────────────────────┐
+│ 📦 PERSISTENCE CONTEXT                                │
+├────────────────────────────────────────────────────────┤
+│ Managed Employee Entities                             │
+│ Managed Department Entities                           │
+│ Managed Address Entities                              │
+├────────────────────────────────────────────────────────┤
+│ ✅ First Level Cache (L1)                             │
+│ ✅ Dirty Checking Engine                              │
+│ ✅ Original Snapshots                                 │
+│ ✅ Entity State Tracking                              │
+│ ✅ Change Detection                                   │
+│ ✅ Transaction Synchronization                        │
+└────────────────────────────────────────────────────────┘
+
+
+═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+DIRTY CHECKING INTERNAL WORKFLOW
+═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+DATABASE
+salary=10000
+      │
+      ▼
+
+LOAD ENTITY
+
+CURRENT OBJECT            SNAPSHOT
+──────────────            ──────────────
+salary=10000              salary=10000
+
+      │
+      ▼
+
+employee.setSalary(20000)
+
+CURRENT OBJECT            SNAPSHOT
+──────────────            ──────────────
+salary=20000              salary=10000
+
+      │
+      ▼
+
+COMMIT
+
+Hibernate Comparison
+
+20000 ≠ 10000
+
+Dirty Detected ✅
+
+Generate SQL ✅
+
+UPDATE employee
+SET salary=20000
+WHERE id=101;
+
+
+═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+FIRST LEVEL CACHE (L1 CACHE)
+═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+findById(101)
+      │
+      ▼
+Database Hit ✅
+      │
+      ▼
+Store In Persistence Context
+      │
+      ▼
+
+findById(101)
+      │
+      ▼
+L1 Cache Hit ✅
+      │
+      ▼
+No Database Query
+
+IMPORTANT:
+L1 Cache Lives Inside Persistence Context Only.
+It Dies When Transaction Ends.
+
+
+═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ENTITY LIFECYCLE
+═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+new Employee()
+      │
+      ▼
+TRANSIENT
+(Not Managed)
+
+      │
+entityManager.persist()
+      ▼
+
+MANAGED / PERSISTENT
+(Inside Persistence Context)
+
+      │
+EntityManager Closed
+      ▼
+
+DETACHED
+(Not Managed)
+
+      │
+entityManager.remove()
+      ▼
+
+REMOVED
+(Deleted During Commit)
+
+
+═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ULTIMATE HIERARCHY TO REMEMBER
+═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+🖥️ TOMCAT / WEBLOGIC
+        │
+        ├──────────────► 🧵 THREAD-1 ─► 💳 TX-1 ─► ⚙️ EM-1 ─► 📦 PC-1
+        │
+        ├──────────────► 🧵 THREAD-2 ─► 💳 TX-2 ─► ⚙️ EM-2 ─► 📦 PC-2
+        │
+        └──────────────► 🧵 THREAD-3 ─► 💳 TX-3 ─► ⚙️ EM-3 ─► 📦 PC-3
+
+Inside Every Persistence Context:
+
+📦 Persistence Context
+        │
+        ├── Managed Entities
+        ├── First Level Cache
+        ├── Dirty Checking
+        ├── Entity Snapshots
+        ├── State Tracking
+        ├── Change Detection
+        └── Transaction Synchronization
+                │
+                ▼
+🔥 Hibernate Flush
+                │
+                ▼
+📝 SQL Generation
+                │
+                ▼
+🗄️ Database
+
+
+═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+FINAL INTERVIEW SUMMARY
+═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+✅ Tomcat/WebLogic manages thread pools.
+✅ One HTTP request is generally handled by one thread.
+✅ @Transactional starts or joins a transaction.
+✅ Default propagation REQUIRED joins existing transaction.
+✅ REQUIRES_NEW creates a completely new transaction.
+✅ Each transaction gets its own EntityManager.
+✅ Each EntityManager owns one Persistence Context.
+✅ Persistence Context contains managed entities, L1 cache, dirty checking, snapshots and state tracking.
+✅ Multiple @Transactional services usually share the same transaction.
+✅ Exception in any service rolls back the whole transaction (same transaction case).
+✅ REQUIRES_NEW creates separate rollback boundaries.
+✅ Hibernate performs dirty checking during flush/commit.
+✅ Hibernate generates SQL automatically.
+✅ EntityManager closes after transaction completion.
+✅ Persistence Context is destroyed after transaction completion.
+✅ Threads are reused, but Transactions, EntityManagers and Persistence Contexts are created fresh per transaction.
+✅ Hierarchy = Server → Thread → Transaction → EntityManager → Persistence Context → Hibernate → SQL → Database.
+
+
+
+╔════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║                 SAME TRANSACTION + SAME PERSISTENCE CONTEXT + SAME ENTITY REUSE (IMPORTANT JPA CONCEPT)                ║
+╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+⚠️ IMPORTANT CORRECTION
+
+Many developers think:
+
+ServiceA(@Transactional)
+        │
+        ▼
+ServiceB(@Transactional)
+
+=
+2 Transactions
+
+❌ WRONG
+
+Default Propagation = REQUIRED
+
+ServiceB does NOT create a new transaction.
+ServiceB joins the existing transaction.
+
+Actual Runtime:
+
+✅ 1 Thread
+✅ 1 Transaction
+✅ 1 EntityManager
+✅ 1 Persistence Context
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+COMPLETE RUNTIME VIEW
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Controller
+    │
+    ▼
+ServiceA(@Transactional)
+    │
+    ▼
+ServiceB(@Transactional)
+    │
+    ▼
+Repository
+
+ACTUAL INTERNAL STRUCTURE
+
+┌─────────────────────────────────────────────────────────────────────────────────────────────┐
+│ 🧵 THREAD-1                                                                                │
+├─────────────────────────────────────────────────────────────────────────────────────────────┤
+│ 💳 TRANSACTION-T1                                                                          │
+│                                                                                             │
+│    ServiceA()                                                                              │
+│         │                                                                                   │
+│         ▼                                                                                   │
+│    ServiceB()                                                                              │
+│                                                                                             │
+├─────────────────────────────────────────────────────────────────────────────────────────────┤
+│ ⚙️ EntityManager-1                                                                          │
+├─────────────────────────────────────────────────────────────────────────────────────────────┤
+│ 📦 PersistenceContext-1                                                                     │
+│                                                                                             │
+│ Employee#101 ─────► Employee Object                                                        │
+│ Department#10 ────► Department Object                                                      │
+│ Address#55 ───────► Address Object                                                         │
+│                                                                                             │
+│ ✅ L1 Cache                                                                                │
+│ ✅ Dirty Checking                                                                          │
+│ ✅ Entity Snapshots                                                                        │
+│ ✅ State Tracking                                                                          │
+│ ✅ Change Detection                                                                        │
+└─────────────────────────────────────────────────────────────────────────────────────────────┘
+
+Both ServiceA and ServiceB use the SAME Persistence Context.
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+SCENARIO-1 : SAME ENTITY LOADED TWICE
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+CODE
+
+ServiceA
+{
+    Employee emp1 =
+    repository.findById(101).get();
+
+    serviceB();
+}
+
+ServiceB
+{
+    Employee emp2 =
+    repository.findById(101).get();
+}
+
+RUNTIME FLOW
+
+┌───────────────────────┐
+│ ServiceA              │
+└──────────┬────────────┘
+           │
+           ▼
+
+findById(101)
+
+           │
+           ▼
+
+DATABASE HIT ✅
+
+SELECT * FROM EMPLOYEE
+WHERE ID=101;
+
+           │
+           ▼
+
+Store In Persistence Context
+
+           │
+           ▼
+
+┌───────────────────────┐
+│ ServiceB              │
+└──────────┬────────────┘
+           │
+           ▼
+
+findById(101)
+
+           │
+           ▼
+
+Persistence Context Checked
+
+           │
+           ▼
+
+Employee#101 Found ✅
+
+           │
+           ▼
+
+Return Cached Object ✅
+
+           │
+           ▼
+
+NO DATABASE CALL ✅
+
+
+RESULT
+
+✅ Same Transaction
+✅ Same EntityManager
+✅ Same Persistence Context
+✅ Same L1 Cache
+✅ Same Java Object
+✅ No Additional SQL Query
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+VISUAL CACHE LOOKUP FLOW
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+ServiceA
+    │
+    ▼
+findById(101)
+    │
+    ▼
+DB Hit ✅
+    │
+    ▼
+
+┌─────────────────────────┐
+│ Persistence Context     │
+├─────────────────────────┤
+│ Employee#101            │
+└─────────────────────────┘
+
+    │
+    ▼
+
+ServiceB
+    │
+    ▼
+findById(101)
+    │
+    ▼
+
+┌─────────────────────────┐
+│ Persistence Context     │
+├─────────────────────────┤
+│ Employee#101 Found ✅   │
+└─────────────────────────┘
+
+    │
+    ▼
+
+Return Existing Object ✅
+
+No DB Call ✅
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+SCENARIO-2 : SERVICEA MODIFIES ENTITY, SERVICEB READS IT
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+DATABASE
+
+Employee
+salary = 10000
+
+CODE
+
+ServiceA
+{
+    Employee emp =
+    repository.findById(101).get();
+
+    emp.setSalary(50000);
+
+    serviceB();
+}
+
+ServiceB
+{
+    Employee emp =
+    repository.findById(101).get();
+
+    System.out.println(emp.getSalary());
+}
+
+RUNTIME
+
+DATABASE
+salary=10000
+
+        │
+        ▼
+
+Persistence Context
+
+Employee
+salary=50000
+
+        ▲
+        │
+   ServiceA Updated
+
+        ▲
+        │
+   ServiceB Reading
+
+OUTPUT
+
+50000 ✅
+
+NOT
+
+10000 ❌
+
+WHY ?
+
+Because ServiceB gets the SAME managed entity object from the Persistence Context.
+
+Database has not yet been updated.
+
+But Persistence Context already contains the modified object.
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+VERY IMPORTANT CONCEPT
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+ServiceA
+
+Employee emp1 =
+repository.findById(101).get();
+
+ServiceB
+
+Employee emp2 =
+repository.findById(101).get();
+
+Inside Same Transaction:
+
+emp1 == emp2
+
+Result:
+
+TRUE ✅
+
+Diagram
+
+┌──────────────────────────────────────┐
+│ Persistence Context                  │
+├──────────────────────────────────────┤
+│ Employee#101                         │
+│        │                             │
+│        ▼                             │
+│   Employee Object                    │
+└──────────────────────────────────────┘
+          ▲
+          │
+     ServiceA Ref
+          │
+          ▼
+     ServiceB Ref
+
+Both references point to SAME object.
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+HOW HIBERNATE DECIDES WHETHER TO HIT DB
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Whenever Hibernate Receives
+
+findById(101)
+
+It Performs:
+
+STEP-1
+
+Check Persistence Context
+
+Employee#101 Exists ?
+
+        │
+        ├── YES ✅
+        │      │
+        │      ▼
+        │ Return Cached Object
+        │ No SQL
+        │
+        └── NO ❌
+               │
+               ▼
+          Execute SQL
+               │
+               ▼
+          Load Object
+               │
+               ▼
+          Store In Persistence Context
+               │
+               ▼
+          Return Object
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+WHEN WILL DATABASE BE HIT AGAIN?
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+CASE-1
+Same Transaction
+Same Persistence Context
+
+✅ No Database Call
+
+CASE-2
+New Transaction
+New Persistence Context
+
+✅ Database Call Required
+
+CASE-3
+REQUIRES_NEW
+
+Transaction-T1
+     │
+     ▼
+PersistenceContext-1
+
+Transaction-T2
+     │
+     ▼
+PersistenceContext-2
+
+✅ Database Call Required
+
+Because T2 cannot access PersistenceContext-1.
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ULTIMATE MEMORY TRICK
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Same Transaction
+        │
+        ▼
+Same EntityManager
+        │
+        ▼
+Same Persistence Context
+        │
+        ▼
+Same L1 Cache
+        │
+        ▼
+Same Managed Entity Object
+        │
+        ▼
+No Additional Database Query
+
+Different Transaction
+        │
+        ▼
+Different EntityManager
+        │
+        ▼
+Different Persistence Context
+        │
+        ▼
+Different L1 Cache
+        │
+        ▼
+Database Query Required
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+INTERVIEW ANSWER
+════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+✅ With the default REQUIRED propagation, ServiceB joins the transaction started by ServiceA. Therefore there is only one Transaction, one EntityManager and one Persistence Context. If ServiceA loads an entity from the database, Hibernate stores it in the Persistence Context (L1 Cache). When ServiceB requests the same entity again, Hibernate first checks the Persistence Context, finds the existing managed entity and returns the same Java object instance without executing another SQL query. Any changes made by ServiceA are immediately visible to ServiceB because both methods are working on the same managed object inside the same Persistence Context.

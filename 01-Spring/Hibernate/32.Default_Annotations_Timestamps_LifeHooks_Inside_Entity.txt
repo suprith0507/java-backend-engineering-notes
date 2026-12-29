@@ -1,0 +1,292 @@
+Absolutely. Besides lifecycle hooks, there are several Hibernate/JPA utility annotations that are commonly used inside entities for auditing, timestamps, soft delete support, versioning, defaults, generated values, etc.
+
+╔════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+              🚀 JPA/HIBERNATE ENTITY LIFECYCLE HOOKS + AUDITING + DEFAULT ANNOTATIONS 🚀                          
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟢 ENTITY LIFECYCLE OVERVIEW                                                                                      
+                                                                                                                    
+ NEW ENTITY                                                                                                         
+      ↓                                                                                                             
+ @PrePersist                                                                                                        
+      ↓                                                                                                             
+ INSERT                                                                                                             
+      ↓                                                                                                             
+ @PostPersist                                                                                                       
+      ↓                                                                                                             
+ DATABASE                                                                                                           
+                                                                                                                    
+ SELECT                                                                                                             
+      ↓                                                                                                             
+ @PostLoad                                                                                                          
+                                                                                                                    
+ ENTITY MODIFIED                                                                                                    
+      ↓                                                                                                             
+ DIRTY CHECKING                                                                                                     
+      ↓                                                                                                             
+ @PreUpdate                                                                                                         
+      ↓                                                                                                             
+ UPDATE                                                                                                             
+      ↓                                                                                                             
+ @PostUpdate                                                                                                        
+                                                                                                                    
+ DELETE REQUEST                                                                                                     
+      ↓                                                                                                             
+ @PreRemove                                                                                                         
+      ↓                                                                                                             
+ DELETE                                                                                                             
+      ↓                                                                                                             
+ @PostRemove                                                                                                        
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟢 @PrePersist                                                                                                     
+ Called before INSERT.                                                                                              
+ Common Uses: Set Creation Date, Created By, Generate Business Keys, Initialize Defaults.                           
+ Example:                                                                                                            
+ @PrePersist                                                                                                        
+ public void beforeInsert(){                                                                                         
+      createdDate = LocalDateTime.now();                                                                             
+ }                                                                                                                  
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟢 @PostPersist                                                                                                    
+ Called after INSERT completes.                                                                                     
+ Common Uses: Logging, Notifications, Auditing, Event Publishing.                                                    
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟢 @PostLoad                                                                                                       
+ Called after SELECT loads entity from DB.                                                                          
+ Common Uses: Initialize Transient Fields, Calculate Derived Fields, Decrypt Data.                                  
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟢 @PreUpdate                                                                                                      
+ Called before UPDATE statement executes.                                                                           
+ Common Uses: Last Modified Timestamp, Audit Updates.                                                               
+ Example:                                                                                                            
+ @PreUpdate                                                                                                         
+ public void beforeUpdate(){                                                                                         
+      updatedDate = LocalDateTime.now();                                                                             
+ }                                                                                                                  
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟢 @PostUpdate                                                                                                     
+ Called after UPDATE completes.                                                                                     
+ Common Uses: Logging, Event Publication, Notifications.                                                            
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟢 @PreRemove                                                                                                      
+ Called before DELETE executes.                                                                                     
+ Common Uses: Validation Before Delete, Soft Delete Preparation, Auditing.                                          
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟢 @PostRemove                                                                                                     
+ Called after DELETE completes.                                                                                     
+ Common Uses: Logging, Notifications, Audit Entries.                                                                
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟢 TIMESTAMP & AUDITING ANNOTATIONS                                                                                
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟦 @CreationTimestamp (Hibernate)                                                                                  
+ Automatically stores INSERT timestamp.                                                                             
+                                                                                                                    
+ @CreationTimestamp                                                                                                 
+ private LocalDateTime createdAt;                                                                                   
+                                                                                                                    
+ INSERT → Timestamp generated automatically                                                                         
+ UPDATE → Value remains unchanged                                                                                   
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟦 @UpdateTimestamp (Hibernate)                                                                                    
+ Automatically updates timestamp whenever entity changes.                                                           
+                                                                                                                    
+ @UpdateTimestamp                                                                                                   
+ private LocalDateTime updatedAt;                                                                                   
+                                                                                                                    
+ INSERT → Timestamp generated                                                                                        
+ UPDATE → Timestamp updated automatically                                                                           
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟦 Spring Data JPA Auditing                                                                                        
+ Requires @EnableJpaAuditing                                                                                         
+                                                                                                                    
+ @CreatedDate                                                                                                       
+ private LocalDateTime createdDate;                                                                                
+                                                                                                                    
+ @LastModifiedDate                                                                                                  
+ private LocalDateTime lastModifiedDate;                                                                           
+                                                                                                                    
+ @CreatedBy                                                                                                         
+ private String createdBy;                                                                                          
+                                                                                                                    
+ @LastModifiedBy                                                                                                    
+ private String updatedBy;                                                                                          
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟢 OPTIMISTIC LOCKING                                                                                              
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟨 @Version                                                                                                        
+ Prevents Lost Updates.                                                                                             
+                                                                                                                    
+ @Version                                                                                                           
+ private Long version;                                                                                              
+                                                                                                                    
+ Example:                                                                                                            
+ User A loads version=1                                                                                             
+ User B loads version=1                                                                                             
+ User A updates → version=2                                                                                         
+ User B updates → OptimisticLockException                                                                           
+                                                                                                                    
+ Common Enterprise Use: Banking, Orders, Payments, Inventory, Booking Systems.                                      
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟢 GENERATED VALUE ANNOTATIONS                                                                                     
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ @GeneratedValue(strategy = GenerationType.IDENTITY)                                                                
+ → Database Auto Increment                                                                                            
+                                                                                                                    
+ @GeneratedValue(strategy = GenerationType.SEQUENCE)                                                                
+ → Uses Sequence Table / Sequence Object                                                                             
+                                                                                                                    
+ @GeneratedValue(strategy = GenerationType.AUTO)                                                                    
+ → Provider Chooses Best Strategy                                                                                    
+                                                                                                                    
+ @GeneratedValue(strategy = GenerationType.UUID)                                                                    
+ → Generates UUID Values                                                                                             
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟢 DEFAULT VALUE ANNOTATIONS                                                                                       
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟩 @ColumnDefault (Hibernate)                                                                                      
+                                                                                                                    
+ @ColumnDefault("'ACTIVE'")                                                                                         
+ private String status;                                                                                             
+                                                                                                                    
+ DB Default Value = ACTIVE                                                                                            
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟩 columnDefinition                                                                                                 
+                                                                                                                    
+ @Column(columnDefinition = "varchar(50) default 'ACTIVE'")                                                        
+ private String status;                                                                                             
+                                                                                                                    
+ Database creates default directly.                                                                                  
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟢 TRANSIENT FIELDS                                                                                                 
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟪 @Transient                                                                                                      
+ Field is NOT persisted in database.                                                                                
+                                                                                                                    
+ @Transient                                                                                                         
+ private String fullName;                                                                                           
+                                                                                                                    
+ Useful for:                                                                                                         
+ ✅ Calculated Values                                                                                                
+ ✅ Display Fields                                                                                                   
+ ✅ Temporary Runtime Data                                                                                            
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟢 ENUM SUPPORT                                                                                                    
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ @Enumerated(EnumType.STRING)                                                                                       
+ private Status status;                                                                                             
+                                                                                                                    
+ Stores: ACTIVE, INACTIVE, CLOSED                                                                                   
+                                                                                                                    
+ Preferred over ORDINAL because enum ordering changes can break data.                                                
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟢 LARGE OBJECT STORAGE                                                                                             
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ @Lob                                                                                                               
+ private String document;                                                                                            
+                                                                                                                    
+ OR                                                                                                                  
+                                                                                                                    
+ @Lob                                                                                                               
+ private byte[] image;                                                                                                
+                                                                                                                    
+ Stores CLOB/BLOB data.                                                                                              
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟢 SOFT DELETE SUPPORT (Hibernate 6+)                                                                              
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ Common Approach                                                                                                     
+                                                                                                                    
+ private Boolean deleted=false;                                                                                      
+                                                                                                                    
+ @SQLDelete(sql = "UPDATE PRODUCT SET deleted=true WHERE product_id=?")                                              
+ @Where(clause = "deleted=false")                                                                                    
+                                                                                                                    
+ Delete Operation:                                                                                                   
+ DELETE Request → Row Not Removed → deleted=true                                                                     
+                                                                                                                    
+ Data remains available for auditing/recovery.                                                                       
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟢 MOST COMMON ENTERPRISE ENTITY TEMPLATE                                                                           
+                                                                                                                    
+ @Entity                                                                                                             
+ @Table(name="PRODUCT")                                                                                              
+ public class ProductEntity {                                                                                        
+     @Id                                                                                                             
+     @GeneratedValue(strategy = GenerationType.SEQUENCE)                                                             
+     private Long id;                                                                                                
+                                                                                                                    
+     private String name;                                                                                            
+                                                                                                                    
+     @CreationTimestamp                                                                                              
+     private LocalDateTime createdAt;                                                                               
+                                                                                                                    
+     @UpdateTimestamp                                                                                                
+     private LocalDateTime updatedAt;                                                                               
+                                                                                                                    
+     @Version                                                                                                        
+     private Long version;                                                                                           
+                                                                                                                    
+     @Enumerated(EnumType.STRING)                                                                                    
+     private Status status;                                                                                          
+                                                                                                                    
+     @Transient                                                                                                      
+     private String displayName;                                                                                     
+ }                                                                                                                  
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🎯 TOP ENTITY ANNOTATIONS TO REMEMBER FOR INTERVIEWS                                                                
+ @PrePersist  @PostPersist  @PostLoad                                                                                
+ @PreUpdate   @PostUpdate                                                                                            
+ @PreRemove   @PostRemove                                                                                            
+ @CreationTimestamp @UpdateTimestamp                                                                                 
+ @CreatedDate @LastModifiedDate                                                                                      
+ @CreatedBy @LastModifiedBy                                                                                          
+ @Version                                                                                                            
+ @Transient                                                                                                          
+ @Enumerated                                                                                                         
+ @Lob                                                                                                                
+ @ColumnDefault                                                                                                      
+ @GeneratedValue                                                                                                     
+╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+@Entity
+public class ProductEntity {
+
+    @Id
+    private Long productId;
+
+    private String name;
+
+    @PrePersist
+    public void beforeInsert() {
+        System.out.println("Before Insert");
+    }
+
+    @PostPersist
+    public void afterInsert() {
+        System.out.println("After Insert");
+    }
+
+    @PostLoad
+    public void afterLoad() {
+        System.out.println("After Load");
+    }
+
+    @PreUpdate
+    public void beforeUpdate() {
+        System.out.println("Before Update");
+    }
+
+    @PostUpdate
+    public void afterUpdate() {
+        System.out.println("After Update");
+    }
+
+    @PreRemove
+    public void beforeDelete() {
+        System.out.println("Before Delete");
+    }
+
+    @PostRemove
+    public void afterDelete() {
+        System.out.println("After Delete");
+    }
+}
+====================================================

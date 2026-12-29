@@ -1,0 +1,1155 @@
+╔══════════════════════════════════════════════════════════════════════════╗
+║                    JPA @ENTITY MASTER REVISION                          ║
+╚══════════════════════════════════════════════════════════════════════════╝
+
+🌟 WHAT IS @Entity?
+
+@Entity marks a class as a Hibernate/JPA managed persistent object.
+
+✅ Represents a Database Table
+✅ Can be Stored in Database
+✅ Can be Retrieved from Database
+✅ Can Participate in Persistence Context
+✅ Can Participate in Dirty Checking
+✅ Can Be Managed By Hibernate Session
+
+Without @Entity:
+❌ No Persistence
+❌ No Table Mapping
+❌ No Dirty Checking
+❌ No Session Tracking
+❌ No Entity Metadata
+
+Startup Flow:
+
+Application Starts
+      ↓
+Entity Scan
+      ↓
+@Entity Found
+      ↓
+Metadata Created
+      ↓
+EntityManagerFactory Stores Metadata
+      ↓
+Hibernate Runtime Ready
+
+Simple Example:
+
+@Entity
+public class Employee {
+
+    @Id
+    private Long id;
+
+    private String name;
+}
+
+Default Mapping:
+
+Employee → EMPLOYEE
+id       → ID
+name     → NAME
+
+══════════════════════════════════════════════════════════════════════════
+
+ENTITY ANNOTATION HIERARCHY
+
+@Entity
+   │
+   ├── TABLE LEVEL
+   │     ├── @Table
+   │     ├── @Index
+   │     └── @UniqueConstraint
+   │
+   ├── PRIMARY KEY LEVEL
+   │     ├── @Id
+   │     ├── @GeneratedValue
+   │     ├── @SequenceGenerator
+   │     ├── @TableGenerator
+   │     └── @UuidGenerator
+   │
+   ├── COLUMN LEVEL
+   │     ├── @Column
+   │     ├── @Enumerated
+   │     ├── @Lob
+   │     ├── @Temporal
+   │     ├── @Transient
+   │     ├── @Version
+   │     └── @Nationalized
+   │
+   ├── EMBEDDED OBJECTS
+   │     ├── @Embedded
+   │     ├── @Embeddable
+   │     └── @AttributeOverride
+   │
+   ├── RELATIONSHIPS
+   │     ├── @OneToOne
+   │     ├── @OneToMany
+   │     ├── @ManyToOne
+   │     ├── @ManyToMany
+   │     ├── @JoinColumn
+   │     ├── @JoinColumns
+   │     ├── @JoinTable
+   │     └── @MapsId
+   │
+   ├── FETCHING
+   │     ├── FetchType.LAZY
+   │     └── FetchType.EAGER
+   │
+   ├── CASCADES
+   │     ├── CascadeType.PERSIST
+   │     ├── CascadeType.MERGE
+   │     ├── CascadeType.REMOVE
+   │     ├── CascadeType.REFRESH
+   │     ├── CascadeType.DETACH
+   │     └── CascadeType.ALL
+   │
+   ├── AUDITING
+   │     ├── @CreationTimestamp
+   │     ├── @UpdateTimestamp
+   │     ├── @CreatedDate
+   │     ├── @LastModifiedDate
+   │     ├── @CreatedBy
+   │     └── @LastModifiedBy
+   │
+   └── CALLBACKS
+         ├── @PrePersist
+         ├── @PostPersist
+         ├── @PreUpdate
+         ├── @PostUpdate
+         ├── @PreRemove
+         ├── @PostRemove
+         └── @PostLoad
+
+══════════════════════════════════════════════════════════════════════════
+
+🔴 TABLE LEVEL ANNOTATIONS
+
+@Table controls whole table behavior.
+
+Example:
+
+@Table(
+    name="EMPLOYEE_MASTER",
+    schema="HR",
+    catalog="EMP_DB",
+    indexes={},
+    uniqueConstraints={}
+)
+
+@Table Attributes:
+
+name
+schema
+catalog
+indexes
+uniqueConstraints
+
+Example:
+
+@Table(
+   name="EMPLOYEE_MASTER",
+   schema="HR"
+)
+
+Produces:
+
+HR.EMPLOYEE_MASTER
+
+────────────────────────────────────────
+
+@Index
+
+Purpose:
+
+✅ Faster Searches
+✅ Faster Sorting
+✅ Faster Filtering
+
+Example:
+
+@Table(
+ indexes={
+   @Index(
+      name="idx_emp_email",
+      columnList="email"
+   )
+ }
+)
+
+Generated:
+
+create index idx_emp_email
+on employee(email);
+
+Common Index Columns:
+
+email
+employeeId
+name
+mobileNumber
+
+────────────────────────────────────────
+
+@UniqueConstraint
+
+Purpose:
+
+✅ Prevent Duplicates
+
+Example:
+
+@Table(
+ uniqueConstraints={
+   @UniqueConstraint(
+      columnNames={"email"}
+   )
+ }
+)
+
+Generated:
+
+unique(email)
+
+Prevents:
+
+Duplicate Emails
+
+══════════════════════════════════════════════════════════════════════════
+
+🟢 PRIMARY KEY ANNOTATIONS
+
+@Id
+
+Purpose:
+
+✅ Primary Key
+✅ Entity Identity
+✅ Required For Every Entity
+
+Example:
+
+@Id
+private Long id;
+
+Used By:
+
+Persistence Context
+First Level Cache
+Dirty Checking
+Entity Tracking
+
+────────────────────────────────────────
+
+@GeneratedValue
+
+Purpose:
+
+✅ Automatically Generate IDs
+
+Example:
+
+@GeneratedValue(
+ strategy=GenerationType.IDENTITY
+)
+
+Strategies:
+
+AUTO
+→ Hibernate Chooses
+
+IDENTITY
+→ MySQL Auto Increment
+
+SEQUENCE
+→ Oracle/Postgres Sequence
+
+TABLE
+→ Dedicated Generator Table
+
+────────────────────────────────────────
+
+@SequenceGenerator
+
+Example:
+
+@SequenceGenerator(
+    name="emp_seq",
+    sequenceName="EMP_SEQ",
+    allocationSize=1
+)
+
+Used Mainly In:
+
+Oracle
+Postgres
+
+────────────────────────────────────────
+
+@TableGenerator
+
+Example:
+
+@TableGenerator(
+   name="emp_table_gen"
+)
+
+Stores Next ID Values
+In Dedicated Table
+
+Rarely Used
+
+══════════════════════════════════════════════════════════════════════════
+
+🔵 COLUMN LEVEL ANNOTATIONS
+
+@Column
+
+Purpose:
+
+✅ Customize Column Mapping
+
+Example:
+
+@Column(
+    name="EMP_NAME",
+    nullable=false,
+    unique=true,
+    length=100,
+    insertable=true,
+    updatable=true
+)
+
+@Column Attributes:
+
+name
+nullable
+unique
+length
+precision
+scale
+insertable
+updatable
+columnDefinition
+
+────────────────────────────────────────
+
+nullable=false
+
+Produces:
+
+NOT NULL
+
+────────────────────────────────────────
+
+unique=true
+
+Produces:
+
+UNIQUE
+
+────────────────────────────────────────
+
+length=100
+
+Produces:
+
+VARCHAR(100)
+
+────────────────────────────────────────
+
+precision=10
+
+Total Digits Allowed
+
+Example:
+
+12345678.90
+
+────────────────────────────────────────
+
+scale=2
+
+Digits After Decimal
+
+Example:
+
+1234.56
+
+────────────────────────────────────────
+
+insertable=false
+
+Ignored During INSERT
+
+────────────────────────────────────────
+
+updatable=false
+
+Ignored During UPDATE
+
+Useful For:
+
+createdDate
+createdBy
+
+────────────────────────────────────────
+
+columnDefinition="TEXT"
+
+Custom SQL Type
+
+══════════════════════════════════════════════════════════════════════════
+
+@Transient
+
+Purpose:
+
+✅ Ignore Field Completely
+
+Example:
+
+@Transient
+private String fullName;
+
+Hibernate:
+
+❌ No Column
+❌ No Save
+❌ No Fetch
+
+══════════════════════════════════════════════════════════════════════════
+
+@Enumerated
+
+Purpose:
+
+✅ Store Enum
+
+Example:
+
+@Enumerated(EnumType.STRING)
+private Gender gender;
+
+Stored As:
+
+MALE
+
+Instead Of:
+
+0
+
+Recommended:
+
+EnumType.STRING
+
+══════════════════════════════════════════════════════════════════════════
+
+@Lob
+
+Purpose:
+
+✅ Store Large Objects
+
+Examples:
+
+@Lob
+private String document;
+
+@Lob
+private byte[] image;
+
+Used For:
+
+PDF
+Image
+Video
+Audio
+Large Text
+
+══════════════════════════════════════════════════════════════════════════
+
+@Version
+
+Purpose:
+
+✅ Optimistic Locking
+
+Example:
+
+@Version
+private Long version;
+
+Prevents:
+
+Lost Updates
+
+User-A Version=1
+User-B Version=1
+
+User-A Updates
+Version=2
+
+User-B Updates
+
+Hibernate Detects Conflict
+
+Throws:
+
+OptimisticLockException
+
+══════════════════════════════════════════════════════════════════════════
+
+@Nationalized
+
+Purpose:
+
+✅ Unicode Support
+
+Useful For:
+
+Chinese
+Japanese
+Arabic
+Hindi
+Korean
+
+══════════════════════════════════════════════════════════════════════════
+
+🟣 EMBEDDED OBJECT ANNOTATIONS
+
+@Embeddable
+
+Purpose:
+
+Reusable Component
+
+Example:
+
+@Embeddable
+class Address {
+
+   String city;
+   String state;
+
+}
+
+Not Separate Table
+
+────────────────────────────────────────
+
+@Embedded
+
+Purpose:
+
+Embed Object Into Parent Entity
+
+Example:
+
+@Embedded
+private Address address;
+
+Generated Columns:
+
+CITY
+STATE
+
+Inside Same Table
+
+────────────────────────────────────────
+
+@AttributeOverride
+
+Purpose:
+
+Override Embedded Column Mapping
+
+Example:
+
+@AttributeOverride(
+   name="city",
+   column=@Column(name="HOME_CITY")
+)
+
+══════════════════════════════════════════════════════════════════════════
+
+🟠 RELATIONSHIP ANNOTATIONS
+
+@OneToOne
+
+One Employee
+↔
+One Passport
+
+────────────────────────────────────────
+
+@OneToMany
+
+One Department
+↔
+Many Employees
+
+────────────────────────────────────────
+
+@ManyToOne
+
+Many Employees
+↔
+One Department
+
+Most Common Relationship
+
+────────────────────────────────────────
+
+@ManyToMany
+
+Many Employees
+↔
+Many Projects
+
+Uses Join Table
+
+────────────────────────────────────────
+
+@JoinColumn
+
+Purpose:
+
+Create Foreign Key Column
+
+Example:
+
+@JoinColumn(name="DEPT_ID")
+
+EMPLOYEE
+  ├── ID
+  ├── NAME
+  └── DEPT_ID
+
+────────────────────────────────────────
+
+@JoinColumns
+
+Multiple Foreign Keys
+
+Used For Composite Keys
+
+────────────────────────────────────────
+
+@JoinTable
+
+Creates Mapping Table
+
+Example:
+
+@JoinTable(
+ name="EMPLOYEE_PROJECT"
+)
+
+Generated Table:
+
+EMPLOYEE_PROJECT
+
+EMPLOYEE_ID
+PROJECT_ID
+
+══════════════════════════════════════════════════════════════════════════
+
+🟡 FETCHING OPTIONS
+
+FetchType.EAGER
+
+Load Immediately
+
+Employee
+     ↓
+Department Loaded Immediately
+
+────────────────────────────────────────
+
+FetchType.LAZY
+
+Load Only When Needed
+
+Employee
+     ↓
+Department Not Loaded Yet
+     ↓
+employee.getDepartment()
+     ↓
+DB Query Executed
+
+Recommended Most Of The Time:
+
+✅ LAZY
+
+══════════════════════════════════════════════════════════════════════════
+
+🟤 CASCADE TYPES
+
+CascadeType.PERSIST
+→ Save Parent ⇒ Save Child
+
+CascadeType.MERGE
+→ Update Parent ⇒ Update Child
+
+CascadeType.REMOVE
+→ Delete Parent ⇒ Delete Child
+
+CascadeType.REFRESH
+→ Refresh Parent ⇒ Refresh Child
+
+CascadeType.DETACH
+→ Detach Parent ⇒ Detach Child
+
+CascadeType.ALL
+→ All Operations Cascaded
+
+══════════════════════════════════════════════════════════════════════════
+
+🟢 AUDITING ANNOTATIONS
+
+@CreationTimestamp
+→ Set During Insert
+
+@UpdateTimestamp
+→ Set During Update
+
+@CreatedDate
+→ Spring Data Auditing
+
+@LastModifiedDate
+→ Spring Data Auditing
+
+@CreatedBy
+→ User Who Created
+
+@LastModifiedBy
+→ User Who Modified
+
+Requires:
+
+@EnableJpaAuditing
+
+══════════════════════════════════════════════════════════════════════════
+
+⚫ CALLBACK LIFECYCLE ANNOTATIONS
+
+@PrePersist
+→ Before Insert
+
+@PostPersist
+→ After Insert
+
+@PreUpdate
+→ Before Update
+
+@PostUpdate
+→ After Update
+
+@PreRemove
+→ Before Delete
+
+@PostRemove
+→ After Delete
+
+@PostLoad
+→ After Entity Loaded
+
+══════════════════════════════════════════════════════════════════════════
+
+🌟 COMPLETE ENTITY FLOW
+
+@Entity
+    ↓
+Entity Scan
+    ↓
+Metadata Creation
+    ↓
+EntityManagerFactory
+    ↓
+EntityManager
+    ↓
+Hibernate Session
+    ↓
+Persistence Context
+    ↓
+Managed Entity
+    ↓
+Dirty Checking
+    ↓
+Flush
+    ↓
+Database
+
+══════════════════════════════════════════════════════════════════════════
+
+🔥 GOLDEN REVISION SUMMARY
+
+TABLE LEVEL:
+@Entity, @Table, @Index, @UniqueConstraint
+
+PRIMARY KEY LEVEL:
+@Id, @GeneratedValue, @SequenceGenerator, @TableGenerator, @UuidGenerator
+
+COLUMN LEVEL:
+@Column(name, nullable, unique, length, precision, scale, insertable, updatable, columnDefinition), @Transient, @Enumerated, @Lob, @Version, @Nationalized
+
+EMBEDDED OBJECTS:
+@Embedded, @Embeddable, @AttributeOverride
+
+RELATIONSHIPS:
+@OneToOne, @OneToMany, @ManyToOne, @ManyToMany, @JoinColumn, @JoinColumns, @JoinTable, @MapsId
+
+FETCHING:
+FetchType.LAZY, FetchType.EAGER
+
+CASCADES:
+CascadeType.PERSIST, MERGE, REMOVE, REFRESH, DETACH, ALL
+
+AUDITING:
+@CreationTimestamp, @UpdateTimestamp, @CreatedDate, @LastModifiedDate, @CreatedBy, @LastModifiedBy
+
+CALLBACKS:
+@PrePersist, @PostPersist, @PreUpdate, @PostUpdate, @PreRemove, @PostRemove, @PostLoad
+
+
+This is actually a great learning exercise. In a real application, you would rarely put all annotations in one entity, but for learning purposes we can create a "kitchen sink" entity that demonstrates almost every commonly used JPA/Hibernate annotation in one place.
+
+@Entity
+@Table(
+    name = "EMPLOYEE_MASTER",
+    schema = "HR",
+    indexes = {
+        @Index(
+            name = "idx_emp_email",
+            columnList = "EMAIL"
+        ),
+        @Index(
+            name = "idx_emp_name",
+            columnList = "EMP_NAME"
+        )
+    },
+    uniqueConstraints = {
+        @UniqueConstraint(
+            name = "uk_emp_email",
+            columnNames = { "EMAIL" }
+        )
+    }
+)
+public class Employee {
+
+    // ==========================
+    // PRIMARY KEY ANNOTATIONS
+    // ==========================
+
+    @Id
+    @GeneratedValue(
+            strategy = GenerationType.IDENTITY
+    )
+    private Long id;
+
+    // ==========================
+    // COLUMN ANNOTATIONS
+    // ==========================
+
+    @Column(
+            name = "EMP_NAME",
+            nullable = false,
+            length = 100
+    )
+    private String name;
+
+    @Column(
+            name = "EMAIL",
+            unique = true,
+            nullable = false,
+            length = 150
+    )
+    private String email;
+
+    @Column(
+            precision = 12,
+            scale = 2
+    )
+    private BigDecimal salary;
+
+    @Column(
+            insertable = false,
+            updatable = false,
+            columnDefinition = "varchar(50)"
+    )
+    private String createdBySystem;
+
+    // ==========================
+    // ENUM ANNOTATION
+    // ==========================
+
+    @Enumerated(EnumType.STRING)
+    private Gender gender;
+
+    // ==========================
+    // LARGE OBJECT
+    // ==========================
+
+    @Lob
+    private byte[] profilePhoto;
+
+    // ==========================
+    // UNICODE SUPPORT
+    // ==========================
+
+    @Nationalized
+    private String description;
+
+    // ==========================
+    // SKIP DATABASE MAPPING
+    // ==========================
+
+    @Transient
+    private String fullName;
+
+    // ==========================
+    // OPTIMISTIC LOCKING
+    // ==========================
+
+    @Version
+    private Long version;
+
+    // ==========================
+    // AUDITING
+    // ==========================
+
+    @CreationTimestamp
+    private LocalDateTime createdDate;
+
+    @UpdateTimestamp
+    private LocalDateTime updatedDate;
+
+    // ==========================
+    // EMBEDDED OBJECT
+    // ==========================
+
+    @Embedded
+    @AttributeOverrides({
+            @AttributeOverride(
+                    name = "city",
+                    column = @Column(name = "HOME_CITY")
+            ),
+            @AttributeOverride(
+                    name = "country",
+                    column = @Column(name = "HOME_COUNTRY")
+            )
+    })
+    private Address address;
+
+    // ==========================
+    // MANY TO ONE
+    // ==========================
+
+    @ManyToOne(
+            fetch = FetchType.LAZY,
+            cascade = {
+                    CascadeType.MERGE,
+                    CascadeType.PERSIST
+            }
+    )
+    @JoinColumn(
+            name = "DEPT_ID"
+    )
+    private Department department;
+
+    // ==========================
+    // ONE TO ONE
+    // ==========================
+
+    @OneToOne(
+            cascade = CascadeType.ALL,
+            fetch = FetchType.LAZY
+    )
+    @JoinColumn(
+            name = "PASSPORT_ID"
+    )
+    private Passport passport;
+
+    // ==========================
+    // ONE TO MANY
+    // ==========================
+
+    @OneToMany(
+            mappedBy = "employee",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true,
+            fetch = FetchType.LAZY
+    )
+    private List<AddressHistory> addressHistories;
+
+    // ==========================
+    // MANY TO MANY
+    // ==========================
+
+    @ManyToMany(
+            cascade = {
+                    CascadeType.PERSIST,
+                    CascadeType.MERGE
+            }
+    )
+    @JoinTable(
+            name = "EMPLOYEE_PROJECT",
+            joinColumns = {
+                    @JoinColumn(
+                            name = "EMPLOYEE_ID"
+                    )
+            },
+            inverseJoinColumns = {
+                    @JoinColumn(
+                            name = "PROJECT_ID"
+                    )
+            }
+    )
+    private List<Project> projects;
+
+    // ==========================
+    // ENTITY CALLBACKS
+    // ==========================
+
+    @PrePersist
+    public void beforeInsert() {
+        System.out.println("Before Insert");
+    }
+
+    @PostPersist
+    public void afterInsert() {
+        System.out.println("After Insert");
+    }
+
+    @PreUpdate
+    public void beforeUpdate() {
+        System.out.println("Before Update");
+    }
+
+    @PostUpdate
+    public void afterUpdate() {
+        System.out.println("After Update");
+    }
+
+    @PreRemove
+    public void beforeDelete() {
+        System.out.println("Before Delete");
+    }
+
+    @PostRemove
+    public void afterDelete() {
+        System.out.println("After Delete");
+    }
+
+    @PostLoad
+    public void afterLoad() {
+        System.out.println("After Load");
+    }
+}
+
+
+Supporting @Embeddable class:
+
+@Embeddable
+public class Address {
+
+    private String city;
+
+    private String state;
+
+    private String country;
+
+}
+
+
+And a simple enum:
+
+public enum Gender {
+
+    MALE,
+    FEMALE,
+    OTHER
+
+}
+
+Quick Annotation Classification
+TABLE LEVEL
+-----------
+@Entity
+@Table
+@Index
+@UniqueConstraint
+
+PRIMARY KEY LEVEL
+-----------------
+@Id
+@GeneratedValue
+@SequenceGenerator
+@TableGenerator
+
+COLUMN LEVEL
+------------
+@Column
+@Enumerated
+@Lob
+@Transient
+@Version
+@Nationalized
+
+EMBEDDED OBJECTS
+----------------
+@Embedded
+@Embeddable
+@AttributeOverride
+
+RELATIONSHIPS
+-------------
+@OneToOne
+@OneToMany
+@ManyToOne
+@ManyToMany
+@JoinColumn
+@JoinTable
+
+FETCHING
+--------
+FetchType.LAZY
+FetchType.EAGER
+
+CASCADE
+-------
+CascadeType.PERSIST
+CascadeType.MERGE
+CascadeType.REMOVE
+CascadeType.REFRESH
+CascadeType.DETACH
+CascadeType.ALL
+
+AUDITING
+--------
+@CreationTimestamp
+@UpdateTimestamp
+@CreatedDate
+@LastModifiedDate
+@CreatedBy
+@LastModifiedBy
+
+LIFECYCLE CALLBACKS
+-------------------
+@PrePersist
+@PostPersist
+@PreUpdate
+@PostUpdate
+@PreRemove
+@PostRemove
+@PostLoad
+
+CONCURRENCY
+-----------
+@Version
+
+
+This single class demonstrates nearly every annotation you're likely to discuss in Spring Boot, Hibernate, and JPA interviews.

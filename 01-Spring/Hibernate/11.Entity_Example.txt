@@ -1,0 +1,255 @@
+@Entity
+@Table(
+    name = "EMPLOYEE_MASTER",
+    schema = "HR",
+    indexes = {
+        @Index(
+            name = "idx_emp_email",
+            columnList = "EMAIL"
+        ),
+        @Index(
+            name = "idx_emp_name",
+            columnList = "EMP_NAME"
+        )
+    },
+    uniqueConstraints = {
+        @UniqueConstraint(
+            name = "uk_emp_email",
+            columnNames = { "EMAIL" }
+        )
+    }
+)
+public class Employee {
+
+    // ==========================
+    // PRIMARY KEY ANNOTATIONS
+    // ==========================
+
+    @Id
+    @GeneratedValue(
+            strategy = GenerationType.IDENTITY
+    )
+    private Long id;
+
+    // ==========================
+    // COLUMN ANNOTATIONS
+    // ==========================
+
+    @Column(
+            name = "EMP_NAME",
+            nullable = false,
+            length = 100
+    )
+    private String name;
+
+    @Column(
+            name = "EMAIL",
+            unique = true,
+            nullable = false,
+            length = 150
+    )
+    private String email;
+
+    @Column(
+            precision = 12,
+            scale = 2
+    )
+    private BigDecimal salary;
+
+    @Column(
+            insertable = false,
+            updatable = false,
+            columnDefinition = "varchar(50)"
+    )
+    private String createdBySystem;
+
+    // ==========================
+    // ENUM ANNOTATION
+    // ==========================
+
+    @Enumerated(EnumType.STRING)
+    private Gender gender;
+
+    // ==========================
+    // LARGE OBJECT
+    // ==========================
+
+    @Lob
+    private byte[] profilePhoto;
+
+    // ==========================
+    // UNICODE SUPPORT
+    // ==========================
+
+    @Nationalized
+    private String description;
+
+    // ==========================
+    // SKIP DATABASE MAPPING
+    // ==========================
+
+    @Transient
+    private String fullName;
+
+    // ==========================
+    // OPTIMISTIC LOCKING
+    // ==========================
+
+    @Version
+    private Long version;
+
+    // ==========================
+    // AUDITING
+    // ==========================
+
+    @CreationTimestamp
+    private LocalDateTime createdDate;
+
+    @UpdateTimestamp
+    private LocalDateTime updatedDate;
+
+    // ==========================
+    // EMBEDDED OBJECT
+    // ==========================
+
+    @Embedded
+    @AttributeOverrides({
+            @AttributeOverride(
+                    name = "city",
+                    column = @Column(name = "HOME_CITY")
+            ),
+            @AttributeOverride(
+                    name = "country",
+                    column = @Column(name = "HOME_COUNTRY")
+            )
+    })
+    private Address address;
+
+    // ==========================
+    // MANY TO ONE
+    // ==========================
+
+    @ManyToOne(
+            fetch = FetchType.LAZY,
+            cascade = {
+                    CascadeType.MERGE,
+                    CascadeType.PERSIST
+            }
+    )
+    @JoinColumn(
+            name = "DEPT_ID"
+    )
+    private Department department;
+
+    // ==========================
+    // ONE TO ONE
+    // ==========================
+
+    @OneToOne(
+            cascade = CascadeType.ALL,
+            fetch = FetchType.LAZY
+    )
+    @JoinColumn(
+            name = "PASSPORT_ID"
+    )
+    private Passport passport;
+
+    // ==========================
+    // ONE TO MANY
+    // ==========================
+
+    @OneToMany(
+            mappedBy = "employee",
+            cascade = CascadeType.ALL,
+            orphanRemoval = true,
+            fetch = FetchType.LAZY
+    )
+    private List<AddressHistory> addressHistories;
+
+    // ==========================
+    // MANY TO MANY
+    // ==========================
+
+    @ManyToMany(
+            cascade = {
+                    CascadeType.PERSIST,
+                    CascadeType.MERGE
+            }
+    )
+    @JoinTable(
+            name = "EMPLOYEE_PROJECT",
+            joinColumns = {
+                    @JoinColumn(
+                            name = "EMPLOYEE_ID"
+                    )
+            },
+            inverseJoinColumns = {
+                    @JoinColumn(
+                            name = "PROJECT_ID"
+                    )
+            }
+    )
+    private List<Project> projects;
+
+    // ==========================
+    // ENTITY CALLBACKS
+    // ==========================
+
+    @PrePersist
+    public void beforeInsert() {
+        System.out.println("Before Insert");
+    }
+
+    @PostPersist
+    public void afterInsert() {
+        System.out.println("After Insert");
+    }
+
+    @PreUpdate
+    public void beforeUpdate() {
+        System.out.println("Before Update");
+    }
+
+    @PostUpdate
+    public void afterUpdate() {
+        System.out.println("After Update");
+    }
+
+    @PreRemove
+    public void beforeDelete() {
+        System.out.println("Before Delete");
+    }
+
+    @PostRemove
+    public void afterDelete() {
+        System.out.println("After Delete");
+    }
+
+    @PostLoad
+    public void afterLoad() {
+        System.out.println("After Load");
+    }
+}
+
+======================
+Supporting @Embeddable class:
+@Embeddable
+public class Address {
+
+    private String city;
+
+    private String state;
+
+    private String country;
+
+}
+
+===
+And a simple enum:
+public enum Gender {
+
+    MALE,
+    FEMALE,
+    OTHER
+
+}

@@ -1,0 +1,781 @@
+🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦
+█      CASCADE + FETCHTYPE + ORPHANREMOVAL MASTER NOTES       █
+█            (COMPLETE SPRING DATA JPA REVISION)              █
+🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦
+
+══════════════════════════════════════════════════════════════════════
+🎯 THE BIG PICTURE
+══════════════════════════════════════════════════════════════════════
+
+RELATIONSHIP MAPPINGS HAVE THREE IMPORTANT CONCEPTS
+
+1. CASCADE
+2. FETCHTYPE
+3. ORPHAN REMOVAL
+
+Many Developers Confuse Them.
+
+ACTUALLY
+
+CASCADE
+========
+Controls Lifecycle Propagation
+
+FETCHTYPE
+=========
+Controls Data Loading Strategy
+
+ORPHAN REMOVAL
+==============
+Controls Child Deletion When Parent
+Stops Referencing Child
+
+══════════════════════════════════════════════════════════════════════
+🟩 CASCADE CONCEPT
+══════════════════════════════════════════════════════════════════════
+
+Question Cascade Answers
+
+"When operation occurs on parent,
+should same operation automatically
+occur on child?"
+
+Visual
+
+Customer
+   │
+   ├── Order1
+   ├── Order2
+   └── Order3
+
+Save Customer
+       │
+       ▼
+Save Orders ?
+
+Cascade Decides This.
+
+══════════════════════════════════════════════════════════════════════
+🟦 WITHOUT CASCADE
+══════════════════════════════════════════════════════════════════════
+
+Customer customer = new Customer();
+
+Order order = new Order();
+
+customer.getOrders().add(order);
+
+customerRepository.save(customer);
+
+Result
+
+Customer Saved ✅
+
+Order Not Saved ❌
+
+Possible Error
+
+TransientObjectException
+
+Reason
+
+Hibernate Is Managing Parent
+
+Hibernate Is Not Managing Child
+
+══════════════════════════════════════════════════════════════════════
+🟩 WITH CASCADE
+══════════════════════════════════════════════════════════════════════
+
+@OneToMany(
+cascade = CascadeType.PERSIST
+)
+
+Customer customer = new Customer();
+
+Order order = new Order();
+
+customer.getOrders().add(order);
+
+customerRepository.save(customer);
+
+Result
+
+Customer Saved ✅
+Order Saved ✅
+
+Visual
+
+Save Customer
+      │
+      ▼
+Save Orders Automatically
+
+══════════════════════════════════════════════════════════════════════
+🟨 CASCADE TYPES
+══════════════════════════════════════════════════════════════════════
+
+CascadeType.ALL
+       │
+       ├── PERSIST
+       ├── MERGE
+       ├── REMOVE
+       ├── REFRESH
+       └── DETACH
+
+────────────────────────────────────────
+
+🔵 PERSIST
+
+Save Parent
+      │
+      ▼
+Save Children
+
+────────────────────────────────────────
+
+🟢 MERGE
+
+Update Parent
+       │
+       ▼
+Update Children
+
+────────────────────────────────────────
+
+🔴 REMOVE
+
+Delete Parent
+       │
+       ▼
+Delete Children
+
+────────────────────────────────────────
+
+🟡 REFRESH
+
+Reload Parent From DB
+       │
+       ▼
+Reload Children Too
+
+────────────────────────────────────────
+
+🟣 DETACH
+
+Detach Parent
+       │
+       ▼
+Detach Children
+
+────────────────────────────────────────
+
+⚫ ALL
+
+Everything Above Combined
+
+══════════════════════════════════════════════════════════════════════
+🟥 WHERE SHOULD CASCADE BE ADDED?
+══════════════════════════════════════════════════════════════════════
+
+MOST IMPORTANT INTERVIEW QUESTION
+
+Wrong Thinking
+
+Owner Side = Cascade
+
+Inverse Side = No Cascade
+
+WRONG ❌
+
+Ownership Has Nothing To Do
+With Cascade.
+
+Correct Rule
+
+Put Cascade On The Side
+Where Lifecycle Starts.
+
+Ask
+
+Which Object Am I Saving?
+
+Which Object Am I Deleting?
+
+Put Cascade There.
+
+══════════════════════════════════════════════════════════════════════
+🟦 EXAMPLE
+══════════════════════════════════════════════════════════════════════
+
+Customer (Inverse Side)
+
+@OneToMany(
+mappedBy="customer",
+cascade=CascadeType.ALL
+)
+private List<Order> orders;
+
+Order (Owner Side)
+
+@ManyToOne
+@JoinColumn(name="customer_id")
+private Customer customer;
+
+This Works Perfectly ✅
+
+Reason
+
+Save Operation Starts From Customer.
+
+══════════════════════════════════════════════════════════════════════
+🟩 FETCH TYPE CONCEPT
+══════════════════════════════════════════════════════════════════════
+
+Question Fetch Type Answers
+
+"When entity loads,
+should related entities also load?"
+
+Visual
+
+Customer Loaded
+      │
+      ▼
+
+Should Orders Also Load?
+
+FETCHTYPE DECIDES THIS.
+
+══════════════════════════════════════════════════════════════════════
+🟨 EAGER FETCHING
+══════════════════════════════════════════════════════════════════════
+
+fetch = FetchType.EAGER
+
+Meaning
+
+Load Parent
+      │
+      ▼
+Load Child Immediately
+
+Visual
+
+Customer
+      │
+      ▼
+Orders
+      │
+      ▼
+Loaded Immediately
+
+Advantages
+
+✅ Simple
+✅ Data Already Available
+
+Disadvantages
+
+❌ More Memory
+❌ More SQL
+❌ Performance Issues
+
+══════════════════════════════════════════════════════════════════════
+🟦 LAZY FETCHING
+══════════════════════════════════════════════════════════════════════
+
+fetch = FetchType.LAZY
+
+Meaning
+
+Load Parent
+      │
+      ▼
+Stop
+
+Load Child Only When Needed
+
+Example
+
+Customer customer =
+repo.findById(1L).get();
+
+No Orders Loaded Yet.
+
+Later
+
+customer.getOrders();
+
+Now Orders Loaded.
+
+Advantages
+
+✅ Better Performance
+✅ Lower Memory
+✅ Faster Startup Queries
+
+Disadvantages
+
+❌ LazyInitializationException
+❌ N+1 Query Problem
+
+══════════════════════════════════════════════════════════════════════
+🟩 DEFAULT FETCH TYPES
+══════════════════════════════════════════════════════════════════════
+
+┌──────────────────┬───────────────┐
+│ RELATIONSHIP     │ DEFAULT       │
+├──────────────────┼───────────────┤
+│ OneToOne         │ EAGER         │
+│ ManyToOne        │ EAGER         │
+│ OneToMany        │ LAZY          │
+│ ManyToMany       │ LAZY          │
+└──────────────────┴───────────────┘
+
+Reason
+
+OneToOne
+---------
+Usually One Extra Object.
+
+ManyToOne
+----------
+Usually One Parent Object.
+
+Cheap To Load.
+
+OneToMany
+----------
+Can Load Thousands Of Rows.
+
+ManyToMany
+-----------
+Can Load Huge Graph.
+
+Therefore Default = LAZY.
+
+══════════════════════════════════════════════════════════════════════
+🟥 CASCADE vs FETCHTYPE
+══════════════════════════════════════════════════════════════════════
+
+MOST COMMON CONFUSION
+
+CASCADE
+========
+
+Save
+Update
+Delete
+Refresh
+Detach
+
+Lifecycle Propagation
+
+--------------------------------
+
+FETCHTYPE
+==========
+
+EAGER
+LAZY
+
+Loading Strategy
+
+--------------------------------
+
+Example
+
+@OneToMany(
+cascade=CascadeType.ALL,
+fetch=FetchType.LAZY
+)
+
+Meaning
+
+Save Customer
+      │
+      ▼
+Save Orders
+
+Load Customer
+      │
+      ▼
+Do Not Load Orders Immediately
+
+══════════════════════════════════════════════════════════════════════
+🟪 ORPHAN REMOVAL CONCEPT
+══════════════════════════════════════════════════════════════════════
+
+Definition
+
+A Child Entity With No Parent
+Is Called An Orphan.
+
+Visual
+
+Before
+
+Customer
+   │
+   ├── Order1
+   ├── Order2
+   └── Order3
+
+After Removing Order2
+
+Customer
+   │
+   ├── Order1
+   └── Order3
+
+Order2
+
+No Parent
+
+Therefore
+
+Order2 Is Orphan
+
+══════════════════════════════════════════════════════════════════════
+🟩 orphanRemoval=true
+══════════════════════════════════════════════════════════════════════
+
+@OneToMany(
+mappedBy="customer",
+orphanRemoval=true
+)
+
+Meaning
+
+If Child Is Removed From Parent,
+Delete Child From Database.
+
+Visual
+
+Remove Child From Collection
+           │
+           ▼
+Child Becomes Orphan
+           │
+           ▼
+Hibernate Deletes Child
+
+══════════════════════════════════════════════════════════════════════
+🟦 WITHOUT ORPHAN REMOVAL
+══════════════════════════════════════════════════════════════════════
+
+customer.getOrders().remove(order2);
+
+Result
+
+Relationship Removed ✅
+
+Order Record Still Exists In DB ❌
+
+══════════════════════════════════════════════════════════════════════
+🟩 WITH ORPHAN REMOVAL
+══════════════════════════════════════════════════════════════════════
+
+customer.getOrders().remove(order2);
+
+Hibernate Detects
+
+Order Removed From Collection
+
+Order Became Orphan
+
+Hibernate Executes
+
+DELETE FROM ORDERS
+WHERE ID=?
+
+Result
+
+Order Deleted ✅
+
+══════════════════════════════════════════════════════════════════════
+🟥 CASCADE REMOVE vs ORPHAN REMOVAL
+══════════════════════════════════════════════════════════════════════
+
+BIGGEST INTERVIEW QUESTION
+
+CASCADE REMOVE
+==============
+Triggered When Parent Is Deleted.
+
+ORPHAN REMOVAL
+==============
+Triggered When Child Loses Parent.
+
+THEY ARE NOT SAME.
+
+══════════════════════════════════════════════════════════════════════
+🟦 CASCADE REMOVE
+══════════════════════════════════════════════════════════════════════
+
+customerRepository.delete(customer);
+
+Visual
+
+Delete Customer
+       │
+       ▼
+Delete Orders
+
+Parent Deleted ✅
+Child Deleted ✅
+
+══════════════════════════════════════════════════════════════════════
+🟩 ORPHAN REMOVAL
+══════════════════════════════════════════════════════════════════════
+
+customer.getOrders()
+        .remove(order);
+
+Visual
+
+Customer Still Exists
+         │
+         ▼
+Order Removed From Collection
+         │
+         ▼
+Delete Order
+
+Parent Exists ✅
+Child Deleted ✅
+
+══════════════════════════════════════════════════════════════════════
+🟨 WHERE SHOULD ORPHAN REMOVAL BE ADDED?
+══════════════════════════════════════════════════════════════════════
+
+MOST IMPORTANT QUESTION
+
+Ownership Does NOT Decide
+Orphan Removal.
+
+Rule
+
+Put orphanRemoval On The Side
+That Detects Child Removal.
+
+Usually
+
+@OneToMany Collection Side ✅
+
+@OneToOne Parent Side ✅
+
+══════════════════════════════════════════════════════════════════════
+🟦 COMMON OneToMany EXAMPLE
+══════════════════════════════════════════════════════════════════════
+
+Customer (Inverse Side)
+
+@OneToMany(
+mappedBy="customer",
+cascade=CascadeType.ALL,
+orphanRemoval=true
+)
+private List<Order> orders;
+
+Order (Owner Side)
+
+@ManyToOne
+@JoinColumn(name="customer_id")
+private Customer customer;
+
+Notice
+
+Customer = Inverse Side
+
+Order = Owner Side
+
+Yet
+
+Cascade ✅
+
+OrphanRemoval ✅
+
+exist on Customer Side.
+
+Reason
+
+Customer Controls Lifecycle Of Orders.
+
+NOT Because Customer Is Owner.
+
+══════════════════════════════════════════════════════════════════════
+🟥 CAN orphanRemoval BE USED EVERYWHERE?
+══════════════════════════════════════════════════════════════════════
+
+OneToOne
+---------
+✅ Supported
+
+@OneToOne(
+orphanRemoval=true
+)
+
+OneToMany
+----------
+✅ Supported
+
+@OneToMany(
+orphanRemoval=true
+)
+
+ManyToOne
+----------
+❌ Not Supported
+
+@ManyToOne(
+orphanRemoval=true
+)
+
+ManyToMany
+-----------
+❌ Not Supported
+
+@ManyToMany(
+orphanRemoval=true
+)
+
+Reason
+
+Child May Have Multiple Parents.
+
+Hibernate Cannot Determine
+True Orphan State.
+
+══════════════════════════════════════════════════════════════════════
+🟩 GOOD CANDIDATES FOR ORPHAN REMOVAL
+══════════════════════════════════════════════════════════════════════
+
+✅ Customer → Orders
+✅ Patient → Appointments
+✅ Invoice → InvoiceItems
+✅ ShoppingCart → CartItems
+✅ Blog → Comments
+✅ Question → Answers
+
+Reason
+
+Child Has No Meaning Without Parent.
+
+══════════════════════════════════════════════════════════════════════
+🟥 BAD CANDIDATES FOR ORPHAN REMOVAL
+══════════════════════════════════════════════════════════════════════
+
+❌ Department → Employees
+❌ Company → Employees
+❌ School → Teachers
+
+Reason
+
+Entity Can Exist Independently.
+
+Removing Relationship Should Not
+Delete Actual Record.
+
+══════════════════════════════════════════════════════════════════════
+🏆 ULTIMATE INTERVIEW REVISION BOX
+══════════════════════════════════════════════════════════════════════
+
+CASCADE
+========
+Lifecycle Propagation
+
+PERSIST → Save Child
+MERGE   → Update Child
+REMOVE  → Delete Child
+REFRESH → Refresh Child
+DETACH  → Detach Child
+ALL     → Everything
+
+RULE
+-----
+Put Cascade Where Lifecycle Starts.
+
+Ownership Not Relevant.
+
+FETCHTYPE
+=========
+Loading Strategy
+
+EAGER → Load Immediately
+
+LAZY  → Load On Demand
+
+DEFAULTS
+---------
+OneToOne   → EAGER
+ManyToOne  → EAGER
+OneToMany  → LAZY
+ManyToMany → LAZY
+
+ORPHAN REMOVAL
+==============
+Remove Child From Parent
+           ↓
+Delete Child Record
+
+SUPPORTED
+----------
+✅ OneToOne
+✅ OneToMany
+
+NOT SUPPORTED
+-------------
+❌ ManyToOne
+❌ ManyToMany
+
+CASCADE REMOVE
+==============
+Delete Parent
+      ↓
+Delete Children
+
+ORPHAN REMOVAL
+==============
+Parent Exists
+      ↓
+Child Removed From Association
+      ↓
+Delete Child
+
+OWNER/INVERSE VS CASCADE/ORPHAN
+===============================
+@JoinColumn / @JoinTable
+          ↓
+Ownership
+
+mappedBy
+          ↓
+Inverse Side
+
+Cascade
+          ↓
+Lifecycle Propagation
+
+FetchType
+          ↓
+Loading Strategy
+
+OrphanRemoval
+          ↓
+Child Deletion On Disassociation
+
+GOLDEN MEMORY SENTENCE
+======================
+Ownership decides WHO manages the relationship.
+
+Cascade decides WHETHER operations
+propagate to associated entities.
+
+FetchType decides WHEN associated entities
+are loaded.
+
+orphanRemoval decides WHETHER an orphaned
+child should be automatically deleted.
+══════════════════════════════════════════════════════════════════════

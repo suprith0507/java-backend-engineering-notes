@@ -1,0 +1,558 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║            STORED PROCEDURE OUTPUT HANDLING IN SPRING JPA/HIBERNATE                ║
+║                    COMPLETE ENTERPRISE NOTES                                        ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+KEY QUESTION:
+What if a Stored Procedure returns 20 output strings instead of an Entity or Object?
+
+ANSWER:
+✅ Possible
+✅ Common in Legacy Systems
+✅ Use EntityManager + StoredProcedureQuery
+✅ Prefer DTO Mapping
+✅ Prefer Result Sets over dozens of OUT parameters
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 TYPES OF STORED PROCEDURE OUTPUTS
+
+Stored Procedure Can Return:
+
+1. Single Output Value
+2. Multiple OUT Parameters
+3. Single Row With Multiple Columns
+4. Multiple Rows (Result Set)
+5. Entity List
+6. DTO Projection Data
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 CASE 1 : SINGLE OUTPUT VALUE
+
+Procedure
+
+GET_BONUS
+(
+    EMP_ID
+)
+
+Returns
+
+BONUS
+
+Repository
+
+@Procedure("GET_BONUS")
+Double getBonus(Long empId);
+
+Usage
+
+Double bonus =
+    employeeRepository.getBonus(101L);
+
+Best For
+
+✅ One Output
+✅ Simple Procedures
+
+//Put @Transactional on the  calling method otherwise you will get connection closed exception
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟨 CASE 2 : MULTIPLE OUT PARAMETERS
+
+Procedure
+
+GET_EMPLOYEE_DETAILS
+
+Inputs
+
+P_EMP_ID
+
+Outputs
+
+P_NAME
+P_DEPARTMENT
+P_EMAIL
+P_COUNTRY
+P_STATUS
+
+VISUAL
+
+Stored Procedure
+       │
+       ▼
+┌─────────────────┐
+│ P_NAME          │
+│ P_DEPARTMENT    │
+│ P_EMAIL         │
+│ P_COUNTRY       │
+│ P_STATUS        │
+└─────────────────┘
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟨 INVOCATION FLOW
+
+Service
+      │
+      ▼
+EntityManager
+      │
+      ▼
+StoredProcedureQuery
+      │
+      ▼
+Register Inputs
+      │
+      ▼
+Register Outputs
+      │
+      ▼
+Execute()
+      │
+      ▼
+Get Output Values
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟨 BASIC CODE FLOW
+
+StoredProcedureQuery query =
+entityManager.createStoredProcedureQuery(
+        "GET_EMPLOYEE_DETAILS");
+
+Register Input Parameter
+
+query.registerStoredProcedureParameter(
+        "P_EMP_ID",
+        Long.class,
+        ParameterMode.IN);
+
+Register Output Parameter
+
+query.registerStoredProcedureParameter(
+        "P_NAME",
+        String.class,
+        ParameterMode.OUT);
+
+Set Input
+
+query.setParameter(
+        "P_EMP_ID",
+        empId);
+
+Execute
+
+query.execute();
+
+Read Output
+
+String name =
+(String)
+query.getOutputParameterValue(
+        "P_NAME");
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟥 CASE 3 : 20 OUTPUT PARAMETERS
+
+Procedure
+
+GET_EMPLOYEE_FULL_DETAILS
+
+Outputs
+
+NAME
+EMAIL
+DEPARTMENT
+COUNTRY
+CITY
+REGION
+GRADE
+MANAGER
+STATUS
+LOCATION
+DESIGNATION
+SALARY_BAND
+PHONE
+BU
+PROJECT
+EMP_TYPE
+SHIFT
+ZONE
+TEAM
+ADDRESS
+
+QUESTION:
+
+Should We Create?
+
+String s1
+String s2
+String s3
+String s4
+...
+String s20
+
+ANSWER:
+
+❌ Bad Design
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 ENTERPRISE SOLUTION : DTO
+
+@Data
+@Builder
+public class EmployeeOutputDTO {
+
+    private String name;
+    private String email;
+    private String department;
+    private String country;
+    private String city;
+    private String region;
+    private String manager;
+    private String grade;
+    private String designation;
+
+}
+
+Mapping
+
+EmployeeOutputDTO dto =
+EmployeeOutputDTO.builder()
+      .name(...)
+      .email(...)
+      .department(...)
+      .country(...)
+      .build();
+
+Return
+
+return dto;
+
+Benefits
+
+✅ Clean
+✅ Readable
+✅ Type Safe
+✅ Easy To Maintain
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟪 ENTERPRISE BEST PRACTICE
+
+Instead Of
+
+OUT_NAME
+OUT_EMAIL
+OUT_DEPARTMENT
+OUT_COUNTRY
+OUT_STATUS
+OUT_CITY
+OUT_MANAGER
+OUT_GRADE
+OUT_DESIGNATION
+...
+
+Prefer
+
+SELECT
+    NAME,
+    EMAIL,
+    DEPARTMENT,
+    COUNTRY,
+    STATUS
+
+FROM EMPLOYEE
+
+inside Stored Procedure
+
+Meaning:
+
+Return Row Data
+Instead Of 20 OUT Parameters
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 CASE 4 : PROCEDURE RETURNS SINGLE ROW
+
+Procedure
+
+GET_EMPLOYEE_DETAILS
+
+Returns
+
+┌────┬─────────┬────────────┬─────────┐
+│ ID │ NAME    │ DEPARTMENT │ EMAIL   │
+└────┴─────────┴────────────┴─────────┘
+
+Execution
+
+query.execute();
+
+Object[] row =
+(Object[]) query.getSingleResult();
+
+Reading
+
+Long id =
+((Number)row[0]).longValue();
+
+String name =
+(String) row[1];
+
+String department =
+(String) row[2];
+
+String email =
+(String) row[3];
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟦 VISUAL OF SINGLE ROW RESULT
+
+Stored Procedure
+        │
+        ▼
+
+┌────┬─────────┬────────────┬─────────┐
+│ 1  │ John    │ IT         │ Mail    │
+└────┴─────────┴────────────┴─────────┘
+
+        │
+        ▼
+
+Object[]
+
+row[0]
+row[1]
+row[2]
+row[3]
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 CASE 5 : STORED PROCEDURE RETURNS MULTIPLE ROWS
+
+Procedure
+
+GET_IT_EMPLOYEES()
+
+Returns
+
+┌────┬─────────┬──────────┐
+│ ID │ NAME    │ DEPT     │
+├────┼─────────┼──────────┤
+│ 1  │ John    │ IT       │
+│ 2  │ Mike    │ IT       │
+│ 3  │ Steve   │ IT       │
+└────┴─────────┴──────────┘
+
+Execution
+
+StoredProcedureQuery query =
+entityManager.createStoredProcedureQuery(
+        "GET_IT_EMPLOYEES",
+        Employee.class);
+
+query.execute();
+
+List<Employee> employees =
+query.getResultList();
+
+Result
+
+[
+ Employee(...),
+ Employee(...),
+ Employee(...)
+]
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 VISUAL
+
+Stored Procedure
+       │
+       ▼
+
+Result Set
+       │
+       ▼
+
+Employee Row 1
+Employee Row 2
+Employee Row 3
+
+       │
+       ▼
+
+Hibernate Mapping
+
+       │
+       ▼
+
+List<Employee>
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟨 CASE 6 : PROCEDURE RETURNS CUSTOM COLUMNS
+
+Procedure
+
+SELECT
+    ID,
+    NAME,
+    DEPARTMENT
+
+FROM EMPLOYEE
+
+Execution
+
+List<Object[]> rows =
+query.getResultList();
+
+Loop
+
+for(Object[] row : rows){
+
+    Long id =
+        ((Number)row[0]).longValue();
+
+    String name =
+        (String) row[1];
+
+    String department =
+        (String) row[2];
+}
+
+Typically Convert To
+
+DTO
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟪 OUTPUT RETRIEVAL METHODS SUMMARY
+
+┌────────────────────────────────────────────────────┐
+│ OUTPUT TYPE            │ RETRIEVAL METHOD          │
+├────────────────────────────────────────────────────┤
+│ Single Output          │ @Procedure               │
+│ Few OUT Params         │ getOutputParameterValue  │
+│ Many OUT Params        │ DTO Mapping              │
+│ One Row               │ getSingleResult()         │
+│ Multiple Rows         │ getResultList()           │
+│ Entity Rows           │ Employee.class Mapping    │
+│ Custom Columns        │ Object[] / DTO            │
+└────────────────────────────────────────────────────┘
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟩 REAL ENTERPRISE RECOMMENDATION
+
+IF RESULT IS
+
+1 Value
+   │
+   ▼
+Use @Procedure
+
+══════════════════════
+
+5-10 OUT Parameters
+   │
+   ▼
+Use EntityManager +
+StoredProcedureQuery
+
+══════════════════════
+
+20+ OUT Parameters
+   │
+   ▼
+Avoid If Possible
+Use DTO Mapping
+
+══════════════════════
+
+Tabular Data
+(Columns & Rows)
+   │
+   ▼
+Return Result Set
+
+══════════════════════
+
+Entity Data
+   │
+   ▼
+Map Directly To Entity
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🟥 ANTI-PATTERN
+
+Procedure Returning
+
+OUT_1
+OUT_2
+OUT_3
+OUT_4
+OUT_5
+OUT_6
+OUT_7
+OUT_8
+OUT_9
+OUT_10
+OUT_11
+OUT_12
+OUT_13
+OUT_14
+OUT_15
+OUT_16
+OUT_17
+OUT_18
+OUT_19
+OUT_20
+
+Problems:
+
+❌ Hard To Maintain
+❌ Hard To Test
+❌ Hard To Extend
+❌ Difficult Mapping
+❌ Error Prone
+
+Better:
+
+Return
+
+SELECT
+    COL1,
+    COL2,
+    COL3,
+    ...
+    COL20
+
+and map to DTO.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+
+🎯 INTERVIEW ANSWER
+
+Q. How do you handle a Stored Procedure that returns 20 output strings?
+
+A. Use EntityManager and StoredProcedureQuery. Register the OUT parameters using ParameterMode.OUT, execute the procedure, retrieve values using getOutputParameterValue(), and map them into a DTO. However, in enterprise applications, returning a result set (rows and columns) is generally preferred over exposing dozens of OUT parameters because it is more maintainable, extensible, and easier to map into DTOs or entities.
+
+🎯 MEMORY TRICK
+
+Single Value      → @Procedure
+Few OUT Params    → getOutputParameterValue()
+Many OUT Params   → DTO Mapping
+Single Row        → getSingleResult()
+Multiple Rows     → getResultList()
+Entity Data       → Employee.class Mapping
+20+ Outputs       → Prefer Result Set Instead Of OUT Parameters

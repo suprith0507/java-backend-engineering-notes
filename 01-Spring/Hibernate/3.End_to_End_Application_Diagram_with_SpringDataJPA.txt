@@ -1,0 +1,820 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                 COMPLETE SPRING BOOT RUNTIME ARCHITECTURE                  ║
+║                     (TOMCAT → DATABASE END TO END)                         ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+
+
+┌──────────────────────────────────────────────────────────────┐
+│                   APPLICATION STARTUP                        │
+└──────────────────────────────────────────────────────────────┘
+
+Spring Boot Starts
+        │
+        ▼
+
+Scans @Entity Classes
+        │
+        ▼
+
+Builds Entity Metadata
+(Employee → Table Mapping)
+(Relationship Mapping)
+(Column Mapping)
+        │
+        ▼
+
+Creates EntityManagerFactory (Singleton)
+        │
+        ▼
+
+Creates Hikari Connection Pool
+        │
+        ▼
+
+Creates Repository Proxies
+        │
+        ▼
+
+Application Ready
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+┌──────────────────────────────────────────────────────────────┐
+│                   TOMCAT / WEBLOGIC / JBOSS                 │
+└──────────────────────────────────────────────────────────────┘
+
+Owns:
+
+✅ HTTP Request Handling
+
+✅ Thread Pool
+
+✅ Servlet Container
+
+✅ HTTP Connections
+
+Contains:
+
+Thread-1
+Thread-2
+Thread-3
+Thread-N
+
+Example:
+
+100 Requests
+      │
+      ▼
+
+100 Worker Threads
+
+Important:
+
+❌ Spring does NOT create request threads
+
+❌ Hibernate does NOT create request threads
+
+✅ Application Server creates request threads
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+┌──────────────────────────────────────────────────────────────┐
+│                     SPRING MVC LAYER                         │
+└──────────────────────────────────────────────────────────────┘
+
+Owns:
+
+✅ Controllers
+
+✅ Request Mapping
+
+✅ Validation
+
+✅ JSON Conversion
+
+Contains:
+
+@RestController
+
+@GetMapping
+
+@PostMapping
+
+@RequestBody
+
+ResponseEntity
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+┌──────────────────────────────────────────────────────────────┐
+│                SPRING TRANSACTION LAYER                      │
+└──────────────────────────────────────────────────────────────┘
+
+Owns:
+
+✅ Transaction Context
+
+✅ Commit
+
+✅ Rollback
+
+✅ Transaction Lifecycle
+
+✅ Thread Binding
+
+Contains:
+
+@Transactional
+
+TransactionManager
+
+TransactionStatus
+
+TransactionSynchronizationManager
+
+ThreadLocal
+
+Internal Structure:
+
+Thread-25
+      │
+      ▼
+
+Transaction Context
+
+      │
+      ├── Transaction State
+      ├── Rollback Information
+      ├── EntityManager Reference
+      ├── Session Reference
+      └── JDBC Connection Reference
+
+Important:
+
+Every Request Gets Its Own Transaction Context.
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+┌──────────────────────────────────────────────────────────────┐
+│                  SPRING DATA JPA LAYER                       │
+└──────────────────────────────────────────────────────────────┘
+
+Owns:
+
+✅ Repository Abstractions
+
+✅ Repository Proxies
+
+✅ Query Method Parsing
+
+✅ Generated Repository Implementations
+
+Contains:
+
+Repository
+
+CrudRepository
+
+PagingAndSortingRepository
+
+JpaRepository
+
+SimpleJpaRepository
+
+Repository Proxy
+
+Developer Writes:
+
+employeeRepository.findById(1);
+
+Spring Internally Executes:
+
+Repository Proxy
+        │
+        ▼
+SimpleJpaRepository
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+┌──────────────────────────────────────────────────────────────┐
+│                         JPA LAYER                            │
+└──────────────────────────────────────────────────────────────┘
+
+Owns:
+
+✅ Specifications
+
+✅ Contracts
+
+✅ Standard Persistence APIs
+
+Contains:
+
+EntityManagerFactory
+
+EntityManager
+
+Query
+
+TypedQuery
+
+CriteriaBuilder
+
+CriteriaQuery
+
+Persistence Context Contract
+
+Important:
+
+JPA Defines WHAT Should Happen
+
+Hibernate Implements HOW It Happens
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+┌──────────────────────────────────────────────────────────────┐
+│                  ENTITYMANAGERFACTORY                        │
+└──────────────────────────────────────────────────────────────┘
+
+Think:
+
+🏭 Hibernate Factory
+
+🏭 EntityManager Production Plant
+
+Properties:
+
+✅ Heavy Weight
+
+✅ Singleton
+
+✅ Thread Safe
+
+✅ Created Once During Startup
+
+✅ Shared Throughout Application
+
+Contains:
+
+┌────────────────────────────┐
+│ Entity Metadata            │
+└────────────────────────────┘
+
+Employee → EMPLOYEE
+
+Department → DEPARTMENT
+
+Address → ADDRESS
+
+──────────────────────────────
+
+┌────────────────────────────┐
+│ Mapping Information        │
+└────────────────────────────┘
+
+@Column
+
+@OneToOne
+
+@OneToMany
+
+@ManyToOne
+
+@ManyToMany
+
+──────────────────────────────
+
+┌────────────────────────────┐
+│ Database Metadata          │
+└────────────────────────────┘
+
+Primary Keys
+
+Foreign Keys
+
+Relationships
+
+Indexes
+
+──────────────────────────────
+
+┌────────────────────────────┐
+│ SQL Generation Rules       │
+└────────────────────────────┘
+
+Oracle Dialect
+
+MySQL Dialect
+
+Postgres Dialect
+
+──────────────────────────────
+
+Primary Responsibility:
+
+Create EntityManagers
+
+Example:
+
+Request-1
+      │
+      ▼
+EntityManagerFactory
+      │
+      ▼
+EntityManager-1
+
+Request-2
+      │
+      ▼
+EntityManagerFactory
+      │
+      ▼
+EntityManager-2
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+┌──────────────────────────────────────────────────────────────┐
+│                      ENTITYMANAGER                           │
+└──────────────────────────────────────────────────────────────┘
+
+Think:
+
+👨 Worker Created By Factory
+
+Owns:
+
+✅ Entity Operations
+
+✅ Persistence Context Access
+
+✅ Entity Lifecycle Operations
+
+Functions:
+
+find()
+
+persist()
+
+merge()
+
+remove()
+
+createQuery()
+
+Important:
+
+❌ Not Thread Safe
+
+✅ Usually One Per Request/Transaction
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+┌──────────────────────────────────────────────────────────────┐
+│                     HIBERNATE LAYER                          │
+└──────────────────────────────────────────────────────────────┘
+
+Owns:
+
+✅ Session
+
+✅ Persistence Context
+
+✅ First Level Cache
+
+✅ Dirty Checking
+
+✅ Flush Engine
+
+✅ SQL Generation Engine
+
+✅ Entity Tracking
+
+✅ Lazy Loading
+
+✅ Entity State Management
+
+Contains:
+
+SessionFactory
+
+Session
+
+Persistence Context
+
+Entity Snapshot
+
+Dirty Checking Engine
+
+Flush Engine
+
+SQL Generator
+
+Lazy Loading Proxies
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+┌──────────────────────────────────────────────────────────────┐
+│                   PERSISTENCE CONTEXT                        │
+└──────────────────────────────────────────────────────────────┘
+
+Think:
+
+🧠 Hibernate Workspace
+
+or
+
+🧠 Hibernate Memory Area
+
+Contains:
+
+Managed Entities
+
+Entity Snapshots
+
+Entity State Information
+
+Example:
+
+Employee(1)
+
+loaded from database
+
+stored here.
+
+Persistence Context
+
+        │
+        ▼
+
+Acts As
+
+
+
+┌──────────────────────────────────────────────────────────────┐
+│                    FIRST LEVEL CACHE                         │
+└──────────────────────────────────────────────────────────────┘
+
+Example:
+
+findById(1)
+
+executed twice
+
+First Call:
+
+DB Hit
+
+Second Call:
+
+Returned from Cache
+
+No SQL executed.
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+┌──────────────────────────────────────────────────────────────┐
+│                     DIRTY CHECKING                           │
+└──────────────────────────────────────────────────────────────┘
+
+When Entity Loads
+
+Hibernate Stores Snapshot
+
+Example:
+
+Original:
+
+name=John
+
+Developer Changes:
+
+name=David
+
+Hibernate Compares:
+
+John ≠ David
+
+Entity Marked Dirty
+
+Needs Update SQL
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+┌──────────────────────────────────────────────────────────────┐
+│                        FLUSH ENGINE                          │
+└──────────────────────────────────────────────────────────────┘
+
+Purpose:
+
+Convert Memory Changes Into SQL
+
+Example:
+
+update employee
+set name='David'
+where id=1
+
+Important:
+
+✅ SQL Executed
+
+❌ Not Yet Committed
+
+Flush ≠ Commit
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+┌──────────────────────────────────────────────────────────────┐
+│                CONNECTION POOL (HIKARICP)                   │
+└──────────────────────────────────────────────────────────────┘
+
+Owns:
+
+✅ Physical Database Connections
+
+✅ Connection Reuse
+
+✅ Connection Lifecycle
+
+Pool Example:
+
+Connection-1
+
+Connection-2
+
+Connection-3
+
+Connection-10
+
+Request Needs DB Access
+
+        │
+        ▼
+
+Hibernate
+
+        │
+        ▼
+
+Requests Connection
+
+        │
+        ▼
+
+Hikari Returns
+
+Connection-3
+
+After Usage:
+
+Connection Returned To Pool
+
+Important:
+
+❌ Connection Not Closed
+
+✅ Connection Reused
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+┌──────────────────────────────────────────────────────────────┐
+│                        JDBC LAYER                            │
+└──────────────────────────────────────────────────────────────┘
+
+Owns:
+
+✅ SQL Execution
+
+✅ Database Communication
+
+✅ Result Handling
+
+Contains:
+
+Connection
+
+Statement
+
+PreparedStatement
+
+CallableStatement
+
+ResultSet
+
+Important:
+
+JDBC Understands ONLY SQL
+
+Knows Nothing About:
+
+❌ Entity
+
+❌ JPA
+
+❌ Repository
+
+❌ Hibernate
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+┌──────────────────────────────────────────────────────────────┐
+│                      DATABASE LAYER                          │
+└──────────────────────────────────────────────────────────────┘
+
+Owns:
+
+✅ Data Storage
+
+✅ Tables
+
+✅ Indexes
+
+✅ Constraints
+
+✅ Query Execution Plans
+
+Examples:
+
+Oracle
+
+MySQL
+
+PostgreSQL
+
+SQL Server
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+
+                    COMPLETE REQUEST FLOW
+
+┌────────────────────┐
+│ HTTP REQUEST       │
+└─────────┬──────────┘
+          │
+          ▼
+┌────────────────────┐
+│ TOMCAT THREAD-25   │
+└─────────┬──────────┘
+          │
+          ▼
+┌────────────────────┐
+│ CONTROLLER         │
+└─────────┬──────────┘
+          │
+          ▼
+┌────────────────────┐
+│ SERVICE            │
+└─────────┬──────────┘
+          │
+          ▼
+┌────────────────────┐
+│ @TRANSACTIONAL     │
+└─────────┬──────────┘
+          │
+          ▼
+┌────────────────────┐
+│ TRANSACTION        │
+│ CONTEXT CREATED    │
+└─────────┬──────────┘
+          │
+          ▼
+┌────────────────────┐
+│ ENTITYMANAGER      │
+│ FACTORY            │
+└─────────┬──────────┘
+          │ creates
+          ▼
+┌────────────────────┐
+│ ENTITYMANAGER      │
+└─────────┬──────────┘
+          │ wraps
+          ▼
+┌────────────────────┐
+│ HIBERNATE SESSION  │
+└─────────┬──────────┘
+          │ owns
+          ▼
+┌────────────────────┐
+│ PERSISTENCE        │
+│ CONTEXT            │
+└─────────┬──────────┘
+          │
+          ▼
+┌────────────────────┐
+│ FIRST LEVEL CACHE  │
+└─────────┬──────────┘
+          │ miss
+          ▼
+┌────────────────────┐
+│ HIKARI POOL        │
+└─────────┬──────────┘
+          │
+          ▼
+┌────────────────────┐
+│ JDBC               │
+│ PREPAREDSTMT       │
+└─────────┬──────────┘
+          │
+          ▼
+┌────────────────────┐
+│ DATABASE           │
+└─────────┬──────────┘
+          │
+          ▼
+┌────────────────────┐
+│ ENTITY CREATED     │
+└─────────┬──────────┘
+          │
+          ▼
+┌────────────────────┐
+│ DIRTY CHECKING     │
+└─────────┬──────────┘
+          │
+          ▼
+┌────────────────────┐
+│ FLUSH              │
+└─────────┬──────────┘
+          │
+          ▼
+┌────────────────────┐
+│ COMMIT             │
+└─────────┬──────────┘
+          │
+          ▼
+┌────────────────────┐
+│ CONNECTION BACK    │
+│ TO POOL            │
+└─────────┬──────────┘
+          │
+          ▼
+┌────────────────────┐
+│ JSON RESPONSE      │
+└────────────────────┘
+
+
+
+🔥 ULTIMATE ONE-LINE SUMMARY
+
+Tomcat/WebLogic/JBoss owns Threads, Spring MVC owns Request Processing, Spring Transaction Layer owns Transaction Context, Spring Data JPA owns Repository Proxies, EntityManagerFactory owns Entity Metadata and creates EntityManagers, EntityManager wraps Hibernate Session, Session owns Persistence Context, Persistence Context acts as First Level Cache, Dirty Checking detects changes, Flush generates SQL, HikariCP manages Connections, JDBC executes SQL, and the Database stores the actual data permanently.

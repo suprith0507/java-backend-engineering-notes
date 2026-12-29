@@ -1,0 +1,684 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║               SPRING DATA JPA CONFIGURATION MASTER NOTES                   ║
+║                (application.properties DEEP DIVE)                          ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+
+🌟 BIG PICTURE
+
+Everything We Learned Earlier
+
+✅ DataSource
+✅ HikariCP
+✅ EntityManagerFactory
+✅ EntityManager
+✅ Session
+✅ Persistence Context
+✅ First Level Cache
+✅ Dirty Checking
+✅ Flush
+✅ TransactionManager
+✅ Repository Proxies
+✅ JDBC
+✅ Database
+
+Can Be Influenced Through
+
+application.properties
+
+or
+
+application.yml
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                   MASTER CONFIGURATION OWNERSHIP FLOW                      ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+
+application.properties
+
+        │
+        ▼
+
+┌───────────────────────────────┐
+│ spring.datasource.*           │
+└───────────────┬───────────────┘
+                ▼
+         DataSource
+
+                ▼
+
+         HikariCP Pool
+
+                ▼
+
+         Database Connections
+
+
+═══════════════════════════════════════
+
+
+┌───────────────────────────────┐
+│ spring.datasource.hikari.*    │
+└───────────────┬───────────────┘
+                ▼
+
+      Connection Lifecycle
+
+      Connection Count
+
+      Pool Sizing
+
+      Connection Timeout
+
+
+═══════════════════════════════════════
+
+
+┌───────────────────────────────┐
+│ spring.jpa.*                  │
+└───────────────┬───────────────┘
+                ▼
+
+      EntityManagerFactory
+
+      EntityManager
+
+      TransactionManager
+
+      JPA Infrastructure
+
+
+═══════════════════════════════════════
+
+
+┌───────────────────────────────┐
+│ spring.jpa.properties.*       │
+└───────────────┬───────────────┘
+                ▼
+
+      Hibernate Session
+
+      Persistence Context
+
+      SQL Generation
+
+      Dirty Checking
+
+      Batching
+
+      Cache Behavior
+
+
+═══════════════════════════════════════
+
+
+┌───────────────────────────────┐
+│ spring.transaction.*          │
+└───────────────┬───────────────┘
+                ▼
+
+      Transaction Behavior
+
+      Timeout Rules
+
+      Rollback Control
+
+
+═══════════════════════════════════════
+
+
+┌───────────────────────────────┐
+│ spring.jpa.open-in-view       │
+└───────────────┬───────────────┘
+                ▼
+
+      Session Lifetime
+
+      Lazy Loading Behavior
+
+
+═══════════════════════════════════════
+
+
+┌───────────────────────────────┐
+│ spring.jpa.hibernate.*        │
+└───────────────┬───────────────┘
+                ▼
+
+      Table Creation
+
+      Schema Validation
+
+      Schema Updates
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║               DATABASE CONNECTION CONFIGURATION                            ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+
+Properties
+
+spring.datasource.url=
+spring.datasource.username=
+spring.datasource.password=
+spring.datasource.driver-class-name=
+
+
+Example
+
+spring.datasource.url=jdbc:mysql://localhost:3306/employee_db
+
+spring.datasource.username=root
+
+spring.datasource.password=root
+
+spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver
+
+
+Purpose
+
+✅ Create DataSource
+
+✅ Load Database Driver
+
+✅ Connect To Database
+
+✅ Enable Hibernate To Access Database
+
+
+Flow
+
+Properties
+
+      │
+
+      ▼
+
+DataSourceAutoConfiguration
+
+      │
+
+      ▼
+
+DataSource Created
+
+      │
+
+      ▼
+
+Hibernate Uses DataSource
+
+      │
+
+      ▼
+
+Database Connectivity Enabled
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                CONNECTION POOL (HIKARI) CONFIGURATION                      ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+
+Purpose
+
+✅ Connection Management
+
+✅ Performance
+
+✅ Pool Sizing
+
+✅ Connection Reuse
+
+
+Important Properties
+
+
+spring.datasource.hikari.maximum-pool-size=20
+
+spring.datasource.hikari.minimum-idle=5
+
+spring.datasource.hikari.connection-timeout=30000
+
+spring.datasource.hikari.idle-timeout=600000
+
+spring.datasource.hikari.max-lifetime=1800000
+
+
+═══════════════════════════════════════
+
+
+1. maximum-pool-size
+
+
+spring.datasource.hikari.maximum-pool-size=20
+
+
+Meaning
+
+Maximum Database Connections
+
+Allowed In Pool
+
+
+Example
+
+100 Requests
+
+      │
+
+      ▼
+
+20 Connections Available
+
+      │
+
+      ▼
+
+20 Run
+
+80 Wait
+
+
+═══════════════════════════════════════
+
+
+2. minimum-idle
+
+
+spring.datasource.hikari.minimum-idle=5
+
+
+Meaning
+
+Always Keep
+
+5 Connections Ready
+
+
+Benefit
+
+✅ Faster Response
+
+✅ Less Connection Creation
+
+
+═══════════════════════════════════════
+
+
+3. connection-timeout
+
+
+spring.datasource.hikari.connection-timeout=30000
+
+
+Meaning
+
+Wait Maximum 30 Seconds
+
+For Free Connection
+
+
+After Timeout
+
+❌ Connection Timeout Exception
+
+
+═══════════════════════════════════════
+
+
+4. idle-timeout
+
+
+spring.datasource.hikari.idle-timeout=600000
+
+
+Meaning
+
+Close Idle Connections
+
+After 10 Minutes
+
+
+═══════════════════════════════════════
+
+
+5. max-lifetime
+
+
+spring.datasource.hikari.max-lifetime=1800000
+
+
+Meaning
+
+Maximum Time A Connection
+
+Can Stay Alive In Pool
+
+
+After Limit
+
+Connection Refreshed
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                 HIBERNATE SQL LOGGING CONFIGURATION                        ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+
+spring.jpa.show-sql=true
+
+
+Purpose
+
+Show Generated SQL
+
+
+Example Output
+
+select *
+from employee
+
+
+Useful For
+
+✅ Debugging
+
+✅ Learning Hibernate
+
+
+═══════════════════════════════════════
+
+
+spring.jpa.properties.hibernate.format_sql=true
+
+
+Purpose
+
+Beautify SQL
+
+
+Without
+
+select * from employee where id=1
+
+
+With
+
+select *
+from employee
+where id=1
+
+
+Readable Logs
+
+
+═══════════════════════════════════════
+
+
+spring.jpa.properties.hibernate.use_sql_comments=true
+
+
+Purpose
+
+Add Hibernate Comments
+
+Above Generated SQL
+
+Useful During Troubleshooting
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                 SCHEMA GENERATION (DDL) CONFIGURATION                      ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+
+Most Important Property
+
+
+spring.jpa.hibernate.ddl-auto=
+
+
+Controls
+
+✅ Table Creation
+
+✅ Table Update
+
+✅ Table Validation
+
+✅ Schema Lifecycle
+
+
+
+═══════════════════════════════════════
+
+
+1. none
+
+
+spring.jpa.hibernate.ddl-auto=none
+
+
+Hibernate Does
+
+❌ Nothing
+
+No Validation
+
+No Table Creation
+
+No Schema Modification
+
+
+
+═══════════════════════════════════════
+
+
+2. validate
+
+
+spring.jpa.hibernate.ddl-auto=validate
+
+
+Hibernate Checks
+
+✅ Tables Exist
+
+✅ Columns Exist
+
+✅ Mappings Correct
+
+
+If Mismatch
+
+❌ Startup Fails
+
+
+
+═══════════════════════════════════════
+
+
+3. update
+
+
+spring.jpa.hibernate.ddl-auto=update
+
+
+Most Common During Development
+
+
+Example
+
+Add New Field
+
+private String email;
+
+
+Hibernate Automatically
+
+Adds EMAIL Column
+
+
+Benefits
+
+✅ Easy Development
+
+⚠ Not Preferred For Production
+
+
+
+═══════════════════════════════════════
+
+
+4. create
+
+
+spring.jpa.hibernate.ddl-auto=create
+
+
+Every Startup
+
+
+Drop Tables
+
+      ▼
+
+Create New Tables
+
+
+Dangerous
+
+All Existing Data Lost
+
+
+
+═══════════════════════════════════════
+
+
+5. create-drop
+
+
+spring.jpa.hibernate.ddl-auto=create-drop
+
+
+Startup
+
+Create Tables
+
+
+Shutdown
+
+Drop Tables
+
+
+Useful For
+
+✅ Unit Testing
+
+✅ POCs
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                    DATABASE DIALECT CONFIGURATION                          ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+
+Property
+
+
+spring.jpa.database-platform=
+
+
+Examples
+
+
+spring.jpa.database-platform=
+org.hibernate.dialect.MySQLDialect
+
+
+spring.jpa.database-platform=
+org.hibernate.dialect.OracleDialect
+
+
+Purpose
+
+Hibernate Generates
+
+Database Specific SQL
+
+
+Because
+
+MySQL SQL
+
+≠
+
+Oracle SQL
+
+≠
+
+PostgreSQL SQL
+
+
+Hibernate Uses Dialect
+
+To Generate Correct SQL
+
+
+
+══════════════════════════════════════════════════════════════════════════════
+
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                OPEN SESSION IN VIEW (OSIV)                                 ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+
+Property
+
+
+spring.jpa.open-in-view=true
+
+
+Controls
+
+Session Lifetime
+
+
+When TRUE
+
+
+Controller
+    │
+    ▼
+Service
+    │
+    ▼

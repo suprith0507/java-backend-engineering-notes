@@ -1,0 +1,849 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║     TRANSACTION vs ENTITYMANAGER vs PERSISTENCE CONTEXT vs CONNECTION     ║
+║                COMPLETE MASTER NOTES (INTERVIEW READY)                   ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+🟩 MOST IMPORTANT QUESTION
+
+@Service
+public class ProductService {
+
+   @Transactional
+   public void process() {
+
+      repo.findById(1L);
+      repo.findById(2L);
+      repo.save(product1);
+      repo.save(product2);
+      repo.deleteById(10L);
+
+      // Total 10 Repository Calls
+   }
+}
+
+Question:
+
+How many
+
+✅ Transactions
+✅ Persistence Contexts
+✅ EntityManagers
+✅ JDBC Connections
+
+are used?
+
+Answer (Typical Spring Boot + Hibernate + HikariCP):
+
+1 Transaction
+1 EntityManager
+1 Persistence Context
+1 JDBC Connection (usually)
+
+════════════════════════════════════════════════════════════════════════════
+
+🟦 HIGH LEVEL FLOW
+
+@Transactional
+        │
+        ▼
+Transaction Starts
+        │
+        ▼
+EntityManager Created/Bound
+        │
+        ▼
+Persistence Context Created
+        │
+        ▼
+JDBC Connection Borrowed
+        │
+        ▼
+Repository Method #1
+Repository Method #2
+Repository Method #3
+Repository Method #4
+Repository Method #5
+Repository Method #6
+Repository Method #7
+Repository Method #8
+Repository Method #9
+Repository Method #10
+        │
+        ▼
+Flush
+        │
+        ▼
+Commit
+        │
+        ▼
+Connection Returned To Pool
+        │
+        ▼
+Persistence Context Destroyed
+
+════════════════════════════════════════════════════════════════════════════
+
+🟨 COMPLETE INTERNAL ARCHITECTURE
+
+Service Layer
+      │
+      ▼
+@Transactional
+      │
+      ▼
+Spring Transaction Manager
+      │
+      ▼
+EntityManager
+      │
+      ▼
+Persistence Context (L1 Cache)
+      │
+      ▼
+Hibernate Session
+      │
+      ▼
+JDBC Connection
+      │
+      ▼
+Database
+
+════════════════════════════════════════════════════════════════════════════
+
+🟥 RELATIONSHIP BETWEEN COMPONENTS
+
+Transaction
+      │ owns
+      ▼
+EntityManager
+      │ owns
+      ▼
+Persistence Context
+      │ uses
+      ▼
+Hibernate Session
+      │ uses
+      ▼
+JDBC Connection
+      │ talks to
+      ▼
+Database
+
+════════════════════════════════════════════════════════════════════════════
+
+🟩 WHAT HAPPENS WHEN TRANSACTION STARTS?
+
+@Transactional
+public void process() {
+}
+
+Spring/Hibernate performs:
+
+STEP 1
+Start Transaction
+
+STEP 2
+Create/Re-use EntityManager
+
+STEP 3
+Bind EntityManager To Current Thread
+
+STEP 4
+Create Persistence Context
+
+STEP 5
+Acquire Connection From Hikari Pool
+(either immediately or lazily)
+
+STEP 6
+Execute Business Logic
+
+════════════════════════════════════════════════════════════════════════════
+
+🟦 DOES EACH REPOSITORY METHOD GET A NEW CONNECTION?
+
+Example:
+
+@Transactional
+public void process() {
+
+    repo.findById(1L);
+
+    repo.findById(2L);
+
+    repo.save(product);
+
+    repo.deleteById(10L);
+
+    repo.findAll();
+}
+
+Answer:
+
+❌ NO
+
+All repository methods normally reuse the same connection.
+
+Example:
+
+Connection #25 Borrowed
+
+findById()
+    ↓
+Connection #25
+
+save()
+    ↓
+Connection #25
+
+delete()
+    ↓
+Connection #25
+
+findAll()
+    ↓
+Connection #25
+
+commit()
+    ↓
+Connection #25 Returned
+
+════════════════════════════════════════════════════════════════════════════
+
+🟪 WHY MUST SAME CONNECTION BE USED?
+
+Transactions belong to a connection.
+
+Example:
+
+Connection #25
+
+START TRANSACTION
+
+INSERT ...
+
+UPDATE ...
+
+DELETE ...
+
+COMMIT
+
+If Hibernate does:
+
+INSERT → Connection #10
+UPDATE → Connection #15
+DELETE → Connection #21
+
+then:
+
+❌ Same transaction cannot be maintained
+❌ Consistency breaks
+
+Therefore:
+
+Same Transaction
+      ↓
+Same Connection
+
+is normally required.
+
+════════════════════════════════════════════════════════════════════════════
+
+🟨 WHAT IS ACTUALLY BOUND TO THREAD?
+
+Many developers think:
+
+Transaction
+      │
+      ▼
+Connection
+
+Actually Spring binds:
+
+EntityManager
++
+Transaction Context
+
+to the current thread.
+
+Visual:
+
+Thread-1
+   │
+   ▼
+EntityManager
+   │
+   ▼
+Persistence Context
+   │
+   ▼
+Connection
+
+Every repository method accesses the same
+thread-bound EntityManager.
+
+════════════════════════════════════════════════════════════════════════════
+
+🟩 WHAT HAPPENS DURING REPOSITORY CALLS?
+
+@Transactional
+public void process() {
+
+   repo.findById(1L);
+
+   repo.findById(2L);
+
+}
+
+Repository DOES NOT create:
+
+❌ New Transaction
+❌ New EntityManager
+❌ New Connection
+
+Instead:
+
+Repository
+      │
+      ▼
+Current EntityManager
+      │
+      ▼
+Current Persistence Context
+      │
+      ▼
+Current Connection
+      │
+      ▼
+Database
+
+════════════════════════════════════════════════════════════════════════════
+
+🟦 PERSISTENCE CONTEXT (FIRST LEVEL CACHE)
+
+Example:
+
+@Transactional
+public void process() {
+
+   Product p1 =
+       repo.findById(1L).get();
+
+   Product p2 =
+       repo.findById(1L).get();
+}
+
+Question:
+
+How many SQL queries execute?
+
+Answer:
+
+ONLY ONE
+
+════════════════════════════════════════════════════════════════════════════
+
+FLOW
+
+findById(1)
+      │
+      ▼
+SQL Executed
+      │
+      ▼
+Entity Stored In Persistence Context
+
+────────────────────────────
+
+findById(1)
+      │
+      ▼
+Persistence Context Checked
+      │
+      ▼
+Entity Found
+      │
+      ▼
+Returned From Memory
+
+No SQL Generated
+
+════════════════════════════════════════════════════════════════════════════
+
+🟥 CONNECTION vs PERSISTENCE CONTEXT
+
+CONNECTION
+
+Responsible For:
+
+✅ Executing SQL
+✅ Communicating With DB
+✅ Commit
+✅ Rollback
+
+────────────────────────────
+
+PERSISTENCE CONTEXT
+
+Responsible For:
+
+✅ Managing Entities
+✅ Dirty Checking
+✅ First Level Cache
+✅ Identity Management
+
+════════════════════════════════════════════════════════════════════════════
+
+🟨 EXAMPLE
+
+Connection
+
+SELECT
+INSERT
+UPDATE
+DELETE
+
+Database communication.
+
+────────────────────────────
+
+Persistence Context
+
+Product p =
+repo.findById(1L)
+
+Stores:
+
+Product Entity
+
+inside JVM memory.
+
+════════════════════════════════════════════════════════════════════════════
+
+🟩 DIRTY CHECKING EXAMPLE
+
+@Transactional
+public void updatePrice() {
+
+   Product product =
+      repo.findById(1L).get();
+
+   product.setPrice(5000);
+
+}
+
+Notice:
+
+❌ No save()
+
+════════════════════════════════════════════════════════════════════════════
+
+FLOW
+
+Entity Loaded
+      │
+      ▼
+Managed By Persistence Context
+      │
+      ▼
+Price Changed
+      │
+      ▼
+Hibernate Detects Change
+      │
+      ▼
+Transaction Ends
+      │
+      ▼
+Flush
+      │
+      ▼
+UPDATE SQL Generated
+      │
+      ▼
+Commit
+
+════════════════════════════════════════════════════════════════════════════
+
+🟦 WHAT HAPPENS AT TRANSACTION END?
+
+Transaction End
+      │
+      ▼
+Flush Persistence Context
+      │
+      ▼
+Generate Pending SQL
+      │
+      ▼
+Execute SQL
+      │
+      ▼
+COMMIT
+      │
+      ▼
+Close Persistence Context
+      │
+      ▼
+Return Connection To Pool
+
+════════════════════════════════════════════════════════════════════════════
+
+🟪 WHAT HAPPENS WITHOUT @Transactional?
+
+public void process() {
+
+   repo.findById(1L);
+
+   repo.findById(2L);
+
+   repo.findById(3L);
+}
+
+Possible Flow:
+
+findById(1)
+     ↓
+Connection #10
+
+Returned
+
+────────────────────────────
+
+findById(2)
+     ↓
+Connection #17
+
+Returned
+
+────────────────────────────
+
+findById(3)
+     ↓
+Connection #4
+
+Returned
+
+No shared Persistence Context.
+
+May use different connections.
+
+════════════════════════════════════════════════════════════════════════════
+
+🟩 HIKARI CONNECTION POOL
+
+Pool Contains:
+
+Connection #1
+Connection #2
+Connection #3
+Connection #4
+Connection #5
+
+Transaction Starts
+      │
+      ▼
+Hibernate Requests Connection
+      │
+      ▼
+Pool Gives Connection #3
+      │
+      ▼
+Entire Transaction Uses #3
+      │
+      ▼
+Commit
+      │
+      ▼
+Connection #3 Returned To Pool
+
+Important:
+
+Connection is NOT destroyed.
+
+Connection is reused.
+
+════════════════════════════════════════════════════════════════════════════
+
+🟦 LAZY CONNECTION ACQUISITION
+
+Many think:
+
+Transaction Start
+      │
+      ▼
+Immediately Borrow Connection
+
+Not always.
+
+Actual Flow Can Be:
+
+Transaction Start
+      │
+      ▼
+EntityManager Created
+      │
+      ▼
+No Connection Yet
+      │
+      ▼
+First SQL Executes
+      │
+      ▼
+Connection Borrowed
+      │
+      ▼
+Same Connection Reused
+      │
+      ▼
+Commit
+      │
+      ▼
+Returned To Pool
+
+Called:
+
+LAZY CONNECTION ACQUISITION
+
+════════════════════════════════════════════════════════════════════════════
+
+🟨 HOW TO VERIFY WHICH CONNECTION IS USED?
+
+Inject EntityManager
+
+@Service
+@RequiredArgsConstructor
+public class ProductService {
+
+    private final EntityManager entityManager;
+
+    @Transactional
+    public void process() {
+
+        printConnection();
+
+        repo.findById(1L);
+
+        printConnection();
+
+        repo.findById(2L);
+
+        printConnection();
+
+        repo.save(product);
+
+        printConnection();
+    }
+
+    private void printConnection() {
+
+        entityManager
+            .unwrap(Session.class)
+            .doWork(connection -> {
+
+                System.out.println(
+                    "Connection : " +
+                    connection);
+
+                System.out.println(
+                    "HashCode : " +
+                    connection.hashCode());
+            });
+    }
+}
+
+════════════════════════════════════════════════════════════════════════════
+
+🟩 EXPECTED OUTPUT
+
+Connection :
+HikariProxyConnection@123456
+
+HashCode :
+123456
+
+────────────────────────────
+
+Connection :
+HikariProxyConnection@123456
+
+HashCode :
+123456
+
+────────────────────────────
+
+Connection :
+HikariProxyConnection@123456
+
+HashCode :
+123456
+
+Same HashCode.
+
+Same Connection.
+
+Therefore:
+
+All repository methods are using the same JDBC connection.
+
+════════════════════════════════════════════════════════════════════════════
+
+🟦 HOW TO ENABLE TRANSACTION LOGGING?
+
+application.properties
+
+spring.jpa.show-sql=true
+
+logging.level.org.hibernate.SQL=DEBUG
+
+logging.level.org.springframework.transaction=TRACE
+
+logging.level.org.hibernate.resource.jdbc=TRACE
+
+These logs help verify:
+
+✅ Transaction Begin
+✅ Connection Acquisition
+✅ SQL Execution
+✅ Flush
+✅ Commit
+✅ Connection Release
+
+════════════════════════════════════════════════════════════════════════════
+
+🟪 COMPLETE REAL-WORLD EXAMPLE
+
+@Transactional
+public void process() {
+
+   Product p1 =
+      repo.findById(1L).get();
+
+   Product p2 =
+      repo.findById(2L).get();
+
+   p1.setPrice(500);
+
+   repo.deleteById(10L);
+
+   repo.findAll();
+}
+
+Runtime Flow:
+
+Start Transaction
+      │
+      ▼
+Create EntityManager
+      │
+      ▼
+Create Persistence Context
+      │
+      ▼
+Borrow Connection #12
+      │
+      ▼
+SELECT Product #1
+      │
+      ▼
+Store In Persistence Context
+      │
+      ▼
+SELECT Product #2
+      │
+      ▼
+Store In Persistence Context
+      │
+      ▼
+Modify Product #1
+      │
+      ▼
+Dirty Checking Marks Entity
+      │
+      ▼
+DELETE Queued
+      │
+      ▼
+findAll()
+      │
+      ▼
+Flush
+      │
+      ▼
+Generate UPDATE SQL
+      │
+      ▼
+Execute DELETE SQL
+      │
+      ▼
+COMMIT
+      │
+      ▼
+Return Connection #12 To Pool
+
+════════════════════════════════════════════════════════════════════════════
+
+🎯 INTERVIEW ANSWER
+
+When a @Transactional service method invokes multiple repository methods,
+Spring creates a single transaction and usually a single EntityManager and
+Persistence Context for the current thread. Hibernate typically acquires one
+JDBC connection from the connection pool and reuses that same connection for
+all repository operations within the transaction. The Persistence Context
+acts as a first-level cache and stores managed entities, preventing repeated
+database access for the same entity. At transaction completion, Hibernate
+flushes pending changes, executes required SQL statements, commits or rolls
+back the transaction, destroys the Persistence Context, and returns the JDBC
+connection back to the connection pool.
+
+════════════════════════════════════════════════════════════════════════════
+
+🔥 GOLDEN RULES
+
+1 Transaction
+      =
+1 EntityManager
+
+1 EntityManager
+      =
+1 Persistence Context
+
+1 Transaction
+      =
+Usually 1 JDBC Connection
+
+10 Repository Calls
+Inside Same Transaction
+      =
+Same EntityManager
+Same Persistence Context
+Same Connection
+
+Persistence Context
+      =
+Stores Entities
+
+Connection
+      =
+Executes SQL
+
+Connection Pool
+      =
+Stores Reusable Connections
+
+Transaction End
+      =
+Flush + Commit + Return Connection
+
+To Prove Connection Reuse:
+
+entityManager
+   .unwrap(Session.class)
+   .doWork(connection ->
+        System.out.println(
+            connection.hashCode()
+        ));
+
+Same HashCode
+      =
+Same JDBC Connection

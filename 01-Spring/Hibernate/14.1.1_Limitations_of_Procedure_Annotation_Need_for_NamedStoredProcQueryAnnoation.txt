@@ -1,0 +1,482 @@
+╔════════════════════════════════════════════════════════════════════════════════════╗
+║           @Procedure vs @NamedStoredProcedureQuery LIMITATION                     ║
+║                WHY NAMED STORED PROC EXISTS IN JPA                               ║
+╚════════════════════════════════════════════════════════════════════════════════════╝
+
+Many developers assume:
+
+@Procedure
+       ↓
+Complete Stored Procedure Support
+
+Reality:
+
+@Procedure
+       ↓
+Simple Stored Procedure Invocation
+
+@NamedStoredProcedureQuery
+       ↓
+Complete Stored Procedure Metadata Definition
+
+════════════════════════════════════════════════════════════════════════════════════
+
+🟦 SIMPLE CASE : ONE INPUT + ONE OUTPUT
+
+Procedure:
+
+CREATE PROCEDURE getProductName(
+    IN p_product_id BIGINT,
+    OUT o_product_name VARCHAR(100)
+)
+BEGIN
+    SELECT product_name
+    INTO o_product_name
+    FROM product_table
+    WHERE id=p_product_id;
+END;
+
+Repository:
+
+@Procedure("getProductName")
+String getProductName(Integer id);
+
+Why this works:
+
+Input:
+    Integer id
+
+Output:
+    String
+
+Spring can infer:
+
+id
+ ↓
+IN Parameter
+
+String Return Type
+ ↓
+OUT Parameter
+
+Flow:
+
+Repository
+    ↓
+@Procedure
+    ↓
+Hibernate
+    ↓
+CallableStatement
+    ↓
+CALL getProductName(?,?)
+    ↓
+OUT Value
+    ↓
+String
+
+Simple ✅
+
+════════════════════════════════════════════════════════════════════════════════════
+
+🟩 WHAT @Procedure ACTUALLY KNOWS
+
+When Spring sees:
+
+@Procedure("getProductName")
+
+it knows:
+
+✅ Procedure Name
+
+It can often infer:
+
+✅ Single Input
+✅ Single Output
+
+But it does NOT have a place to explicitly define:
+
+❌ All IN Parameters
+❌ All OUT Parameters
+❌ INOUT Parameters
+❌ Types
+❌ Modes
+
+════════════════════════════════════════════════════════════════════════════════════
+
+🟥 COMPLEX CASE
+
+Procedure:
+
+CREATE PROCEDURE getProductSummary(
+
+    IN p_product_id BIGINT,
+    IN p_tax DOUBLE,
+    IN p_discount DOUBLE,
+
+    OUT o_name VARCHAR(100),
+    OUT o_price DOUBLE,
+    OUT o_tax_amount DOUBLE,
+    OUT o_final_price DOUBLE,
+    OUT o_discount_price DOUBLE
+
+)
+
+Now ask yourself:
+
+Repository:
+
+@Procedure("getProductSummary")
+???
+
+What should return type be?
+
+String ?
+
+Double ?
+
+Object[] ?
+
+Map ?
+
+DTO ?
+
+Spring cannot safely determine this.
+
+════════════════════════════════════════════════════════════════════════════════════
+
+🟥 BIGGEST LIMITATION OF @Procedure
+
+Many developers want to write:
+
+@Procedure("getProductSummary")
+SomeDTO execute(
+
+    @In("p_product_id")
+    Long id,
+
+    @In("p_tax")
+    Double tax,
+
+    @Out("o_name")
+    String name
+
+);
+
+But Spring Data JPA provides NO annotations like:
+
+❌ @In
+❌ @Out
+❌ @RegisterInParameter
+❌ @RegisterOutParameter
+
+Repository methods cannot explicitly register parameter metadata.
+
+════════════════════════════════════════════════════════════════════════════════════
+
+🟨 INFORMATION MISSING WITHOUT NAMED STORED PROC
+
+Without @NamedStoredProcedureQuery:
+
+Spring Knows:
+
+✅ Procedure Name
+
+Spring Does NOT Explicitly Know:
+
+❌ Input Parameter Names
+❌ Output Parameter Names
+❌ Parameter Directions
+❌ Parameter Types
+❌ INOUT Parameters
+❌ Result Definitions
+
+════════════════════════════════════════════════════════════════════════════════════
+
+🟦 WHY @NamedStoredProcedureQuery EXISTS
+
+Purpose:
+
+Register Procedure Metadata During Startup
+
+Example:
+
+@NamedStoredProcedureQuery(
+
+    name="Product.summary",
+
+    procedureName="getProductSummary",
+
+    parameters={
+
+        @StoredProcedureParameter(
+            mode=IN,
+            name="p_product_id",
+            type=Long.class
+        ),
+
+        @StoredProcedureParameter(
+            mode=IN,
+            name="p_tax",
+            type=Double.class
+        ),
+
+        @StoredProcedureParameter(
+            mode=OUT,
+            name="o_name",
+            type=String.class
+        ),
+
+        @StoredProcedureParameter(
+            mode=OUT,
+            name="o_price",
+            type=Double.class
+        ),
+
+        @StoredProcedureParameter(
+            mode=OUT,
+            name="o_final_price",
+            type=Double.class
+        )
+    }
+)
+
+Now Hibernate knows EVERYTHING.
+
+════════════════════════════════════════════════════════════════════════════════════
+
+🟩 WHAT HAPPENS DURING APPLICATION STARTUP?
+
+Application Starts
+       ↓
+Entity Scan
+       ↓
+@NamedStoredProcedureQuery Found
+       ↓
+Hibernate Registers Metadata
+
+Stored Metadata:
+
+Procedure Name
+     ↓
+getProductSummary
+
+Parameters
+     ↓
+p_product_id → IN
+
+p_tax → IN
+
+o_name → OUT
+
+o_price → OUT
+
+o_final_price → OUT
+
+Types
+     ↓
+Long
+Double
+String
+Double
+Double
+
+Hibernate stores complete procedure contract.
+
+════════════════════════════════════════════════════════════════════════════════════
+
+🟦 RUNTIME FLOW WITH NAMED STORED PROC
+
+Repository:
+
+@Procedure(
+    name="Product.summary"
+)
+Map<String,Object> execute(...)
+
+Flow:
+
+Repository
+     ↓
+Procedure Name Lookup
+     ↓
+Hibernate Metadata Registry
+     ↓
+Find Product.summary
+     ↓
+Procedure Definition Found
+     ↓
+Parameter Definitions Found
+     ↓
+Build StoredProcedureQuery
+     ↓
+Build CallableStatement
+     ↓
+Execute Database Procedure
+     ↓
+Read OUT Parameters
+     ↓
+Return Result
+
+════════════════════════════════════════════════════════════════════════════════════
+
+🟨 WITHOUT NAMED STORED PROC
+
+Repository
+     ↓
+@Procedure
+     ↓
+Hibernate
+     ↓
+Tries To Infer Metadata
+     ↓
+Works For Simple Cases
+     ↓
+Becomes Difficult For Many Inputs/Outputs
+
+Good For:
+
+✅ 1 IN + 1 OUT
+✅ Small Procedures
+✅ Simple Return Types
+
+════════════════════════════════════════════════════════════════════════════════════
+
+🟪 WITH NAMED STORED PROC
+
+Repository
+     ↓
+@Procedure(name="...")
+     ↓
+Metadata Already Registered
+     ↓
+Hibernate Already Knows:
+       • Procedure Name
+       • IN Parameters
+       • OUT Parameters
+       • Types
+       • Modes
+     ↓
+Execute
+
+Good For:
+
+✅ Many IN Parameters
+✅ Many OUT Parameters
+✅ INOUT Parameters
+✅ Large Enterprise Procedures
+✅ Explicit Metadata
+✅ Startup Validation
+
+════════════════════════════════════════════════════════════════════════════════════
+
+🟦 ALTERNATIVE WITHOUT @NamedStoredProcedureQuery
+
+Use EntityManager Directly
+
+StoredProcedureQuery query =
+    entityManager
+        .createStoredProcedureQuery(
+            "getProductSummary"
+        );
+
+query.registerStoredProcedureParameter(
+       "p_product_id",
+       Long.class,
+       ParameterMode.IN);
+
+query.registerStoredProcedureParameter(
+       "o_name",
+       String.class,
+       ParameterMode.OUT);
+
+query.registerStoredProcedureParameter(
+       "o_price",
+       Double.class,
+       ParameterMode.OUT);
+
+query.setParameter(
+       "p_product_id",
+       1L);
+
+query.execute();
+
+This is effectively what Hibernate generates internally from:
+
+@NamedStoredProcedureQuery
+
+════════════════════════════════════════════════════════════════════════════════════
+
+🟥 IMPORTANT LIMITATION
+
+Repository Interface + @Procedure ALONE
+
+Can Do:
+
+✅ Procedure Invocation
+✅ Simple Input Parameters
+✅ Single Output Value
+
+Cannot Explicitly Do:
+
+❌ Register Multiple OUT Parameters
+❌ Register Parameter Modes
+❌ Register Parameter Types
+❌ Register Complex Procedure Contracts
+
+For those you need either:
+
+✅ @NamedStoredProcedureQuery
+OR
+✅ EntityManager.createStoredProcedureQuery()
+
+════════════════════════════════════════════════════════════════════════════════════
+
+🎯 GOLDEN INTERVIEW SUMMARY
+
+@Procedure
+    ↓
+Simple Procedure Caller
+    ↓
+Best For:
+       1 IN + 1 OUT
+       Simple Procedures
+       Simple Return Types
+
+@NamedStoredProcedureQuery
+    ↓
+Procedure Metadata Registry
+    ↓
+Registers:
+       Procedure Name
+       IN Parameters
+       OUT Parameters
+       INOUT Parameters
+       Types
+       Modes
+    ↓
+Best For:
+       Multiple Inputs
+       Multiple Outputs
+       Enterprise Procedures
+
+EntityManager.createStoredProcedureQuery()
+    ↓
+Programmatic Version Of
+@NamedStoredProcedureQuery
+
+Golden Rule:
+
+1 IN + 1 OUT
+      ↓
+@Procedure ✅
+
+Multiple IN + Multiple OUT
+      ↓
+@NamedStoredProcedureQuery ✅
+
+Need Full Manual Control
+      ↓
+EntityManager.createStoredProcedureQuery() ✅
+
+Repository @Procedure by itself is intentionally lightweight and does not expose annotations to explicitly define a complete stored procedure contract. That's the exact reason JPA introduced @NamedStoredProcedureQuery.

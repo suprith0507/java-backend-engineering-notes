@@ -1,0 +1,742 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║          QUERY vs NATIVE QUERY vs PROCEDURE vs NAMED VARIANTS                      ║
+║                    THE COMPLETE JPA/HIBERNATE HIERARCHY                            ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+JPA provides FOUR major concepts:
+
+1. Direct JPQL Query
+2. Named JPQL Query
+3. Direct Native SQL Query
+4. Named Native SQL Query
+5. Direct Stored Procedure Call
+6. Named Stored Procedure Definition
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+🟦 QUERY FAMILY (JPQL)
+
+Direct JPQL:
+
+@Query(
+    "select p from ProductEntity p where p.name=:name"
+)
+
+Characteristics:
+
+✅ Query written inside repository
+✅ Uses Entity Name
+✅ Uses Java Field Names
+✅ Hibernate converts JPQL → SQL
+
+Flow:
+
+Repository
+     ↓
+@Query
+     ↓
+JPQL
+     ↓
+Hibernate
+     ↓
+SQL
+     ↓
+Database
+
+Example:
+
+@Query("""
+       select p
+       from ProductEntity p
+       where p.name=:name
+       """)
+List<ProductEntity> findByName(String name);
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+🟩 NAMEDQUERY FAMILY (JPQL)
+
+@Entity
+
+@NamedQuery(
+ name="Product.findByName",
+ query="""
+       select p
+       from ProductEntity p
+       where p.name=:name
+       """
+)
+
+public class ProductEntity{}
+
+Repository:
+
+@Query(name="Product.findByName")
+List<ProductEntity> findByName(String name);
+
+Characteristics:
+
+✅ JPQL
+✅ Defined once
+✅ Registered during startup
+✅ Reusable across repositories
+✅ Validated during startup
+
+Flow:
+
+Application Startup
+        ↓
+@Entity Scanned
+        ↓
+@NamedQuery Found
+        ↓
+Hibernate Metadata Registry
+        ↓
+Repository References Query By Name
+
+Think:
+
+@NamedQuery
+      =
+Stored JPQL Definition
+
+@Query
+      =
+JPQL Body
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+🟨 NATIVE SQL FAMILY
+
+Direct Native SQL:
+
+@Query(
+ value="""
+       select *
+       from product_table
+       where product_name=:name
+       """,
+ nativeQuery=true
+)
+
+Characteristics:
+
+✅ SQL
+✅ Table Names
+✅ Column Names
+✅ No JPQL Conversion
+
+Flow:
+
+Repository
+     ↓
+Native SQL
+     ↓
+JDBC
+     ↓
+Database
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+🟪 NAMEDNATIVEQUERY FAMILY
+
+@Entity
+
+@NamedNativeQuery(
+ name="Product.findByNameSQL",
+ query="""
+       select *
+       from product_table
+       where product_name=:name
+       """
+)
+
+Repository:
+
+@Query(
+  name="Product.findByNameSQL",
+  nativeQuery=true
+)
+
+Characteristics:
+
+✅ SQL stored once
+✅ Reusable
+✅ Registered during startup
+
+Think:
+
+@NamedNativeQuery
+       =
+Stored SQL Definition
+
+
+
+     ISSUE:
+	 
+	 ╔══════════════════════════════════════════════════════════════════════════════╗
+║           WHY @NamedQuery WORKED without any  resultClass=ProductEntity.class BUT @NamedNativeQuery FAILED              ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+✅ @NamedQuery = JPQL
+✅ @NamedNativeQuery = SQL
+❌ They are NOT handled the same internally
+
+═══════════════════════════════════════════════════════════════════════════════
+
+🟦 @NamedQuery (WORKED)
+
+@NamedQuery(
+ name="getProductListbyIdJPQL",
+ query="select e from ProductEntity e where e.name=?1"
+)
+
+Important:
+
+select e
+from ProductEntity e
+
+Hibernate immediately sees:
+
+┌──────────────────────┐
+│ Result Type          │
+│ = ProductEntity      │
+└──────────────────────┘
+
+Flow:
+
+JPQL
+  ↓
+ProductEntity Visible
+  ↓
+Hibernate Knows Result Type
+  ↓
+Generates SQL
+  ↓
+Database
+  ↓
+ProductEntity Objects
+  ↓
+List<ProductEntity>
+
+No extra mapping needed ✅
+
+═══════════════════════════════════════════════════════════════════════════════
+
+🟨 @NamedNativeQuery (FAILED)
+
+@NamedNativeQuery(
+ name="getProductListbyIdSQL",
+ query="""
+ select *
+ from product_table
+ where product_name=?1
+ """
+)
+
+Important:
+
+select *
+from product_table
+
+Hibernate sees:
+
+❌ ProductEntity NOT visible
+✅ Only table name visible
+
+Hibernate asks:
+
+"What should this row become?"
+
+Possibilities:
+
+ProductEntity ?
+DTO ?
+Map ?
+Tuple ?
+Object[] ?
+
+Cannot determine safely.
+
+Fallback:
+
+Database Row
+      ↓
+Object[]
+
+Example:
+
+[1,"Santoor",200.0]
+
+═══════════════════════════════════════════════════════════════════════════════
+
+🟥 YOUR ACTUAL ERROR
+
+Hibernate executed SQL successfully:
+
+select * from product_table e where e.product_name=?
+
+Database returned rows successfully.
+
+Then:
+
+Object[]
+      ↓
+Repository Expected ProductEntity
+      ↓
+Conversion Failed
+
+Error:
+
+Failed to convert from type
+
+java.lang.Object[]
+
+to
+
+ProductEntity
+
+═══════════════════════════════════════════════════════════════════════════════
+
+🟩 FIX
+
+@NamedNativeQuery(
+    name="getProductListbyIdSQL",
+
+    query="""
+          select *
+          from product_table
+          where product_name=?1
+          """,
+
+    resultClass=ProductEntity.class
+)
+
+Now Hibernate knows:
+
+Database Row
+      ↓
+ProductEntity
+      ↓
+List<ProductEntity>
+
+Success ✅
+
+═══════════════════════════════════════════════════════════════════════════════
+
+🟪 INTERNAL COMPARISON
+
+@NamedQuery
+
+select e
+from ProductEntity e
+
+       ↓
+
+Entity Visible
+
+       ↓
+
+Hibernate Knows Result Type
+
+       ↓
+
+ProductEntity
+
+
+
+@NamedNativeQuery
+
+select *
+from product_table
+
+       ↓
+
+Only Table Visible
+
+       ↓
+
+Result Type Unknown
+
+       ↓
+
+Object[]
+
+═══════════════════════════════════════════════════════════════════════════════
+
+🟦 WHY @Query(nativeQuery=true) OFTEN WORKS
+
+@Query(
+ value="select * from product_table",
+ nativeQuery=true
+)
+List<ProductEntity>
+
+Spring Data can often infer:
+
+Method Return Type
+       ↓
+List<ProductEntity>
+       ↓
+Map rows to ProductEntity
+
+But @NamedNativeQuery metadata itself may not contain enough information.
+
+Therefore:
+
+resultClass=ProductEntity.class
+
+is the safest and most explicit solution.
+
+═══════════════════════════════════════════════════════════════════════════════
+
+🎯 GOLDEN INTERVIEW SUMMARY
+
+@NamedQuery
+      ↓
+JPQL
+      ↓
+References Entity Directly
+      ↓
+Hibernate Automatically Knows Result Type
+      ↓
+No resultClass Required
+
+
+@NamedNativeQuery
+      ↓
+SQL
+      ↓
+References Table Directly
+      ↓
+Hibernate May Not Know Result Type
+      ↓
+Can Return Object[]
+      ↓
+Specify:
+
+resultClass = ProductEntity.class
+
+Rule:
+
+JPQL → Entity already visible → automatic mapping ✅
+SQL  → Only table visible → explicit mapping often required ✅
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+
+
+
+
+
+
+
+
+
+
+🟥 PROCEDURE FAMILY
+
+Direct Procedure Call:
+
+@Procedure(
+    procedureName="getProductSummary"
+)
+
+Characteristics:
+
+✅ Calls database procedure
+✅ Uses CallableStatement
+✅ Good for IN/OUT parameters
+
+Example:
+
+@Procedure("getProductCount")
+Integer getProductCount();
+
+Flow:
+
+Repository
+     ↓
+@Procedure
+     ↓
+StoredProcedureQuery
+     ↓
+CallableStatement
+     ↓
+Database Procedure
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+🟦 NAMED STORED PROCEDURE FAMILY
+
+@Entity
+
+@NamedStoredProcedureQuery(
+
+    name="Product.productSummary",
+
+    procedureName="getProductSummary",
+
+    parameters={
+
+        @StoredProcedureParameter(
+            mode=ParameterMode.IN,
+            name="p_product_id",
+            type=Long.class
+        ),
+
+        @StoredProcedureParameter(
+            mode=ParameterMode.OUT,
+            name="o_product_name",
+            type=String.class
+        )
+
+    }
+
+)
+
+public class ProductEntity {}
+
+Repository:
+
+@Procedure(
+    name="Product.productSummary"
+)
+Map<String,Object> getSummary(Long id);
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+🟨 WHAT DOES @NamedStoredProcedureQuery STORE?
+
+Unlike Querys, Procedures need much more metadata.
+
+Hibernate stores:
+
+✅ Procedure Name
+✅ IN Parameters
+✅ OUT Parameters
+✅ INOUT Parameters
+✅ Java Types
+✅ Parameter Direction
+
+Example:
+
+Procedure:
+
+getProductSummary
+
+IN p_product_id
+
+OUT o_name
+OUT o_price
+OUT o_tax
+
+Hibernate Startup Stores:
+
+┌─────────────────────────────┐
+│ getProductSummary           │
+├─────────────────────────────┤
+│ p_product_id   → IN         │
+│ o_name         → OUT        │
+│ o_price        → OUT        │
+│ o_tax          → OUT        │
+└─────────────────────────────┘
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+🟥 WHY DO WE HAVE @NamedNativeQuery BUT NOT @NamedNativeStoredProcedureQuery?
+
+This is the most important concept.
+
+Queries exist in TWO languages:
+
+1. JPQL
+2. SQL
+
+Therefore JPA needs:
+
+@NamedQuery
+      ↓
+JPQL
+
+@NamedNativeQuery
+      ↓
+SQL
+
+Because Hibernate must know:
+
+"Should I convert this JPQL to SQL?"
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+🟨 QUERY WORLD
+
+JPQL Query
+
+select p
+from ProductEntity p
+
+        ↓
+
+Hibernate Converts
+
+        ↓
+
+SQL
+
+select *
+from product_table
+
+Therefore:
+
+@NamedQuery
+@NamedNativeQuery
+
+Both are required.
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+🟩 PROCEDURE WORLD
+
+Stored Procedures have NO JPQL equivalent.
+
+JPQL does NOT support:
+
+CREATE PROCEDURE
+CALL PROCEDURE
+
+Procedures are ALWAYS database-native.
+
+Examples:
+
+CALL getProductInfo()
+
+CALL updateProductPrice()
+
+CALL calculateTax()
+
+All are already:
+
+✅ Native
+✅ Database Specific
+
+Therefore JPA does NOT need:
+
+@NamedNativeStoredProcedureQuery
+
+because every stored procedure is already native.
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+🟪 WHY DID JPA CREATE @NamedStoredProcedureQuery?
+
+Because procedure definitions need metadata.
+
+Not merely:
+
+Procedure Name
+
+But also:
+
+✅ Procedure Name
+✅ Parameter Names
+✅ Parameter Types
+✅ Parameter Modes
+✅ Result Metadata
+
+Thus:
+
+@NamedStoredProcedureQuery
+
+acts as:
+
+"Procedure Metadata Registry"
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+🟦 COMPLETE JPA HIERARCHY
+
+JPQL WORLD
+══════════
+
+@Query
+      ↓
+Direct JPQL
+
+@NamedQuery
+      ↓
+Stored JPQL Metadata
+
+
+SQL WORLD
+═════════
+
+@Query(nativeQuery=true)
+      ↓
+Direct SQL
+
+@NamedNativeQuery
+      ↓
+Stored SQL Metadata
+
+
+PROCEDURE WORLD
+═══════════════
+
+@Procedure
+      ↓
+Direct Procedure Call
+
+@NamedStoredProcedureQuery
+      ↓
+Stored Procedure Metadata
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+🟩 WHAT EACH ONE STORES
+
+@Query
+     ↓
+Actual JPQL text
+
+@NamedQuery
+     ↓
+JPQL metadata
+
+@Query(nativeQuery=true)
+     ↓
+Actual SQL text
+
+@NamedNativeQuery
+     ↓
+SQL metadata
+
+@Procedure
+     ↓
+Procedure execution
+
+@NamedStoredProcedureQuery
+     ↓
+Procedure metadata
+     + IN Params
+     + OUT Params
+     + Types
+     + Modes
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+🎯 GOLDEN INTERVIEW SUMMARY
+
+JPQL exists in TWO layers:
+    Direct  → @Query
+    Named   → @NamedQuery
+
+SQL exists in TWO layers:
+    Direct  → @Query(nativeQuery=true)
+    Named   → @NamedNativeQuery
+
+Stored Procedures exist in TWO layers:
+    Direct Call        → @Procedure
+    Stored Definition  → @NamedStoredProcedureQuery
+
+There is NO @NamedNativeStoredProcedureQuery because stored procedures are already native database objects. Querys have JPQL and SQL variants, but procedures exist only in native database form, so a single annotation (@NamedStoredProcedureQuery) is sufficient.

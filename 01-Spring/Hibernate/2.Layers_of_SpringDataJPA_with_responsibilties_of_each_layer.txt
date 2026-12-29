@@ -1,0 +1,99 @@
+┌─────────────────────────────────────┐
+│          CLIENT / POSTMAN           │
+└─────────────────────────────────────┘
+                   │
+                   ▼
+┌─────────────────────────────────────┐
+│       EMBEDDED TOMCAT SERVER        │
+│                                     │
+│  Thread Pool                        │
+│  Thread-1                           │
+│  Thread-2                           │
+│  Thread-3                           │
+└─────────────────────────────────────┘
+                   │
+                   ▼
+┌─────────────────────────────────────┐
+│         SPRING MVC LAYER            │
+│                                     │
+│ Controller                          │
+│ Request Mapping                     │
+│ JSON Conversion                     │
+└─────────────────────────────────────┘
+                   │
+                   ▼
+┌─────────────────────────────────────┐
+│         SERVICE LAYER               │
+│                                     │
+│ Business Logic                      │
+│ @Transactional                      │
+└─────────────────────────────────────┘
+                   │
+                   ▼
+┌─────────────────────────────────────┐
+│       TRANSACTION CONTEXT           │
+│                                     │
+│ Transaction Manager                 │
+│ TransactionStatus                   │
+│ ThreadLocal Binding                 │
+└─────────────────────────────────────┘
+                   │
+                   ▼
+┌─────────────────────────────────────┐
+│      SPRING DATA JPA LAYER          │
+│                                     │
+│ Repository Proxy                    │
+│ JpaRepository                       │
+│ CrudRepository                      │
+│ SimpleJpaRepository                 │
+└─────────────────────────────────────┘
+                   │
+                   ▼
+┌─────────────────────────────────────┐
+│             JPA LAYER               │
+│                                     │
+│ EntityManagerFactory                │
+│ EntityManager                       │
+│ Persistence Context API             │
+└─────────────────────────────────────┘
+                   │
+                   ▼
+┌─────────────────────────────────────┐
+│         HIBERNATE LAYER             │
+│                                     │
+│ SessionFactory                      │
+│ Session                             │
+│ First Level Cache                   │
+│ Dirty Checking Engine               │
+│ Flush Engine                        │
+│ SQL Generation Engine               │
+│ Entity State Manager                │
+└─────────────────────────────────────┘
+                   │
+                   ▼
+┌─────────────────────────────────────┐
+│       CONNECTION POOL LAYER         │
+│                                     │
+│ HikariCP                            │
+│ Connection-1                        │
+│ Connection-2                        │
+│ Connection-3                        │
+└─────────────────────────────────────┘
+                   │
+                   ▼
+┌─────────────────────────────────────┐
+│            JDBC LAYER               │
+│                                     │
+│ Connection                          │
+│ PreparedStatement                   │
+│ ResultSet                           │
+└─────────────────────────────────────┘
+                   │
+                   ▼
+┌─────────────────────────────────────┐
+│            DATABASE                 │
+│                                     │
+│ Oracle                              │
+│ MySQL                               │
+│ PostgreSQL                          │
+└─────────────────────────────────────┘

@@ -1,0 +1,607 @@
+🌟🌟🌟 SPRING DATA JPA AUDITING - COMPLETE MASTER NOTES 🌟🌟🌟
+
+🟢 WHAT IS JPA AUDITING?
+
+JPA Auditing is a Spring Data JPA feature that automatically tracks:
+
+✅ Who created a record
+✅ When a record was created
+✅ Who modified a record
+✅ When a record was modified
+
+Without Auditing, developers must manually write:
+
+createdAt = LocalDateTime.now();
+updatedAt = LocalDateTime.now();
+createdBy = "Suprith";
+updatedBy = "Admin";
+
+for every INSERT and UPDATE operation.
+
+Auditing automates this entire process.
+
+════════════════════════════════════════════════════════════
+
+🎯 COMPLETE AUDITING ARCHITECTURE
+
+@EnableJpaAuditing
+          ↓
+Activates Auditing Framework
+          ↓
+@EntityListeners(AuditingEntityListener.class)
+          ↓
+Listens To Persist & Update Events
+          ↓
+AuditorAware
+          ↓
+Provides Current Logged-In User
+          ↓
+@CreatedDate
+@CreatedBy
+@LastModifiedDate
+@LastModifiedBy
+          ↓
+Fields Automatically Populated
+
+════════════════════════════════════════════════════════════
+
+🟢 STEP 1 : ENABLE AUDITING ENGINE
+
+@Configuration
+@EnableJpaAuditing
+public class JpaAuditConfig {
+}
+
+Purpose:
+
+@EnableJpaAuditing acts as the MASTER SWITCH.
+
+Without:
+
+@EnableJpaAuditing
+
+Spring completely ignores:
+
+@CreatedDate
+@CreatedBy
+@LastModifiedDate
+@LastModifiedBy
+
+Think:
+
+@EnableJpaAuditing
+=
+START THE AUDITING ENGINE
+
+════════════════════════════════════════════════════════════
+
+🟢 STEP 2 : PROVIDE CURRENT USER USING AuditorAware
+
+Problem:
+
+Spring knows:
+
+✅ Current Time
+
+But Spring does NOT know:
+
+❌ Current User
+
+Therefore we provide AuditorAware.
+
+Example:
+
+@Component
+public class AuditorAwareImpl
+        implements AuditorAware<String> {
+
+    @Override
+    public Optional<String> getCurrentAuditor() {
+
+        return Optional.of("Suprith");
+    }
+}
+
+Purpose:
+
+Whenever Spring needs value for:
+
+@CreatedBy
+@LastModifiedBy
+
+it executes:
+
+getCurrentAuditor()
+
+and takes the returned value.
+
+Think:
+
+AuditorAware
+=
+Current User Provider
+
+════════════════════════════════════════════════════════════
+
+🟢 ENTERPRISE IMPLEMENTATION OF AuditorAware
+
+Usually integrated with Spring Security.
+
+@Component
+public class AuditorAwareImpl
+        implements AuditorAware<String> {
+
+    @Override
+    public Optional<String> getCurrentAuditor() {
+
+        Authentication auth =
+             SecurityContextHolder
+                 .getContext()
+                 .getAuthentication();
+
+        return Optional.of(auth.getName());
+    }
+}
+
+Example:
+
+Logged User = John
+
+AuditorAware returns:
+
+John
+
+Spring automatically populates:
+
+createdBy = John
+modifiedBy = John
+
+No manual coding required.
+
+════════════════════════════════════════════════════════════
+
+🟢 STEP 3 : REGISTER AUDITING LISTENER
+
+@Entity
+@EntityListeners(AuditingEntityListener.class)
+public class ProductEntity {
+
+}
+
+Purpose:
+
+AuditingEntityListener is the component that listens for:
+
+INSERT
+UPDATE
+
+events.
+
+Flow:
+
+INSERT
+   ↓
+AuditingEntityListener
+   ↓
+Populate Created Fields
+
+UPDATE
+   ↓
+AuditingEntityListener
+   ↓
+Populate Modified Fields
+
+Without:
+
+@EntityListeners(AuditingEntityListener.class)
+
+Auditing fields will never be populated.
+
+Think:
+
+AuditingEntityListener
+=
+Bridge Between Entity Lifecycle And Audit Fields
+
+════════════════════════════════════════════════════════════
+
+🟢 STEP 4 : ADD AUDITING FIELDS
+
+@Entity
+@EntityListeners(AuditingEntityListener.class)
+public class ProductEntity {
+
+    @Id
+    private Long productId;
+
+    private String productName;
+
+    @CreatedDate
+    private LocalDateTime createdDate;
+
+    @CreatedBy
+    private String createdBy;
+
+    @LastModifiedDate
+    private LocalDateTime modifiedDate;
+
+    @LastModifiedBy
+    private String modifiedBy;
+}
+
+════════════════════════════════════════════════════════════
+
+🟢 WHAT DOES EACH ANNOTATION DO?
+
+@CreatedDate
+──────────────────────────
+Stores INSERT timestamp.
+
+Example:
+
+17-Nov-2026 10:00 AM
+
+Populated ONLY during INSERT.
+
+Never changes afterwards.
+
+══════════════════════════
+
+@CreatedBy
+──────────────────────────
+Stores creator identity.
+
+Example:
+
+Suprith
+
+Populated ONLY during INSERT.
+
+Never changes afterwards.
+
+══════════════════════════
+
+@LastModifiedDate
+──────────────────────────
+Stores latest update timestamp.
+
+Updated on every UPDATE.
+
+Example:
+
+20-Nov-2026 04:30 PM
+
+══════════════════════════
+
+@LastModifiedBy
+──────────────────────────
+Stores person who last modified record.
+
+Updated on every UPDATE.
+
+Example:
+
+Admin
+
+════════════════════════════════════════════════════════════
+
+🟢 INSERT FLOW
+
+Current User:
+
+Suprith
+
+Current Time:
+
+17-Nov-2026 10:00 AM
+
+Code:
+
+ProductEntity product =
+       new ProductEntity();
+
+product.setProductName("Laptop");
+
+repository.save(product);
+
+Internal Execution:
+
+save()
+    ↓
+AuditingEntityListener
+    ↓
+AuditorAware
+    ↓
+Returns "Suprith"
+    ↓
+Audit Fields Populated
+
+Result:
+
+createdDate  = 17-Nov-2026 10:00
+createdBy    = Suprith
+
+modifiedDate = 17-Nov-2026 10:00
+modifiedBy   = Suprith
+
+Database:
+
+ID = 1
+NAME = Laptop
+
+CREATED_DATE = 17-Nov-2026 10:00
+CREATED_BY   = Suprith
+
+MODIFIED_DATE = 17-Nov-2026 10:00
+MODIFIED_BY   = Suprith
+
+════════════════════════════════════════════════════════════
+
+🟢 UPDATE FLOW
+
+Another User:
+
+Admin
+
+Updates Product.
+
+product.setPrice(60000);
+
+repository.save(product);
+
+Internal Execution:
+
+save()
+    ↓
+AuditingEntityListener
+    ↓
+AuditorAware
+    ↓
+Returns "Admin"
+    ↓
+Modification Fields Updated
+
+Final Values:
+
+createdDate = 17-Nov-2026 10:00
+createdBy   = Suprith
+
+modifiedDate = 20-Nov-2026 04:00
+modifiedBy   = Admin
+
+Notice Carefully:
+
+✅ Created Fields Never Change
+
+createdDate
+createdBy
+
+✅ Modified Fields Keep Changing
+
+modifiedDate
+modifiedBy
+
+════════════════════════════════════════════════════════════
+
+🟢 COMPLETE ENTERPRISE ENTITY
+
+@Entity
+@EntityListeners(AuditingEntityListener.class)
+public class ProductEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.SEQUENCE)
+    private Long productId;
+
+    private String productName;
+
+    private Double price;
+
+    @CreatedDate
+    private LocalDateTime createdDate;
+
+    @CreatedBy
+    private String createdBy;
+
+    @LastModifiedDate
+    private LocalDateTime modifiedDate;
+
+    @LastModifiedBy
+    private String modifiedBy;
+
+    @Version
+    private Long version;
+}
+
+This entity automatically supports:
+
+✅ Auditing
+✅ User Tracking
+✅ Timestamp Tracking
+✅ Concurrency Control
+
+════════════════════════════════════════════════════════════
+
+🟢 DIFFERENCE BETWEEN AUDITING AND LIFECYCLE HOOKS
+
+Lifecycle Hook Approach
+
+@PrePersist
+public void beforeInsert() {
+    createdAt = LocalDateTime.now();
+}
+
+@PreUpdate
+public void beforeUpdate() {
+    updatedAt = LocalDateTime.now();
+}
+
+Developer Writes Logic Manually.
+
+══════════════════════════
+
+Auditing Approach
+
+@CreatedDate
+private LocalDateTime createdDate;
+
+@LastModifiedDate
+private LocalDateTime modifiedDate;
+
+Spring Writes Logic Automatically.
+
+════════════════════════════════════════════════════════════
+
+🟢 DIFFERENCE BETWEEN HIBERNATE TIMESTAMPS AND SPRING AUDITING
+
+Hibernate Approach
+
+@CreationTimestamp
+@UpdateTimestamp
+
+Tracks:
+
+✅ WHEN Created
+✅ WHEN Updated
+
+Tracks:
+
+❌ WHO Created
+❌ WHO Updated
+
+══════════════════════════
+
+Spring Data Auditing
+
+@CreatedDate
+@CreatedBy
+@LastModifiedDate
+@LastModifiedBy
+
+Tracks:
+
+✅ WHEN Created
+✅ WHEN Updated
+✅ WHO Created
+✅ WHO Updated
+
+This is why enterprise applications generally prefer Spring Data Auditing.
+
+════════════════════════════════════════════════════════════
+
+🟢 COMPLETE INTERNAL FLOW
+
+@EnableJpaAuditing
+       ↓
+Enable Auditing Framework
+       ↓
+AuditingEntityListener
+       ↓
+Detect Persist/Update Operations
+       ↓
+AuditorAware
+       ↓
+Get Current User
+       ↓
+@CreatedDate
+@CreatedBy
+@LastModifiedDate
+@LastModifiedBy
+       ↓
+Fields Automatically Populated
+       ↓
+Entity Saved
+
+════════════════════════════════════════════════════════════
+
+🎯 INTERVIEW QUESTIONS
+
+Q. Why do we need @EnableJpaAuditing?
+
+Ans:
+Activates Spring Data Auditing.
+Without it auditing annotations do not work.
+
+Q. Why do we need AuditorAware?
+
+Ans:
+Provides current user information for
+@CreatedBy and @LastModifiedBy.
+
+Q. Why do we need @EntityListeners(AuditingEntityListener.class)?
+
+Ans:
+Intercepts insert/update operations and populates auditing fields.
+
+Q. What does @CreatedDate do?
+
+Ans:
+Stores creation timestamp.
+
+Q. What does @CreatedBy do?
+
+Ans:
+Stores creator identity.
+
+Q. What does @LastModifiedDate do?
+
+Ans:
+Stores latest modification timestamp.
+
+Q. What does @LastModifiedBy do?
+
+Ans:
+Stores last modifier identity.
+
+Q. Difference between Hibernate Timestamps and Spring Auditing?
+
+Ans:
+
+Hibernate:
+@CreationTimestamp
+@UpdateTimestamp
+
+Tracks WHEN only.
+
+Spring Auditing:
+@CreatedDate
+@CreatedBy
+@LastModifiedDate
+@LastModifiedBy
+
+Tracks WHEN + WHO.
+
+════════════════════════════════════════════════════════════
+
+🎯 ULTIMATE MEMORY TRICK
+
+@EnableJpaAuditing
+        =
+Turn Auditing ON
+
+AuditingEntityListener
+        =
+Observe Insert/Update Events
+
+AuditorAware
+        =
+Current User Provider
+
+@CreatedDate
+        =
+Creation Time
+
+@CreatedBy
+        =
+Creation User
+
+@LastModifiedDate
+        =
+Last Update Time
+
+@LastModifiedBy
+        =
+Last Update User
+
+🌟 ONE-LINE INTERVIEW ANSWER:
+"Spring Data JPA Auditing is an automated auditing framework that tracks who created and modified records and when those actions occurred, using @EnableJpaAuditing, AuditorAware, AuditingEntityListener, @CreatedDate, @CreatedBy, @LastModifiedDate, and @LastModifiedBy annotations."

@@ -1,0 +1,534 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║              @Procedure + ResultSet + Transaction ISSUE                            ║
+║                  THE REAL ROOT CAUSE ANALYSIS                                      ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+Repository:
+
+@Transactional
+@Procedure("getProductInfo")
+List<ProductEntity> ProductsByNameSanotoorSQLProcAnnoation(Integer id);
+
+Procedure:
+
+CREATE PROCEDURE getProductInfo(IN ProductID BIGINT)
+BEGIN
+    SELECT *
+    FROM product_table
+    WHERE id = ProductID;
+END;
+
+Test:
+
+@Test
+void test()
+{
+    List<ProductEntity> list =
+            productRepository
+                    .ProductsByNameSanotoorSQLProcAnnoation(1);
+
+    System.out.println(list);
+}
+
+Error:
+
+org.springframework.dao.InvalidDataAccessApiUsageException:
+
+"You're trying to execute a @Procedure method without a surrounding transaction
+that keeps the connection open so that the ResultSet can actually be consumed"
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+🟦 FIRST THING I GOT WRONG EARLIER
+
+I initially suggested:
+
+@Transactional on Repository
+OR
+@Transactional on Service
+
+should solve it.
+
+Reality:
+
+You already added:
+
+@Transactional
+@Procedure("getProductInfo")
+
+and it STILL failed.
+
+That proves:
+
+Repository Method Transaction ≠ Transaction Spring Is Asking For
+
+Very Important Observation:
+
+Actual Runtime Evidence > Theory
+
+Because runtime already proved repository-level transaction was insufficient.
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+🟦 MOST IMPORTANT CONCEPT
+
+The procedure is NOT returning:
+
+List<ProductEntity>
+
+The procedure actually returns:
+
+┌────────────────────┐
+│ JDBC ResultSet     │
+└────────────────────┘
+
+Database knows nothing about:
+
+✅ ProductEntity
+✅ Java Objects
+✅ List<ProductEntity>
+
+Database only returns:
+
+┌────┬──────────┬──────────┐
+│ ID │ NAME     │ PRICE    │
+└────┴──────────┴──────────┘
+
+which JDBC exposes as:
+
+┌────────────────────┐
+│ ResultSet          │
+└────────────────────┘
+
+Then Hibernate converts:
+
+ResultSet
+    ↓
+ProductEntity
+    ↓
+List<ProductEntity>
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+🟨 CRITICAL JDBC ARCHITECTURE
+
+ResultSet is NOT independent.
+
+ResultSet belongs to Connection.
+
+Relationship:
+
+┌────────────────────┐
+│ JDBC Connection    │
+├────────────────────┤
+│ JDBC ResultSet     │
+└────────────────────┘
+
+If Connection disappears:
+
+Connection Closed
+      ↓
+ResultSet Closed
+      ↓
+Hibernate Cannot Read Rows
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+🟦 WHAT ACTUALLY HAPPENS DURING @Procedure CALL
+
+productRepository
+      .ProductsByNameSanotoorSQLProcAnnoation(1)
+
+Internal Flow:
+
+Repository Proxy
+      ↓
+EntityManager
+      ↓
+StoredProcedureQuery
+      ↓
+CallableStatement
+      ↓
+CALL getProductInfo(1)
+      ↓
+Database
+      ↓
+ResultSet Generated
+      ↓
+Hibernate Must Consume ResultSet
+      ↓
+Convert Rows To Entities
+      ↓
+Create List<ProductEntity>
+
+Important:
+
+When procedure finishes,
+
+List<ProductEntity>
+
+does NOT yet necessarily exist.
+
+Hibernate still has work to do.
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+🟥 WHAT SPRING MEANS BY "SURROUNDING TRANSACTION"
+
+Error Says:
+
+WITHOUT A SURROUNDING TRANSACTION
+
+Notice carefully:
+
+Spring did NOT say:
+
+❌ Repository Method Transaction Missing
+
+Spring said:
+
+✅ Surrounding Transaction Missing
+
+Meaning:
+
+Transaction must stay alive around the ENTIRE ResultSet consumption process.
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+🟥 WHY REPOSITORY @Transactional DID NOT HELP
+
+You Expected:
+
+@Transactional
+@Procedure(...)
+
+to become:
+
+Transaction Start
+      ↓
+CALL Procedure
+      ↓
+Hibernate Reads Rows
+      ↓
+Transaction End
+
+But Actual Internal Behaviour Looks More Like:
+
+Transaction Start
+      ↓
+CALL Procedure
+      ↓
+ResultSet Obtained
+      ↓
+Repository Work Finished
+      ↓
+Transaction End
+      ↓
+Hibernate Starts Consuming ResultSet
+      ↓
+Connection Already Released
+      ↓
+Exception
+
+Visual:
+
+┌──────────────────────┐
+│ Transaction Start    │
+└──────────┬───────────┘
+           │
+           ▼
+┌──────────────────────┐
+│ CALL Procedure       │
+└──────────┬───────────┘
+           │
+           ▼
+┌──────────────────────┐
+│ ResultSet Returned   │
+└──────────┬───────────┘
+           │
+           ▼
+┌──────────────────────┐
+│ Transaction Ends     │ ❌
+└──────────┬───────────┘
+           │
+           ▼
+┌──────────────────────┐
+│ Hibernate Reads RS   │ ❌
+└──────────┬───────────┘
+           │
+           ▼
+        Exception
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+🟩 WHAT SPRING REALLY WANTS
+
+Transaction must wrap:
+
+✅ Procedure Execution
+✅ ResultSet Lifetime
+✅ ResultSet Consumption
+✅ Entity Conversion
+✅ List Creation
+
+Visual:
+
+┌──────────────────────┐
+│ Transaction Starts   │
+└──────────┬───────────┘
+           │
+           ▼
+┌──────────────────────┐
+│ CALL Procedure       │
+└──────────┬───────────┘
+           │
+           ▼
+┌──────────────────────┐
+│ ResultSet Returned   │
+└──────────┬───────────┘
+           │
+           ▼
+┌──────────────────────┐
+│ Read Row #1          │
+└──────────┬───────────┘
+           │
+           ▼
+┌──────────────────────┐
+│ Read Row #2          │
+└──────────┬───────────┘
+           │
+           ▼
+┌──────────────────────┐
+│ Read Row #N          │
+└──────────┬───────────┘
+           │
+           ▼
+┌──────────────────────┐
+│ Build Entities       │
+└──────────┬───────────┘
+           │
+           ▼
+┌──────────────────────┐
+│ Create List          │
+└──────────┬───────────┘
+           │
+           ▼
+┌──────────────────────┐
+│ Transaction Ends     │ ✅
+└──────────────────────┘
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+🟦 WHY @Query(nativeQuery=true) WORKED
+
+Repository:
+
+@Query(
+ value="CALL getProductInfo(?1)",
+ nativeQuery=true
+)
+List<ProductEntity> getProductInfo(Integer id);
+
+Flow:
+
+Connection Open
+      ↓
+CALL Procedure
+      ↓
+Get ResultSet
+      ↓
+Consume Entire ResultSet
+      ↓
+Create ProductEntity Objects
+      ↓
+Create List<ProductEntity>
+      ↓
+Close ResultSet
+      ↓
+Close Connection
+
+In this path Hibernate eagerly materializes everything.
+
+Therefore no issue.
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+🟨 THE BIGGER DISCOVERY
+
+There is another possibility.
+
+Your method is:
+
+@Procedure("getProductInfo")
+List<ProductEntity>
+
+This is NOT the primary purpose of @Procedure.
+
+@Procedure was mainly designed for:
+
+✅ IN Parameters
+✅ OUT Parameters
+✅ INOUT Parameters
+✅ Scalar Values
+
+Examples:
+
+CREATE PROCEDURE getCount(
+    OUT totalCount INT
+);
+
+Repository:
+
+@Procedure("getCount")
+Integer getCount();
+
+Perfect Match ✅
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+🟪 YOUR USE CASE
+
+Procedure:
+
+CREATE PROCEDURE getProductInfo(...)
+BEGIN
+   SELECT *
+   FROM product_table;
+END;
+
+Returns:
+
+┌────────────────────┐
+│ Entity Rows        │
+└────────────────────┘
+
+NOT:
+
+┌────────────────────┐
+│ OUT Parameters     │
+└────────────────────┘
+
+This use case aligns much better with:
+
+@Query(
+ value="CALL getProductInfo(?1)",
+ nativeQuery=true
+)
+
+than:
+
+@Procedure
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+🟪 HOW TO PROVE THE ROOT CAUSE
+
+Case 1:
+
+@Test
+@Transactional
+
+If this fixes it:
+
+Root Cause =
+Surrounding Transaction Missing
+
+Case 2:
+
+Even @Test @Transactional fails
+
+Root Cause =
+@Procedure cannot properly handle/marshal
+the ResultSet into List<ProductEntity>
+for this procedure style.
+
+At that point problem is NOT transaction.
+Problem is @Procedure + Entity ResultSet mapping.
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+🟨 DIFFERENCE BETWEEN @Query(CALL) AND @Procedure
+
+@Query(nativeQuery=true)
+
+CALL PROC
+     ↓
+Immediate ResultSet Consumption
+     ↓
+Entity Mapping
+     ↓
+Return List<ProductEntity>
+
+Simple Path ✅
+
+
+@Procedure
+
+CALL PROC
+     ↓
+StoredProcedureQuery
+     ↓
+CallableStatement
+     ↓
+Parameter Registration
+     ↓
+ResultSet Handling
+     ↓
+Connection Lifetime Dependency
+     ↓
+Entity Mapping
+     ↓
+Return List<ProductEntity>
+
+More Complex Path ⚠️
+
+════════════════════════════════════════════════════════════════════════════════════════
+
+🎯 FINAL EXAM / INTERVIEW SUMMARY
+
+Procedure:
+    ↓
+Returns JDBC ResultSet
+    ↓
+ResultSet Depends On JDBC Connection
+    ↓
+Hibernate Must Read ResultSet
+    ↓
+Hibernate Creates ProductEntity Objects
+    ↓
+Creates List<ProductEntity>
+
+Repository @Transactional DID NOT solve issue
+    ↓
+Therefore transaction on repository method alone
+was NOT sufficient in this scenario
+
+Spring specifically asks for:
+    ↓
+"Surrounding Transaction"
+    ↓
+Transaction must remain alive while ResultSet is consumed
+
+Most Important Learning:
+
+@Procedure was designed primarily for:
+    ✅ IN Parameters
+    ✅ OUT Parameters
+    ✅ INOUT Parameters
+    ✅ Scalar Results
+
+For procedures returning entity rows:
+
+    @Query(value="CALL proc(?1)", nativeQuery=true)
+
+is usually the more natural and reliable approach.
+
+Golden Rule:
+
+SELECT * Returning Procedure
+            ↓
+Prefer @Query(CALL ...)
+
+OUT / INOUT Returning Procedure
+            ↓
+Prefer @Procedure
