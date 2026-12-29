@@ -1,0 +1,747 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║          🚨 SPRING AOP SELF-INVOCATION PROBLEM (MOST IMPORTANT INTERVIEW TOPIC)    ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+🎯 SIMPLE DEFINITION
+-------------------
+
+Self Invocation means:
+
+A method inside a class directly calls another method of the SAME class.
+
+Example:
+
+methodA()
+    ↓
+methodB()
+
+Both methods are inside the same class.
+
+Normally this is not a problem.
+
+But in Spring AOP it becomes a HUGE problem because Spring AOP works through
+PROXIES.
+
+When a method calls another method inside the same object, the call bypasses
+the Spring Proxy entirely.
+
+Therefore:
+
+❌ @Transactional may not work
+❌ @Cacheable may not work
+❌ @Async may not work
+❌ @Retryable may not work
+❌ Custom AOP Aspects may not work
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 FIRST UNDERSTAND HOW SPRING AOP NORMALLY WORKS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Suppose we have:
+
+@Service
+public class AccountService {
+
+    @Transactional
+    public void transferMoney() {
+
+    }
+}
+
+Spring creates:
+
+                 ┌─────────────────┐
+                 │     Client      │
+                 └────────┬────────┘
+                          │
+                          ▼
+
+                 ┌─────────────────┐
+                 │      Proxy      │
+                 └────────┬────────┘
+                          │
+        ┌─────────────────┼────────────────────┐
+        │ Begin Tx        │                    │
+        │ Commit Tx       │                    │
+        │ Rollback Tx     │                    │
+        └─────────────────┼────────────────────┘
+                          │
+                          ▼
+
+                 ┌─────────────────┐
+                 │ AccountService  │
+                 └─────────────────┘
+
+Client never talks directly to AccountService.
+
+Client always talks to Proxy.
+
+Proxy applies AOP logic.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+✅ WORKING CASE
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@RestController
+public class AccountController {
+
+    @Autowired
+    private AccountService accountService;
+
+    public void transfer() {
+
+        accountService.transferMoney();
+
+    }
+}
+
+Execution Flow
+
+AccountController
+         │
+         ▼
+
+Spring Proxy
+         │
+         ▼
+
+transferMoney()
+         │
+         ▼
+
+Transaction Started
+         │
+         ▼
+
+Business Logic
+         │
+         ▼
+
+Transaction Committed
+
+Everything works.
+
+Because call goes THROUGH PROXY.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🚨 SELF INVOCATION PROBLEM
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@Service
+public class AccountService {
+
+    public void methodA() {
+
+        methodB();
+
+    }
+
+    @Transactional
+    public void methodB() {
+
+        System.out.println("Transfer");
+    }
+}
+
+Looks perfectly fine.
+
+But it does NOT work.
+
+Why?
+
+Because:
+
+methodA()
+      │
+      ▼
+methodB()
+
+is direct Java method invocation.
+
+Proxy is completely skipped.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 ACTUAL EXECUTION FLOW
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Client
+  │
+  ▼
+
+Proxy
+  │
+  ▼
+
+methodA()
+  │
+  ▼
+
+this.methodB()
+  │
+  ▼
+
+methodB()
+
+Notice:
+
+Proxy involved only ONCE.
+
+When methodA() called methodB(),
+call never went back to proxy.
+
+Diagram
+
+                      ┌───────────────┐
+                      │ Spring Proxy  │
+                      └───────┬───────┘
+                              │
+                              ▼
+
+                    ┌─────────────────┐
+                    │   methodA()     │
+                    └────────┬────────┘
+                             │
+                             ▼
+
+                    ┌─────────────────┐
+                    │   methodB()     │
+                    └─────────────────┘
+
+No proxy here ❌
+
+No transaction ❌
+
+No aspect ❌
+
+No cache ❌
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🎯 WHY EXACTLY DOES THIS HAPPEN?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Suppose:
+
+@Service
+public class AccountService {
+
+}
+
+Actual Runtime Objects:
+
+AccountService targetObject
+
+AND
+
+AccountServiceProxy proxyObject
+
+Diagram
+
+Proxy Object
+      │
+      ▼
+Target Object
+
+Client receives:
+
+proxyObject
+
+NOT
+
+targetObject
+
+Inside targetObject:
+
+public void methodA() {
+
+     methodB();
+
+}
+
+Compiler converts this to:
+
+public void methodA() {
+
+     this.methodB();
+
+}
+
+Important:
+
+this = Target Object
+
+NOT Proxy
+
+Therefore:
+
+this.methodB()
+
+calls target directly.
+
+Proxy never sees this call.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 STEP-BY-STEP INTERNAL EXECUTION
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Client Calls:
+
+proxy.methodA()
+
+Step 1
+------
+
+Proxy intercepts methodA()
+
+Step 2
+------
+
+Proxy delegates to target.
+
+target.methodA()
+
+Step 3
+------
+
+methodA() executes.
+
+Step 4
+------
+
+Inside methodA():
+
+this.methodB()
+
+Step 5
+------
+
+Direct call to target.methodB()
+
+Step 6
+------
+
+Proxy is bypassed.
+
+Step 7
+------
+
+@Transactional never executes.
+
+Diagram
+
+Client
+ │
+ ▼
+
+Proxy
+ │
+ ▼
+
+Target.methodA()
+ │
+ ▼
+
+this.methodB()
+ │
+ ▼
+
+Target.methodB()
+
+❌ No Proxy
+❌ No AOP
+❌ No Transaction
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 REAL TRANSACTION EXAMPLE
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@Service
+public class BankingService {
+
+    public void processTransfer() {
+
+        transferMoney();
+    }
+
+    @Transactional
+    public void transferMoney() {
+
+        repository.save(data);
+
+    }
+}
+
+Expected:
+
+Start Transaction
+      ↓
+transferMoney()
+      ↓
+Commit
+
+Actual:
+
+processTransfer()
+      ↓
+transferMoney()
+      ↓
+No Transaction Created
+
+Result:
+
+@Transactional ignored.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 SAME ISSUE WITH @CACHEABLE
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@Service
+public class ProductService {
+
+    public Product getProduct() {
+
+        return loadProduct();
+    }
+
+    @Cacheable("products")
+    public Product loadProduct() {
+
+        System.out.println("DB Hit");
+
+        return repository.findById(1L);
+    }
+}
+
+Expected:
+
+First Call
+-----------
+DB Hit
+
+Second Call
+------------
+Cache
+
+Actual:
+
+DB Hit
+DB Hit
+DB Hit
+DB Hit
+
+Reason:
+
+Cache proxy never executes.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 SAME ISSUE WITH @ASYNC
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@Service
+public class EmailService {
+
+    public void registerUser() {
+
+        sendEmail();
+    }
+
+    @Async
+    public void sendEmail() {
+
+    }
+}
+
+Expected:
+
+registerUser()
+      │
+      ▼
+
+Async Thread
+
+Actual:
+
+registerUser()
+      │
+      ▼
+
+Same Thread
+
+Reason:
+
+Proxy bypassed.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+✅ FIX #1 (BEST PRACTICE)
+SEPARATE INTO DIFFERENT SERVICES
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@Service
+public class TransactionService {
+
+    @Transactional
+    public void transferMoney() {
+
+    }
+}
+
+@Service
+public class BankingService {
+
+    @Autowired
+    private TransactionService transactionService;
+
+    public void processTransfer() {
+
+        transactionService.transferMoney();
+
+    }
+}
+
+Execution
+
+BankingService
+      │
+      ▼
+
+Proxy(TransactionService)
+      │
+      ▼
+
+transferMoney()
+
+✅ Proxy involved
+✅ Transaction works
+
+Diagram
+
+BankingService
+        │
+        ▼
+
+TransactionService Proxy
+        │
+        ▼
+
+TransactionService
+
+This is the BEST solution.
+
+Most production systems use this.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+✅ FIX #2 SELF INJECTION
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@Service
+public class AccountService {
+
+    @Autowired
+    private AccountService self;
+
+    public void methodA() {
+
+         self.methodB();
+    }
+
+    @Transactional
+    public void methodB() {
+
+    }
+}
+
+Why works?
+
+Because:
+
+self
+
+contains proxy reference.
+
+NOT
+
+target object.
+
+Flow:
+
+self.methodB()
+       │
+       ▼
+
+Proxy
+       │
+       ▼
+
+methodB()
+
+Transaction executes.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+⚠ SELF INJECTION DIAGRAM
+═══════════════════════════════════════════════════════════════════════════════════════
+
+AccountService
+      │
+      ├─────────────► self
+      │                 │
+      │                 ▼
+      │            Spring Proxy
+      │                 │
+      ▼                 ▼
+
+   methodA()       methodB()
+
+Works.
+
+But generally less preferred than splitting services.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+✅ FIX #3 USING AOP CONTEXT
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@EnableAspectJAutoProxy(
+    exposeProxy = true
+)
+
+@Service
+public class AccountService {
+
+    public void methodA() {
+
+        ((AccountService)
+         AopContext.currentProxy())
+         .methodB();
+    }
+
+    @Transactional
+    public void methodB() {
+
+    }
+}
+
+Flow
+
+AopContext.currentProxy()
+             │
+             ▼
+
+Current Proxy
+             │
+             ▼
+
+methodB()
+
+Works.
+
+But:
+
+❌ Ugly
+❌ Hard to maintain
+❌ Rarely used
+
+═══════════════════════════════════════════════════════════════════════════════════════
+✅ FIX #4 PROGRAMMATIC TRANSACTION MANAGEMENT
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@Service
+public class AccountService {
+
+    @Autowired
+    private TransactionTemplate transactionTemplate;
+
+    public void methodA() {
+
+        transactionTemplate.execute(
+            status -> {
+
+                methodB();
+
+                return null;
+            }
+        );
+    }
+
+    public void methodB() {
+
+    }
+}
+
+No proxy needed.
+
+Transaction manually controlled.
+
+Useful for special cases.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 WHICH SPRING FEATURES ARE AFFECTED?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Because all these rely on proxies:
+
+✅ @Transactional
+✅ @Cacheable
+✅ @Async
+✅ @Retryable
+✅ @PreAuthorize
+✅ @Secured
+✅ @EventListener (certain scenarios)
+✅ Custom @Aspect
+✅ Audit Logging Aspects
+✅ Monitoring Aspects
+✅ Performance Aspects
+
+All can suffer from self invocation.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🏆 INTERVIEW QUESTION
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Question:
+---------
+Why does @Transactional not work when one method calls another method in the
+same class?
+
+Perfect Answer:
+---------------
+
+Spring AOP is proxy-based. The @Transactional annotation works only when a
+method invocation goes through the Spring proxy. During self-invocation, the
+call is made using this.method(), which directly invokes the target object and
+bypasses the proxy. Since the proxy never intercepts the call, transaction
+advice is not applied and @Transactional becomes ineffective.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🎯 FINAL MEMORY TRICK
+═══════════════════════════════════════════════════════════════════════════════════════
+
+External Call
+-------------
+Client
+   │
+   ▼
+Proxy
+   │
+   ▼
+Method
+
+✅ AOP Works
+
+Self Invocation
+---------------
+MethodA
+   │
+   ▼
+this.MethodB()
+
+❌ Proxy Bypassed
+❌ AOP Bypassed
+
+Rule To Remember:
+
+"SPRING AOP ONLY WORKS WHEN THE METHOD CALL PASSES THROUGH THE PROXY."
+
+If the call does not go through the proxy,
+NO TRANSACTION,
+NO CACHE,
+NO ASYNC,
+NO SECURITY,
+NO ASPECTS.

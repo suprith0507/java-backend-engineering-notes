@@ -1,0 +1,823 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║      🌟 SPRING SECURITY vs AOP vs CONTROLLER ADVICE vs SPRING AI ADVISORS 🌟       ║
+║               (Understanding All Interception Mechanisms In Spring)                ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+🎯 THE BIG CONFUSION
+--------------------
+
+Many Spring developers think:
+
+AOP
+ControllerAdvice
+Spring Security
+Spring AI Advisors
+
+are all the same thing.
+
+THEY ARE NOT.
+
+They solve similar problems:
+
+"Intercept something before and after execution"
+
+but they intercept at COMPLETELY DIFFERENT LAYERS.
+
+Think of a large building.
+
+┌─────────────────────────────────────────┐
+│ Browser / Client                         │
+└──────────────────┬──────────────────────┘
+                   │
+                   ▼
+
+┌─────────────────────────────────────────┐
+│ Spring Security Filters                  │
+└──────────────────┬──────────────────────┘
+                   │
+                   ▼
+
+┌─────────────────────────────────────────┐
+│ DispatcherServlet                        │
+└──────────────────┬──────────────────────┘
+                   │
+                   ▼
+
+┌─────────────────────────────────────────┐
+│ RestController Advice                    │
+└──────────────────┬──────────────────────┘
+                   │
+                   ▼
+
+┌─────────────────────────────────────────┐
+│ Controller                               │
+└──────────────────┬──────────────────────┘
+                   │
+                   ▼
+
+┌─────────────────────────────────────────┐
+│ Service Layer (AOP Proxies)              │
+└──────────────────┬──────────────────────┘
+                   │
+                   ▼
+
+┌─────────────────────────────────────────┐
+│ Repository                               │
+└─────────────────────────────────────────┘
+
+And completely separate:
+
+Spring AI Advisor Chain
+        │
+        ▼
+ChatClient
+        │
+        ▼
+LLM
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 WHY IS SPRING SECURITY NOT IMPLEMENTED PURELY USING AOP?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+This is one of the MOST IMPORTANT architecture decisions in Spring.
+
+Imagine request comes:
+
+GET /accounts
+
+Question:
+
+Can AOP stop request before controller is reached?
+
+Not always.
+
+Why?
+
+Because AOP usually operates on Spring Beans.
+
+Like:
+
+@Service
+@Repository
+@Component
+
+Example
+
+@Controller
+public class AccountController {
+
+    public List<Account> getAccounts() {
+
+    }
+}
+
+AOP can intercept controller method.
+
+BUT...
+
+Spring Security needs to protect things BEFORE controller executes.
+
+It must intercept:
+
+✅ HTTP Request
+✅ Cookies
+✅ Headers
+✅ JWT Token
+✅ Session
+✅ CSRF
+✅ CORS
+✅ Authentication
+
+These things exist BEFORE controller is even invoked.
+
+Therefore AOP is too late.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 WHAT SPRING SECURITY USES INSTEAD
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Spring Security primarily uses:
+
+✅ Servlet Filters
+
+not AOP.
+
+Flow:
+
+Browser
+   │
+   ▼
+
+Security Filter Chain
+   │
+   ▼
+
+DispatcherServlet
+   │
+   ▼
+
+Controller
+
+Diagram
+
+Request
+  │
+  ▼
+
+JwtAuthenticationFilter
+  │
+  ▼
+
+UsernamePasswordAuthenticationFilter
+  │
+  ▼
+
+AuthorizationFilter
+  │
+  ▼
+
+Controller
+
+Security happens here.
+
+LONG BEFORE controller executes.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 WHY FILTERS ARE BETTER THAN AOP FOR SECURITY
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Suppose request contains:
+
+Authorization: Bearer xyz
+
+Where is this information?
+
+Inside HTTP Request.
+
+AOP sees:
+
+service.transferMoney();
+
+AOP never directly sees:
+
+Headers
+Cookies
+Sessions
+Request Body
+
+Filters see all of them.
+
+Diagram
+
+                      HTTP REQUEST
+
+                           │
+
+        Headers    Cookies    JWT    Session
+
+                           │
+                           ▼
+
+                       FILTER
+
+                           │
+                           ▼
+
+                       Controller
+
+Therefore Spring Security starts from Filters.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 WAIT... DOES SPRING SECURITY USE AOP AT ALL?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+YES.
+
+This surprises many people.
+
+Spring Security uses BOTH:
+
+✅ Filter Chain
+✅ AOP
+
+Diagram
+
+HTTP Security
+      │
+      ▼
+
+Filters
+
+══════════════════
+
+Method Security
+
+@PreAuthorize
+@PostAuthorize
+@Secured
+
+      │
+      ▼
+
+AOP Proxies
+
+Example
+
+@PreAuthorize("hasRole('ADMIN')")
+public void deleteUser(){
+
+}
+
+This is implemented using AOP.
+
+Spring creates security interceptor around method.
+
+Equivalent Proxy
+
+public void deleteUser() {
+
+     checkRole("ADMIN");
+
+     target.deleteUser();
+}
+
+So:
+
+Security Filters
+       +
+Security AOP
+
+work together.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 IF SPRING SECURITY AND MY CUSTOM AOP BOTH EXIST?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+THEY EXECUTE TOGETHER.
+
+Example
+
+@PreAuthorize("hasRole('ADMIN')")
+@Transactional
+@Audit
+public void deleteCustomer() {
+
+     repository.delete();
+}
+
+Possible Runtime Flow
+
+Client
+  │
+  ▼
+
+Security Proxy
+  │
+  ├── Check Role
+  │
+  ▼
+
+Transaction Proxy
+  │
+  ├── Begin Transaction
+  │
+  ▼
+
+Custom Audit Aspect
+  │
+  ├── Audit Start
+  │
+  ▼
+
+Business Method
+  │
+  ▼
+
+Audit End
+  │
+  ▼
+
+Transaction Commit
+  │
+  ▼
+
+Return
+
+Multiple proxies can cooperate.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 REAL EXECUTION ORDER
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Request
+  │
+  ▼
+
+Security Filter Chain
+  │
+  ▼
+
+Controller
+  │
+  ▼
+
+Service Proxy
+  │
+  ├─ Security Method Advice
+  │
+  ├─ @Transactional
+  │
+  ├─ Custom AOP
+  │
+  ▼
+
+Method
+
+Notice
+
+Filter-based security executes FIRST.
+
+Proxy-based security executes LATER.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🤖 SPRING AI ADVISORS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Now let's move to Spring AI.
+
+Example
+
+chatClient.prompt()
+          .advisors(
+                new MessageChatMemoryAdvisor(),
+                new QuestionAnswerAdvisor(),
+                new SimpleLoggerAdvisor()
+          )
+          .call();
+
+Many developers think:
+
+"Advisor = AOP"
+
+Not exactly.
+
+Conceptually similar.
+
+Technically different.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 HOW SPRING AI ADVISORS WORK
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Spring AI does NOT use Spring AOP proxies here.
+
+Instead it uses:
+
+Chain Of Responsibility Pattern
+
+Diagram
+
+Prompt
+   │
+   ▼
+
+Advisor1
+(Chat Memory)
+   │
+   ▼
+
+Advisor2
+(Vector Search)
+   │
+   ▼
+
+Advisor3
+(Custom Advisor)
+   │
+   ▼
+
+Model
+
+Equivalent Code
+
+advisor1.execute(() -> {
+
+     advisor2.execute(() -> {
+
+          advisor3.execute(() -> {
+
+               callModel();
+          });
+
+     });
+
+});
+
+This is NOT proxy-based AOP.
+
+This is ADVISOR CHAIN.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 SPRING AI ADVISOR VS AOP
+═══════════════════════════════════════════════════════════════════════════════════════
+
+AOP
+
+Method Call
+      │
+      ▼
+
+Proxy
+      │
+      ▼
+
+Method
+
+═══════════════════
+
+Spring AI Advisor
+
+Prompt Request
+       │
+       ▼
+
+Advisor
+       │
+       ▼
+
+Advisor
+       │
+       ▼
+
+Advisor
+       │
+       ▼
+
+Model
+
+Both intercept.
+
+But implementation differs.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔍 SPRING AI ADVISORS INTERNALLY
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Conceptually
+
+public interface Advisor {
+
+     ChatResponse advise(
+           ChatRequest request,
+           AdvisorChain chain);
+}
+
+Implementation
+
+public class SecurityAdvisor
+        implements Advisor {
+
+     public ChatResponse advise(
+
+          ChatRequest request,
+
+          AdvisorChain chain){
+
+          validateRequest();
+
+          return chain.next(request);
+     }
+}
+
+This resembles:
+
+Filter Chain
+
+much more than AOP.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🌐 WHAT ABOUT @RESTCONTROLLERADVICE?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Another common confusion.
+
+@RestControllerAdvice
+
+is NOT implemented using Spring AOP.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 HOW EXCEPTION HANDLING ACTUALLY WORKS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(Exception.class)
+    public ErrorResponse handle(
+         Exception ex){
+
+    }
+}
+
+Many people imagine:
+
+Proxy
+   │
+   ▼
+
+Controller
+
+Wrong.
+
+Actual Flow:
+
+Request
+  │
+  ▼
+
+DispatcherServlet
+  │
+  ▼
+
+Controller
+  │
+  ▼
+
+Exception Thrown
+  │
+  ▼
+
+ExceptionResolver
+  │
+  ▼
+
+@RestControllerAdvice
+
+No AOP involved.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 INTERNAL MVC FLOW
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Request
+  │
+  ▼
+
+DispatcherServlet
+  │
+  ▼
+
+HandlerMapping
+  │
+  ▼
+
+Controller
+  │
+  ▼
+
+Exception
+
+  │
+
+  ▼
+
+HandlerExceptionResolver
+  │
+  ▼
+
+@RestControllerAdvice
+  │
+  ▼
+
+JSON Response
+
+This belongs to Spring MVC infrastructure.
+
+Not AOP.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 COMPARING ALL 4 MECHANISMS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+1. SPRING AOP
+--------------
+Intercepts:
+Method Calls
+
+Uses:
+Proxy
+
+Examples:
+@Transactional
+@Cacheable
+Custom @Aspect
+
+═══════════════════
+
+2. SPRING SECURITY
+------------------
+Intercepts:
+HTTP Requests
+
+Uses:
+Filter Chain
+
+Examples:
+JWT
+Authentication
+Authorization
+
+═══════════════════
+
+3. SPRING AI ADVISORS
+---------------------
+Intercepts:
+Prompt Requests
+
+Uses:
+Advisor Chain
+
+Examples:
+Memory Advisor
+RAG Advisor
+Logging Advisor
+
+═══════════════════
+
+4. @RESTCONTROLLERADVICE
+------------------------
+Intercepts:
+MVC Exceptions & Responses
+
+Uses:
+MVC Infrastructure
+
+Examples:
+Global Exception Handling
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 COMPLETE REQUEST JOURNEY IN A MODERN SPRING AI APP
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Browser
+   │
+   ▼
+
+Security Filters
+   │
+   ▼
+
+DispatcherServlet
+   │
+   ▼
+
+Controller
+   │
+   ▼
+
+AOP Proxies
+   │
+   ├─ @PreAuthorize
+   ├─ @Transactional
+   ├─ Custom Aspect
+   │
+   ▼
+
+Service
+   │
+   ▼
+
+ChatClient
+   │
+   ▼
+
+Advisor Chain
+   │
+   ├─ Memory Advisor
+   ├─ VectorStore Advisor
+   ├─ Security Advisor
+   │
+   ▼
+
+OpenAI/Ollama Model
+   │
+   ▼
+
+Response
+
+If Exception Occurs
+
+Response
+   │
+   ▼
+
+@RestControllerAdvice
+   │
+   ▼
+
+Error JSON
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🏆 ULTIMATE MEMORY FORMULA
+═══════════════════════════════════════════════════════════════════════════════════════
+
+AOP
+---
+Intercepts Java Method Calls
+Uses Proxy
+
+@Transactional
+@Cacheable
+Custom Aspects
+
+═══════════════════
+
+Spring Security
+---------------
+Intercepts HTTP Requests
+Uses Filters
+
+JwtAuthenticationFilter
+AuthorizationFilter
+
+═══════════════════
+
+Spring AI Advisors
+------------------
+Intercepts Prompt Flow
+Uses Advisor Chain
+
+QuestionAnswerAdvisor
+MessageChatMemoryAdvisor
+VectorStoreChatMemoryAdvisor
+
+═══════════════════
+
+@RestControllerAdvice
+---------------------
+Intercepts MVC Exceptions
+Uses HandlerExceptionResolver
+
+GlobalExceptionHandler
+
+═══════════════════
+
+MEMORY TRICK:
+
+HTTP Request
+     ↓
+FILTERS (Spring Security)
+     ↓
+MVC (ControllerAdvice)
+     ↓
+PROXIES (AOP)
+     ↓
+BUSINESS LOGIC
+     ↓
+ADVISOR CHAIN (Spring AI)
+     ↓
+MODEL
+
+Each layer intercepts something different and all of them can execute during a
+single request. They are not competing technologies. Spring uses the most
+appropriate interception mechanism for each layer of the application.

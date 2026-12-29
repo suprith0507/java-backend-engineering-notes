@@ -1,0 +1,856 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║                    🌟 THE COMPLETE INTERNAL STORY OF SPRING PROXIES 🌟             ║
+║               (The Most Important AOP Concept In Spring Boot)                     ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+🎯 IF YOU MASTER PROXIES, YOU MASTER:
+-------------------------------------
+
+✅ AOP
+✅ @Transactional
+✅ @Cacheable
+✅ @Async
+✅ @Retryable
+✅ @PreAuthorize
+✅ Spring Security Method Security
+✅ Self Invocation Problem
+✅ JDK Dynamic Proxy
+✅ CGLIB Proxy
+
+Everything begins and ends with PROXY.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🤔 WHY DOES SPRING EVEN NEED A PROXY?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Suppose we have:
+
+@Service
+public class AccountService {
+
+    public void transferMoney() {
+
+        System.out.println("Business Logic");
+
+    }
+}
+
+Now we add:
+
+@Transactional
+public void transferMoney()
+
+Question:
+
+Who starts transaction?
+
+Who commits transaction?
+
+Who rolls back transaction?
+
+Certainly not JVM.
+
+Certainly not method itself.
+
+Somebody must sit between:
+
+Caller
+   and
+AccountService
+
+to intercept the call.
+
+That "somebody" is called a
+
+🔥 PROXY 🔥
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🌟 WHAT IS A PROXY?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+A proxy is simply:
+
+"A middleman object"
+
+Instead of:
+
+Client
+   │
+   ▼
+Service
+
+Spring creates:
+
+Client
+   │
+   ▼
+Proxy
+   │
+   ▼
+Service
+
+Diagram
+
+             ┌──────────────┐
+             │    Client    │
+             └──────┬───────┘
+                    │
+                    ▼
+             ┌──────────────┐
+             │    Proxy     │
+             └──────┬───────┘
+                    │
+                    ▼
+             ┌──────────────┐
+             │   Service    │
+             └──────────────┘
+
+Proxy intercepts every call.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🏦 REAL WORLD EXAMPLE
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Imagine Bank Locker.
+
+Normal Access
+
+Customer
+    │
+    ▼
+Locker
+
+Dangerous.
+
+Bank Introduces Security Officer.
+
+Customer
+    │
+    ▼
+Security Officer
+    │
+    ▼
+Locker
+
+Security Officer can:
+
+✅ Verify identity
+✅ Record logs
+✅ Check authorization
+✅ Allow or deny access
+
+Proxy is exactly this Security Officer.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 WITHOUT PROXY
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@Service
+public class AccountService {
+
+    public void transferMoney() {
+
+         System.out.println("Transfer");
+    }
+}
+
+Runtime
+
+AccountService accountService =
+                new AccountService();
+
+accountService.transferMoney();
+
+Flow
+
+Caller
+  │
+  ▼
+
+transferMoney()
+  │
+  ▼
+
+Execute Logic
+
+Nothing happens around method.
+
+No logging.
+No transactions.
+No security.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 WITH PROXY
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Runtime Flow
+
+Caller
+   │
+   ▼
+
+Spring Proxy
+   │
+   ├── Start Transaction
+   │
+   ├── Security Check
+   │
+   ├── Logging
+   │
+   ▼
+
+Actual Service Method
+
+   │
+   ├── Commit Transaction
+   │
+   ├── Audit
+   │
+   ▼
+
+Return Result
+
+Diagram
+
+┌────────────┐
+│   Client   │
+└─────┬──────┘
+      │
+      ▼
+
+┌───────────────────────┐
+│       PROXY           │
+├───────────────────────┤
+│ Logging               │
+│ Security              │
+│ Transaction Start     │
+│ Transaction Commit    │
+│ Audit                 │
+└─────────┬─────────────┘
+          │
+          ▼
+
+┌───────────────────────┐
+│   AccountService      │
+└───────────────────────┘
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 WHAT SPRING ACTUALLY CREATES
+═══════════════════════════════════════════════════════════════════════════════════════
+
+You Write:
+
+@Service
+public class AccountService {
+
+    @Transactional
+    public void transferMoney() {
+
+        System.out.println("Business Logic");
+
+    }
+}
+
+Spring secretly creates something similar to:
+
+public class AccountServiceProxy {
+
+    private AccountService target;
+
+    public void transferMoney() {
+
+        transactionManager.begin();
+
+        try {
+
+            target.transferMoney();
+
+            transactionManager.commit();
+
+        }
+
+        catch(Exception e) {
+
+            transactionManager.rollback();
+
+            throw e;
+        }
+    }
+}
+
+YOU NEVER SEE THIS CLASS.
+
+Spring generates it dynamically.
+
+But conceptually this is what exists.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🎯 COMPLETE INTERNAL EXECUTION FLOW
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Suppose:
+
+accountService.transferMoney();
+
+Flow
+
+STEP 1
+------
+
+Client calls bean.
+
+          Client
+             │
+             ▼
+
+STEP 2
+------
+
+Bean is actually proxy.
+
+          Client
+             │
+             ▼
+
+       Proxy Object
+
+STEP 3
+------
+
+Proxy intercepts call.
+
+          Client
+             │
+             ▼
+
+       Proxy Object
+             │
+             ├── Logging
+             ├── Security
+             ├── Transaction Begin
+
+STEP 4
+------
+
+Proxy forwards call.
+
+          Client
+             │
+             ▼
+          Proxy
+             │
+             ▼
+
+      Actual Service
+
+STEP 5
+------
+
+Service executes.
+
+transferMoney()
+
+STEP 6
+------
+
+Control returns to proxy.
+
+STEP 7
+------
+
+Proxy performs cleanup.
+
+Commit
+Audit
+Metrics
+
+STEP 8
+------
+
+Result returned to client.
+
+Diagram
+
+Client
+  │
+  ▼
+
+Proxy
+  │
+  ├── Before Advice
+  │
+  ▼
+
+Target
+  │
+  ▼
+
+Business Logic
+  │
+  ▼
+
+Proxy
+  │
+  ├── After Advice
+  │
+  ▼
+
+Client
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔍 HOW SPRING KNOWS WHICH METHODS TO INTERCEPT?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Spring scans:
+
+@Service
+@Component
+@Repository
+@Controller
+
+and creates beans.
+
+Then Spring checks:
+
+Does bean need?
+
+@Transactional
+@Async
+@Cacheable
+@PreAuthorize
+@Aspect
+
+If YES
+
+Spring wraps bean with proxy.
+
+Pseudo Logic
+
+if(beanNeedsAOP){
+
+    return new Proxy(bean);
+}
+else{
+
+    return bean;
+}
+
+So Spring Container doesn't return:
+
+AccountService
+
+It returns:
+
+Proxy(AccountService)
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 TARGET OBJECT vs PROXY OBJECT
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Many developers confuse these.
+
+Runtime actually contains TWO objects.
+
+Object #1
+
+AccountService
+
+This is target.
+
+Object #2
+
+AccountServiceProxy
+
+This is proxy.
+
+Diagram
+
+                    Spring Container
+
+     ┌──────────────────────────────────────────┐
+
+                    Proxy Object
+                          │
+                          ▼
+
+                    Target Object
+
+     └──────────────────────────────────────────┘
+
+Client receives:
+
+Proxy
+
+Client never receives:
+
+Target
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 EQUIVALENT CODE FOR AROUND ADVICE
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Suppose
+
+@Around("execution(* *.*(..))")
+public Object monitor(
+        ProceedingJoinPoint jp)
+        throws Throwable {
+
+    long start=System.currentTimeMillis();
+
+    Object result=jp.proceed();
+
+    long end=System.currentTimeMillis();
+
+    return result;
+}
+
+Spring Proxy behaves like:
+
+public Object transferMoney() {
+
+    long start=System.currentTimeMillis();
+
+    Object result=
+            target.transferMoney();
+
+    long end=System.currentTimeMillis();
+
+    return result;
+}
+
+Notice:
+
+jp.proceed()
+
+is simply:
+
+target.method()
+
+underneath.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 EQUIVALENT CODE FOR BEFORE ADVICE
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@Before(...)
+public void log(){
+
+}
+
+Equivalent Proxy Code
+
+public void transferMoney() {
+
+      log();
+
+      target.transferMoney();
+}
+
+Simple.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 EQUIVALENT CODE FOR AFTER ADVICE
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@After(...)
+public void logAfter(){
+
+}
+
+Equivalent Proxy Code
+
+public void transferMoney() {
+
+      try {
+
+          target.transferMoney();
+      }
+      finally {
+
+          logAfter();
+      }
+}
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 EQUIVALENT CODE FOR AFTER RETURNING
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@AfterReturning(...)
+
+Equivalent
+
+public void transferMoney() {
+
+      Object result =
+             target.transferMoney();
+
+      afterReturning(result);
+
+      return result;
+}
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 EQUIVALENT CODE FOR AFTER THROWING
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@AfterThrowing(...)
+
+Equivalent
+
+public void transferMoney() {
+
+      try {
+
+          target.transferMoney();
+      }
+      catch(Exception ex) {
+
+          handleException(ex);
+
+          throw ex;
+      }
+}
+
+═══════════════════════════════════════════════════════════════════════════════════════
+⚡ JDK DYNAMIC PROXY INTERNALS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Example
+
+public interface AccountService {
+
+     void transferMoney();
+}
+
+@Service
+public class AccountServiceImpl
+       implements AccountService {
+
+}
+
+Spring can generate:
+
+AccountServiceProxy
+
+because interface exists.
+
+Diagram
+
+                 Interface
+                      ▲
+                      │
+            ┌─────────┴─────────┐
+            │                   │
+            ▼                   ▼
+
+      Real Class          Generated Proxy
+
+            Both implement
+              Interface
+
+Proxy intercepts methods.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+⚡ CGLIB PROXY INTERNALS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+No Interface
+
+@Service
+public class AccountService {
+
+}
+
+Spring creates child class.
+
+Generated Concept
+
+public class AccountService$$Proxy
+            extends AccountService {
+
+      @Override
+      public void transferMoney() {
+
+           logging();
+
+           super.transferMoney();
+      }
+}
+
+Diagram
+
+          AccountService
+                 ▲
+                 │
+                 │ extends
+                 │
+                 ▼
+
+      AccountService$$Proxy
+
+This is CGLIB.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 ACTUAL SELF INVOCATION FAILURE
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@Service
+public class AccountService {
+
+    public void methodA() {
+
+         methodB();
+    }
+
+    @Transactional
+    public void methodB() {
+
+    }
+}
+
+Runtime
+
+          Proxy
+             │
+             ▼
+
+      Target.methodA()
+             │
+             ▼
+
+       this.methodB()
+
+Problem
+
+this
+  =
+Target Object
+
+NOT
+
+Proxy Object
+
+Diagram
+
+             Proxy
+               │
+               ▼
+
+           methodA()
+               │
+               ▼
+
+         this.methodB()
+
+               │
+               ▼
+
+           methodB()
+
+Proxy bypassed ❌
+
+Transaction bypassed ❌
+
+AOP bypassed ❌
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 HOW SPRING CREATES PROXIES DURING STARTUP
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Application Starts
+        │
+        ▼
+
+Component Scan
+        │
+        ▼
+
+Bean Created
+        │
+        ▼
+
+Bean Post Processor Runs
+        │
+        ▼
+
+Check For:
+
+@Transactional ?
+@Async ?
+@Cacheable ?
+@Aspect ?
+@Retryable ?
+
+        │
+        ▼
+      YES
+        │
+        ▼
+
+Create Proxy
+        │
+        ▼
+
+Register Proxy In IOC
+        │
+        ▼
+
+Client Receives Proxy
+
+NOT Target
+
+Very Important:
+
+The object stored in Spring Container is usually the PROXY,
+not the original service instance exposed directly.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🏆 GOLDEN RULE TO REMEMBER FOREVER
+═══════════════════════════════════════════════════════════════════════════════════════
+
+      CLIENT
+         │
+         ▼
+      PROXY
+         │
+         ▼
+      TARGET
+
+Spring AOP only works in the PROXY layer.
+
+If execution passes through:
+
+CLIENT → PROXY → TARGET
+
+✅ Transactions Work
+✅ Security Works
+✅ Cache Works
+✅ Async Works
+✅ Retry Works
+✅ Aspects Work
+
+If execution becomes:
+
+TARGET → TARGET
+
+(Self Invocation)
+
+❌ No Proxy
+❌ No Transaction
+❌ No Security
+❌ No Cache
+❌ No Async
+❌ No Aspect
+
+MEMORY FORMULA:
+
+AOP = PROXY + INTERCEPTION
+
+No Proxy
+   =
+No Interception
+
+No Interception
+   =
+No AOP

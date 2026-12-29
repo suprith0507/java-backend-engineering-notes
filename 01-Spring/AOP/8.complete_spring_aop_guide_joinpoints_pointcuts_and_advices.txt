@@ -1,0 +1,865 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║          🌟 COMPLETE SPRING AOP GUIDE - JOINPOINTS, POINTCUTS & ADVICES 🌟         ║
+║                    (Everything You Need To Know In One Place)                     ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🎯 FIRST IMPORTANT TRUTH
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Many AOP tutorials make developers believe Spring AOP supports all AspectJ
+Join Points.
+
+THIS IS FALSE.
+
+AspectJ Supports
+-----------------
+
+✅ Method Execution
+✅ Method Call
+✅ Constructor Call
+✅ Constructor Execution
+✅ Field Get
+✅ Field Set
+✅ Static Initialization
+✅ Object Initialization
+✅ Exception Handler
+
+Spring AOP Supports
+-------------------
+
+✅ Method Execution ONLY
+
+This is extremely important.
+
+So when discussing Spring AOP:
+
+Join Point
+=
+Method Execution
+
+Period.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🏗 COMPLETE HIERARCHY
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Join Point
+     │
+     ▼
+
+Pointcut
+     │
+     ▼
+
+Advice
+     │
+     ▼
+
+Aspect
+
+Think:
+
+Many Join Points
+        │
+        ▼
+
+Pointcut Selects Some
+        │
+        ▼
+
+Advice Executes There
+        │
+        ▼
+
+Aspect Contains Everything
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 JOIN POINT
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Spring AOP Join Point
+
+=
+Execution of a Spring Bean Method
+
+Example
+
+@Service
+public class CustomerService {
+
+    public void createCustomer() {}
+
+    public void deleteCustomer() {}
+
+    public void updateCustomer() {}
+}
+
+Possible Join Points
+
+createCustomer()
+deleteCustomer()
+updateCustomer()
+
+Each method execution is a join point.
+
+Diagram
+
+CustomerService
+      │
+      ├── createCustomer()
+      │
+      ├── updateCustomer()
+      │
+      └── deleteCustomer()
+
+Every method execution is a join point.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🎯 POINTCUTS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Pointcut answers:
+
+WHICH Join Points do you want?
+
+Think:
+
+1000 Methods
+      │
+      ▼
+
+Pointcut Filter
+      │
+      ▼
+
+20 Methods Selected
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 MOST IMPORTANT POINTCUT DESIGNATORS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Spring AOP supports mainly:
+
+execution()
+within()
+this()
+target()
+args()
+@annotation()
+@within()
+@target()
+@args()
+
+Most developers use only:
+
+execution()
+@annotation()
+
+But interviews may ask all of them.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+1️⃣ execution() ⭐ MOST COMMON
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Matches method execution.
+
+Example
+
+@Before(
+"execution(* com.bank.service.*.*(..))"
+)
+
+Breakdown
+
+execution(
+    *                     return type
+    com.bank.service      package
+    *                     class
+    *                     method
+    (..)                  parameters
+)
+
+Matches
+
+createCustomer()
+deleteCustomer()
+updateCustomer()
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 COMMON execution() EXAMPLES
+═══════════════════════════════════════════════════════════════════════════════════════
+
+All methods
+
+execution(* *(..))
+
+═══════════════════
+
+All service methods
+
+execution(* com.app.service.*.*(..))
+
+═══════════════════
+
+All methods starting with save
+
+execution(* save*(..))
+
+Matches
+
+save()
+saveUser()
+saveCustomer()
+
+═══════════════════
+
+Methods ending with User
+
+execution(* *User(..))
+
+Matches
+
+createUser()
+deleteUser()
+
+═══════════════════
+
+Single parameter
+
+execution(* *(String))
+
+═══════════════════
+
+Exactly two parameters
+
+execution(* *(*,*))
+
+═══════════════════
+
+Any return type
+
+execution(* *(..))
+
+═══════════════════
+
+Only String return type
+
+execution(String *(..))
+
+═══════════════════════════════════════════════════════════════════════════════════════
+2️⃣ within()
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Matches all methods inside class/package.
+
+Example
+
+@Before(
+"within(com.bank.service.*)"
+)
+
+Matches
+
+CustomerService
+PaymentService
+AccountService
+
+All methods inside those classes.
+
+Diagram
+
+CustomerService
+      │
+      ├── method1
+      ├── method2
+      └── method3
+
+Everything matched.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+3️⃣ this()
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Matches proxy type.
+
+Remember:
+
+Spring AOP works through proxy.
+
+this()
+
+checks proxy type.
+
+Example
+
+@Before(
+"this(com.bank.service.CustomerService)"
+)
+
+Meaning
+
+Proxy is CustomerService type.
+
+Rarely used.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+4️⃣ target()
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Matches actual target object type.
+
+Example
+
+@Before(
+"target(com.bank.service.CustomerService)"
+)
+
+Target object must be CustomerService.
+
+Diagram
+
+Proxy
+ │
+ ▼
+
+CustomerService
+
+this()
+     ▲
+
+target()
+           ▲
+
+Very important distinction.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+5️⃣ args()
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Matches parameter types.
+
+Example
+
+@Before(
+"args(String)"
+)
+
+Any method having:
+
+(String)
+
+Example
+
+save(String name)
+
+delete(String id)
+
+update(String value)
+
+Matched.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+6️⃣ @annotation()
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Matches methods having annotation.
+
+Example
+
+@Audit
+public void saveUser(){}
+
+Aspect
+
+@Before(
+"@annotation(com.app.Audit)"
+)
+
+Only methods with @Audit.
+
+Diagram
+
+@Audit saveUser()       ✅
+deleteUser()            ❌
+updateUser()            ❌
+
+═══════════════════════════════════════════════════════════════════════════════════════
+7️⃣ @within()
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Matches classes annotated with annotation.
+
+Example
+
+@Service
+class CustomerService
+
+Aspect
+
+@Around(
+"@within(org.springframework.stereotype.Service)"
+)
+
+All methods inside Service classes.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+8️⃣ @target()
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Matches runtime target annotation.
+
+Example
+
+@Before(
+"@target(MyCustomAnnotation)"
+)
+
+Target object's class must contain annotation.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+9️⃣ @args()
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Matches runtime parameter annotations.
+
+Rarely used.
+
+Example
+
+public void save(
+       @Valid Customer c)
+
+Aspect
+
+@Before(
+"@args(javax.validation.Valid)"
+)
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 COMBINING POINTCUTS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+AND
+
+&&
+
+OR
+
+||
+
+NOT
+
+!
+
+Examples
+
+execution(* *(..))
+&&
+@annotation(Audit)
+
+Meaning:
+
+Methods having @Audit annotation.
+
+═══════════════════
+
+within(service..*)
+&&
+args(String)
+
+Meaning:
+
+Service methods having String parameter.
+
+═══════════════════
+
+@annotation(AdminOnly)
+||
+@annotation(SuperAdmin)
+
+Meaning:
+
+Either annotation.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 REUSABLE POINTCUTS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@Pointcut(
+ "execution(* com.app.service.*.*(..))"
+)
+public void serviceMethods(){}
+
+Reuse
+
+@Before("serviceMethods()")
+public void before(){}
+
+@After("serviceMethods()")
+public void after(){}
+
+@Around("serviceMethods()")
+public Object around(){}
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🎯 ADVICES
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Advice answers:
+
+WHEN should logic execute?
+
+Types
+
+1. Before
+2. After
+3. AfterReturning
+4. AfterThrowing
+5. Around
+
+═══════════════════════════════════════════════════════════════════════════════════════
+1️⃣ BEFORE
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Runs before method.
+
+@Before("serviceMethods()")
+public void before(){
+
+}
+
+Flow
+
+Before
+   │
+   ▼
+
+Method
+
+═══════════════════════════════════════════════════════════════════════════════════════
+2️⃣ AFTER
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Runs regardless of result.
+
+@After("serviceMethods()")
+
+Flow
+
+Method
+   │
+   ▼
+
+Finally Block
+
+═══════════════════════════════════════════════════════════════════════════════════════
+3️⃣ AFTER RETURNING
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Runs on success.
+
+@AfterReturning(
+ value="serviceMethods()",
+ returning="result"
+)
+
+public void success(
+      Object result){
+
+}
+
+Flow
+
+Method
+   │
+Success
+   │
+   ▼
+
+Advice
+
+═══════════════════════════════════════════════════════════════════════════════════════
+4️⃣ AFTER THROWING
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Runs on failure.
+
+@AfterThrowing(
+ value="serviceMethods()",
+ throwing="ex"
+)
+
+public void failure(
+       Exception ex){
+
+}
+
+Flow
+
+Method
+   │
+Exception
+   │
+   ▼
+
+Advice
+
+═══════════════════════════════════════════════════════════════════════════════════════
+5️⃣ AROUND ⭐ MOST POWERFUL
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@Around("serviceMethods()")
+public Object around(
+      ProceedingJoinPoint jp)
+      throws Throwable {
+
+      before();
+
+      Object result =
+             jp.proceed();
+
+      after();
+
+      return result;
+}
+
+Can
+
+✅ Execute before
+✅ Execute after
+✅ Modify parameters
+✅ Modify return
+✅ Skip execution
+✅ Retry execution
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 COMPLETE SAMPLE COVERING EVERYTHING
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@Target(ElementType.METHOD)
+@Retention(RetentionPolicy.RUNTIME)
+public @interface Audit {
+}
+
+═══════════════════
+
+@Service
+public class CustomerService {
+
+    @Audit
+    public String createCustomer(
+             String name){
+
+        return "Created " + name;
+    }
+
+    public void deleteCustomer(Long id){
+
+    }
+}
+
+═══════════════════
+
+@Aspect
+@Component
+@Slf4j
+public class AuditAspect {
+
+    @Pointcut(
+      "execution(* com.app.service.*.*(..))"
+    )
+    public void serviceMethods(){}
+
+    @Pointcut(
+      "@annotation(com.app.Audit)"
+    )
+    public void auditMethods(){}
+
+    @Before(
+      "serviceMethods()"
+    )
+    public void before(
+         JoinPoint jp){
+
+        log.info(
+          "Before : {}",
+          jp.getSignature()
+        );
+    }
+
+    @After(
+      "serviceMethods()"
+    )
+    public void after(
+         JoinPoint jp){
+
+        log.info(
+          "After : {}",
+          jp.getSignature()
+        );
+    }
+
+    @AfterReturning(
+        value="serviceMethods()",
+        returning="result"
+    )
+    public void success(
+          JoinPoint jp,
+          Object result){
+
+        log.info(
+          "Returned {}",
+          result
+        );
+    }
+
+    @AfterThrowing(
+        value="serviceMethods()",
+        throwing="ex"
+    )
+    public void error(
+         JoinPoint jp,
+         Exception ex){
+
+        log.error(
+          ex.getMessage()
+        );
+    }
+
+    @Around(
+       "auditMethods()"
+    )
+    public Object around(
+           ProceedingJoinPoint jp)
+           throws Throwable {
+
+         long start =
+              System.currentTimeMillis();
+
+         try {
+
+              Object result =
+                     jp.proceed();
+
+              return result;
+
+         } finally {
+
+              long end =
+                System.currentTimeMillis();
+
+              log.info(
+                "Time={}ms",
+                (end-start)
+              );
+         }
+    }
+}
+
+═══════════════════════════════════════════════════════════════════════════════════════
+📦 WHEN IS spring-boot-starter-aop REQUIRED?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Required When You Create
+
+@Aspect
+@Before
+@After
+@Around
+@AfterReturning
+@AfterThrowing
+
+Custom Aspects.
+
+Dependency
+
+<dependency>
+    <groupId>
+        org.springframework.boot
+    </groupId>
+    <artifactId>
+        spring-boot-starter-aop
+    </artifactId>
+</dependency>
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 WHEN IS IT NOT REQUIRED?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Many Spring Features Use AOP Internally.
+
+Examples:
+
+@Transactional
+@Async
+@Cacheable
+@Retryable
+@PreAuthorize
+
+Depending on Spring Boot version and starters, the required AOP libraries may
+already come transitively.
+
+However:
+
+BEST PRACTICE
+
+If you write your own:
+
+@Aspect
+
+always add:
+
+spring-boot-starter-aop
+
+explicitly.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🧠 ULTIMATE MEMORY TRICK
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Join Point
+----------
+"WHERE CAN I EXECUTE?"
+
+(Spring AOP → Method Execution Only)
+
+Pointcut
+---------
+"WHICH METHODS?"
+
+execution()
+within()
+this()
+target()
+args()
+@annotation()
+@within()
+@target()
+@args()
+
+Advice
+------
+"WHEN SHOULD I EXECUTE?"
+
+@Before
+@After
+@AfterReturning
+@AfterThrowing
+@Around
+
+Aspect
+------
+"THE CLASS CONTAINING EVERYTHING"
+
+FORMULA:
+
+Many Join Points
+       ↓
+Pointcut Selects
+       ↓
+Advice Executes
+       ↓
+Aspect Contains It
+       ↓
+Proxy Applies It

@@ -1,0 +1,1302 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║             🌟 SPRING FEATURES THAT USE AOP INTERNALLY 🌟                          ║
+║         (The Hidden AOP Infrastructure Throughout Spring Framework)                ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+🎯 IMPORTANT INTERVIEW FACT
+---------------------------
+
+Many developers think AOP is only used when they write:
+
+@Aspect
+@Before
+@After
+@Around
+
+Reality:
+
+Most developers use AOP every day WITHOUT writing a single aspect.
+
+Spring uses AOP internally in many framework modules.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🏆 MOST IMPORTANT SPRING FEATURES USING AOP
+═══════════════════════════════════════════════════════════════════════════════════════
+
+✅ @Transactional
+
+✅ @Cacheable
+✅ @CachePut
+✅ @CacheEvict
+
+✅ @Async
+
+✅ @Retryable
+
+✅ @PreAuthorize
+✅ @PostAuthorize
+✅ @Secured
+✅ @RolesAllowed
+
+✅ @EventListener (certain scenarios)
+
+✅ Spring Data Repository Auditing
+
+✅ Method Validation
+   (@Validated)
+
+✅ Micrometer Observations
+   (@Observed)
+
+✅ Custom Aspects
+
+✅ Some Spring Integration modules
+
+═══════════════════════════════════════════════════════════════════════════════════════
+1️⃣ TRANSACTION MANAGEMENT
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Annotation
+
+@Transactional
+
+Example
+
+@Transactional
+public void transferMoney() {
+
+}
+
+What Spring does
+
+Client
+  │
+  ▼
+
+Transaction Proxy
+  │
+  ├── Begin Transaction
+  │
+  ▼
+
+transferMoney()
+  │
+  ▼
+
+Commit
+or
+Rollback
+
+Equivalent Around Advice
+
+beginTransaction();
+
+try{
+
+    proceed();
+
+    commit();
+
+}catch(Exception ex){
+
+    rollback();
+}
+
+Transaction management is one giant AOP advice.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+2️⃣ CACHING
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Annotations
+
+@Cacheable
+@CachePut
+@CacheEvict
+
+Example
+
+@Cacheable("products")
+public Product findProduct(Long id){
+
+}
+
+Internal Flow
+
+Client
+ │
+ ▼
+
+Cache Proxy
+ │
+ ├── Cache Hit ?
+ │         │
+ │         ├─ YES → Return
+ │         │
+ │         └─ NO
+ │
+ ▼
+
+Method Executes
+ │
+ ▼
+
+Store In Cache
+
+Equivalent Advice
+
+checkCache();
+
+if(found){
+
+   return value;
+}
+
+Object result=proceed();
+
+store(result);
+
+return result;
+
+═══════════════════════════════════════════════════════════════════════════════════════
+3️⃣ ASYNCHRONOUS EXECUTION
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Annotation
+
+@Async
+
+Example
+
+@Async
+public void sendEmail(){
+
+}
+
+Internal Flow
+
+Client
+ │
+ ▼
+
+Async Proxy
+ │
+ ▼
+
+ExecutorService.submit()
+ │
+ ▼
+
+New Thread
+ │
+ ▼
+
+sendEmail()
+
+Equivalent Advice
+
+executor.submit(
+    () -> proceed()
+);
+
+AOP intercepts call
+and redirects execution to another thread.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+4️⃣ SPRING RETRY
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Annotation
+
+@Retryable
+
+Example
+
+@Retryable(maxAttempts=3)
+public void callApi(){
+
+}
+
+Flow
+
+Proxy
+  │
+  ▼
+
+Attempt 1
+
+Failure
+  │
+  ▼
+
+Attempt 2
+
+Failure
+  │
+  ▼
+
+Attempt 3
+
+Success
+
+Equivalent Advice
+
+for(int i=1;i<=3;i++){
+
+   try{
+
+       proceed();
+
+       break;
+
+   }catch(Exception ex){
+
+   }
+}
+
+Retry is implemented using AOP.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+5️⃣ METHOD LEVEL SECURITY
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Annotations
+
+@PreAuthorize
+@PostAuthorize
+@Secured
+@RolesAllowed
+
+Example
+
+@PreAuthorize(
+   "hasRole('ADMIN')"
+)
+public void deleteUser(){
+
+}
+
+Proxy Flow
+
+Security Proxy
+      │
+      ▼
+
+Check Role
+
+      │
+      ▼
+
+Allow ?
+      │
+      ├── NO
+      │      │
+      │      ▼
+      │  Exception
+      │
+      ▼
+
+Method Executes
+
+Equivalent Advice
+
+if(!user.hasRole("ADMIN")){
+
+     throw AccessDeniedException();
+}
+
+proceed();
+
+Method security = AOP.
+
+HTTP security = Filters.
+
+Very important distinction.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+6️⃣ METHOD VALIDATION
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Annotation
+
+@Validated
+
+Example
+
+@Service
+@Validated
+public class UserService {
+
+    public void save(
+       @NotNull String name){
+
+    }
+}
+
+Internal Flow
+
+Proxy
+  │
+  ▼
+
+Validate Parameters
+  │
+  ▼
+
+Valid ?
+  │
+  ├── NO → Exception
+  │
+  ▼
+
+Method
+
+Equivalent Advice
+
+validateParameters();
+
+proceed();
+
+Method validation is also proxy-based.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+7️⃣ SPRING DATA AUDITING
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Annotations
+
+@CreatedDate
+@LastModifiedDate
+@CreatedBy
+@LastModifiedBy
+
+Example
+
+@Entity
+public class Customer {
+
+    @CreatedDate
+    private LocalDateTime createdDate;
+
+}
+
+Internally callbacks/interceptors are used,
+and AOP-style interception concepts are heavily involved.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+8️⃣ MICROMETER OBSERVATION / MONITORING
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Annotation
+
+@Observed
+
+Example
+
+@Observed
+public void processOrder(){
+
+}
+
+Flow
+
+Proxy
+  │
+  ├── Start Timer
+  │
+  ▼
+
+Method
+
+  │
+  ▼
+
+Stop Timer
+
+Metrics Generated
+
+Equivalent Advice
+
+long start=now();
+
+proceed();
+
+recordTime();
+
+═══════════════════════════════════════════════════════════════════════════════════════
+9️⃣ CUSTOM AOP
+═══════════════════════════════════════════════════════════════════════════════════════
+
+The obvious one.
+
+@Aspect
+@Component
+public class LoggingAspect {
+
+     @Around(...)
+     public Object monitor(){
+
+     }
+}
+
+Uses Spring AOP directly.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🚫 FEATURES OFTEN CONFUSED AS AOP
+═══════════════════════════════════════════════════════════════════════════════════════
+
+These DO NOT primarily use AOP.
+
+═══════════════════
+
+❌ Security Filter Chain
+
+Uses
+
+Filter
+
+Not AOP
+
+═══════════════════
+
+❌ OncePerRequestFilter
+
+Uses
+
+Servlet Filters
+
+═══════════════════
+
+❌ HandlerInterceptor
+
+Uses
+
+MVC Interceptors
+
+═══════════════════
+
+❌ RestControllerAdvice
+
+Uses
+
+HandlerExceptionResolver
+
+═══════════════════
+
+❌ DispatcherServlet
+
+Uses
+
+MVC Infrastructure
+
+═══════════════════
+
+❌ Spring AI Advisors
+
+Uses
+
+Advisor Chain
+
+Not Spring AOP
+
+═══════════════════
+
+❌ JPA Entity Listeners
+
+Uses
+
+Hibernate/JPA Lifecycle
+
+Not Spring AOP
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 COMPLETE CLASSIFICATION
+═══════════════════════════════════════════════════════════════════════════════════════
+
+                    SPRING
+
+                       │
+
+ ┌─────────────────────┼────────────────────┐
+
+ │                     │                    │
+
+ ▼                     ▼                    ▼
+
+AOP Layer        MVC Layer         Servlet Layer
+
+│                │                 │
+
+@Transactional   ControllerAdvice  Filters
+
+@Cacheable       Interceptors      Security Filters
+
+@Async           DispatcherServlet OncePerRequestFilter
+
+@Retryable
+
+@PreAuthorize
+
+@Validated
+
+@Observed
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🎯 IF YOU SEE THESE ANNOTATIONS...
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Your brain should immediately think:
+
+"SPRING IS PROBABLY CREATING A PROXY"
+
+@Transactional       ✅
+
+@Cacheable           ✅
+
+@CachePut            ✅
+
+@CacheEvict          ✅
+
+@Async               ✅
+
+@Retryable           ✅
+
+@PreAuthorize        ✅
+
+@PostAuthorize       ✅
+
+@Secured             ✅
+
+@RolesAllowed        ✅
+
+@Validated           ✅
+
+@Observed            ✅
+
+Custom @Aspect       ✅
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🧠 ULTIMATE MEMORY TRICK
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Whenever Spring needs to perform:
+
+BEFORE method execution
+AFTER method execution
+AROUND method execution
+
+it usually uses:
+
+🔥 AOP PROXY 🔥
+
+Examples:
+
+Security Check
+     ↓
+Method
+     ↓
+AOP
+
+Transaction Begin
+     ↓
+Method
+     ↓
+Commit/Rollback
+     ↓
+AOP
+
+Cache Check
+     ↓
+Method
+     ↓
+Cache Store
+     ↓
+AOP
+
+Retry
+     ↓
+Method
+     ↓
+Retry Again
+     ↓
+AOP
+
+Async
+     ↓
+Method
+     ↓
+New Thread
+     ↓
+AOP
+
+FINAL FORMULA:
+
+If a Spring feature needs to transparently wrap a method before and/or after it
+executes, there is a very high chance Spring implements it using AOP proxies and
+method interceptors internally.
+
+=======================================================================================
+
+
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║              🌟 IS AUDITING IMPLEMENTED USING AOP OR ENTITY LIFECYCLE? 🌟         ║
+║                     (The Complete Truth - Both Answers Are Correct)               ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+🎯 SHORT ANSWER
+---------------
+
+When I previously said:
+
+"Auditing uses AOP"
+
+and later said:
+
+"Entity auditing uses Entity Lifecycle Callbacks"
+
+Both statements can be true.
+
+Because there are MULTIPLE TYPES OF AUDITING.
+
+Most developers accidentally combine them together.
+
+Let's separate them properly.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🏗 THERE ARE 3 DIFFERENT AUDITING WORLDS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+1. Method Auditing
+      ↓
+   Usually AOP
+
+══════════════════
+
+2. Entity Auditing
+      ↓
+   Entity Lifecycle Events
+
+══════════════════
+
+3. Hibernate Envers Auditing
+      ↓
+   Hibernate Event System
+
+Completely different implementations.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🌍 WORLD #1
+METHOD AUDITING
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Example
+
+@Audit
+public void transferMoney(){
+
+}
+
+Goal:
+
+Record
+
+Who called?
+When called?
+How long did it take?
+What arguments?
+
+This is METHOD LEVEL auditing.
+
+Diagram
+
+Client
+  │
+  ▼
+
+AOP Proxy
+  │
+  ├── Write Audit Log
+  │
+  ▼
+
+transferMoney()
+  │
+  ▼
+
+Audit Complete
+
+This is AOP.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 EXAMPLE OF METHOD AUDITING USING AOP
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@Aspect
+@Component
+public class AuditAspect {
+
+    @Before("@annotation(Audit)")
+    public void audit(
+            JoinPoint jp){
+
+         log.info(
+              "Method Called"
+         );
+    }
+}
+
+Execution
+
+Client
+  │
+  ▼
+
+Proxy
+  │
+  ▼
+
+Audit Aspect
+  │
+  ▼
+
+Method
+
+Definitely AOP.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🌍 WORLD #2
+SPRING DATA JPA AUDITING
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Annotations
+
+@CreatedDate
+
+@LastModifiedDate
+
+@CreatedBy
+
+@LastModifiedBy
+
+Example
+
+@Entity
+public class Customer {
+
+    @CreatedDate
+    private LocalDateTime createdAt;
+
+    @LastModifiedDate
+    private LocalDateTime updatedAt;
+}
+
+Question:
+
+Is AOP used?
+
+Answer:
+
+❌ NO
+
+This is NOT AOP.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 HOW SPRING DATA JPA AUDITING ACTUALLY WORKS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Entity
+
+@Entity
+@EntityListeners(
+     AuditingEntityListener.class
+)
+public class Customer {
+
+}
+
+Notice:
+
+EntityListeners
+
+not
+
+@Aspect
+
+Diagram
+
+save(customer)
+        │
+        ▼
+
+Hibernate
+        │
+        ▼
+
+PrePersist Event
+        │
+        ▼
+
+AuditingEntityListener
+        │
+        ▼
+
+createdDate Set
+
+This is lifecycle callback mechanism.
+
+NOT AOP.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 INTERNAL FLOW
+═══════════════════════════════════════════════════════════════════════════════════════
+
+repository.save(customer)
+
+       │
+
+       ▼
+
+Hibernate
+
+       │
+
+       ▼
+
+@PrePersist
+
+       │
+
+       ▼
+
+AuditingEntityListener
+
+       │
+
+       ▼
+
+customer.setCreatedDate(...)
+
+       │
+
+       ▼
+
+INSERT SQL
+
+No proxy.
+
+No joinpoint.
+
+No pointcut.
+
+No advice.
+
+Therefore:
+
+❌ Not AOP
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🌍 WORLD #3
+HIBERNATE ENVERS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Example
+
+@Audited
+@Entity
+public class Customer {
+
+}
+
+This creates audit tables.
+
+CUSTOMER
+CUSTOMER_AUD
+
+Question:
+
+AOP?
+
+Answer:
+
+❌ NO
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 HOW ENVERS WORKS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+save(customer)
+
+      │
+      ▼
+
+Hibernate
+
+      │
+      ▼
+
+Entity Change Event
+
+      │
+      ▼
+
+Envers Listener
+
+      │
+      ▼
+
+Insert Into CUSTOMER_AUD
+
+Diagram
+
+Customer Entity
+       │
+       ▼
+
+Hibernate Event
+
+       │
+       ▼
+
+Envers Listener
+
+       │
+       ▼
+
+Audit Table Row
+
+Again:
+
+No proxy.
+
+No aspect.
+
+No advice.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 COMPARING THE THREE TYPES
+═══════════════════════════════════════════════════════════════════════════════════════
+
+METHOD AUDIT
+
+Goal
+-----
+Track method invocation
+
+Implementation
+--------------
+Spring AOP
+
+Example
+--------
+@Audit
+
+@Service method
+
+Uses Proxy?
+-----------
+✅ YES
+
+═══════════════════
+
+JPA AUDITING
+
+Goal
+-----
+Track createdDate
+
+updatedDate
+
+Implementation
+--------------
+Entity Listener
+
+Example
+--------
+@CreatedDate
+
+@LastModifiedDate
+
+Uses Proxy?
+-----------
+❌ NO
+
+═══════════════════
+
+ENVERS
+
+Goal
+-----
+Track historical entity state
+
+Implementation
+--------------
+Hibernate Event Listener
+
+Example
+--------
+@Audited
+
+Uses Proxy?
+-----------
+❌ NO
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🤔 WHY DOES SPRING DATA AUDITING NOT USE AOP?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Because Spring does not care when your method runs.
+
+It cares when ENTITY is persisted.
+
+Important distinction.
+
+Example
+
+@Service
+public void createCustomer(){
+
+    customerRepository.save(customer);
+}
+
+Transaction Flow
+
+Method Executes
+      │
+      ▼
+
+Repository Save
+      │
+      ▼
+
+Hibernate Persist
+      │
+      ▼
+
+Entity Lifecycle Event
+      │
+      ▼
+
+Set CreatedDate
+
+Question:
+
+Would method AOP know when Hibernate is about to execute INSERT?
+
+Not precisely.
+
+Entity lifecycle event is much more accurate.
+
+Therefore listener is used.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 WHERE DO ENTITY LISTENERS COME FROM?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+JPA Specification provides:
+
+@PrePersist
+
+@PostPersist
+
+@PreUpdate
+
+@PostUpdate
+
+@PreRemove
+
+@PostRemove
+
+@PostLoad
+
+Example
+
+public class AuditListener {
+
+    @PrePersist
+    public void beforeInsert(
+             Customer entity){
+
+    }
+}
+
+These are lifecycle hooks.
+
+Not AOP.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🏗 COMPLETE VISUAL COMPARISON
+═══════════════════════════════════════════════════════════════════════════════════════
+
+METHOD AUDITING
+
+Client
+  │
+  ▼
+
+AOP Proxy
+  │
+  ▼
+
+Method
+
+═══════════════════
+
+JPA AUDITING
+
+Entity Save
+    │
+    ▼
+
+Hibernate
+    │
+    ▼
+
+Entity Listener
+    │
+    ▼
+
+Database
+
+═══════════════════
+
+ENVERS
+
+Entity Save
+    │
+    ▼
+
+Hibernate Event
+    │
+    ▼
+
+Envers
+    │
+    ▼
+
+Audit Table
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 A VERY COMMON INTERVIEW QUESTION
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Question:
+
+Does @CreatedDate use Spring AOP?
+
+Answer:
+
+NO.
+
+@CreatedDate is implemented through
+AuditingEntityListener and JPA lifecycle callbacks.
+
+It is not implemented using Spring AOP proxies.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 ANOTHER INTERVIEW QUESTION
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Question:
+
+When would you use AOP auditing instead of Entity auditing?
+
+Answer:
+
+Use AOP auditing when you need to track:
+
+✅ Method Calls
+✅ API Calls
+✅ User Actions
+✅ Service Invocations
+✅ Execution Times
+
+Use Entity Auditing when you need:
+
+✅ Created Date
+✅ Modified Date
+✅ Created By
+✅ Modified By
+✅ Entity History
+
+These solve different problems.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🏆 ULTIMATE MEMORY TRICK
+═══════════════════════════════════════════════════════════════════════════════════════
+
+If your question is:
+
+"Who called what method?"
+
+Think:
+
+🔥 AOP
+
+Client
+   │
+   ▼
+
+Proxy
+   │
+   ▼
+
+Method
+
+═══════════════════
+
+If your question is:
+
+"When is entity being inserted/updated?"
+
+Think:
+
+🔥 Entity Lifecycle
+
+Hibernate
+    │
+    ▼
+
+@PrePersist
+@PreUpdate
+
+═══════════════════
+
+If your question is:
+
+"How did this entity look last year?"
+
+Think:
+
+🔥 Envers
+
+Entity
+   │
+   ▼
+
+Audit Table
+
+═══════════════════
+
+FINAL FORMULA:
+
+Method Auditing
+    =
+    AOP ✅
+
+@CreatedDate
+@LastModifiedDate
+@CreatedBy
+@LastModifiedBy
+    =
+    Entity Listeners ✅
+    AOP ❌
+
+@Audited (Envers)
+    =
+    Hibernate Event Listeners ✅
+    AOP ❌
+
+So both of my earlier statements were referring to DIFFERENT TYPES OF AUDITING.
+The confusion comes from the fact that the word "auditing" is overloaded in the
+Spring ecosystem and can mean method auditing, entity auditing, or entity
+history auditing.

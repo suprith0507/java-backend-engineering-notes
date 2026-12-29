@@ -1,0 +1,828 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║                    🌟 ASPECT ORIENTED PROGRAMMING (AOP) IN SPRING BOOT 🌟          ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+🎯 SIMPLE DEFINITION
+-------------------
+Aspect Oriented Programming (AOP) is a programming technique used to separate
+common functionalities (cross-cutting concerns) from the main business logic.
+
+Without AOP:
+-------------
+Service Method
+    ├── Logging
+    ├── Security
+    ├── Validation
+    ├── Transaction
+    ├── Performance Monitoring
+    └── Actual Business Logic
+
+Problem:
+---------
+All methods contain repeated code.
+
+With AOP:
+----------
+Service Method
+    └── Only Business Logic
+
+Logging, Security, Monitoring, Transactions etc.
+are automatically applied around the method execution.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🤔 WHY WAS AOP CREATED?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Imagine a Banking Application.
+
+public void transferMoney() {
+    log.info("Started");
+
+    securityCheck();
+
+    long start=System.currentTimeMillis();
+
+    // actual transfer logic
+
+    log.info("Completed");
+
+    long end=System.currentTimeMillis();
+
+    System.out.println(end-start);
+}
+
+Now suppose we have:
+
+createAccount()
+deposit()
+withdraw()
+transfer()
+closeAccount()
+
+Every method needs:
+
+✅ Logging
+✅ Security
+✅ Performance Tracking
+✅ Auditing
+
+This leads to duplicate code everywhere.
+
+AOP solves this problem.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 CROSS CUTTING CONCERNS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Business Logic
+--------------
+Create Customer
+Transfer Money
+Place Order
+Book Ticket
+
+Cross Cutting Concerns
+----------------------
+Logging
+Security
+Transactions
+Caching
+Exception Handling
+Auditing
+Metrics
+Monitoring
+
+Diagram
+-------
+
+                ┌────────────────────┐
+                │ Cross Cutting      │
+                │ Concerns           │
+                └─────────┬──────────┘
+                          │
+      ┌───────────────────┼───────────────────┐
+      │                   │                   │
+      ▼                   ▼                   ▼
+
+ ┌──────────┐      ┌──────────┐      ┌──────────┐
+ │ Transfer │      │ Deposit  │      │ Withdraw │
+ └──────────┘      └──────────┘      └──────────┘
+
+Same concerns applied to all methods.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🏗 CORE AOP TERMINOLOGIES
+═══════════════════════════════════════════════════════════════════════════════════════
+
+1. Aspect
+2. Advice
+3. Join Point
+4. Pointcut
+5. Target Object
+6. Proxy Object
+7. Weaving
+
+Let's understand each one.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+1️⃣ ASPECT
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Aspect = Module containing cross-cutting concern.
+
+Examples:
+----------
+LoggingAspect
+SecurityAspect
+AuditAspect
+PerformanceAspect
+
+Example:
+
+@Aspect
+@Component
+public class LoggingAspect {
+
+}
+
+This class itself is called Aspect.
+
+Diagram
+
+Business Logic
+      ▲
+      │
+      │
+LoggingAspect
+SecurityAspect
+AuditAspect
+
+═══════════════════════════════════════════════════════════════════════════════════════
+2️⃣ JOIN POINT
+═══════════════════════════════════════════════════════════════════════════════════════
+
+A Join Point is a location where AOP can intervene.
+
+Examples:
+----------
+Method Execution
+Method Call
+Exception Thrown
+Object Creation
+
+Spring AOP primarily supports:
+
+✅ Method Execution
+
+Example:
+
+customerService.createCustomer();
+
+Before method executes
+After method executes
+After exception occurs
+
+These are possible join points.
+
+Diagram
+
+createCustomer()
+      ▲
+      │
+  Join Point
+
+═══════════════════════════════════════════════════════════════════════════════════════
+3️⃣ POINTCUT
+═══════════════════════════════════════════════════════════════════════════════════════
+
+A Pointcut decides:
+
+"Where should Advice execute?"
+
+Think:
+
+Join Point = Many Possible Locations
+
+Pointcut = Filter
+
+Diagram
+
+All Join Points
+---------------------------------
+
+createCustomer()
+deleteCustomer()
+updateCustomer()
+transferMoney()
+depositMoney()
+
+               │
+               ▼
+
+        Pointcut Filter
+
+               │
+               ▼
+
+createCustomer()
+updateCustomer()
+
+Only these get selected.
+
+Example:
+
+@Pointcut(
+ "execution(* com.bank.service.*.*(..))"
+)
+public void serviceMethods() {
+
+}
+
+Meaning:
+
+execution(* com.bank.service.*.*(..))
+
+Breakdown:
+
+execution(...)
+    ↓
+
+*              = any return type
+
+com.bank.service
+               = package
+
+*
+               = any class
+
+*
+               = any method
+
+(..)
+               = any number of parameters
+
+Matches:
+
+createCustomer()
+deposit()
+withdraw()
+transfer()
+
+All methods inside service package.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+4️⃣ ADVICE
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Advice = Action to execute at selected Pointcut.
+
+Types:
+
+🟢 Before
+🟢 After
+🟢 AfterReturning
+🟢 AfterThrowing
+🟢 Around
+
+═══════════════════════════════════════════════════════════════════════════════════════
+A. BEFORE ADVICE
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Runs BEFORE method execution.
+
+@Before("serviceMethods()")
+public void logBefore() {
+    System.out.println("Method Started");
+}
+
+Execution Flow
+
+Before Advice
+      │
+      ▼
+Business Method
+
+═══════════════════════════════════════════════════════════════════════════════════════
+B. AFTER ADVICE
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Runs AFTER method execution regardless of result.
+
+@After("serviceMethods()")
+public void logAfter() {
+    System.out.println("Method Finished");
+}
+
+Flow
+
+Business Method
+       │
+       ▼
+After Advice
+
+═══════════════════════════════════════════════════════════════════════════════════════
+C. AFTER RETURNING
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Runs only when method successfully completes.
+
+@AfterReturning(
+ pointcut="serviceMethods()",
+ returning="result"
+)
+public void afterReturning(Object result){
+
+}
+
+Business Method
+      │
+      ▼
+Success
+      │
+      ▼
+AfterReturning
+
+═══════════════════════════════════════════════════════════════════════════════════════
+D. AFTER THROWING
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Runs only when exception occurs.
+
+@AfterThrowing(
+ pointcut="serviceMethods()",
+ throwing="ex"
+)
+public void afterException(Exception ex){
+
+}
+
+Business Method
+      │
+      ▼
+Exception
+      │
+      ▼
+AfterThrowing
+
+═══════════════════════════════════════════════════════════════════════════════════════
+E. AROUND ADVICE ⭐ MOST IMPORTANT
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Around Advice controls entire execution.
+
+Can:
+
+✅ Execute before method
+✅ Execute after method
+✅ Modify arguments
+✅ Modify return value
+✅ Stop execution
+✅ Measure performance
+
+Example:
+
+@Around("serviceMethods()")
+public Object monitor(
+        ProceedingJoinPoint joinPoint)
+        throws Throwable {
+
+    long start=System.currentTimeMillis();
+
+    Object result=joinPoint.proceed();
+
+    long end=System.currentTimeMillis();
+
+    System.out.println(end-start);
+
+    return result;
+}
+
+Flow
+
+                Around Advice
+                       │
+          ┌────────────┼────────────┐
+          ▼                         ▼
+     Before Logic             After Logic
+                      │
+                      ▼
+              Business Method
+
+═══════════════════════════════════════════════════════════════════════════════════════
+5️⃣ TARGET OBJECT
+═══════════════════════════════════════════════════════════════════════════════════════
+
+The actual object whose method is intercepted.
+
+Example:
+
+@Service
+public class CustomerService {
+
+    public void createCustomer() {
+
+    }
+}
+
+CustomerService = Target Object
+
+═══════════════════════════════════════════════════════════════════════════════════════
+6️⃣ PROXY OBJECT ⭐ VERY IMPORTANT
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Spring AOP works through PROXIES.
+
+User never directly calls Target Object.
+
+Instead:
+
+Client
+  │
+  ▼
+Proxy Object
+  │
+  ▼
+Real Service
+
+Diagram
+
+Client
+  │
+  ▼
+┌───────────────────────┐
+│ Proxy Generated By    │
+│ Spring               │
+└──────────┬────────────┘
+           │
+           ▼
+┌───────────────────────┐
+│ CustomerService       │
+└───────────────────────┘
+
+Why Proxy?
+
+Because proxy can execute:
+
+Before Logic
+After Logic
+Security
+Transactions
+
+before forwarding call.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+7️⃣ WEAVING
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Weaving = Process of combining Aspect with application.
+
+Think:
+
+Aspect
+  +
+Business Object
+  =
+Proxy Object
+
+Diagram
+
+Aspect
+   │
+   │
+   ▼
+
+Business Object
+
+   │
+   ▼
+
+Proxy Created
+
+This integration process is called Weaving.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 COMPLETE FLOW INSIDE SPRING
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Suppose User Calls:
+
+customerService.createCustomer();
+
+Internal Flow
+
+USER
+ │
+ ▼
+
+Spring Container
+ │
+ ▼
+
+Proxy Object
+ │
+ ├─ Execute @Before
+ │
+ ├─ Execute @Around(Start)
+ │
+ ▼
+
+Actual createCustomer()
+ │
+ ▼
+
+Return Result
+ │
+ ├─ Execute @AfterReturning
+ │
+ ├─ Execute @After
+ │
+ ├─ Execute @Around(End)
+ │
+ ▼
+
+Response Back
+
+═══════════════════════════════════════════════════════════════════════════════════════
+✅ REAL BANKING EXAMPLE
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@Service
+public class AccountService {
+
+    public void transferMoney() {
+
+        System.out.println(
+            "Money Transfer Logic"
+        );
+    }
+}
+
+Aspect
+
+@Aspect
+@Component
+public class LoggingAspect {
+
+    @Before(
+     "execution(* com.bank.service.*.*(..))"
+    )
+    public void beforeMethod() {
+
+        System.out.println(
+            "Transfer Started"
+        );
+    }
+
+    @After(
+     "execution(* com.bank.service.*.*(..))"
+    )
+    public void afterMethod() {
+
+        System.out.println(
+            "Transfer Completed"
+        );
+    }
+}
+
+Output
+
+Transfer Started
+Money Transfer Logic
+Transfer Completed
+
+Notice:
+
+No logging code inside service.
+
+AOP injected it automatically.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 PERFORMANCE MONITORING EXAMPLE
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@Aspect
+@Component
+public class PerformanceAspect {
+
+    @Around(
+      "execution(* com.bank.service.*.*(..))"
+    )
+    public Object monitor(
+         ProceedingJoinPoint jp)
+         throws Throwable {
+
+        long start=System.currentTimeMillis();
+
+        Object result=jp.proceed();
+
+        long end=System.currentTimeMillis();
+
+        System.out.println(
+           "Time = "+(end-start)
+        );
+
+        return result;
+    }
+}
+
+Output
+
+Method Time = 152 ms
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 SPRING FEATURES BUILT USING AOP
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Many Spring annotations internally rely on AOP.
+
+@Transactional
+---------------
+Transaction Starts
+      ↓
+Business Method
+      ↓
+Commit/Rollback
+
+Implemented using proxy + AOP.
+
+@Cacheable
+-----------
+Cache Check
+    ↓
+Method
+    ↓
+Cache Store
+
+Uses AOP.
+
+@Secured
+---------
+Security Check
+     ↓
+Method Execution
+
+Uses AOP.
+
+@PreAuthorize
+--------------
+Authorization
+      ↓
+Method Call
+
+Uses AOP.
+
+@Retryable
+-----------
+Retry Logic
+     ↓
+Method
+
+Uses AOP.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 HOW @Transactional REALLY WORKS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@Transactional
+public void transferMoney(){
+
+}
+
+Actual Flow
+
+Client
+ │
+ ▼
+
+Transaction Proxy
+ │
+ ├── BEGIN TRANSACTION
+ │
+ ▼
+
+transferMoney()
+
+ │
+ ├── SUCCESS ?
+ │       │
+ │       ├── YES → COMMIT
+ │       │
+ │       └── NO  → ROLLBACK
+ │
+ ▼
+
+Return Result
+
+Spring inserts transaction logic around method using AOP.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+⚠ IMPORTANT LIMITATIONS OF SPRING AOP
+═══════════════════════════════════════════════════════════════════════════════════════
+
+1. Works mainly on method execution.
+
+2. Self invocation problem.
+
+Example:
+
+@Service
+public class CustomerService {
+
+    public void methodA() {
+        methodB();
+    }
+
+    @Transactional
+    public void methodB() {
+
+    }
+}
+
+Problem:
+
+methodA()
+   ↓
+methodB()
+
+Direct call bypasses proxy.
+
+Therefore AOP may not execute.
+
+3. Private methods generally cannot be advised.
+
+4. Final methods cannot be proxied properly.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 JDK PROXY vs CGLIB PROXY
+═══════════════════════════════════════════════════════════════════════════════════════
+
+JDK Dynamic Proxy
+-----------------
+
+Interface
+    ▲
+    │
+Implementation
+
+Proxy created for interface.
+
+Example:
+
+interface CustomerService {}
+
+class CustomerServiceImpl
+       implements CustomerService {}
+
+Uses JDK Proxy.
+
+════════════════════════════
+
+CGLIB Proxy
+-----------
+
+No Interface
+
+CustomerService
+       ▲
+       │
+ Generated Child Class
+
+Uses subclassing.
+
+CustomerService$$SpringProxy
+
+Spring Boot normally chooses automatically.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🎯 FINAL MEMORY TRICK
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Aspect
+  = WHAT extra logic?
+
+Advice
+  = WHEN should it run?
+
+Join Point
+  = POSSIBLE places to run?
+
+Pointcut
+  = WHICH places selected?
+
+Target Object
+  = Actual service bean
+
+Proxy
+  = Middleman created by Spring
+
+Weaving
+  = Connecting aspect with target
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🚀 ONE-LINE SUMMARY
+═══════════════════════════════════════════════════════════════════════════════════════
+
+AOP allows Spring to automatically inject common functionalities such as
+Logging, Transactions, Security, Auditing, Caching and Monitoring around
+business methods through dynamically generated proxy objects, keeping the
+business code clean, reusable and maintainable.

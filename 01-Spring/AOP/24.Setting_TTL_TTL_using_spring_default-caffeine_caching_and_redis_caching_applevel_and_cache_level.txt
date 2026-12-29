@@ -1,0 +1,554 @@
+╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║                    ⏳ TTL & TTI IN SPRING CACHE (ConcurrentMap vs Redis)                                          ║
+║               What is possible? What is NOT possible? What are the alternatives?                                  ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+🎯 VERY IMPORTANT FIRST
+
+Many developers assume:
+
+Spring Cache
+      │
+      ▼
+ConcurrentMapCacheManager
+      │
+      ▼
+Supports TTL & TTI
+
+❌ WRONG
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🏗️ DEFAULT ConcurrentMapCacheManager
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Internally Uses
+
+ConcurrentMapCacheManager
+          │
+          ▼
+
+ConcurrentMapCache
+          │
+          ▼
+
+ConcurrentHashMap
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Actual Structure
+
+Map<Key, Value>
+
+employees::1 → EmployeeDTO
+
+employees::2 → EmployeeDTO
+
+employees::3 → EmployeeDTO
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Notice Something?
+
+No Metadata
+
+No Expiration
+
+No Timestamps
+
+No TTL
+
+No TTI
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🚫 CAN TTL BE CONFIGURED IN DEFAULT ConcurrentMapCacheManager?
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Default Spring Cache
+
+ConcurrentMapCacheManager
+
+Supports:
+
+✅ Put
+
+✅ Get
+
+✅ Evict
+
+✅ Clear
+
+────────────────────────
+
+Does NOT Support:
+
+❌ TTL
+
+❌ TTI
+
+❌ Expiration
+
+❌ Automatic Cleanup
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🏆 WHAT SHOULD BE USED INSTEAD?
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Local Cache + TTL/TTI
+
+           ✅ Caffeine
+
+Distributed Cache
+
+           ✅ Redis
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+☕ LOCAL CACHE WITH TTL & TTI USING CAFFEINE
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Dependency
+
+com.github.ben-manes.caffeine:caffeine
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+@Configuration
+@EnableCaching
+public class CacheConfig {
+
+    @Bean
+    public CacheManager cacheManager() {
+
+        CaffeineCacheManager manager =
+                new CaffeineCacheManager();
+
+        manager.setCaffeine(
+                Caffeine.newBuilder()
+                        .expireAfterWrite(Duration.ofMinutes(5))   // TTL
+                        .expireAfterAccess(Duration.ofMinutes(2))  // TTI
+                        .maximumSize(1000)
+        );
+
+        return manager;
+    }
+}
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+⏳ TTL IN CAFFEINE
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+expireAfterWrite(5 min)
+
+      Write
+        │
+        ▼
+
+    Entry Added
+
+        │
+
+5 Minutes
+
+        ▼
+
+     Deleted
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🔄 TTI IN CAFFEINE
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+expireAfterAccess(2 min)
+
+0 min
+ │
+ ▼
+
+Read
+
+TTL Reset
+
+ │
+ ▼
+
+Read Again
+
+TTL Reset
+
+ │
+ ▼
+
+Read Again
+
+TTL Reset
+
+ │
+ ▼
+
+No Access For 2 Min
+
+ │
+ ▼
+
+Deleted
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🔴 TTL IN RedisCacheManager
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Redis Natively Supports TTL
+
+✅ Production Friendly
+
+✅ Distributed
+
+✅ Survives Restart
+
+✅ Cluster Friendly
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+@Configuration
+@EnableCaching
+public class RedisCacheConfig {
+
+    @Bean
+    public CacheManager cacheManager(
+            RedisConnectionFactory factory) {
+
+        RedisCacheConfiguration config =
+                RedisCacheConfiguration.defaultCacheConfig()
+                        .entryTtl(Duration.ofMinutes(5));
+
+        return RedisCacheManager.builder(factory)
+                .cacheDefaults(config)
+                .build();
+    }
+}
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+⏳ REDIS TTL FLOW
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+PUT employee::1
+
+      │
+      ▼
+
+TTL = 300 sec
+
+      │
+      ▼
+
+299
+298
+297
+...
+1
+0
+
+      ▼
+
+Deleted By Redis
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🔄 REDIS TTI SUPPORT
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Spring Framework 6.x / Spring Boot 3.x
+
+RedisCacheConfiguration
+        │
+        ▼
+
+.enableTimeToIdle()
+
+Example
+
+@Bean
+public CacheManager cacheManager(
+        RedisConnectionFactory factory) {
+
+    RedisCacheConfiguration config =
+            RedisCacheConfiguration.defaultCacheConfig()
+                    .entryTtl(Duration.ofMinutes(10))
+                    .enableTimeToIdle();
+
+    return RedisCacheManager.builder(factory)
+            .cacheDefaults(config)
+            .build();
+}
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Flow
+
+Read
+
+     │
+     ▼
+
+TTL Reset
+
+     │
+     ▼
+
+Read Again
+
+TTL Reset
+
+     │
+     ▼
+
+Frequently Used Data
+
+Stays Alive
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🎯 METHOD LEVEL TTL IN ConcurrentMapCacheManager
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+❌ Not Supported
+
+There is NO annotation like:
+
+@Cacheable(ttl = 5)
+
+in Spring Cache.
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+This Does NOT Exist
+
+@Cacheable(
+     value="employees",
+     ttl=60
+)
+
+❌ Compile Error
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+✅ METHOD LEVEL TTL USING MULTIPLE CAFFEINE CACHES
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+@Configuration
+@EnableCaching
+public class CacheConfig {
+
+    @Bean
+    public CacheManager cacheManager() {
+
+        SimpleCacheManager manager =
+                new SimpleCacheManager();
+
+        List<Cache> caches = List.of(
+
+                new CaffeineCache(
+                        "employeeCache",
+                        Caffeine.newBuilder()
+                                .expireAfterWrite(
+                                        Duration.ofMinutes(1))
+                                .build()
+                ),
+
+                new CaffeineCache(
+                        "departmentCache",
+                        Caffeine.newBuilder()
+                                .expireAfterWrite(
+                                        Duration.ofMinutes(10))
+                                .build()
+                )
+        );
+
+        manager.setCaches(caches);
+
+        return manager;
+    }
+}
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Usage
+
+@Cacheable("employeeCache")
+public EmployeeDTO getEmployee(Long id)
+
+TTL = 1 Minute
+
+────────────────────────
+
+@Cacheable("departmentCache")
+public DepartmentDTO getDepartment(Long id)
+
+TTL = 10 Minutes
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+✅ METHOD LEVEL TTL USING RedisCacheManager
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Different Cache Names
+
+Different TTLs
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+@Bean
+public CacheManager cacheManager(
+        RedisConnectionFactory factory) {
+
+    RedisCacheConfiguration defaultConfig =
+            RedisCacheConfiguration.defaultCacheConfig()
+                    .entryTtl(Duration.ofMinutes(5));
+
+    Map<String, RedisCacheConfiguration> configs =
+            new HashMap<>();
+
+    configs.put(
+            "employeeCache",
+            defaultConfig.entryTtl(
+                    Duration.ofMinutes(1)));
+
+    configs.put(
+            "departmentCache",
+            defaultConfig.entryTtl(
+                    Duration.ofMinutes(10)));
+
+    configs.put(
+            "reportCache",
+            defaultConfig.entryTtl(
+                    Duration.ofHours(1)));
+
+    return RedisCacheManager.builder(factory)
+            .cacheDefaults(defaultConfig)
+            .withInitialCacheConfigurations(configs)
+            .build();
+}
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Usage
+
+@Cacheable("employeeCache")
+public EmployeeDTO getEmployee(Long id)
+
+TTL = 1 Minute
+
+────────────────────────
+
+@Cacheable("departmentCache")
+public DepartmentDTO getDepartment(Long id)
+
+TTL = 10 Minutes
+
+────────────────────────
+
+@Cacheable("reportCache")
+public ReportDTO getReport(Long id)
+
+TTL = 1 Hour
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🚨 VERY IMPORTANT INTERVIEW POINT
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Many Developers Say:
+
+"I implemented method-level TTL."
+
+Technically:
+
+❌ Not True
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+What Actually Happened
+
+Method
+   │
+   ▼
+
+Uses Cache Name
+
+   │
+   ▼
+
+Cache Name Has TTL
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Spring Does
+
+@Cacheable("employeeCache")
+        │
+        ▼
+
+employeeCache
+
+        │
+        ▼
+
+TTL = 1 Minute
+
+NOT
+
+@Cacheable(ttl=1 minute)
+
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+🏆 FINAL MEMORY TRICK
+══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+ConcurrentMapCacheManager
+
+✅ Basic Cache
+
+✅ In-Memory
+
+❌ TTL
+
+❌ TTI
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+CaffeineCacheManager
+
+✅ In-Memory
+
+✅ TTL
+
+✅ TTI
+
+✅ High Performance
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+RedisCacheManager
+
+✅ Distributed
+
+✅ TTL
+
+✅ Time-To-Idle Support
+
+✅ Production Ready
+
+✅ Shared Across Servers
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Method-Level TTL
+
+❌ Directly On @Cacheable
+
+✅ Via Different Cache Names
+
+employeeCache   → 1 min TTL
+
+departmentCache → 10 min TTL
+
+reportCache     → 1 hour TTL
+
+and methods simply point to the appropriate cache name.
+╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║ ConcurrentMapCacheManager  → Basic HashMap Cache                                                                  ║
+║ CaffeineCacheManager       → Local Cache + TTL + TTI                                                              ║
+║ RedisCacheManager          → Distributed Cache + TTL + TTI                                                        ║
+║ Method-Level TTL           → Different Cache Names With Different Configurations                                  ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝

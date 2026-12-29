@@ -1,0 +1,709 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║                     ⚔️ JDK PROXY vs CGLIB PROXY IN SPRING ⚔️                      ║
+║                     (One Of The Most Important Spring Topics)                      ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+🎯 BEFORE COMPARING THEM, UNDERSTAND THE PROBLEM
+------------------------------------------------
+
+Spring wants to intercept method calls.
+
+Example:
+
+@Service
+public class AccountService {
+
+    @Transactional
+    public void transferMoney() {
+
+    }
+}
+
+Spring cannot modify your existing class directly.
+
+Instead it creates another object:
+
+                 Client
+                    │
+                    ▼
+
+                 Proxy
+                    │
+                    ▼
+
+             AccountService
+
+Now question:
+
+How should Spring create that Proxy?
+
+There are only two major approaches:
+
+✅ JDK Dynamic Proxy
+✅ CGLIB Proxy
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🏗 APPROACH #1 : JDK DYNAMIC PROXY
+═══════════════════════════════════════════════════════════════════════════════════════
+
+JDK Proxy works ONLY when an interface exists.
+
+Example
+
+public interface AccountService {
+
+     void transferMoney();
+}
+
+@Service
+public class AccountServiceImpl
+       implements AccountService {
+
+     public void transferMoney() {
+
+     }
+}
+
+Spring sees interface.
+
+So it creates:
+
+AccountService Proxy
+
+which also implements AccountService.
+
+Diagram
+
+                    AccountService
+                     (Interface)
+                           ▲
+                ┌──────────┼──────────┐
+                │                     │
+                ▼                     ▼
+
+      AccountServiceImpl      SpringProxy
+
+Both implement same interface.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 WHAT SPRING GENERATES INTERNALLY
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Your Code
+
+public interface AccountService {
+
+     void transferMoney();
+}
+
+public class AccountServiceImpl
+        implements AccountService {
+
+     public void transferMoney() {
+
+          System.out.println("Transfer");
+     }
+}
+
+Conceptually Spring Generates
+
+public class AccountServiceProxy
+        implements AccountService {
+
+      private AccountService target;
+
+      @Override
+      public void transferMoney() {
+
+           System.out.println("Before");
+
+           target.transferMoney();
+
+           System.out.println("After");
+      }
+}
+
+Notice:
+
+Proxy also implements interface.
+
+This is JDK Dynamic Proxy.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔍 REAL RUNTIME STRUCTURE OF JDK PROXY
+═══════════════════════════════════════════════════════════════════════════════════════
+
+                     Interface
+                          ▲
+                          │
+         ┌────────────────┼──────────────────┐
+         │                                    │
+         ▼                                    ▼
+
+ Generated Proxy                 Target Class
+
+         │                                    │
+         └────────────────┬───────────────────┘
+                          │
+                          ▼
+
+                     Client Uses
+
+Client knows only interface.
+
+Very Important.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🚀 HOW METHOD CALL FLOWS IN JDK PROXY
+═══════════════════════════════════════════════════════════════════════════════════════
+
+accountService.transferMoney();
+
+Step 1
+
+Client
+  │
+  ▼
+
+JDK Proxy
+
+Step 2
+
+Proxy receives invocation.
+
+Step 3
+
+InvocationHandler executes.
+
+Step 4
+
+Advice executes.
+
+Logging
+Transaction
+Security
+
+Step 5
+
+Target method called.
+
+Step 6
+
+Result returned.
+
+Diagram
+
+Client
+   │
+   ▼
+
+JDK Proxy
+   │
+   ├─ Logging
+   ├─ Security
+   ├─ Transaction
+   │
+   ▼
+
+AccountServiceImpl
+   │
+   ▼
+
+Return
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 ACTUAL JDK PROXY INTERNAL MECHANISM
+═══════════════════════════════════════════════════════════════════════════════════════
+
+JDK uses:
+
+java.lang.reflect.Proxy
+
+and
+
+InvocationHandler
+
+Example
+
+public class MyHandler
+        implements InvocationHandler {
+
+     private Object target;
+
+     public Object invoke(
+             Object proxy,
+             Method method,
+             Object[] args)
+             throws Throwable {
+
+          System.out.println("Before");
+
+          Object result =
+                method.invoke(
+                       target,args);
+
+          System.out.println("After");
+
+          return result;
+     }
+}
+
+Every single method call goes through
+
+invoke()
+
+Method.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+⚡ VISUALIZATION OF JDK PROXY
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Client
+  │
+  ▼
+
+$Proxy123
+  │
+  ▼
+
+InvocationHandler.invoke()
+  │
+  ▼
+
+target.transferMoney()
+  │
+  ▼
+
+Result
+
+Actual Generated Names Look Similar To
+
+com.sun.proxy.$Proxy42
+
+or
+
+jdk.proxy2.$Proxy40
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🏗 APPROACH #2 : CGLIB PROXY
+═══════════════════════════════════════════════════════════════════════════════════════
+
+What if NO interface exists?
+
+Example
+
+@Service
+public class AccountService {
+
+     public void transferMoney() {
+
+     }
+}
+
+No interface.
+
+Now JDK Proxy cannot work.
+
+Why?
+
+Because JDK Proxy needs interface.
+
+Spring uses:
+
+🔥 CGLIB 🔥
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 CGLIB STRATEGY
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Instead of implementing interface,
+
+CGLIB creates CHILD CLASS.
+
+Example
+
+@Service
+public class AccountService {
+
+    public void transferMoney() {
+
+    }
+}
+
+Generated Concept
+
+public class AccountServiceProxy
+          extends AccountService {
+
+     @Override
+     public void transferMoney() {
+
+         System.out.println("Before");
+
+         super.transferMoney();
+
+         System.out.println("After");
+     }
+}
+
+Notice:
+
+Proxy extends target class.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔍 RUNTIME STRUCTURE OF CGLIB
+═══════════════════════════════════════════════════════════════════════════════════════
+
+                AccountService
+                       ▲
+                       │
+                       │ extends
+                       │
+                       ▼
+
+      AccountService$$EnhancerBySpring
+
+               (Generated Proxy)
+
+Diagram
+
+          AccountService
+                 ▲
+                 │
+                 │
+                 ▼
+
+AccountService$$SpringCGLIB$$0
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🚀 METHOD FLOW IN CGLIB
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Client
+  │
+  ▼
+
+CGLIB Proxy
+  │
+  ├─ Logging
+  ├─ Security
+  ├─ Transaction
+  │
+  ▼
+
+super.transferMoney()
+
+  │
+  ▼
+
+Return
+
+Diagram
+
+Client
+  │
+  ▼
+
+Generated Child Class
+  │
+  ▼
+
+Parent Class Method
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 ACTUAL CGLIB STYLE CODE
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Your Code
+
+public class AccountService {
+
+     public void transferMoney() {
+
+          System.out.println("Transfer");
+     }
+}
+
+Conceptual Generated Code
+
+public class
+AccountService$$SpringProxy
+extends AccountService {
+
+     @Override
+     public void transferMoney() {
+
+          System.out.println("Before");
+
+          super.transferMoney();
+
+          System.out.println("After");
+     }
+}
+
+This is basically what Spring wants.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+📊 COMPLETE COMPARISON
+═══════════════════════════════════════════════════════════════════════════════════════
+
+JDK PROXY
+----------
+Uses Interface          ✅
+Needs Interface         ✅
+Uses Reflection         ✅
+Creates New Class       ✅
+Extends Target          ❌
+Implements Interface    ✅
+
+CGLIB
+------
+Uses Interface          ❌
+Needs Interface         ❌
+Uses Subclass           ✅
+Extends Target          ✅
+Implements Interface    Optional
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 MEMORY DIAGRAM
+═══════════════════════════════════════════════════════════════════════════════════════
+
+JDK PROXY
+
+         Interface
+            ▲
+            │
+    ┌───────┼────────┐
+    │                │
+    ▼                ▼
+
+Proxy          Target Class
+
+═════════════════════════════
+
+CGLIB
+
+      Target Class
+            ▲
+            │
+            │ extends
+            │
+            ▼
+
+         Proxy
+
+═══════════════════════════════════════════════════════════════════════════════════════
+⚠ WHY FINAL METHODS BREAK CGLIB
+═══════════════════════════════════════════════════════════════════════════════════════
+
+CGLIB works by overriding methods.
+
+Example
+
+public class AccountService {
+
+     public final void transferMoney() {
+
+     }
+}
+
+Generated Proxy Wants
+
+@Override
+public void transferMoney() {
+
+}
+
+Compiler Says
+
+❌ Cannot override final method
+
+Therefore:
+
+final methods cannot be intercepted.
+
+Diagram
+
+Parent Method
+    │
+    ▼
+
+final transferMoney()
+
+    │
+    ▼
+
+Proxy wants override
+
+    │
+    ▼
+
+❌ Forbidden
+
+═══════════════════════════════════════════════════════════════════════════════════════
+⚠ WHY PRIVATE METHODS CANNOT BE INTERCEPTED
+═══════════════════════════════════════════════════════════════════════════════════════
+
+private methods are invisible to subclasses.
+
+Example
+
+private void transferMoney()
+
+Generated Proxy
+
+extends AccountService
+
+cannot see it.
+
+Therefore:
+
+No interception.
+
+No AOP.
+
+No transaction.
+
+Diagram
+
+Parent Class
+      │
+      ▼
+
+privateMethod()
+
+      │
+      ▼
+
+Child Proxy
+
+❌ Cannot access
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 WHICH ONE DOES SPRING BOOT USE TODAY?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Old Spring
+
+Interface Exists
+        │
+        ▼
+
+JDK Proxy Preferred
+
+══════════════════════════════
+
+Modern Spring Boot
+
+Default:
+
+spring.aop.proxy-target-class=true
+
+which means
+
+✅ Prefer CGLIB
+
+even if interface exists.
+
+Why?
+
+Because it behaves more consistently.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🎯 COMPLETE STARTUP FLOW
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Spring Starts
+      │
+      ▼
+
+Bean Created
+      │
+      ▼
+
+Needs AOP?
+      │
+      ▼
+      YES
+      │
+      ▼
+
+Interface Available?
+      │
+      ├──────────────► YES
+      │                    │
+      │                    ▼
+      │             JDK Proxy
+      │
+      ▼
+      NO
+      │
+      ▼
+
+CGLIB Proxy
+
+      │
+      ▼
+
+Register In IOC Container
+
+      │
+      ▼
+
+Client Receives Proxy
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🏆 INTERVIEW ANSWER
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Question:
+---------
+Difference between JDK Dynamic Proxy and CGLIB Proxy?
+
+Perfect Answer:
+---------------
+
+JDK Dynamic Proxy creates a proxy by implementing interfaces and requires the
+target class to expose at least one interface. All method invocations are
+routed through an InvocationHandler.
+
+CGLIB creates a proxy by generating a subclass of the target class and
+overriding its methods. It does not require interfaces but cannot intercept
+final methods because they cannot be overridden.
+
+Spring Boot commonly uses CGLIB proxies by default, while JDK Dynamic Proxies
+are still used in scenarios where interface-based proxying is preferred.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🧠 ULTIMATE MEMORY TRICK
+═══════════════════════════════════════════════════════════════════════════════════════
+
+JDK PROXY
+----------
+INTERFACE
+     │
+     ▼
+PROXY IMPLEMENTS INTERFACE
+
+Think:
+
+"JDK = Interface World"
+
+═════════════════════════════
+
+CGLIB
+-------
+CLASS
+   │
+   ▼
+PROXY EXTENDS CLASS
+
+Think:
+
+"CGLIB = Child Class World"
+
+ONE-LINE FORMULA:
+
+JDK  = Interface + InvocationHandler + Reflection
+
+CGLIB = Subclass + Method Override + Inheritance

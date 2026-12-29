@@ -1,0 +1,686 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║          🤔 WHY SPRING AOP ONLY INTERCEPTS METHOD INVOCATIONS?                     ║
+║               (Why Not Filters, Requests, Responses, Exceptions?)                 ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+🎯 THE SHORT ANSWER
+-------------------
+
+Spring AOP was intentionally designed as a LIGHTWEIGHT proxy-based AOP solution.
+
+Its goal was:
+
+✅ Intercept Spring Bean Method Calls
+✅ Add Transactions
+✅ Add Security
+✅ Add Caching
+✅ Add Logging
+
+Its goal was NOT:
+
+❌ Replace Servlet Container
+❌ Replace Spring MVC
+❌ Replace Security Filters
+❌ Replace Exception Resolvers
+
+The reason is architectural separation.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 THE BIG QUESTION
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Why didn't Spring designers say:
+
+"Let's intercept EVERYTHING using AOP."
+
+Why have:
+
+Filters
+Interceptors
+ControllerAdvice
+AOP
+Spring AI Advisors
+
+instead of one framework?
+
+Because different things happen at different layers.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🏗 THE ENTIRE APPLICATION STACK
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Browser
+   │
+   ▼
+
+HTTP Request
+   │
+   ▼
+
+Servlet Container (Tomcat)
+   │
+   ▼
+
+Filters
+   │
+   ▼
+
+DispatcherServlet
+   │
+   ▼
+
+Handler Mapping
+   │
+   ▼
+
+Handler Interceptors
+   │
+   ▼
+
+Controller
+   │
+   ▼
+
+Service
+   │
+   ▼
+
+Repository
+
+Notice something?
+
+Method invocations happen VERY DEEP in the stack.
+
+AOP sees only this lower part:
+
+Controller
+   │
+Service
+   │
+Repository
+
+It does not naturally see:
+
+Raw HTTP requests
+Headers
+Cookies
+Sessions
+DispatcherServlet internals
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 WHAT SPRING AOP ACTUALLY INTERCEPTS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Spring AOP intercepts:
+
+bean.method()
+
+Example
+
+accountService.transferMoney();
+
+This is simply a Java method call.
+
+Nothing more.
+
+AOP sees:
+
+transferMoney()
+
+AOP does NOT see:
+
+GET /accounts
+
+Authorization Header
+
+Cookie
+
+Response Body
+
+Multipart Upload
+
+Those are not Java method invocations.
+
+They belong to web infrastructure.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🎯 DESIGN DECISION #1
+AOP OPERATES ON JAVA OBJECTS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Spring AOP is built around:
+
+Proxy Objects
+
+Diagram
+
+Client
+  │
+  ▼
+
+Proxy
+  │
+  ▼
+
+Target Bean
+
+Proxy can only intercept:
+
+target.someMethod();
+
+because that is the only thing proxy sees.
+
+Think carefully:
+
+Can a proxy intercept HTTP request before Tomcat creates a controller?
+
+No.
+
+Because controller bean does not even exist in execution flow yet.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🎯 DESIGN DECISION #2
+HTTP REQUESTS ARE NOT METHOD CALLS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Request Arrives
+
+GET /customers
+
+Question:
+
+What method is being called?
+
+At this moment:
+
+NONE.
+
+Request exists.
+
+Controller method has not been selected yet.
+
+Diagram
+
+Incoming Request
+        │
+        ▼
+
+Tomcat
+        │
+        ▼
+
+Filters
+        │
+        ▼
+
+DispatcherServlet
+        │
+        ▼
+
+Handler Mapping
+
+Only later does Spring find:
+
+CustomerController.getCustomers()
+
+Therefore:
+
+Request processing starts BEFORE method invocation exists.
+
+AOP cannot intercept something that hasn't become a method call yet.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 WHY FILTERS EXIST
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Filters intercept:
+
+Raw HTTP Traffic
+
+Diagram
+
+Request
+  │
+  ▼
+
+Filter
+  │
+  ▼
+
+Filter
+  │
+  ▼
+
+Controller
+
+A filter can access:
+
+request.getHeader()
+
+request.getCookies()
+
+request.getSession()
+
+request.getInputStream()
+
+AOP cannot.
+
+Why?
+
+Because AOP only knows:
+
+someMethod(arg1,arg2)
+
+That is all.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 WHY SPRING SECURITY CHOSE FILTERS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Imagine JWT Security.
+
+Authorization: Bearer ABC123
+
+Question:
+
+Where is JWT token?
+
+Inside:
+
+HTTP Header
+
+Question:
+
+Can AOP read request header before controller executes?
+
+Not naturally.
+
+Question:
+
+Can Filter read it?
+
+YES.
+
+Diagram
+
+HTTP Request
+      │
+      ▼
+
+JWT Filter
+      │
+      ├── Read Header
+      ├── Validate Token
+      ├── Build Authentication
+      │
+      ▼
+
+Controller
+
+That is why Security starts at Filter layer.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 WHY CONTROLLER ADVICE DOESN'T USE AOP
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Let's examine exception handling.
+
+Suppose:
+
+@GetMapping
+public User getUser(){
+
+     throw new RuntimeException();
+}
+
+Question:
+
+Who catches exception?
+
+Spring MVC itself.
+
+Flow
+
+Controller
+    │
+    ▼
+
+Exception
+    │
+    ▼
+
+HandlerExceptionResolver
+    │
+    ▼
+
+@RestControllerAdvice
+
+Notice:
+
+This isn't a cross-cutting business concern.
+
+This is MVC framework behavior.
+
+The MVC framework already knows an exception occurred.
+
+No proxy needed.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 COULD AOP HANDLE EXCEPTIONS?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Actually YES.
+
+Example
+
+@AfterThrowing
+public void logError(Exception ex){
+
+}
+
+This can catch exceptions.
+
+BUT...
+
+Would you want every controller exception routed through AOP?
+
+Not really.
+
+MVC already has a specialized exception mechanism.
+
+Spring chooses:
+
+Best Tool For Each Layer.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 WHY NOT MAKE EVERYTHING AOP?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Imagine every request passes through:
+
+AOP Layer
+AOP Layer
+AOP Layer
+AOP Layer
+AOP Layer
+
+for:
+
+Headers
+Cookies
+Security
+Routing
+Validation
+Exceptions
+Responses
+
+Problems:
+
+❌ Slower
+❌ More complicated
+❌ Harder debugging
+❌ Massive proxy chains
+❌ Tight coupling
+
+Instead Spring separates responsibilities.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🏗 SPRING'S ARCHITECTURAL PHILOSOPHY
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Problem Type                    Best Tool
+------------------------------------------------
+
+HTTP Request               → Filter
+
+MVC Request Handling       → Interceptor
+
+Controller Exception       → ControllerAdvice
+
+Method Invocation          → AOP
+
+Security Headers           → Filter
+
+Transactions               → AOP
+
+Caching                    → AOP
+
+Prompt Processing          → AI Advisor
+
+Each tool solves one problem extremely well.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 IF SPRING AOP WERE DESIGNED TODAY FROM SCRATCH
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Could Spring create:
+
+@RequestAspect
+
+and intercept requests?
+
+Absolutely.
+
+Technically possible.
+
+But then Spring AOP becomes:
+
+Servlet Framework
++
+MVC Framework
++
+Security Framework
++
+Transaction Framework
++
+Logging Framework
+
+Too much responsibility.
+
+Spring intentionally avoided this.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 THE REAL REASON: PROXY LIMITATIONS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Remember:
+
+AOP Proxy sits around BEANS.
+
+Diagram
+
+Client
+   │
+   ▼
+
+Proxy
+   │
+   ▼
+
+Bean
+
+Question:
+
+Can proxy intercept:
+
+HTTP Header Parsing?
+
+No.
+
+Question:
+
+Can proxy intercept:
+
+Servlet Container Events?
+
+No.
+
+Question:
+
+Can proxy intercept:
+
+Tomcat Request Creation?
+
+No.
+
+Question:
+
+Can proxy intercept:
+
+Bean Method Invocation?
+
+YES.
+
+That is exactly what proxy was built for.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🔥 WHY FULL ASPECTJ IS MORE POWERFUL
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Remember:
+
+Spring AOP
+-----------
+Proxy Based
+
+AspectJ
+--------
+Bytecode Based
+
+AspectJ can intercept:
+
+✅ Method Execution
+✅ Constructor Calls
+✅ Field Access
+✅ Object Creation
+✅ Static Methods
+✅ Private Methods
+
+because it modifies bytecode.
+
+Spring AOP intentionally supports only:
+
+✅ Method Execution
+
+to remain lightweight.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🎯 MOST IMPORTANT MENTAL MODEL
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Think of Spring as multiple interception layers.
+
+Layer 1
+
+HTTP World
+
+Request
+Response
+Headers
+Cookies
+
+Tools:
+
+Filter
+Interceptor
+
+═══════════════════
+
+Layer 2
+
+MVC World
+
+Controller
+Model
+View
+
+Tools:
+
+ControllerAdvice
+HandlerExceptionResolver
+
+═══════════════════
+
+Layer 3
+
+Business World
+
+Service
+Repository
+Business Logic
+
+Tools:
+
+AOP Proxy
+@Transactional
+@Cacheable
+@Retryable
+
+═══════════════════
+
+Layer 4
+
+AI World
+
+Prompt
+Context
+Memory
+Model
+
+Tools:
+
+Advisor Chain
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🏆 ULTIMATE INTERVIEW ANSWER
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Question:
+---------
+Why is Spring AOP limited to method invocations?
+
+Perfect Answer:
+---------------
+
+Spring AOP is intentionally proxy-based. A proxy can only intercept method calls
+on Spring-managed beans because it sits between the caller and the target
+object. Components such as HTTP requests, servlet filters, controller exception
+handling, and MVC processing occur outside the bean method invocation model and
+therefore require different interception mechanisms. For those layers Spring
+provides Filters, Handler Interceptors, HandlerExceptionResolvers, and
+ControllerAdvice. This separation keeps Spring modular, lightweight, and easier
+to maintain. Spring AOP focuses on business-method cross-cutting concerns such
+as transactions, caching, security annotations, retry logic, and logging,
+while other frameworks handle concerns closer to the web infrastructure.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🧠 FINAL MEMORY FORMULA
+═══════════════════════════════════════════════════════════════════════════════════════
+
+PROXY CAN ONLY SEE:
+
+caller.method()
+
+Therefore Spring AOP can only intercept:
+
+✅ Method Executions
+
+NOT:
+
+❌ Raw HTTP Requests
+❌ Servlet Container Events
+❌ Header Parsing
+❌ Cookie Parsing
+❌ Request Routing
+❌ MVC Dispatching
+
+Those belong to other layers.
+
+AOP is not limited because Spring couldn't do more.
+
+AOP is limited because Spring intentionally chose:
+
+"One interception mechanism per architectural layer"
+
+which is one of the main reasons Spring remains scalable and maintainable even
+after two decades of evolution.
