@@ -1,0 +1,365 @@
+🌟 THE SIMPLEST WAY TO REMEMBER THIS 🌟
+
+Forget all the classes for a moment.
+
+Just remember ONE QUESTION:
+
+    "WHERE DID THE EXCEPTION HAPPEN?"
+
+
+═══════════════════════════════════════════════════════════════════════════════
+CASE 1 : EXCEPTION INSIDE SECURITY FILTER CHAIN
+═══════════════════════════════════════════════════════════════════════════════
+
+Example:
+
+http.authorizeHttpRequests(auth ->
+        auth
+          .requestMatchers("/admin/**")
+          .hasRole("ADMIN")
+);
+
+Request
+   │
+   ▼
+Security Filter Chain
+   │
+   ▼
+AuthorizationFilter
+   │
+   ▼
+AccessDeniedException
+   │
+   ▼
+AccessDeniedHandler
+   │
+   ▼
+403
+
+✅ AccessDeniedHandler Handles It
+
+❌ GlobalExceptionHandler Never Sees It
+
+
+WHY?
+
+Because request has NOT yet reached Spring MVC.
+
+It is still inside Security Filters.
+
+
+Think Like:
+
+Client
+   │
+   ▼
+[ Security Building ]
+   │
+   ▼
+[ MVC Building ]
+   │
+   ▼
+Controller
+
+The exception happened in Security Building itself.
+
+So MVC people never get informed.
+
+
+
+═══════════════════════════════════════════════════════════════════════════════
+CASE 2 : EXCEPTION INSIDE @PreAuthorize
+═══════════════════════════════════════════════════════════════════════════════
+
+Example:
+
+@PreAuthorize("hasRole('ADMIN')")
+public String getAccounts() {
+    return "accounts";
+}
+
+Flow:
+
+Client
+   │
+   ▼
+Security Filters
+   │
+   ▼
+DispatcherServlet
+   │
+   ▼
+Controller Proxy
+   │
+   ▼
+@PreAuthorize
+   │
+   ▼
+AccessDeniedException
+   │
+   ▼
+GlobalExceptionHandler
+   │
+   ▼
+403
+
+
+✅ GlobalExceptionHandler Gets It
+
+❌ AccessDeniedHandler Does Not Get It
+
+
+
+═══════════════════════════════════════════════════════════════════════════════
+WHY IS THIS DIFFERENT?
+═══════════════════════════════════════════════════════════════════════════════
+
+Because @PreAuthorize runs AFTER request enters MVC.
+
+Look carefully:
+
+STEP 1
+-------
+Security Filters Finished
+
+
+STEP 2
+-------
+DispatcherServlet Started
+
+
+STEP 3
+-------
+Controller Proxy Started
+
+
+STEP 4
+-------
+@PreAuthorize Executed
+
+
+Therefore exception happens INSIDE MVC world.
+
+So MVC exception handling works.
+
+
+Visual:
+
+Security Filters ✅ Completed
+        │
+        ▼
+DispatcherServlet
+        │
+        ▼
+Controller Proxy
+        │
+        ▼
+@PreAuthorize
+        │
+        ▼
+AccessDeniedException
+        │
+        ▼
+@RestControllerAdvice
+
+
+
+═══════════════════════════════════════════════════════════════════════════════
+DO I NEED TO CONFIGURE HandlerExceptionResolver ?
+═══════════════════════════════════════════════════════════════════════════════
+
+NO.
+
+
+Spring Boot automatically creates:
+
+HandlerExceptionResolver
+        │
+        ▼
+@RestControllerAdvice
+
+
+You simply write:
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(
+            AccessDeniedException.class)
+    public ResponseEntity<String> handle(
+            AccessDeniedException ex) {
+
+        return ResponseEntity
+                .status(403)
+                .body("Access Denied");
+    }
+}
+
+THAT'S IT.
+
+No Bean Required.
+
+No Configuration Required.
+
+No Security Configuration Required.
+
+
+
+═══════════════════════════════════════════════════════════════════════════════
+THEN WHY DO I SEE PEOPLE INJECTING HandlerExceptionResolver ?
+═══════════════════════════════════════════════════════════════════════════════
+
+Because of CUSTOM FILTERS.
+
+
+Example:
+
+JwtFilter
+
+AuthenticationFilter
+
+CustomSecurityFilter
+
+
+Flow:
+
+Client
+  │
+  ▼
+JwtFilter
+  │
+  ▼
+Exception Raised
+
+At this point:
+
+DispatcherServlet NOT STARTED
+
+Controller NOT REACHED
+
+@RestControllerAdvice CANNOT SEE IT.
+
+
+So developers manually do:
+
+@Component
+public class JwtFilter
+         extends OncePerRequestFilter {
+
+    private final HandlerExceptionResolver resolver;
+
+    public JwtFilter(
+         HandlerExceptionResolver resolver) {
+
+         this.resolver = resolver;
+    }
+
+    @Override
+    protected void doFilterInternal(...) {
+
+        try {
+
+            validateToken();
+
+        } catch(Exception ex) {
+
+            resolver.resolveException(
+                    request,
+                    response,
+                    null,
+                    ex);
+        }
+    }
+}
+
+Here they manually say:
+
+"Hey MVC, please handle this exception."
+
+
+Only then:
+
+JwtFilter
+    │
+    ▼
+HandlerExceptionResolver
+    │
+    ▼
+@RestControllerAdvice
+
+
+
+═══════════════════════════════════════════════════════════════════════════════
+COMPLETE PICTURE
+═══════════════════════════════════════════════════════════════════════════════
+
+
+                          REQUEST
+                              │
+                              ▼
+
+              ┌────────────────────────────┐
+              │ SECURITY FILTER CHAIN      │
+              └─────────────┬──────────────┘
+                            │
+            ┌───────────────┼───────────────┐
+            │                               │
+            ▼                               ▼
+
+     AuthenticationException      AccessDeniedException
+            │                               │
+            ▼                               ▼
+
+ AuthenticationEntryPoint       AccessDeniedHandler
+            │                               │
+            ▼                               ▼
+
+          401                             403
+
+
+                              OR
+
+
+                              │
+                              ▼
+
+                  DispatcherServlet
+                              │
+                              ▼
+
+                    Controller Proxy
+                              │
+                              ▼
+
+                 @PreAuthorize/@Secured
+                              │
+                              ▼
+
+                 AccessDeniedException
+                              │
+                              ▼
+
+                 HandlerExceptionResolver
+                              │
+                              ▼
+
+                 @RestControllerAdvice
+                              │
+                              ▼
+
+                            403
+
+
+
+═══════════════════════════════════════════════════════════════════════════════
+ONE LINE INTERVIEW ANSWER
+═══════════════════════════════════════════════════════════════════════════════
+
+AccessDeniedException thrown from requestMatchers(), AuthorizationFilter,
+or any Security Filter is handled by AccessDeniedHandler.
+
+AccessDeniedException thrown from @PreAuthorize, @Secured, or @RolesAllowed
+occurs after the request enters Spring MVC and is automatically handled by
+Spring Boot's built-in HandlerExceptionResolver, allowing it to be caught by
+@RestControllerAdvice without any explicit HandlerExceptionResolver
+configuration.

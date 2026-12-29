@@ -1,0 +1,1035 @@
+╔════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║                                                                                                    ║
+║                     🟦 YOUR COMPLETE OAUTH2 + OIDC LOGIN JOURNEY                                   ║
+║                                                                                                    ║
+║               (BASED ON THE EXACT SPRING SECURITY LOGS YOU SHARED)                                 ║
+║                                                                                                    ║
+╚════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 STAGE 1 : USER OPENS /login
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+┌──────────────┐     ┌─────────────────────┐     ┌──────────────────────┐
+│ 🌐 Browser   │ ──► │ FilterChainProxy    │ ──► │ Security FilterChain │
+└──────────────┘     └─────────────────────┘     └──────────────────────┘
+
+
+LOG
+
+GET /login
+
+
+Spring starts executing filters
+
+
+┌──────────────────────┐
+│ DisableEncodeUrl     │
+└─────────┬────────────┘
+          │
+          ▼
+┌──────────────────────┐
+│ WebAsyncManager      │
+└─────────┬────────────┘
+          │
+          ▼
+┌──────────────────────┐
+│ SecurityContext      │
+└─────────┬────────────┘
+          │
+          ▼
+┌──────────────────────┐
+│ HeaderWriter         │
+└─────────┬────────────┘
+          │
+          ▼
+┌──────────────────────┐
+│ LogoutFilter         │
+└─────────┬────────────┘
+
+
+LogoutFilter asks:
+
+"Is request /logout ?"
+
+Answer:
+
+❌ No
+
+Continue...
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 STAGE 2 : LOGIN PAGE GENERATION
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+┌──────────────────────────────────────┐
+│ OAuth2AuthorizationRequestFilter     │
+└──────────────────┬───────────────────┘
+                   │
+                   ▼
+
+Request = /login
+
+Not interested
+
+
+                   │
+                   ▼
+
+┌──────────────────────────────────────┐
+│ OAuth2LoginAuthenticationFilter      │
+└──────────────────┬───────────────────┘
+
+
+Request = /login
+
+Not interested
+
+because it only handles
+
+/login/oauth2/code/*
+
+
+                   │
+                   ▼
+
+┌──────────────────────────────────────┐
+│ DefaultLoginPageGeneratingFilter     │
+└──────────────────┬───────────────────┘
+
+
+Builds login page dynamically
+
+
+Generated HTML contains:
+
+
+┌──────────────────────────────────┐
+│ Login With Google                │
+│                                  │
+│ /oauth2/authorization/google     │
+└──────────────────────────────────┘
+
+
+Browser receives page.
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 STAGE 3 : BROWSER REQUESTS favicon.ico
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+Browser automatically requests
+
+
+/favicon.ico
+
+
+
+Flow
+
+
+Browser
+   │
+   ▼
+
+Filter Chain
+   │
+   ▼
+
+AuthorizationFilter
+   │
+   ▼
+
+User Not Authenticated
+
+
+
+LOG
+
+No HttpSession currently exists
+
+Created SecurityContextImpl
+
+AnonymousAuthenticationToken
+
+
+
+Spring creates:
+
+
+
+┌────────────────────────────┐
+│ anonymousUser             │
+│ ROLE_ANONYMOUS            │
+└────────────────────────────┘
+
+
+
+INTERNAL SECURITY CONTEXT
+
+
+SecurityContext
+       │
+       ▼
+
+AnonymousAuthenticationToken
+
+
+
+AuthorizationFilter checks
+
+
+/favicon.ico
+
+requires authentication?
+
+
+Answer:
+
+✅ YES
+
+
+
+Current User:
+
+Anonymous User
+
+
+Result
+
+❌ ACCESS DENIED
+
+
+
+LOG
+
+AuthorizationDeniedException
+
+
+
+ExceptionTranslationFilter intercepts
+
+
+┌─────────────────────┐
+│ Access Denied       │
+└──────────┬──────────┘
+           │
+           ▼
+
+Redirect To Login
+
+
+
+LOG
+
+Redirecting to /login
+
+
+
+This whole favicon error is harmless.
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 STAGE 4 : USER CLICKS "LOGIN WITH GOOGLE"
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+
+┌──────────────┐
+│ 👤 User      │
+└──────┬───────┘
+       │
+       ▼
+
+GET
+
+/oauth2/authorization/google
+
+
+
+Flow
+
+
+Browser
+   │
+   ▼
+
+FilterChainProxy
+   │
+   ▼
+
+OAuth2AuthorizationRequestRedirectFilter
+
+
+NOW THIS FILTER IS INTERESTED.
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 STAGE 5 : OAUTH REQUEST CREATION
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+
+Spring creates
+
+
+┌────────────────────────────┐
+│ OAuth2AuthorizationRequest │
+└────────────────────────────┘
+
+
+containing
+
+
+┌───────────────────────────────────────────┐
+│ Client ID                                 │
+│ Scope                                     │
+│ Redirect URI                              │
+│ State                                     │
+│ Nonce                                     │
+│ PKCE Challenge                            │
+└───────────────────────────────────────────┘
+
+
+Generated
+
+
+state=
+Qer-fmtPTf1F3AfegrFI0vkiG9HDNzuk...
+
+
+nonce=
+w4Z3V_muiuG8ys6ZZaualv8hb6e...
+
+
+code_challenge=
+JWVbqkJSFJx-1yX7N_Cz0C2bm...
+
+
+
+Stored in Session
+
+
+┌────────────────────────────┐
+│ HttpSession               │
+├────────────────────────────┤
+│ State                     │
+│ Nonce                     │
+│ PKCE Verifier             │
+│ OAuth Request             │
+└────────────────────────────┘
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 STAGE 6 : REDIRECT TO GOOGLE
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+
+Spring sends
+
+
+302 Redirect
+
+
+
+┌──────────────┐      ┌──────────────┐
+│ Spring       │ ───► │ Google       │
+└──────────────┘      └──────────────┘
+
+
+
+LOG
+
+Redirecting to
+
+https://accounts.google.com/o/oauth2/v2/auth
+
+
+Browser leaves your application.
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 STAGE 7 : GOOGLE AUTHENTICATES USER
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+
+At this moment
+
+
+SPRING IS COMPLETELY OUT OF THE PICTURE
+
+
+
+Google performs
+
+
+┌──────────────┐
+│ Username     │
+└──────┬───────┘
+       │
+       ▼
+┌──────────────┐
+│ Password     │
+└──────┬───────┘
+       │
+       ▼
+┌──────────────┐
+│ MFA          │
+└──────┬───────┘
+       │
+       ▼
+┌──────────────┐
+│ Consent      │
+└──────────────┘
+
+
+Google says
+
+✅ User verified
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 STAGE 8 : GOOGLE RETURNS AUTHORIZATION CODE
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+
+Google
+    │
+    ▼
+
+GET
+
+/login/oauth2/code/google
+
+?code=4/0AUn6Hd...
+&state=Qer-fmtPTf1...
+
+
+Browser
+    │
+    ▼
+
+Spring Security
+
+
+
+OAuth2LoginAuthenticationFilter================================>similar to usernamepasswordAuthenticationFilter in DAO
+takes control.
+
+
+
+LOG
+
+Authenticating request with
+
+OAuth2LoginAuthenticationProvider
+
+OidcAuthorizationCodeAuthenticationProvider  (VVVVVVVVVVVVVVVVVVVVVVVVVVIMP  This is AuthenticatoinManager  List of AuthenticationProviders)
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 STAGE 9 : TOKEN EXCHANGE
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+
+┌─────────────┐      ┌────────────────────┐
+│ Spring      │ ───► │ Google Token API   │
+└─────────────┘      └────────────────────┘
+
+
+Spring sends
+
+
+Authorization Code
+
+Client Id
+
+Client Secret
+
+Code Verifier
+
+
+
+Google returns
+
+
+┌────────────────────┐
+│ Access Token       │
+├────────────────────┤
+│ ID Token           │
+├────────────────────┤
+│ Refresh Token      │
+└────────────────────┘
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 STAGE 10 : GOOGLE SIGNATURE VALIDATION
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+
+LOG
+
+HTTP GET
+
+https://www.googleapis.com/oauth2/v3/certs
+
+
+
+Spring downloads
+
+
+Google Public Keys
+
+
+
+┌──────────────┐        ┌─────────────────────┐
+│ ID Token     │        │ Google Public Key   │
+└──────┬───────┘        └──────────┬──────────┘
+       │                           │
+       └─────────────┬─────────────┘
+                     ▼
+
+             Signature Validation
+
+
+
+Checks
+
+
+✅ Signature
+
+✅ aud
+
+✅ iss
+
+✅ exp
+
+✅ nonce
+
+✅ iat
+
+
+
+Everything valid
+
+Continue.
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 STAGE 11 : OIDC USER CREATED
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+
+Information extracted
+
+
+┌─────────────────────────────────────────────┐
+│ email                                       │
+│ buddharthysuprith91@gmail.com               │
+├─────────────────────────────────────────────┤
+│ name                                        │
+│ Suprith Buddharthy91                        │
+├─────────────────────────────────────────────┤
+│ sub                                         │
+│ 109748458419181729725                       │
+└─────────────────────────────────────────────┘
+
+
+
+Spring creates
+
+
+ID Token
+    │
+    ▼
+
+OidcUser
+    │
+    ▼
+
+OAuth2AuthenticationToken
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 STAGE 12 : SESSION FIXATION PROTECTION
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+
+LOG
+
+Changed session id from
+
+D5C32CA60024F7121756DBE0208DDE2F
+
+
+
+Spring performs
+
+
+Old Session
+       │
+       ▼
+
+Destroy
+
+
+       │
+       ▼
+
+Create New Session
+
+
+Purpose
+
+
+🟥 Session Fixation Protection
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 STAGE 13 : SECURITY CONTEXT STORED
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+
+LOG
+
+Stored SecurityContextImpl
+
+
+INTERNAL OBJECT GRAPH
+
+
+OAuth2AuthenticationToken
+          │
+          ▼
+
+SecurityContext
+          │
+          ▼
+
+SPRING_SECURITY_CONTEXT
+          │
+          ▼
+
+HttpSession
+
+
+
+Now browser is authenticated.
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 STAGE 14 : YOUR SUCCESS HANDLER EXECUTES
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+
+┌─────────────────────────────┐
+│ OAuthSuccessHandler         │
+└──────────────┬──────────────┘
+               │
+               ▼
+
+onAuthenticationSuccess()
+
+
+authentication parameter contains
+
+
+OAuth2AuthenticationToken
+         │
+         ▼
+
+OidcUser
+         │
+         ▼
+
+Email
+Name
+Subject
+Picture
+
+
+
+LOG
+
+OAuthSuccessHandler
+
+
+
+You execute
+
+
+sendRedirect(
+   "/auth/home"
+)
+
+
+
+Spring returns
+
+
+302 Redirect
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 STAGE 15 : REQUEST TO /auth/home
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+
+Browser
+     │
+     ▼
+
+GET /auth/home
+
+
+Spring Filter Chain Starts Again
+
+
+SecurityContextHolderFilter
+          │
+          ▼
+
+HttpSession
+          │
+          ▼
+
+SPRING_SECURITY_CONTEXT
+          │
+          ▼
+
+OAuth2AuthenticationToken
+
+
+
+LOG
+
+Retrieved SecurityContextImpl
+
+
+
+Already Authenticated
+
+
+✅ No Google Call
+
+✅ No New Login
+
+✅ No New Token Exchange
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 FINAL END-TO-END FLOW
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+
+┌──────────┐   ┌──────────┐   ┌─────────┐   ┌──────────┐   ┌─────────┐
+│ Browser  │──►│ Spring   │──►│ Google  │──►│ Spring   │──►│ Home    │
+└──────────┘   └──────────┘   └─────────┘   └──────────┘   └─────────┘
+      │              │              │             │              │
+      │              │              │             │              │
+      │    Create    │             Login         Validate       Load
+      │ State/PKCE   │              │          ID Token      Session
+      │              │              │             │              │
+      │              │◄─────────────┘             │              │
+      │              │ Authorization Code         │              │
+      │              │                            │              │
+      │              │────Token Exchange─────────►│              │
+      │              │◄──Access + ID Token────────│              │
+      │              │                            │              │
+      │              │─Store SecurityContext──────│              │
+      │              │                            │              │
+      │              └────Redirect /auth/home────►│              │
+      │                                           │              │
+      └──────────────────────────────────────────►│ Authenticated│
+
+
+✅ OAuth2 Flow Successful  
+✅ OIDC Validation Successful  
+✅ SecurityContext Stored In Session  
+✅ Session Fixation Protection Applied  
+✅ OAuthSuccessHandler Executed  
+✅ User Authenticated As Google User  
+✅ Ready To Generate Your Own JWT Inside SuccessHandler
+
+
+
+Sample Logs:
+============
+
+
+2026-12-01T01:07:43.929Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-2] o.s.security.web.FilterChainProxy        : Trying to match request against DefaultSecurityFilterChain defined as 'mySecurityFilterChain2' in [class path resource [com/example/SpringSecurity/configs/SpringSecurityOAuth2.class]] matching [any request] and having filters [DisableEncodeUrl, WebAsyncManagerIntegration, SecurityContextHolder, HeaderWriter, Logout, OAuth2AuthorizationRequestRedirect, OAuth2LoginAuthentication, DefaultResources, DefaultLoginPageGenerating, DefaultLogoutPageGenerating, RequestCacheAware, SecurityContextHolderAwareRequest, AnonymousAuthentication, ExceptionTranslation, Authorization] (1/1)
+2026-12-01T01:07:43.930Z DEBUG 23376 --- [SpringSecurity] [nio-8080-exec-2] o.s.security.web.FilterChainProxy        : Securing GET /login
+2026-12-01T01:07:43.930Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-2] o.s.security.web.FilterChainProxy        : Invoking DisableEncodeUrlFilter (1/15)
+2026-12-01T01:07:43.931Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-2] o.s.security.web.FilterChainProxy        : Invoking WebAsyncManagerIntegrationFilter (2/15)
+2026-12-01T01:07:43.933Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-2] o.s.security.web.FilterChainProxy        : Invoking SecurityContextHolderFilter (3/15)
+2026-12-01T01:07:43.934Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-2] o.s.security.web.FilterChainProxy        : Invoking HeaderWriterFilter (4/15)
+2026-12-01T01:07:43.936Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-2] o.s.security.web.FilterChainProxy        : Invoking LogoutFilter (5/15)
+2026-12-01T01:07:43.936Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-2] o.s.s.w.a.logout.LogoutFilter            : Did not match request to Or [PathPattern [GET /logout], PathPattern [POST /logout], PathPattern [PUT /logout], PathPattern [DELETE /logout]]
+2026-12-01T01:07:43.936Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-2] o.s.security.web.FilterChainProxy        : Invoking OAuth2AuthorizationRequestRedirectFilter (6/15)
+2026-12-01T01:07:43.937Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-2] o.s.security.web.FilterChainProxy        : Invoking OAuth2LoginAuthenticationFilter (7/15)
+2026-12-01T01:07:43.937Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-2] .s.o.c.w.OAuth2LoginAuthenticationFilter : Did not match request to PathPattern [/login/oauth2/code/*]
+2026-12-01T01:07:43.937Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-2] o.s.security.web.FilterChainProxy        : Invoking DefaultResourcesFilter (8/15)
+2026-12-01T01:07:43.937Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-2] o.s.security.web.FilterChainProxy        : Invoking DefaultLoginPageGeneratingFilter (9/15)
+2026-12-01T01:07:43.955Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-2] o.s.s.w.header.writers.HstsHeaderWriter  : Not injecting HSTS header since it did not match request to [Is Secure]
+2026-12-01T01:07:43.966Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-4] o.s.security.web.FilterChainProxy        : Trying to match request against DefaultSecurityFilterChain defined as 'mySecurityFilterChain2' in [class path resource [com/example/SpringSecurity/configs/SpringSecurityOAuth2.class]] matching [any request] and having filters [DisableEncodeUrl, WebAsyncManagerIntegration, SecurityContextHolder, HeaderWriter, Logout, OAuth2AuthorizationRequestRedirect, OAuth2LoginAuthentication, DefaultResources, DefaultLoginPageGenerating, DefaultLogoutPageGenerating, RequestCacheAware, SecurityContextHolderAwareRequest, AnonymousAuthentication, ExceptionTranslation, Authorization] (1/1)
+2026-12-01T01:07:43.967Z DEBUG 23376 --- [SpringSecurity] [nio-8080-exec-4] o.s.security.web.FilterChainProxy        : Securing GET /default-ui.css
+2026-12-01T01:07:43.967Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-4] o.s.security.web.FilterChainProxy        : Invoking DisableEncodeUrlFilter (1/15)
+2026-12-01T01:07:43.967Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-4] o.s.security.web.FilterChainProxy        : Invoking WebAsyncManagerIntegrationFilter (2/15)
+2026-12-01T01:07:43.967Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-4] o.s.security.web.FilterChainProxy        : Invoking SecurityContextHolderFilter (3/15)
+2026-12-01T01:07:43.967Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-4] o.s.security.web.FilterChainProxy        : Invoking HeaderWriterFilter (4/15)
+2026-12-01T01:07:43.967Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-4] o.s.security.web.FilterChainProxy        : Invoking LogoutFilter (5/15)
+2026-12-01T01:07:43.967Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-4] o.s.s.w.a.logout.LogoutFilter            : Did not match request to Or [PathPattern [GET /logout], PathPattern [POST /logout], PathPattern [PUT /logout], PathPattern [DELETE /logout]]
+2026-12-01T01:07:43.967Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-4] o.s.security.web.FilterChainProxy        : Invoking OAuth2AuthorizationRequestRedirectFilter (6/15)
+2026-12-01T01:07:43.967Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-4] o.s.security.web.FilterChainProxy        : Invoking OAuth2LoginAuthenticationFilter (7/15)
+2026-12-01T01:07:43.967Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-4] .s.o.c.w.OAuth2LoginAuthenticationFilter : Did not match request to PathPattern [/login/oauth2/code/*]
+2026-12-01T01:07:43.967Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-4] o.s.security.web.FilterChainProxy        : Invoking DefaultResourcesFilter (8/15)
+2026-12-01T01:07:43.970Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-4] o.s.s.w.header.writers.HstsHeaderWriter  : Not injecting HSTS header since it did not match request to [Is Secure]
+2026-12-01T01:07:44.061Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] o.s.security.web.FilterChainProxy        : Trying to match request against DefaultSecurityFilterChain defined as 'mySecurityFilterChain2' in [class path resource [com/example/SpringSecurity/configs/SpringSecurityOAuth2.class]] matching [any request] and having filters [DisableEncodeUrl, WebAsyncManagerIntegration, SecurityContextHolder, HeaderWriter, Logout, OAuth2AuthorizationRequestRedirect, OAuth2LoginAuthentication, DefaultResources, DefaultLoginPageGenerating, DefaultLogoutPageGenerating, RequestCacheAware, SecurityContextHolderAwareRequest, AnonymousAuthentication, ExceptionTranslation, Authorization] (1/1)
+2026-12-01T01:07:44.062Z DEBUG 23376 --- [SpringSecurity] [nio-8080-exec-1] o.s.security.web.FilterChainProxy        : Securing GET /favicon.ico
+2026-12-01T01:07:44.062Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] o.s.security.web.FilterChainProxy        : Invoking DisableEncodeUrlFilter (1/15)
+2026-12-01T01:07:44.062Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] o.s.security.web.FilterChainProxy        : Invoking WebAsyncManagerIntegrationFilter (2/15)
+2026-12-01T01:07:44.062Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] o.s.security.web.FilterChainProxy        : Invoking SecurityContextHolderFilter (3/15)
+2026-12-01T01:07:44.062Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] o.s.security.web.FilterChainProxy        : Invoking HeaderWriterFilter (4/15)
+2026-12-01T01:07:44.062Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] o.s.security.web.FilterChainProxy        : Invoking LogoutFilter (5/15)
+2026-12-01T01:07:44.062Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] o.s.s.w.a.logout.LogoutFilter            : Did not match request to Or [PathPattern [GET /logout], PathPattern [POST /logout], PathPattern [PUT /logout], PathPattern [DELETE /logout]]
+2026-12-01T01:07:44.062Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] o.s.security.web.FilterChainProxy        : Invoking OAuth2AuthorizationRequestRedirectFilter (6/15)
+2026-12-01T01:07:44.062Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] o.s.security.web.FilterChainProxy        : Invoking OAuth2LoginAuthenticationFilter (7/15)
+2026-12-01T01:07:44.062Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] .s.o.c.w.OAuth2LoginAuthenticationFilter : Did not match request to PathPattern [/login/oauth2/code/*]
+2026-12-01T01:07:44.062Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] o.s.security.web.FilterChainProxy        : Invoking DefaultResourcesFilter (8/15)
+2026-12-01T01:07:44.062Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] o.s.security.web.FilterChainProxy        : Invoking DefaultLoginPageGeneratingFilter (9/15)
+2026-12-01T01:07:44.063Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] o.s.security.web.FilterChainProxy        : Invoking DefaultLogoutPageGeneratingFilter (10/15)
+2026-12-01T01:07:44.063Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] .w.a.u.DefaultLogoutPageGeneratingFilter : Did not render default logout page since request did not match [PathPattern [GET /logout]]
+2026-12-01T01:07:44.063Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] o.s.security.web.FilterChainProxy        : Invoking RequestCacheAwareFilter (11/15)
+2026-12-01T01:07:44.063Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] o.s.s.w.s.HttpSessionRequestCache        : matchingRequestParameterName is required for getMatchingRequest to lookup a value, but not provided
+2026-12-01T01:07:44.063Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] o.s.security.web.FilterChainProxy        : Invoking SecurityContextHolderAwareRequestFilter (12/15)
+2026-12-01T01:07:44.065Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] o.s.security.web.FilterChainProxy        : Invoking AnonymousAuthenticationFilter (13/15)
+2026-12-01T01:07:44.065Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] o.s.security.web.FilterChainProxy        : Invoking ExceptionTranslationFilter (14/15)
+2026-12-01T01:07:44.066Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] o.s.security.web.FilterChainProxy        : Invoking AuthorizationFilter (15/15)
+2026-12-01T01:07:44.066Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] estMatcherDelegatingAuthorizationManager : Authorizing GET /favicon.ico
+2026-12-01T01:07:44.066Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] estMatcherDelegatingAuthorizationManager : Checking authorization on GET /favicon.ico using org.springframework.security.authorization.AuthenticatedAuthorizationManager@6281352b
+2026-12-01T01:07:44.066Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] w.c.HttpSessionSecurityContextRepository : No HttpSession currently exists
+2026-12-01T01:07:44.067Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] .s.s.w.c.SupplierDeferredSecurityContext : Created SecurityContextImpl [Null authentication]
+2026-12-01T01:07:44.067Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] .s.s.w.c.SupplierDeferredSecurityContext : Created SecurityContextImpl [Null authentication]
+2026-12-01T01:07:44.067Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] o.s.s.w.a.AnonymousAuthenticationFilter  : Set SecurityContextHolder to AnonymousAuthenticationToken [Principal=anonymousUser, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=0:0:0:0:0:0:0:1, SessionId=null], Granted Authorities=[ROLE_ANONYMOUS]]
+2026-12-01T01:07:44.068Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] o.s.s.w.a.ExceptionTranslationFilter     : Sending AnonymousAuthenticationToken [Principal=anonymousUser, Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=0:0:0:0:0:0:0:1, SessionId=null], Granted Authorities=[ROLE_ANONYMOUS]] to authentication entry point since access is denied
+
+org.springframework.security.authorization.AuthorizationDeniedException: Access Denied
+	at org.springframework.security.web.access.intercept.AuthorizationFilter.doFilter(AuthorizationFilter.java:99) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:387) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.access.ExceptionTranslationFilter.doFilter(ExceptionTranslationFilter.java:126) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.access.ExceptionTranslationFilter.doFilter(ExceptionTranslationFilter.java:120) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:387) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.authentication.AnonymousAuthenticationFilter.doFilter(AnonymousAuthenticationFilter.java:101) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:387) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.servletapi.SecurityContextHolderAwareRequestFilter.doFilter(SecurityContextHolderAwareRequestFilter.java:181) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:387) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.savedrequest.RequestCacheAwareFilter.doFilter(RequestCacheAwareFilter.java:63) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:387) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.authentication.ui.DefaultLogoutPageGeneratingFilter.doFilterInternal(DefaultLogoutPageGeneratingFilter.java:60) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-7.1.0.jar:7.1.0]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:387) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.authentication.ui.DefaultLoginPageGeneratingFilter.doFilter(DefaultLoginPageGeneratingFilter.java:248) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.authentication.ui.DefaultLoginPageGeneratingFilter.doFilter(DefaultLoginPageGeneratingFilter.java:234) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:387) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.authentication.ui.DefaultResourcesFilter.doFilter(DefaultResourcesFilter.java:73) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:387) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.authentication.AbstractAuthenticationProcessingFilter.doFilter(AbstractAuthenticationProcessingFilter.java:246) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.authentication.AbstractAuthenticationProcessingFilter.doFilter(AbstractAuthenticationProcessingFilter.java:240) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:387) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter.doFilterInternal(OAuth2AuthorizationRequestRedirectFilter.java:195) ~[spring-security-oauth2-client-7.2.0.jar:7.2.0]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-7.1.0.jar:7.1.0]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:387) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.authentication.logout.LogoutFilter.doFilter(LogoutFilter.java:110) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.authentication.logout.LogoutFilter.doFilter(LogoutFilter.java:96) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:387) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.header.HeaderWriterFilter.doHeadersAfter(HeaderWriterFilter.java:91) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.header.HeaderWriterFilter.doFilterInternal(HeaderWriterFilter.java:76) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-7.1.0.jar:7.1.0]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:387) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.context.SecurityContextHolderFilter.doFilter(SecurityContextHolderFilter.java:82) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.context.SecurityContextHolderFilter.doFilter(SecurityContextHolderFilter.java:69) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:387) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.context.request.async.WebAsyncManagerIntegrationFilter.doFilterInternal(WebAsyncManagerIntegrationFilter.java:62) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-7.1.0.jar:7.1.0]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:387) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.session.DisableEncodeUrlFilter.doFilterInternal(DisableEncodeUrlFilter.java:42) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-7.1.0.jar:7.1.0]
+	at org.springframework.security.web.FilterChainProxy$VirtualFilterChain.doFilter(FilterChainProxy.java:387) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.FilterChainProxy.doFilterInternal(FilterChainProxy.java:237) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.security.web.FilterChainProxy.doFilter(FilterChainProxy.java:195) ~[spring-security-web-7.2.0.jar:7.2.0]
+	at org.springframework.web.filter.CompositeFilter$VirtualFilterChain.doFilter(CompositeFilter.java:136) ~[spring-web-7.1.0.jar:7.1.0]
+	at org.springframework.web.filter.ServletRequestPathFilter.doFilter(ServletRequestPathFilter.java:52) ~[spring-web-7.1.0.jar:7.1.0]
+	at org.springframework.web.filter.CompositeFilter$VirtualFilterChain.doFilter(CompositeFilter.java:136) ~[spring-web-7.1.0.jar:7.1.0]
+	at org.springframework.web.filter.CompositeFilter.doFilter(CompositeFilter.java:74) ~[spring-web-7.1.0.jar:7.1.0]
+	at org.springframework.security.config.annotation.web.configuration.WebSecurityConfiguration$CompositeFilterChainProxy.doFilter(WebSecurityConfiguration.java:317) ~[spring-security-config-7.2.0.jar:7.2.0]
+	at org.springframework.web.filter.DelegatingFilterProxy.invokeDelegate(DelegatingFilterProxy.java:355) ~[spring-web-7.1.0.jar:7.1.0]
+	at org.springframework.web.filter.DelegatingFilterProxy.doFilter(DelegatingFilterProxy.java:272) ~[spring-web-7.1.0.jar:7.1.0]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:111) ~[tomcat-embed-core-11.0.27.jar:11.0.27]
+	at org.springframework.web.filter.RequestContextFilter.doFilterInternal(RequestContextFilter.java:100) ~[spring-web-7.1.0.jar:7.1.0]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-7.1.0.jar:7.1.0]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:111) ~[tomcat-embed-core-11.0.27.jar:11.0.27]
+	at org.springframework.web.filter.FormContentFilter.doFilterInternal(FormContentFilter.java:93) ~[spring-web-7.1.0.jar:7.1.0]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-7.1.0.jar:7.1.0]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:111) ~[tomcat-embed-core-11.0.27.jar:11.0.27]
+	at org.springframework.web.filter.CharacterEncodingFilter.doFilterInternal(CharacterEncodingFilter.java:199) ~[spring-web-7.1.0.jar:7.1.0]
+	at org.springframework.web.filter.OncePerRequestFilter.doFilter(OncePerRequestFilter.java:116) ~[spring-web-7.1.0.jar:7.1.0]
+	at org.apache.catalina.core.ApplicationFilterChain.doFilter(ApplicationFilterChain.java:111) ~[tomcat-embed-core-11.0.27.jar:11.0.27]
+	at org.apache.catalina.core.StandardWrapperValve.invoke(StandardWrapperValve.java:164) ~[tomcat-embed-core-11.0.27.jar:11.0.27]
+	at org.apache.catalina.core.StandardContextValve.invoke(StandardContextValve.java:77) ~[tomcat-embed-core-11.0.27.jar:11.0.27]
+	at org.apache.catalina.authenticator.AuthenticatorBase.invoke(AuthenticatorBase.java:540) ~[tomcat-embed-core-11.0.27.jar:11.0.27]
+	at org.apache.catalina.core.StandardHostValve.invoke(StandardHostValve.java:115) ~[tomcat-embed-core-11.0.27.jar:11.0.27]
+	at org.apache.catalina.valves.ErrorReportValve.invoke(ErrorReportValve.java:86) ~[tomcat-embed-core-11.0.27.jar:11.0.27]
+	at org.apache.catalina.core.StandardEngineValve.invoke(StandardEngineValve.java:71) ~[tomcat-embed-core-11.0.27.jar:11.0.27]
+	at org.apache.catalina.connector.CoyoteAdapter.service(CoyoteAdapter.java:347) ~[tomcat-embed-core-11.0.27.jar:11.0.27]
+	at org.apache.coyote.http11.Http11Processor.service(Http11Processor.java:411) ~[tomcat-embed-core-11.0.27.jar:11.0.27]
+	at org.apache.coyote.AbstractProcessorLight.process(AbstractProcessorLight.java:71) ~[tomcat-embed-core-11.0.27.jar:11.0.27]
+	at org.apache.coyote.AbstractProtocol$ConnectionHandler.process(AbstractProtocol.java:1308) ~[tomcat-embed-core-11.0.27.jar:11.0.27]
+	at org.apache.tomcat.util.net.NioEndpoint$SocketProcessor.doRun(NioEndpoint.java:2202) ~[tomcat-embed-core-11.0.27.jar:11.0.27]
+	at org.apache.tomcat.util.net.SocketProcessorBase.run(SocketProcessorBase.java:74) ~[tomcat-embed-core-11.0.27.jar:11.0.27]
+	at org.apache.tomcat.util.threads.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:947) ~[tomcat-embed-core-11.0.27.jar:11.0.27]
+	at org.apache.tomcat.util.threads.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:481) ~[tomcat-embed-core-11.0.27.jar:11.0.27]
+	at org.apache.tomcat.util.threads.TaskThread$WrappingRunnable.run(TaskThread.java:74) ~[tomcat-embed-core-11.0.27.jar:11.0.27]
+	at java.base/java.lang.Thread.run(Thread.java:1516) ~[na:na]
+
+2026-12-01T01:07:44.075Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] o.s.s.w.s.HttpSessionRequestCache        : Did not save request since it did not match [And [Not [Or [PathPattern [/favicon.*], PathPattern [/apple-touch-icon*.png], PathPattern [/manifest.json], PathPattern [/manifest.webmanifest], PathPattern [/browserconfig.xml], PathPattern [/.well-known/appspecific/com.chrome.devtools.json]]], Not [MediaTypeRequestMatcher [contentNegotiationStrategy=org.springframework.web.accept.ContentNegotiationManager@4381d6a3, matchingMediaTypes=[application/json], useEquals=false, ignoredMediaTypes=[*/*]]], Not [RequestHeaderRequestMatcher [expectedHeaderName=X-Requested-With, expectedHeaderValue=XMLHttpRequest]], Not [MediaTypeRequestMatcher [contentNegotiationStrategy=org.springframework.web.accept.ContentNegotiationManager@4381d6a3, matchingMediaTypes=[multipart/form-data], useEquals=false, ignoredMediaTypes=[*/*]]], Not [MediaTypeRequestMatcher [contentNegotiationStrategy=org.springframework.web.accept.ContentNegotiationManager@4381d6a3, matchingMediaTypes=[text/event-stream], useEquals=false, ignoredMediaTypes=[*/*]]], Not [RequestHeaderRequestMatcher [expectedHeaderName=Upgrade, expectedHeaderValue=websocket]]]]
+2026-12-01T01:07:44.075Z DEBUG 23376 --- [SpringSecurity] [nio-8080-exec-1] o.s.s.web.DefaultRedirectStrategy        : Redirecting to /login
+2026-12-01T01:07:44.075Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-1] o.s.s.w.header.writers.HstsHeaderWriter  : Not injecting HSTS header since it did not match request to [Is Secure]
+2026-12-01T01:07:44.078Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-3] o.s.security.web.FilterChainProxy        : Trying to match request against DefaultSecurityFilterChain defined as 'mySecurityFilterChain2' in [class path resource [com/example/SpringSecurity/configs/SpringSecurityOAuth2.class]] matching [any request] and having filters [DisableEncodeUrl, WebAsyncManagerIntegration, SecurityContextHolder, HeaderWriter, Logout, OAuth2AuthorizationRequestRedirect, OAuth2LoginAuthentication, DefaultResources, DefaultLoginPageGenerating, DefaultLogoutPageGenerating, RequestCacheAware, SecurityContextHolderAwareRequest, AnonymousAuthentication, ExceptionTranslation, Authorization] (1/1)
+2026-12-01T01:07:44.078Z DEBUG 23376 --- [SpringSecurity] [nio-8080-exec-3] o.s.security.web.FilterChainProxy        : Securing GET /login
+2026-12-01T01:07:44.078Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-3] o.s.security.web.FilterChainProxy        : Invoking DisableEncodeUrlFilter (1/15)
+2026-12-01T01:07:44.078Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-3] o.s.security.web.FilterChainProxy        : Invoking WebAsyncManagerIntegrationFilter (2/15)
+2026-12-01T01:07:44.078Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-3] o.s.security.web.FilterChainProxy        : Invoking SecurityContextHolderFilter (3/15)
+2026-12-01T01:07:44.078Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-3] o.s.security.web.FilterChainProxy        : Invoking HeaderWriterFilter (4/15)
+2026-12-01T01:07:44.078Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-3] o.s.security.web.FilterChainProxy        : Invoking LogoutFilter (5/15)
+2026-12-01T01:07:44.078Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-3] o.s.s.w.a.logout.LogoutFilter            : Did not match request to Or [PathPattern [GET /logout], PathPattern [POST /logout], PathPattern [PUT /logout], PathPattern [DELETE /logout]]
+2026-12-01T01:07:44.079Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-3] o.s.security.web.FilterChainProxy        : Invoking OAuth2AuthorizationRequestRedirectFilter (6/15)
+2026-12-01T01:07:44.079Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-3] o.s.security.web.FilterChainProxy        : Invoking OAuth2LoginAuthenticationFilter (7/15)
+2026-12-01T01:07:44.079Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-3] .s.o.c.w.OAuth2LoginAuthenticationFilter : Did not match request to PathPattern [/login/oauth2/code/*]
+2026-12-01T01:07:44.079Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-3] o.s.security.web.FilterChainProxy        : Invoking DefaultResourcesFilter (8/15)
+2026-12-01T01:07:44.079Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-3] o.s.security.web.FilterChainProxy        : Invoking DefaultLoginPageGeneratingFilter (9/15)
+2026-12-01T01:07:44.079Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-3] o.s.s.w.header.writers.HstsHeaderWriter  : Not injecting HSTS header since it did not match request to [Is Secure]
+2026-12-01T01:07:45.817Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-5] o.s.security.web.FilterChainProxy        : Trying to match request against DefaultSecurityFilterChain defined as 'mySecurityFilterChain2' in [class path resource [com/example/SpringSecurity/configs/SpringSecurityOAuth2.class]] matching [any request] and having filters [DisableEncodeUrl, WebAsyncManagerIntegration, SecurityContextHolder, HeaderWriter, Logout, OAuth2AuthorizationRequestRedirect, OAuth2LoginAuthentication, DefaultResources, DefaultLoginPageGenerating, DefaultLogoutPageGenerating, RequestCacheAware, SecurityContextHolderAwareRequest, AnonymousAuthentication, ExceptionTranslation, Authorization] (1/1)
+2026-12-01T01:07:45.817Z DEBUG 23376 --- [SpringSecurity] [nio-8080-exec-5] o.s.security.web.FilterChainProxy        : Securing GET /oauth2/authorization/google
+2026-12-01T01:07:45.817Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-5] o.s.security.web.FilterChainProxy        : Invoking DisableEncodeUrlFilter (1/15)
+2026-12-01T01:07:45.817Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-5] o.s.security.web.FilterChainProxy        : Invoking WebAsyncManagerIntegrationFilter (2/15)
+2026-12-01T01:07:45.817Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-5] o.s.security.web.FilterChainProxy        : Invoking SecurityContextHolderFilter (3/15)
+2026-12-01T01:07:45.817Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-5] o.s.security.web.FilterChainProxy        : Invoking HeaderWriterFilter (4/15)
+2026-12-01T01:07:45.817Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-5] o.s.security.web.FilterChainProxy        : Invoking LogoutFilter (5/15)
+2026-12-01T01:07:45.817Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-5] o.s.s.w.a.logout.LogoutFilter            : Did not match request to Or [PathPattern [GET /logout], PathPattern [POST /logout], PathPattern [PUT /logout], PathPattern [DELETE /logout]]
+2026-12-01T01:07:45.817Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-5] o.s.security.web.FilterChainProxy        : Invoking OAuth2AuthorizationRequestRedirectFilter (6/15)
+2026-12-01T01:07:45.831Z DEBUG 23376 --- [SpringSecurity] [nio-8080-exec-5] o.s.s.web.DefaultRedirectStrategy        : Redirecting to https://accounts.google.com/o/oauth2/v2/auth?response_type=code&client_id=508506493424-i9jp4om1qpgb5k8gkvarfh89chrdaq3p.apps.googleusercontent.com&scope=openid%20profile%20email&state=Qer-fmtPTf1F3AfegrFI0vkiG9HDNzuk_mJEj_3keSc%3D&redirect_uri=http://localhost:8080/login/oauth2/code/google&nonce=w4Z3V_muiuG8ys6ZZaualv8hb6e_e5m1gNsiQl2Ojww&code_challenge=JWVbqkJSFJx-1yX7N_Cz0C2bmReVopYnwdnEb3vyNsM&code_challenge_method=S256
+2026-12-01T01:07:45.832Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-5] o.s.s.w.header.writers.HstsHeaderWriter  : Not injecting HSTS header since it did not match request to [Is Secure]
+2026-12-01T01:07:48.420Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-6] o.s.security.web.FilterChainProxy        : Trying to match request against DefaultSecurityFilterChain defined as 'mySecurityFilterChain2' in [class path resource [com/example/SpringSecurity/configs/SpringSecurityOAuth2.class]] matching [any request] and having filters [DisableEncodeUrl, WebAsyncManagerIntegration, SecurityContextHolder, HeaderWriter, Logout, OAuth2AuthorizationRequestRedirect, OAuth2LoginAuthentication, DefaultResources, DefaultLoginPageGenerating, DefaultLogoutPageGenerating, RequestCacheAware, SecurityContextHolderAwareRequest, AnonymousAuthentication, ExceptionTranslation, Authorization] (1/1)
+2026-12-01T01:07:48.420Z DEBUG 23376 --- [SpringSecurity] [nio-8080-exec-6] o.s.security.web.FilterChainProxy        : Securing GET /login/oauth2/code/google?state=Qer-fmtPTf1F3AfegrFI0vkiG9HDNzuk_mJEj_3keSc%3D&iss=https://accounts.google.com&code=4/0AUn6Hd9oghusf0AcNxSWZdwYc7H_sfkBYD-v9VS9EfcLRM5unD1JZyVJ2hlTAVSGKuqUJw&scope=email+profile+https://www.googleapis.com/auth/userinfo.email+https://www.googleapis.com/auth/userinfo.profile+openid&authuser=0&prompt=none
+2026-12-01T01:07:48.420Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-6] o.s.security.web.FilterChainProxy        : Invoking DisableEncodeUrlFilter (1/15)
+2026-12-01T01:07:48.421Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-6] o.s.security.web.FilterChainProxy        : Invoking WebAsyncManagerIntegrationFilter (2/15)
+2026-12-01T01:07:48.421Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-6] o.s.security.web.FilterChainProxy        : Invoking SecurityContextHolderFilter (3/15)
+2026-12-01T01:07:48.421Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-6] o.s.security.web.FilterChainProxy        : Invoking HeaderWriterFilter (4/15)
+2026-12-01T01:07:48.421Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-6] o.s.security.web.FilterChainProxy        : Invoking LogoutFilter (5/15)
+2026-12-01T01:07:48.421Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-6] o.s.s.w.a.logout.LogoutFilter            : Did not match request to Or [PathPattern [GET /logout], PathPattern [POST /logout], PathPattern [PUT /logout], PathPattern [DELETE /logout]]
+2026-12-01T01:07:48.421Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-6] o.s.security.web.FilterChainProxy        : Invoking OAuth2AuthorizationRequestRedirectFilter (6/15)
+2026-12-01T01:07:48.421Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-6] o.s.security.web.FilterChainProxy        : Invoking OAuth2LoginAuthenticationFilter (7/15)
+2026-12-01T01:07:48.428Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-6] o.s.s.authentication.ProviderManager     : Authenticating request with OAuth2LoginAuthenticationProvider (1/3)
+2026-12-01T01:07:48.428Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-6] o.s.s.authentication.ProviderManager     : Authenticating request with OidcAuthorizationCodeAuthenticationProvider (2/3)
+2026-12-01T01:07:49.020Z DEBUG 23376 --- [SpringSecurity] [nio-8080-exec-6] tDecoder$RestTemplateWithDefaultTimeouts : HTTP GET https://www.googleapis.com/oauth2/v3/certs
+2026-12-01T01:07:49.023Z DEBUG 23376 --- [SpringSecurity] [nio-8080-exec-6] tDecoder$RestTemplateWithDefaultTimeouts : Accept=[text/plain, application/json, application/*+json, */*]
+2026-12-01T01:07:49.062Z DEBUG 23376 --- [SpringSecurity] [nio-8080-exec-6] tDecoder$RestTemplateWithDefaultTimeouts : Response 200 OK
+2026-12-01T01:07:49.063Z DEBUG 23376 --- [SpringSecurity] [nio-8080-exec-6] tDecoder$RestTemplateWithDefaultTimeouts : Reading to [java.lang.String] as "application/json;charset=UTF-8"
+2026-12-01T01:07:49.147Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-6] w.c.HttpSessionSecurityContextRepository : Did not find SecurityContext in HttpSession D5C32CA60024F7121756DBE0208DDE2F using the SPRING_SECURITY_CONTEXT session attribute
+2026-12-01T01:07:49.147Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-6] .s.s.w.c.SupplierDeferredSecurityContext : Created SecurityContextImpl [Null authentication]
+2026-12-01T01:07:49.147Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-6] .s.s.w.c.SupplierDeferredSecurityContext : Created SecurityContextImpl [Null authentication]
+2026-12-01T01:07:49.147Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-6] s.CompositeSessionAuthenticationStrategy : Preparing session with ChangeSessionIdAuthenticationStrategy (1/1)
+2026-12-01T01:07:49.151Z DEBUG 23376 --- [SpringSecurity] [nio-8080-exec-6] .s.ChangeSessionIdAuthenticationStrategy : Changed session id from D5C32CA60024F7121756DBE0208DDE2F
+2026-12-01T01:07:49.152Z DEBUG 23376 --- [SpringSecurity] [nio-8080-exec-6] w.c.HttpSessionSecurityContextRepository : Stored SecurityContextImpl [Authentication=OAuth2AuthenticationToken [Principal=Name: [109748458419181729725], Granted Authorities: [[OIDC_USER, SCOPE_https://www.googleapis.com/auth/userinfo.email, SCOPE_https://www.googleapis.com/auth/userinfo.profile, SCOPE_openid]], User Attributes: [{at_hash=ZRvvAaabXq46yZdGid46dA, sub=109748458419181729725, email_verified=true, iss=https://accounts.google.com, given_name=Suprith, nonce=w4Z3V_muiuG8ys6ZZaualv8hb6e_e5m1gNsiQl2Ojww, picture=https://lh3.googleusercontent.com/a/ACg8ocJxu9AVqLgEc_Rf0r9uhlEcoE-VlNfzwimYbcMxjyUPjmtW9g=s96-c, aud=[508506493424-i9jp4om1qpgb5k8gkvarfh89chrdaq3p.apps.googleusercontent.com], azp=508506493424-i9jp4om1qpgb5k8gkvarfh89chrdaq3p.apps.googleusercontent.com, name=Suprith Buddharthy91, exp=2026-12-01T02:07:48Z, family_name=Buddharthy91, iat=2026-12-01T01:07:48Z, email=buddharthysuprith91@gmail.com}], Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=0:0:0:0:0:0:0:1, SessionId=D5C32CA60024F7121756DBE0208DDE2F], Granted Authorities=[OIDC_USER, SCOPE_https://www.googleapis.com/auth/userinfo.email, SCOPE_https://www.googleapis.com/auth/userinfo.profile, SCOPE_openid]]] to HttpSession [org.apache.catalina.session.StandardSessionFacade@5d65a3fe]
+2026-12-01T01:07:49.153Z DEBUG 23376 --- [SpringSecurity] [nio-8080-exec-6] .s.o.c.w.OAuth2LoginAuthenticationFilter : Set SecurityContextHolder to OAuth2AuthenticationToken [Principal=Name: [109748458419181729725], Granted Authorities: [[OIDC_USER, SCOPE_https://www.googleapis.com/auth/userinfo.email, SCOPE_https://www.googleapis.com/auth/userinfo.profile, SCOPE_openid]], User Attributes: [{at_hash=ZRvvAaabXq46yZdGid46dA, sub=109748458419181729725, email_verified=true, iss=https://accounts.google.com, given_name=Suprith, nonce=w4Z3V_muiuG8ys6ZZaualv8hb6e_e5m1gNsiQl2Ojww, picture=https://lh3.googleusercontent.com/a/ACg8ocJxu9AVqLgEc_Rf0r9uhlEcoE-VlNfzwimYbcMxjyUPjmtW9g=s96-c, aud=[508506493424-i9jp4om1qpgb5k8gkvarfh89chrdaq3p.apps.googleusercontent.com], azp=508506493424-i9jp4om1qpgb5k8gkvarfh89chrdaq3p.apps.googleusercontent.com, name=Suprith Buddharthy91, exp=2026-12-01T02:07:48Z, family_name=Buddharthy91, iat=2026-12-01T01:07:48Z, email=buddharthysuprith91@gmail.com}], Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=0:0:0:0:0:0:0:1, SessionId=D5C32CA60024F7121756DBE0208DDE2F], Granted Authorities=[OIDC_USER, SCOPE_https://www.googleapis.com/auth/userinfo.email, SCOPE_https://www.googleapis.com/auth/userinfo.profile, SCOPE_openid]]
+2026-12-01T01:07:49.154Z  INFO 23376 --- [SpringSecurity] [nio-8080-exec-6] c.e.S.configs.OAuthSuccessHandler        : org.springframework.security.web.header.HeaderWriterFilter$HeaderWriterRequest@6178c21d
+2026-12-01T01:07:49.301Z DEBUG 23376 --- [SpringSecurity] [nio-8080-exec-6] o.s.s.web.DefaultRedirectStrategy        : Redirecting to /auth/home
+2026-12-01T01:07:49.301Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-6] o.s.s.w.header.writers.HstsHeaderWriter  : Not injecting HSTS header since it did not match request to [Is Secure]
+2026-12-01T01:07:49.306Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-7] o.s.security.web.FilterChainProxy        : Trying to match request against DefaultSecurityFilterChain defined as 'mySecurityFilterChain2' in [class path resource [com/example/SpringSecurity/configs/SpringSecurityOAuth2.class]] matching [any request] and having filters [DisableEncodeUrl, WebAsyncManagerIntegration, SecurityContextHolder, HeaderWriter, Logout, OAuth2AuthorizationRequestRedirect, OAuth2LoginAuthentication, DefaultResources, DefaultLoginPageGenerating, DefaultLogoutPageGenerating, RequestCacheAware, SecurityContextHolderAwareRequest, AnonymousAuthentication, ExceptionTranslation, Authorization] (1/1)
+2026-12-01T01:07:49.306Z DEBUG 23376 --- [SpringSecurity] [nio-8080-exec-7] o.s.security.web.FilterChainProxy        : Securing GET /auth/home
+2026-12-01T01:07:49.306Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-7] o.s.security.web.FilterChainProxy        : Invoking DisableEncodeUrlFilter (1/15)
+2026-12-01T01:07:49.306Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-7] o.s.security.web.FilterChainProxy        : Invoking WebAsyncManagerIntegrationFilter (2/15)
+2026-12-01T01:07:49.306Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-7] o.s.security.web.FilterChainProxy        : Invoking SecurityContextHolderFilter (3/15)
+2026-12-01T01:07:49.306Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-7] o.s.security.web.FilterChainProxy        : Invoking HeaderWriterFilter (4/15)
+2026-12-01T01:07:49.306Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-7] o.s.security.web.FilterChainProxy        : Invoking LogoutFilter (5/15)
+2026-12-01T01:07:49.306Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-7] o.s.s.w.a.logout.LogoutFilter            : Did not match request to Or [PathPattern [GET /logout], PathPattern [POST /logout], PathPattern [PUT /logout], PathPattern [DELETE /logout]]
+2026-12-01T01:07:49.307Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-7] o.s.security.web.FilterChainProxy        : Invoking OAuth2AuthorizationRequestRedirectFilter (6/15)
+2026-12-01T01:07:49.307Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-7] o.s.security.web.FilterChainProxy        : Invoking OAuth2LoginAuthenticationFilter (7/15)
+2026-12-01T01:07:49.307Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-7] .s.o.c.w.OAuth2LoginAuthenticationFilter : Did not match request to PathPattern [/login/oauth2/code/*]
+2026-12-01T01:07:49.307Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-7] o.s.security.web.FilterChainProxy        : Invoking DefaultResourcesFilter (8/15)
+2026-12-01T01:07:49.307Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-7] o.s.security.web.FilterChainProxy        : Invoking DefaultLoginPageGeneratingFilter (9/15)
+2026-12-01T01:07:49.307Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-7] o.s.security.web.FilterChainProxy        : Invoking DefaultLogoutPageGeneratingFilter (10/15)
+2026-12-01T01:07:49.307Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-7] .w.a.u.DefaultLogoutPageGeneratingFilter : Did not render default logout page since request did not match [PathPattern [GET /logout]]
+2026-12-01T01:07:49.307Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-7] o.s.security.web.FilterChainProxy        : Invoking RequestCacheAwareFilter (11/15)
+2026-12-01T01:07:49.307Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-7] o.s.s.w.s.HttpSessionRequestCache        : matchingRequestParameterName is required for getMatchingRequest to lookup a value, but not provided
+2026-12-01T01:07:49.307Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-7] o.s.security.web.FilterChainProxy        : Invoking SecurityContextHolderAwareRequestFilter (12/15)
+2026-12-01T01:07:49.307Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-7] o.s.security.web.FilterChainProxy        : Invoking AnonymousAuthenticationFilter (13/15)
+2026-12-01T01:07:49.307Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-7] o.s.security.web.FilterChainProxy        : Invoking ExceptionTranslationFilter (14/15)
+2026-12-01T01:07:49.307Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-7] o.s.security.web.FilterChainProxy        : Invoking AuthorizationFilter (15/15)
+2026-12-01T01:07:49.308Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-7] estMatcherDelegatingAuthorizationManager : Authorizing GET /auth/home
+2026-12-01T01:07:49.308Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-7] estMatcherDelegatingAuthorizationManager : Checking authorization on GET /auth/home using org.springframework.security.authorization.AuthenticatedAuthorizationManager@6281352b
+2026-12-01T01:07:49.308Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-7] w.c.HttpSessionSecurityContextRepository : Retrieved SecurityContextImpl [Authentication=OAuth2AuthenticationToken [Principal=Name: [109748458419181729725], Granted Authorities: [[OIDC_USER, SCOPE_https://www.googleapis.com/auth/userinfo.email, SCOPE_https://www.googleapis.com/auth/userinfo.profile, SCOPE_openid]], User Attributes: [{at_hash=ZRvvAaabXq46yZdGid46dA, sub=109748458419181729725, email_verified=true, iss=https://accounts.google.com, given_name=Suprith, nonce=w4Z3V_muiuG8ys6ZZaualv8hb6e_e5m1gNsiQl2Ojww, picture=https://lh3.googleusercontent.com/a/ACg8ocJxu9AVqLgEc_Rf0r9uhlEcoE-VlNfzwimYbcMxjyUPjmtW9g=s96-c, aud=[508506493424-i9jp4om1qpgb5k8gkvarfh89chrdaq3p.apps.googleusercontent.com], azp=508506493424-i9jp4om1qpgb5k8gkvarfh89chrdaq3p.apps.googleusercontent.com, name=Suprith Buddharthy91, exp=2026-12-01T02:07:48Z, family_name=Buddharthy91, iat=2026-12-01T01:07:48Z, email=buddharthysuprith91@gmail.com}], Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=0:0:0:0:0:0:0:1, SessionId=D5C32CA60024F7121756DBE0208DDE2F], Granted Authorities=[OIDC_USER, SCOPE_https://www.googleapis.com/auth/userinfo.email, SCOPE_https://www.googleapis.com/auth/userinfo.profile, SCOPE_openid]]] from SPRING_SECURITY_CONTEXT
+2026-12-01T01:07:49.308Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-7] o.s.s.w.a.AnonymousAuthenticationFilter  : Did not set SecurityContextHolder since already authenticated OAuth2AuthenticationToken [Principal=Name: [109748458419181729725], Granted Authorities: [[OIDC_USER, SCOPE_https://www.googleapis.com/auth/userinfo.email, SCOPE_https://www.googleapis.com/auth/userinfo.profile, SCOPE_openid]], User Attributes: [{at_hash=ZRvvAaabXq46yZdGid46dA, sub=109748458419181729725, email_verified=true, iss=https://accounts.google.com, given_name=Suprith, nonce=w4Z3V_muiuG8ys6ZZaualv8hb6e_e5m1gNsiQl2Ojww, picture=https://lh3.googleusercontent.com/a/ACg8ocJxu9AVqLgEc_Rf0r9uhlEcoE-VlNfzwimYbcMxjyUPjmtW9g=s96-c, aud=[508506493424-i9jp4om1qpgb5k8gkvarfh89chrdaq3p.apps.googleusercontent.com], azp=508506493424-i9jp4om1qpgb5k8gkvarfh89chrdaq3p.apps.googleusercontent.com, name=Suprith Buddharthy91, exp=2026-12-01T02:07:48Z, family_name=Buddharthy91, iat=2026-12-01T01:07:48Z, email=buddharthysuprith91@gmail.com}], Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=0:0:0:0:0:0:0:1, SessionId=D5C32CA60024F7121756DBE0208DDE2F], Granted Authorities=[OIDC_USER, SCOPE_https://www.googleapis.com/auth/userinfo.email, SCOPE_https://www.googleapis.com/auth/userinfo.profile, SCOPE_openid]]
+2026-12-01T01:07:49.309Z DEBUG 23376 --- [SpringSecurity] [nio-8080-exec-7] o.s.security.web.FilterChainProxy        : Secured GET /auth/home
+2026-12-01T01:07:49.434Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-7] o.s.s.w.header.writers.HstsHeaderWriter  : Not injecting HSTS header since it did not match request to [Is Secure]
+2026-12-01T01:07:49.543Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-9] o.s.security.web.FilterChainProxy        : Trying to match request against DefaultSecurityFilterChain defined as 'mySecurityFilterChain2' in [class path resource [com/example/SpringSecurity/configs/SpringSecurityOAuth2.class]] matching [any request] and having filters [DisableEncodeUrl, WebAsyncManagerIntegration, SecurityContextHolder, HeaderWriter, Logout, OAuth2AuthorizationRequestRedirect, OAuth2LoginAuthentication, DefaultResources, DefaultLoginPageGenerating, DefaultLogoutPageGenerating, RequestCacheAware, SecurityContextHolderAwareRequest, AnonymousAuthentication, ExceptionTranslation, Authorization] (1/1)
+2026-12-01T01:07:49.543Z DEBUG 23376 --- [SpringSecurity] [nio-8080-exec-9] o.s.security.web.FilterChainProxy        : Securing GET /favicon.ico
+2026-12-01T01:07:49.543Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-9] o.s.security.web.FilterChainProxy        : Invoking DisableEncodeUrlFilter (1/15)
+2026-12-01T01:07:49.543Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-9] o.s.security.web.FilterChainProxy        : Invoking WebAsyncManagerIntegrationFilter (2/15)
+2026-12-01T01:07:49.543Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-9] o.s.security.web.FilterChainProxy        : Invoking SecurityContextHolderFilter (3/15)
+2026-12-01T01:07:49.543Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-9] o.s.security.web.FilterChainProxy        : Invoking HeaderWriterFilter (4/15)
+2026-12-01T01:07:49.543Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-9] o.s.security.web.FilterChainProxy        : Invoking LogoutFilter (5/15)
+2026-12-01T01:07:49.543Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-9] o.s.s.w.a.logout.LogoutFilter            : Did not match request to Or [PathPattern [GET /logout], PathPattern [POST /logout], PathPattern [PUT /logout], PathPattern [DELETE /logout]]
+2026-12-01T01:07:49.544Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-9] o.s.security.web.FilterChainProxy        : Invoking OAuth2AuthorizationRequestRedirectFilter (6/15)
+2026-12-01T01:07:49.544Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-9] o.s.security.web.FilterChainProxy        : Invoking OAuth2LoginAuthenticationFilter (7/15)
+2026-12-01T01:07:49.544Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-9] .s.o.c.w.OAuth2LoginAuthenticationFilter : Did not match request to PathPattern [/login/oauth2/code/*]
+2026-12-01T01:07:49.544Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-9] o.s.security.web.FilterChainProxy        : Invoking DefaultResourcesFilter (8/15)
+2026-12-01T01:07:49.544Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-9] o.s.security.web.FilterChainProxy        : Invoking DefaultLoginPageGeneratingFilter (9/15)
+2026-12-01T01:07:49.544Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-9] o.s.security.web.FilterChainProxy        : Invoking DefaultLogoutPageGeneratingFilter (10/15)
+2026-12-01T01:07:49.544Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-9] .w.a.u.DefaultLogoutPageGeneratingFilter : Did not render default logout page since request did not match [PathPattern [GET /logout]]
+2026-12-01T01:07:49.544Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-9] o.s.security.web.FilterChainProxy        : Invoking RequestCacheAwareFilter (11/15)
+2026-12-01T01:07:49.544Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-9] o.s.s.w.s.HttpSessionRequestCache        : matchingRequestParameterName is required for getMatchingRequest to lookup a value, but not provided
+2026-12-01T01:07:49.544Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-9] o.s.security.web.FilterChainProxy        : Invoking SecurityContextHolderAwareRequestFilter (12/15)
+2026-12-01T01:07:49.544Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-9] o.s.security.web.FilterChainProxy        : Invoking AnonymousAuthenticationFilter (13/15)
+2026-12-01T01:07:49.544Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-9] o.s.security.web.FilterChainProxy        : Invoking ExceptionTranslationFilter (14/15)
+2026-12-01T01:07:49.544Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-9] o.s.security.web.FilterChainProxy        : Invoking AuthorizationFilter (15/15)
+2026-12-01T01:07:49.545Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-9] estMatcherDelegatingAuthorizationManager : Authorizing GET /favicon.ico
+2026-12-01T01:07:49.545Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-9] estMatcherDelegatingAuthorizationManager : Checking authorization on GET /favicon.ico using org.springframework.security.authorization.AuthenticatedAuthorizationManager@6281352b
+2026-12-01T01:07:49.545Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-9] w.c.HttpSessionSecurityContextRepository : Retrieved SecurityContextImpl [Authentication=OAuth2AuthenticationToken [Principal=Name: [109748458419181729725], Granted Authorities: [[OIDC_USER, SCOPE_https://www.googleapis.com/auth/userinfo.email, SCOPE_https://www.googleapis.com/auth/userinfo.profile, SCOPE_openid]], User Attributes: [{at_hash=ZRvvAaabXq46yZdGid46dA, sub=109748458419181729725, email_verified=true, iss=https://accounts.google.com, given_name=Suprith, nonce=w4Z3V_muiuG8ys6ZZaualv8hb6e_e5m1gNsiQl2Ojww, picture=https://lh3.googleusercontent.com/a/ACg8ocJxu9AVqLgEc_Rf0r9uhlEcoE-VlNfzwimYbcMxjyUPjmtW9g=s96-c, aud=[508506493424-i9jp4om1qpgb5k8gkvarfh89chrdaq3p.apps.googleusercontent.com], azp=508506493424-i9jp4om1qpgb5k8gkvarfh89chrdaq3p.apps.googleusercontent.com, name=Suprith Buddharthy91, exp=2026-12-01T02:07:48Z, family_name=Buddharthy91, iat=2026-12-01T01:07:48Z, email=buddharthysuprith91@gmail.com}], Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=0:0:0:0:0:0:0:1, SessionId=D5C32CA60024F7121756DBE0208DDE2F], Granted Authorities=[OIDC_USER, SCOPE_https://www.googleapis.com/auth/userinfo.email, SCOPE_https://www.googleapis.com/auth/userinfo.profile, SCOPE_openid]]] from SPRING_SECURITY_CONTEXT
+2026-12-01T01:07:49.545Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-9] o.s.s.w.a.AnonymousAuthenticationFilter  : Did not set SecurityContextHolder since already authenticated OAuth2AuthenticationToken [Principal=Name: [109748458419181729725], Granted Authorities: [[OIDC_USER, SCOPE_https://www.googleapis.com/auth/userinfo.email, SCOPE_https://www.googleapis.com/auth/userinfo.profile, SCOPE_openid]], User Attributes: [{at_hash=ZRvvAaabXq46yZdGid46dA, sub=109748458419181729725, email_verified=true, iss=https://accounts.google.com, given_name=Suprith, nonce=w4Z3V_muiuG8ys6ZZaualv8hb6e_e5m1gNsiQl2Ojww, picture=https://lh3.googleusercontent.com/a/ACg8ocJxu9AVqLgEc_Rf0r9uhlEcoE-VlNfzwimYbcMxjyUPjmtW9g=s96-c, aud=[508506493424-i9jp4om1qpgb5k8gkvarfh89chrdaq3p.apps.googleusercontent.com], azp=508506493424-i9jp4om1qpgb5k8gkvarfh89chrdaq3p.apps.googleusercontent.com, name=Suprith Buddharthy91, exp=2026-12-01T02:07:48Z, family_name=Buddharthy91, iat=2026-12-01T01:07:48Z, email=buddharthysuprith91@gmail.com}], Credentials=[PROTECTED], Authenticated=true, Details=WebAuthenticationDetails [RemoteIpAddress=0:0:0:0:0:0:0:1, SessionId=D5C32CA60024F7121756DBE0208DDE2F], Granted Authorities=[OIDC_USER, SCOPE_https://www.googleapis.com/auth/userinfo.email, SCOPE_https://www.googleapis.com/auth/userinfo.profile, SCOPE_openid]]
+2026-12-01T01:07:49.545Z DEBUG 23376 --- [SpringSecurity] [nio-8080-exec-9] o.s.security.web.FilterChainProxy        : Secured GET /favicon.ico
+AuthenticationException caught
+2026-12-01T01:07:49.558Z TRACE 23376 --- [SpringSecurity] [nio-8080-exec-9] o.s.s.w.header.writers.HstsHeaderWriter  : Not injecting HSTS header since it did not match request to [Is Secure]
+2026-12-01T01:07:49.559Z  WARN 23376 --- [SpringSecurity] [nio-8080-exec-9] .m.m.a.ExceptionHandlerExceptionResolver : Resolved [org.springframework.web.servlet.resource.NoResourceFoundException: No static resource favicon.ico for request '/favicon.ico'.]

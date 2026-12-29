@@ -1,0 +1,1324 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║                          WHAT EXACTLY IS OAUTH 2.0 ?                               ║
+║                    THE MOST IMPORTANT SECURITY PROTOCOL                            ║
+║                          IN MODERN APPLICATIONS                                    ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+
+██████████████████████████████████████████████████████████████████████████████████████
+1. FIRST UNDERSTAND WHY OAUTH 1.0 WAS REPLACED
+██████████████████████████████████████████████████████████████████████████████████████
+
+Before OAuth 2.0 existed:
+
+OAuth 1.0 was used.
+
+OAuth 1.0 required:
+
+🟥 Complex cryptographic signatures
+🟥 Every request had to be signed
+🟥 Hard implementation
+🟥 Difficult mobile support
+
+Diagram
+
+Client
+  │
+  ▼
+Generate Signature
+  │
+  ▼
+HMAC SHA1
+  │
+  ▼
+Attach Signature
+  │
+  ▼
+Send Request
+
+Every request needed cryptographic signing.
+
+
+Very difficult for:
+
+✅ Mobile Apps
+✅ JavaScript Applications
+✅ SPAs
+
+
+Therefore:
+
+═══════════════════════════
+OAuth 2.0 was introduced.
+═══════════════════════════
+
+
+Its primary goal:
+
+✅ Simpler
+✅ Faster
+✅ Mobile Friendly
+✅ API Friendly
+✅ Cloud Friendly
+
+
+
+██████████████████████████████████████████████████████████████████████████████████████
+2. OFFICIAL DEFINITION OF OAUTH 2.0
+██████████████████████████████████████████████████████████████████████████████████████
+
+OAuth 2.0 is:
+
+A delegation-based authorization framework
+that allows an application to obtain limited access
+to resources on behalf of a user without exposing
+the user's credentials.
+
+Simple English:
+
+Instead of giving your password,
+
+you give temporary permission.
+
+
+Example:
+
+
+╔══════════════╗
+║ Gmail User   ║
+╚══════╤═══════╝
+       │
+       ▼
+
+"Allow Calendar App
+to read my profile"
+
+       │
+       ▼
+
+Google Issues Token
+
+       │
+       ▼
+
+Calendar App accesses profile
+
+WITHOUT PASSWORD
+
+
+This is OAuth 2.0.
+
+
+
+██████████████████████████████████████████████████████████████████████████████████████
+3. WHY IS IT CALLED "2.0" ?
+██████████████████████████████████████████████████████████████████████████████████████
+
+
+OAuth 1.0
+      │
+      ▼
+
+Complex Signed Requests
+
+
+      │
+      ▼
+
+OAuth 2.0
+
+
+uses
+
+      ▼
+
+Bearer Tokens
+
+
+Instead of:
+
+"I prove who I am by generating signatures"
+
+OAuth 2.0 says:
+
+"I prove access by showing a token."
+
+
+Example
+
+Authorization:
+
+Bearer eyJhbGciOi...
+
+
+
+Very simple.
+
+
+As a result:
+
+✅ Facebook Login
+✅ Google Login
+✅ Microsoft Login
+✅ GitHub Login
+✅ LinkedIn Login
+
+became possible.
+
+
+
+██████████████████████████████████████████████████████████████████████████████████████
+4. OAUTH 2.0 CORE IDEA
+██████████████████████████████████████████████████████████████████████████████████████
+
+
+Password Based
+
+
+┌──────────────┐
+│ User         │
+└──────┬───────┘
+       │
+       ▼
+
+Username + Password
+
+       │
+       ▼
+
+Application
+
+
+
+OAuth 2.0
+
+
+┌──────────────┐
+│ User         │
+└──────┬───────┘
+       │
+       ▼
+
+Authorization
+
+       │
+       ▼
+
+Token
+
+       │
+       ▼
+
+Application
+
+
+
+Password never shared.
+
+
+That is OAuth's entire philosophy.
+
+
+
+██████████████████████████████████████████████████████████████████████████████████████
+5. FOUR MAJOR ACTORS IN OAUTH 2.0
+██████████████████████████████████████████████████████████████████████████████████████
+
+
+┌─────────────────────────┐
+│ Resource Owner          │
+│ (User)                  │
+└─────────────────────────┘
+
+
+Example:
+
+Suprith
+
+
+────────────────────────────────────────
+
+
+┌─────────────────────────┐
+│ Client Application      │
+│ (Spring Boot App)       │
+└─────────────────────────┘
+
+
+Example:
+
+Your application
+
+
+────────────────────────────────────────
+
+
+┌─────────────────────────┐
+│ Authorization Server    │
+└─────────────────────────┘
+
+
+Examples:
+
+Google
+
+Microsoft
+
+Okta
+
+Auth0
+
+
+────────────────────────────────────────
+
+
+┌─────────────────────────┐
+│ Resource Server         │
+└─────────────────────────┘
+
+
+Examples:
+
+Gmail API
+
+Google Drive API
+
+Calendar API
+
+
+Complete Diagram
+
+
+User
+  │
+  ▼
+
+Spring App
+
+  │
+  ▼
+
+Authorization Server
+(Google)
+
+  │
+  ▼
+
+Resource Server
+(Gmail)
+
+
+
+
+██████████████████████████████████████████████████████████████████████████████████████
+6. MOST IMPORTANT OBJECT OF OAUTH 2.0
+██████████████████████████████████████████████████████████████████████████████████████
+
+THE ACCESS TOKEN
+
+
+Example
+
+access_token =
+
+ya29.A0ARrdaMxxxxxxxxxxxxx
+
+
+Purpose:
+
+Acts as permission.
+
+
+Think:
+
+Movie Ticket
+
+
+User
+ │
+ ▼
+
+Movie Ticket
+
+ │
+ ▼
+
+Movie Access
+
+
+Similarly
+
+
+Application
+    │
+    ▼
+
+Access Token
+
+    │
+    ▼
+
+API Access
+
+
+
+No Token
+
+❌ No Access
+
+
+
+██████████████████████████████████████████████████████████████████████████████████████
+7. WHAT DOES OAUTH 2.0 ACTUALLY PROVIDE?
+██████████████████████████████████████████████████████████████████████████████████████
+
+
+OAuth provides
+
+
+✅ Access Tokens
+
+✅ Refresh Tokens
+
+✅ Consent
+
+✅ Scope Based Permissions
+
+✅ Delegation
+
+✅ API Access
+
+✅ Single Sign On Infrastructure
+
+
+OAuth DOES NOT provide
+
+
+❌ User Authentication
+
+❌ User Identity
+
+❌ Email Verification
+
+❌ Profile Information
+
+
+Those are OIDC responsibilities.
+
+
+
+██████████████████████████████████████████████████████████████████████████████████████
+8. OAUTH 2.0 SCOPES
+██████████████████████████████████████████████████████████████████████████████████████
+
+Scopes define access.
+
+
+Example
+
+
+scope=email profile
+
+
+Meaning
+
+✅ Read Email
+
+✅ Read Profile
+
+
+
+Example
+
+
+scope=calendar.read
+
+
+Meaning
+
+✅ Calendar Read Access
+
+
+But not
+
+❌ Calendar Delete
+
+
+Google Consent Screen
+
+
+──────────────────────────
+
+App wants:
+
+✅ Email
+
+✅ Profile
+
+✅ Calendar
+
+──────────────────────────
+
+
+User decides.
+
+
+
+██████████████████████████████████████████████████████████████████████████████████████
+9. OAUTH 2.0 FLOWS (GRANT TYPES)
+██████████████████████████████████████████████████████████████████████████████████████
+
+OAuth 2.0 supports multiple flows.
+
+
+╔══════════════════════════╗
+║ Authorization Code      ║
+╚══════════════════════════╝
+
+Most Secure
+
+Used by:
+
+✅ Spring Security
+✅ Google Login
+✅ Microsoft Login
+
+
+
+────────────────────────────
+
+
+╔══════════════════════════╗
+║ Authorization Code +    ║
+║ PKCE                    ║
+╚══════════════════════════╝
+
+
+Modern Standard
+
+
+Used by
+
+✅ Mobile Apps
+✅ Single Page Applications
+
+
+PKCE
+
+Proof Key For Code Exchange
+
+
+Prevents:
+
+✅ Authorization Code Theft
+
+
+
+────────────────────────────
+
+
+╔══════════════════════════╗
+║ Client Credentials      ║
+╚══════════════════════════╝
+
+
+Machine-to-Machine
+
+
+Service A
+      │
+      ▼
+
+Service B
+
+
+
+No User
+
+
+
+────────────────────────────
+
+
+╔══════════════════════════╗
+║ Refresh Token           ║
+╚══════════════════════════╝
+
+
+Used to obtain new
+Access Tokens.
+
+
+────────────────────────────
+
+
+Deprecated Flows
+
+❌ Password Grant
+
+❌ Implicit Flow
+
+
+
+Avoid these today.
+
+
+
+██████████████████████████████████████████████████████████████████████████████████████
+10. AUTHORIZATION CODE FLOW
+(MOST IMPORTANT FLOW)
+██████████████████████████████████████████████████████████████████████████████████████
+
+
+User
+ │
+ ▼
+
+Login With Google
+
+ │
+ ▼
+
+Google Login Screen
+
+ │
+ ▼
+
+User Authenticates
+
+ │
+ ▼
+
+Authorization Code
+
+ │
+ ▼
+
+Spring Backend
+
+ │
+ ▼
+
+Token Endpoint
+
+ │
+ ▼
+
+Access Token
+
+ │
+ ▼
+
+Google Resource Access
+
+
+Actual Flow
+
+
+User
+ │
+ ▼
+
+/oauth2/authorization/google
+
+ │
+ ▼
+
+Google Login
+
+ │
+ ▼
+
+Authorization Code
+
+ │
+ ▼
+
+/login/oauth2/code/google
+
+ │
+ ▼
+
+Access Token
+
+ │
+ ▼
+
+User Logged In
+
+
+
+This is exactly what your Spring logs showed.
+
+
+
+██████████████████████████████████████████████████████████████████████████████████████
+11. WHY OAUTH 2.0 BECAME INDUSTRY STANDARD
+██████████████████████████████████████████████████████████████████████████████████████
+
+Because modern systems need:
+
+✅ Mobile Applications
+
+✅ APIs
+
+✅ Single Page Applications
+
+✅ Microservices
+
+✅ Cloud Platforms
+
+✅ Third Party Integrations
+
+✅ Federated Identity
+
+✅ Single Sign-On
+
+✅ Zero Password Sharing
+
+
+OAuth 2.0 does all of these.
+
+
+
+██████████████████████████████████████████████████████████████████████████████████████
+12. WHY OAUTH 2.0 ALONE IS NOT ENOUGH
+██████████████████████████████████████████████████████████████████████████████████████
+
+
+Question:
+
+Who logged in?
+
+
+OAuth replies:
+
+"I don't know."
+
+
+
+Question:
+
+What's user's email?
+
+OAuth replies:
+
+"I don't care."
+
+
+
+Question:
+
+What's user's name?
+
+OAuth replies:
+
+"Not my responsibility."
+
+
+Therefore:
+
+
+╔══════════════════╗
+║ OpenID Connect   ║
+║ (OIDC)           ║
+╚══════════════════╝
+
+was built on top of OAuth 2.0
+
+
+Formula
+
+
+OAuth 2.0
+
+      +
+
+Identity Layer
+
+      =
+
+OIDC
+
+
+
+██████████████████████████████████████████████████████████████████████████████████████
+13. OAUTH 2.0 VS OIDC
+██████████████████████████████████████████████████████████████████████████████████████
+
+┌──────────────────┬─────────────────┬────────────────┐
+│ Feature          │ OAuth2          │ OIDC           │
+├──────────────────┼─────────────────┼────────────────┤
+│ Authorization    │ Yes             │ Yes            │
+│ Authentication   │ No              │ Yes            │
+│ Access Token     │ Yes             │ Yes            │
+│ ID Token         │ No              │ Yes            │
+│ User Identity    │ No              │ Yes            │
+│ User Profile     │ No              │ Yes            │
+└──────────────────┴─────────────────┴────────────────┘
+
+
+Most "Google Login" implementations are actually:
+
+═══════════════════════════
+OAuth 2.0 + OIDC
+═══════════════════════════
+
+
+
+██████████████████████████████████████████████████████████████████████████████████████
+SPRING SECURITY VIEW
+██████████████████████████████████████████████████████████████████████████████████████
+
+
+oauth2Login()
+
+      │
+      ▼
+
+OAuth2AuthorizationRequestRedirectFilter
+
+      │
+      ▼
+
+Google Login
+
+      │
+      ▼
+
+Authorization Code
+
+      │
+      ▼
+
+OAuth2LoginAuthenticationFilter
+
+      │
+      ▼
+
+OidcAuthorizationCodeAuthenticationProvider
+
+      │
+      ▼
+
+ID Token Validation
+
+      │
+      ▼
+
+OidcUser
+
+      │
+      ▼
+
+OAuth2AuthenticationToken
+
+      │
+      ▼
+
+SecurityContext
+
+      │
+      ▼
+
+OAuthSuccessHandler
+
+      │
+      ▼
+
+Generate Internal JWT
+
+      │
+      ▼
+
+JWT Filter
+
+      │
+      ▼
+
+Protected APIs
+
+
+
+INTERVIEW ANSWER
+
+OAuth 2.0 is a delegated authorization framework that allows applications to obtain limited access to resources on behalf of users without exposing user credentials. It uses access tokens instead of passwords and supports multiple authorization flows such as Authorization Code, PKCE, Client Credentials, and Refresh Token flows. OAuth 2.0 primarily solves authorization and delegated access problems, while OpenID Connect (OIDC) extends OAuth 2.0 with authentication by introducing the ID Token. Today, virtually all modern login systems such as Google Login, Microsoft Login, GitHub Login, Okta, and Auth0 are built using OAuth 2.0 together with OpenID Connect.
+
+
+====================================================
+
+
+╔══════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║                                  OAUTH 1.0 vs OAUTH 2.0 vs OIDC                                       ║
+║                           COMPLETE HIGH LEVEL ARCHITECTURE DIAGRAMS                                    ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+
+
+
+OAUTH 1.0 ARCHITECTURE
+(Authorization Using Signed Requests)
+
+
+┌─────────────┐
+│ 🟦 USER     │
+└──────┬──────┘
+       │
+       ▼
+
+┌────────────────────┐
+│ 🟨 CLIENT APP      │
+│ (Twitter App)      │
+└─────────┬──────────┘
+          │
+          │ Request Token
+          ▼
+
+┌────────────────────────┐
+│ 🟩 AUTHORIZATION       │
+│ SERVER                │
+└─────────┬─────────────┘
+          │
+          │ Request Token
+          ▼
+
+┌────────────────────────┐
+│ 🟦 USER APPROVAL PAGE  │
+└─────────┬─────────────┘
+          │
+          │ Allow
+          ▼
+
+┌────────────────────────┐
+│ 🟩 AUTHORIZATION       │
+│ SERVER                │
+└─────────┬─────────────┘
+          │
+          │ Access Token
+          ▼
+
+┌────────────────────┐
+│ 🟨 CLIENT APP      │
+└─────────┬──────────┘
+          │
+          │ Signed Request
+          │ HMAC-SHA1 Signature
+          ▼
+
+┌────────────────────────┐
+│ 🟥 RESOURCE SERVER     │
+│ Twitter APIs           │
+└────────────────────────┘
+
+
+═══════════════════════════════════════════════════════════════════════
+
+Every API Request
+
+ Client
+    │
+    ▼
+
+Generate Signature
+
+    │
+    ▼
+
+HMAC SHA1
+
+    │
+    ▼
+
+Sign Request
+
+    │
+    ▼
+
+Resource Server
+
+═══════════════════════════════════════════════════════════════════════
+
+
+PROPERTIES
+
+✅ Authorization
+✅ Access Tokens
+✅ Request Signing
+
+❌ Mobile Friendly
+❌ SPA Friendly
+❌ Simple Implementation
+
+Very secure
+Very complicated
+
+
+
+
+OAUTH 2.0 ARCHITECTURE
+(Authorization Using Bearer Tokens)
+
+
+
+┌────────────┐
+│ 🟦 USER    │
+└─────┬──────┘
+      │
+      ▼
+
+┌────────────────────┐
+│ 🟨 CLIENT APP      │
+│ Spring App         │
+└─────────┬──────────┘
+          │
+          │ Redirect User
+          ▼
+
+┌──────────────────────────┐
+│ 🟩 AUTHORIZATION SERVER  │
+│ Google / Microsoft       │
+└──────────┬───────────────┘
+           │
+           │ Login
+           ▼
+
+┌──────────────────────────┐
+│ 🟦 USER AUTHENTICATES    │
+└──────────┬───────────────┘
+           │
+           │ Consent
+           ▼
+
+┌──────────────────────────┐
+│ 🟩 AUTHORIZATION SERVER  │
+└──────────┬───────────────┘
+           │
+           │ Authorization Code
+           ▼
+
+┌────────────────────┐
+│ 🟨 CLIENT APP      │
+└─────────┬──────────┘
+          │
+          │ Code Exchange
+          ▼
+
+┌──────────────────────────┐
+│ 🟩 TOKEN ENDPOINT        │
+└──────────┬───────────────┘
+           │
+           │ Access Token
+           ▼
+
+┌────────────────────┐
+│ 🟨 CLIENT APP      │
+└─────────┬──────────┘
+          │
+          │ Bearer Token
+          ▼
+
+┌──────────────────────────┐
+│ 🟥 RESOURCE SERVER       │
+│ Gmail API               │
+│ Graph API               │
+└──────────────────────────┘
+
+
+═══════════════════════════════════════════════════════════════════════
+
+Actual Runtime Request
+
+Spring App
+    │
+    ▼
+
+Authorization:
+Bearer eyJhdXN.....
+
+    │
+    ▼
+
+Google API
+
+═══════════════════════════════════════════════════════════════════════
+
+
+PROPERTIES
+
+✅ Access Tokens
+✅ Bearer Tokens
+✅ API Friendly
+✅ Mobile Friendly
+✅ Cloud Friendly
+✅ Microservice Friendly
+
+❌ Identity Information
+
+OAuth 2.0 only knows:
+
+"What can you access?"
+
+
+It DOES NOT know:
+
+"Who is the user?"
+
+
+This created OIDC.
+
+
+
+
+OIDC (OPENID CONNECT) ARCHITECTURE
+(Authentication + Authorization)
+
+
+
+                 OAUTH 2.0
+                      +
+             IDENTITY LAYER
+                      =
+                  OIDC
+
+
+┌────────────┐
+│ 🟦 USER    │
+└─────┬──────┘
+      │
+      ▼
+
+┌────────────────────┐
+│ 🟨 SPRING APP      │
+└─────────┬──────────┘
+          │
+          │ Redirect
+          ▼
+
+┌──────────────────────────┐
+│ 🟩 OIDC PROVIDER         │
+│ Google                   │
+│ Microsoft                │
+│ Okta                     │
+└──────────┬───────────────┘
+           │
+           │ Authentication
+           ▼
+
+┌──────────────────────────┐
+│ 🟦 USER LOGIN            │
+└──────────┬───────────────┘
+           │
+           │ Consent
+           ▼
+
+┌──────────────────────────┐
+│ 🟩 OIDC PROVIDER         │
+└──────────┬───────────────┘
+           │
+           │ Authorization Code
+           ▼
+
+┌────────────────────┐
+│ 🟨 SPRING APP      │
+└─────────┬──────────┘
+          │
+          │ Token Exchange
+          ▼
+
+┌──────────────────────────┐
+│ 🟩 TOKEN ENDPOINT        │
+└──────────┬───────────────┘
+           │
+           │
+           ├────────────────────► Access Token
+           │
+           ├────────────────────► ID Token
+           │
+           └────────────────────► Refresh Token
+
+                          ▼
+
+┌──────────────────────────────┐
+│ 🟦 ID TOKEN                  │
+│                              │
+│ sub                          │
+│ email                        │
+│ name                         │
+│ picture                      │
+│ roles                        │
+└──────────────┬───────────────┘
+               │
+               ▼
+
+┌────────────────────┐
+│ 🟨 SPRING APP      │
+└─────────┬──────────┘
+          │
+          │ Create
+          ▼
+
+┌────────────────────┐
+│ 🟧 OidcUser        │
+│ OAuth2AuthToken    │
+└─────────┬──────────┘
+          │
+          ▼
+
+┌────────────────────┐
+│ 🟪 SecurityContext │
+└─────────┬──────────┘
+          │
+          ▼
+
+┌────────────────────┐
+│ 🟧 Custom JWT      │
+└─────────┬──────────┘
+          │
+          ▼
+
+Protected APIs
+
+
+
+═══════════════════════════════════════════════════════════════════════
+
+OIDC TOKEN FLOW
+
+Authorization Code
+       │
+       ▼
+
+╔══════════════════════╗
+║ Token Endpoint       ║
+╚══════════════════════╝
+       │
+       ▼
+
+ ┌──────────────┐
+ │ Access Token │
+ └──────────────┘
+
+       +
+
+ ┌──────────────┐
+ │ ID Token     │
+ └──────────────┘
+
+       +
+
+ ┌──────────────┐
+ │ Refresh      │
+ │ Token        │
+ └──────────────┘
+
+═══════════════════════════════════════════════════════════════════════
+
+
+
+
+COMPARISON ARCHITECTURE VIEW
+
+
+
+OAUTH 1.0
+
+User
+ │
+ ▼
+Client
+ │
+ ▼
+Authorization Server
+ │
+ ▼
+Signed Request
+ │
+ ▼
+Resource Server
+
+(Uses HMAC Signatures)
+
+
+
+────────────────────────────────────────────────────────────────────────
+
+
+OAUTH 2.0
+
+User
+ │
+ ▼
+Client
+ │
+ ▼
+Authorization Server
+ │
+ ▼
+Access Token
+ │
+ ▼
+Resource Server
+
+(Uses Bearer Tokens)
+
+
+
+────────────────────────────────────────────────────────────────────────
+
+
+OIDC
+
+User
+ │
+ ▼
+Client
+ │
+ ▼
+OIDC Provider
+ │
+ ▼
+Access Token
++ ID Token
++ Refresh Token
+ │
+ ▼
+Security Context
+ │
+ ▼
+Application
+
+(Authentication + Authorization)
+
+
+
+
+MENTAL MODEL
+
+
+
+🟥 OAUTH 1.0
+
+"I will prove every request by signing it."
+
+
+🟨 OAUTH 2.0
+
+"I will prove access using a Bearer Token."
+
+
+🟩 OIDC
+
+"I will prove both:
+
+1. Who the user is
+2. What the user can access"
+
+
+Therefore:
+
+OAuth 1.0       → Authorization (Signed Requests)
+
+OAuth 2.0       → Authorization (Bearer Tokens)
+
+OIDC            → Authentication + Authorization
+                  (Built on top of OAuth 2.0)

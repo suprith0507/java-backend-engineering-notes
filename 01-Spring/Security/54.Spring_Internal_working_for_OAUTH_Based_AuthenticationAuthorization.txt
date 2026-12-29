@@ -1,0 +1,650 @@
+
+
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║                                                                                      ║
+║                    🟦 OAUTH2 + OIDC LOGIN FLOW                                       ║
+║                                                                                      ║
+║            Spring Security Internal Execution Journey                                ║
+║                                                                                      ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════
+🟨 PHASE 1 : USER CLICKS "LOGIN WITH GOOGLE"
+════════════════════════════════════════════════════════════════════════════════════════
+
+
+🟩 What Happened?
+────────────────────────────────────────────────────────────────────────────────────────
+
+Browser sends request:
+
+GET /oauth2/authorization/google
+
+Spring Security identifies this URL as an OAuth2 Login Request.
+
+Control reaches:
+
+OAuth2AuthorizationRequestRedirectFilter
+
+
+🟩 Internal Processing
+────────────────────────────────────────────────────────────────────────────────────────
+
+Spring loads:
+
+ClientRegistration
+
+from
+
+application.properties
+
+or
+
+application.yml
+
+
+Example
+
+client-id
+client-secret
+scope
+redirect-uri
+
+
+🟪 Internal Object Flow
+────────────────────────────────────────────────────────────────────────────────────────
+
+ClientRegistration
+        │
+        ▼
+OAuth2AuthorizationRequest
+        │
+        ▼
+State Generation
+        │
+        ▼
+Nonce Generation
+        │
+        ▼
+PKCE Generation
+
+
+🟥 Security Purpose
+────────────────────────────────────────────────────────────────────────────────────────
+
+STATE
+✅ Prevents CSRF attacks
+
+NONCE
+✅ Prevents ID Token replay attacks
+
+PKCE
+✅ Prevents Authorization Code theft
+
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════
+🟨 PHASE 2 : REDIRECT TO GOOGLE
+════════════════════════════════════════════════════════════════════════════════════════
+
+
+🟩 Related Log
+────────────────────────────────────────────────────────────────────────────────────────
+
+Redirecting to
+
+https://accounts.google.com/o/oauth2/v2/auth...
+
+
+🟩 What Spring Builds
+────────────────────────────────────────────────────────────────────────────────────────
+
+
+┌───────────────┐
+│ Client ID     │
+└───────┬───────┘
+        │
+        ▼
+┌───────────────┐
+│ Scope         │
+└───────┬───────┘
+        │
+        ▼
+┌───────────────┐
+│ State         │
+└───────┬───────┘
+        │
+        ▼
+┌───────────────┐
+│ Nonce         │
+└───────┬───────┘
+        │
+        ▼
+┌───────────────┐
+│ PKCE          │
+└───────────────┘
+
+
+🟦 Final Redirect URL
+────────────────────────────────────────────────────────────────────────────────────────
+
+Browser
+    │
+    ▼
+Spring Security
+    │
+    ▼
+Google Authorization Endpoint
+
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════
+🟨 PHASE 3 : USER AUTHENTICATES WITH GOOGLE
+════════════════════════════════════════════════════════════════════════════════════════
+
+
+🟥 VERY IMPORTANT
+────────────────────────────────────────────────────────────────────────────────────────
+
+At this point:
+
+Spring Security does NOTHING.
+
+
+Google handles:
+
+✅ Username
+
+✅ Password
+
+✅ MFA
+
+✅ OTP
+
+✅ Device Trust
+
+✅ Risk Analysis
+
+
+Spring does not see the password.
+
+Spring does not validate the user.
+
+Spring simply waits.
+
+
+Flow
+
+┌────────────┐
+│ User       │
+└─────┬──────┘
+      │
+      ▼
+
+┌────────────┐
+│ Google     │
+└─────┬──────┘
+      │
+      ▼
+
+Username + Password
+
+      │
+      ▼
+
+Google Validation
+
+      │
+      ▼
+
+Consent Screen
+
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════
+🟨 PHASE 4 : GOOGLE RETURNS AUTHORIZATION CODE
+════════════════════════════════════════════════════════════════════════════════════════
+
+
+🟩 Related Log
+────────────────────────────────────────────────────────────────────────────────────────
+
+GET
+
+/login/oauth2/code/google
+
+
+🟪 Internal Object Flow
+────────────────────────────────────────────────────────────────────────────────────────
+
+Authorization Code
+       │
+       ▼
+OAuth2LoginAuthenticationToken
+       │
+       ▼
+OAuth2LoginAuthenticationFilter
+       │
+       ▼
+OidcAuthorizationCodeAuthenticationProvider
+
+
+🟥 Security Validation
+────────────────────────────────────────────────────────────────────────────────────────
+
+Spring verifies:
+
+✅ State
+
+✅ Nonce
+
+✅ Redirect URI
+
+✅ PKCE
+
+✅ Client ID
+
+✅ Authorization Code
+
+
+Any failure here causes:
+
+OAuth2AuthenticationException
+
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════
+🟨 PHASE 5 : TOKEN EXCHANGE
+════════════════════════════════════════════════════════════════════════════════════════
+
+
+🟩 Related Logs
+────────────────────────────────────────────────────────────────────────────────────────
+
+Authenticating request with
+
+OidcAuthorizationCodeAuthenticationProvider
+
+
+HTTP GET
+
+https://www.googleapis.com/oauth2/v3/certs
+
+
+🟩 What Happened?
+────────────────────────────────────────────────────────────────────────────────────────
+
+Spring talks directly to Google.
+
+Browser is no longer involved.
+
+
+Spring
+      │
+      ▼
+
+Authorization Code
+
+      │
+      ▼
+
+Google Token Endpoint
+
+      │
+      ▼
+
+Access Token
+
+      +
+
+ID Token
+
+      +
+
+Refresh Token
+
+
+🟪 Internal Object Flow
+────────────────────────────────────────────────────────────────────────────────────────
+
+Authorization Code
+         │
+         ▼
+
+Access Token
+
+         +
+
+ID Token
+
+         +
+
+Refresh Token
+
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════
+🟨 PHASE 6 : ID TOKEN VALIDATION
+════════════════════════════════════════════════════════════════════════════════════════
+
+
+🟩 Spring Validates
+────────────────────────────────────────────────────────────────────────────────────────
+
+✅ Signature
+
+✅ aud
+
+✅ iss
+
+✅ nonce
+
+✅ exp
+
+✅ iat
+
+
+🟦 ID Token Example Payload
+────────────────────────────────────────────────────────────────────────────────────────
+
+{
+  "sub":"109748458419181729725",
+  "email":"buddharthysuprith91@gmail.com",
+  "name":"Suprith Buddharthy91"
+}
+
+
+🟪 Internal Object Flow
+────────────────────────────────────────────────────────────────────────────────────────
+
+JWT ID Token
+      │
+      ▼
+
+OidcUser
+      │
+      ▼
+
+OAuth2AuthenticationToken
+      │
+      ▼
+
+SecurityContext
+
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════
+🟨 PHASE 7 : SECURITY CONTEXT CREATION
+════════════════════════════════════════════════════════════════════════════════════════
+
+
+🟩 Related Logs
+────────────────────────────────────────────────────────────────────────────────────────
+
+Stored SecurityContextImpl
+
+
+Changed session id
+
+
+🟩 What Happened?
+────────────────────────────────────────────────────────────────────────────────────────
+
+Spring successfully authenticated you.
+
+Authentication object is stored.
+
+Session fixation protection activates.
+
+Old Session ID:
+
+❌ Invalid
+
+New Session ID:
+
+✅ Valid
+
+
+🟪 Internal Object Flow
+────────────────────────────────────────────────────────────────────────────────────────
+
+OAuth2AuthenticationToken
+         │
+         ▼
+SecurityContext
+         │
+         ▼
+SPRING_SECURITY_CONTEXT
+         │
+         ▼
+HttpSession
+
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════
+🟨 PHASE 8 : YOUR SUCCESS HANDLER EXECUTES
+════════════════════════════════════════════════════════════════════════════════════════
+
+
+🟦 Your Code
+────────────────────────────────────────────────────────────────────────────────────────
+
+@Override
+public void onAuthenticationSuccess(
+       HttpServletRequest request,
+       HttpServletResponse response,
+       Authentication authentication)
+{
+
+    logger.info(request);
+
+    getRedirectStrategy()
+           .sendRedirect(
+               request,
+               response,
+               "/auth/home"
+           );
+}
+
+
+🟩 What Happens Internally
+────────────────────────────────────────────────────────────────────────────────────────
+
+authentication
+
+contains
+
+OAuth2AuthenticationToken
+
+
+which contains
+
+OidcUser
+
+
+which contains
+
+email
+name
+sub
+picture
+
+
+🟪 Internal Object Flow
+────────────────────────────────────────────────────────────────────────────────────────
+
+OAuth2AuthenticationToken
+          │
+          ▼
+OAuthSuccessHandler
+          │
+          ▼
+Generate Custom JWT
+          │
+          ▼
+Cookie
+          │
+          ▼
+Redirect
+
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════
+🟨 PHASE 9 : REQUEST TO /AUTH/HOME
+════════════════════════════════════════════════════════════════════════════════════════
+
+
+Browser
+      │
+      ▼
+
+GET /auth/home
+
+
+🟩 Spring Loads Existing Authentication
+────────────────────────────────────────────────────────────────────────────────────────
+
+HttpSession
+      │
+      ▼
+
+SPRING_SECURITY_CONTEXT
+      │
+      ▼
+
+OAuth2AuthenticationToken
+      │
+      ▼
+
+Authenticated User
+
+
+Result
+
+✅ No Google Call
+
+✅ No Password Validation
+
+✅ No Token Exchange
+
+Everything loaded from Session.
+
+
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║                                🟩 FINAL FLOW                                        ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+
+Browser
+    │
+    ▼
+
+/oauth2/authorization/google
+
+    │
+    ▼
+
+OAuth2AuthorizationRequestRedirectFilter
+
+    │
+    ▼
+
+State + Nonce + PKCE Generated
+
+    │
+    ▼
+
+Google Login Page
+
+    │
+    ▼
+
+User Authentication
+
+    │
+    ▼
+
+Authorization Code
+
+    │
+    ▼
+
+OAuth2LoginAuthenticationFilter
+
+    │
+    ▼
+
+OidcAuthorizationCodeAuthenticationProvider
+
+    │
+    ▼
+
+Access Token + ID Token
+
+    │
+    ▼
+
+Google Signature Validation
+
+    │
+    ▼
+
+OidcUser Created
+
+    │
+    ▼
+
+OAuth2AuthenticationToken Created
+
+    │
+    ▼
+
+SecurityContext Stored
+
+    │
+    ▼
+
+Session Fixation Protection
+
+    │
+    ▼
+
+OAuthSuccessHandler
+
+    │
+    ▼
+
+Generate Internal JWT (Best Place)
+
+    │
+    ▼
+
+Cookie
+
+    │
+    ▼
+
+/auth/home
+
+    │
+    ▼
+
+JWT Filter
+
+    │
+    ▼
+
+Protected APIs
+
+
+This format is what I'd recommend for all your future deep-dive notes on OAuth2, OIDC, JWT, AuthenticationManager, Security Filter Chain, CORS, CSRF, Exception Handling, and Spring Security internals.

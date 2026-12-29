@@ -1,0 +1,718 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║                    SPRING SECURITY SESSION MANAGEMENT                              ║
+║                      INTERNAL WORKING + ALL METHODS                                ║
+║                    DEEP DIVE WITH DIAGRAMS & CODE                                  ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+🟩 IMPORTANT
+
+When you write:
+
+http.sessionManagement(...)
+
+you are configuring Spring Security's:
+
+    SessionManagementFilter
+    ConcurrentSessionFilter
+    SessionAuthenticationStrategy
+    SessionRegistry
+
+which execute AFTER successful authentication.
+
+
+
+#######################################################################################
+# 1. DEFAULT SESSION MANAGEMENT
+#######################################################################################
+
+@Configuration
+public class SecurityConfig {
+
+    @Bean
+    SecurityFilterChain securityFilterChain(
+            HttpSecurity http) throws Exception {
+
+        return http
+                .formLogin(Customizer.withDefaults())
+                .build();
+    }
+}
+
+LOGIN FLOW
+
+      Username+Password
+               |
+               v
+    AuthenticationManager
+               |
+               v
+    Authentication Success
+               |
+               v
+      HttpSession Created
+               |
+               v
+         JSESSIONID
+               |
+               v
+      Browser Stores Cookie
+
+
+COOKIE
+
+JSESSIONID=A1B2C3D4E5F6
+
+
+SERVER MEMORY
+
+Session
+--------------------------------
+Session Id = A1B2C3D4E5F6
+Principal  = bankuser
+Roles      = ROLE_ADMIN
+
+
+#######################################################################################
+# 2. SessionCreationPolicy
+#######################################################################################
+
+http.sessionManagement(
+      session ->
+              session.sessionCreationPolicy(...)
+);
+
+
+═══════════════════════════════════════════════════════════════════════════════════════
+A. ALWAYS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+.sessionCreationPolicy(
+        SessionCreationPolicy.ALWAYS
+)
+
+Meaning:
+
+Always create session.
+
+Even:
+
+GET /home
+
+creates session.
+
+
+FLOW
+
+Request
+   |
+   v
+Session Exists ?
+   |
+   +----NO----+
+              |
+              v
+      Create Session
+              |
+              v
+          Continue
+
+
+#######################################################################################
+# B. IF_REQUIRED
+#######################################################################################
+
+.sessionCreationPolicy(
+        SessionCreationPolicy.IF_REQUIRED
+)
+
+DEFAULT
+
+Session created only if needed.
+
+Used mostly with:
+
+Form Login
+
+Http Basic
+
+OAuth2 Login
+
+
+FLOW
+
+Need Security Context ?
+        |
+        +----YES-----> Create Session
+        |
+        +----NO------> No Session
+
+
+#######################################################################################
+# C. NEVER
+#######################################################################################
+
+.sessionCreationPolicy(
+        SessionCreationPolicy.NEVER
+)
+
+Spring will not create session.
+
+But:
+
+If session already exists
+
+Spring can use it.
+
+
+FLOW
+
+Incoming Request
+        |
+        v
+Session Exists ?
+        |
+  +-----+------+
+  |            |
+ YES          NO
+  |            |
+ Use        Don't Create
+
+
+#######################################################################################
+# D. STATELESS
+#######################################################################################
+
+.sessionCreationPolicy(
+        SessionCreationPolicy.STATELESS
+)
+
+Most common for JWT.
+
+No session.
+
+No JSESSIONID.
+
+No HttpSession.
+
+No SecurityContext persistence.
+
+
+FLOW
+
+JWT
+ |
+ v
+Authenticate
+ |
+ v
+Discard Authentication
+ |
+ v
+Next Request Must Reauthenticate
+
+
+#######################################################################################
+# 3. Session Fixation Protection
+#######################################################################################
+
+Session fixation attack:
+
+Attacker gives victim:
+
+JSESSIONID=ABC123
+
+Victim logs in.
+
+Session remains:
+
+ABC123
+
+Attacker uses same session.
+
+
+Spring automatically protects against this.
+
+
+DEFAULT
+
+http.sessionManagement(
+    session -> session
+        .sessionFixation(
+            fixation ->
+                fixation.migrateSession()
+        )
+);
+
+
+FLOW
+
+Before Login
+
+SessionId = ABC123
+
+Authentication Success
+
+Spring creates
+
+SessionId = XYZ999
+
+Old Session Destroyed
+
+
+═══════════════════════════════════════════════════════════════════════════════════════
+Methods
+═══════════════════════════════════════════════════════════════════════════════════════
+
+.changeSessionId()
+
+Servlet 3.1+
+
+Recommended.
+
+
+.newSession()
+
+Create brand new session.
+
+Copy Security Context only.
+
+
+.migrateSession()
+
+Default.
+
+Create new session.
+
+Copy all attributes.
+
+
+
+#######################################################################################
+# 4. Maximum Sessions
+#######################################################################################
+
+http.sessionManagement(
+        session ->
+            session
+                .maximumSessions(1)
+);
+
+
+Prevents multiple logins.
+
+
+DATABASE VIEW
+
+User Login
+     |
+     v
+Session Registry
+
+Username = bankuser
+Sessions = 1
+
+
+Second Login
+
+Username = bankuser
+Sessions = 2
+
+Spring checks:
+
+maximumSessions(1)
+
+Result:
+
+Rejected
+
+
+#######################################################################################
+# 5. maxSessionsPreventsLogin
+#######################################################################################
+
+OPTION 1
+
+.maximumSessions(1)
+.maxSessionsPreventsLogin(true)
+
+FLOW
+
+Login #1
+    ✅ Allowed
+
+Login #2
+    ❌ Rejected
+
+
+ERROR
+
+Maximum sessions exceeded
+
+
+═══════════════════════════════════════════════════════════════════════════════════════
+OPTION 2
+═══════════════════════════════════════════════════════════════════════════════════════
+
+.maximumSessions(1)
+.maxSessionsPreventsLogin(false)
+
+FLOW
+
+Login #1
+     |
+     v
+Session-A
+
+Login #2
+     |
+     v
+Session-B
+
+Spring
+
+Kills Session-A
+
+Keeps Session-B
+
+
+#######################################################################################
+# 6. Expired Session URL
+#######################################################################################
+
+http.sessionManagement(
+        session ->
+                session
+                        .invalidSessionUrl(
+                                "/session-expired"
+                        )
+);
+
+
+When:
+
+JSESSIONID invalid
+
+Spring automatically redirects.
+
+
+FLOW
+
+Session Expired
+      |
+      v
+/session-expired
+
+
+#######################################################################################
+# 7. Session Registry
+#######################################################################################
+
+@Bean
+public SessionRegistry sessionRegistry() {
+
+    return new SessionRegistryImpl();
+}
+
+Stores:
+
+SessionId
+Username
+Principal
+
+Internally.
+
+
+Registry
+
+--------------------------
+bankuser -> Session1
+bankuser -> Session2
+admin    -> Session3
+--------------------------
+
+
+
+Can be queried.
+
+List<Object> users =
+        sessionRegistry
+                .getAllPrincipals();
+
+
+#######################################################################################
+# 8. Concurrent Session Control
+#######################################################################################
+
+@Bean
+SessionRegistry sessionRegistry() {
+    return new SessionRegistryImpl();
+}
+
+@Bean
+SecurityFilterChain securityFilterChain(
+        HttpSecurity http)
+        throws Exception {
+
+    http.sessionManagement(
+            session ->
+                    session
+                            .maximumSessions(1)
+                            .maxSessionsPreventsLogin(true)
+                            .sessionRegistry(
+                                    sessionRegistry()
+                            )
+    );
+
+    return http.build();
+}
+
+
+FLOW
+
+Browser-1
+ |
+ Login
+ |
+ ✅
+
+Browser-2
+ |
+ Login
+ |
+ ❌
+
+
+#######################################################################################
+# 9. Session Timeout (15 Minutes)
+#######################################################################################
+
+NOT CONFIGURED HERE
+
+.sessionManagement()
+
+DOES NOT CONTROL TIMEOUT
+
+
+Timeout comes from:
+
+application.properties
+
+
+server.servlet.session.timeout=15m
+
+
+FLOW
+
+User Login
+    |
+    v
+Session Created
+    |
+    v
+15 Minutes Inactive
+    |
+    v
+Session Destroyed
+
+
+#######################################################################################
+# 10. Invalid Session Strategy
+#######################################################################################
+
+http.sessionManagement(
+        session ->
+                session.invalidSessionStrategy(
+                        new MyStrategy()
+                )
+);
+
+
+class MyStrategy
+implements InvalidSessionStrategy {
+
+    @Override
+    public void onInvalidSessionDetected(
+            HttpServletRequest request,
+            HttpServletResponse response)
+            throws IOException {
+
+        response.sendError(
+                401,
+                "Session Expired"
+        );
+    }
+}
+
+
+#######################################################################################
+# 11. SessionAuthenticationStrategy
+#######################################################################################
+
+Executed After Successful Login
+
+
+UsernamePasswordAuthenticationFilter
+            |
+            v
+AuthenticationManager
+            |
+            v
+Authentication Success
+            |
+            v
+SessionAuthenticationStrategy
+            |
+            v
+SecurityContext Saved
+
+
+Spring internally uses:
+
+CompositeSessionAuthenticationStrategy
+
+containing:
+
+    SessionFixationProtectionStrategy
+
+    ConcurrentSessionControlAuthenticationStrategy
+
+    RegisterSessionAuthenticationStrategy
+
+
+#######################################################################################
+# INTERNAL SPRING FILTER FLOW
+#######################################################################################
+
+REQUEST
+   |
+   v
+UsernamePasswordAuthenticationFilter
+   |
+   v
+AuthenticationManager
+   |
+   v
+DaoAuthenticationProvider
+   |
+   v
+Authentication Success
+   |
+   v
+SessionAuthenticationStrategy
+   |
+   +--------------------------------------+
+   |                                      |
+   v                                      v
+
+Session Fixation                Concurrent Session
+
+ABC123 --> XYZ888               Session Count <= 1 ?
+
+                                        |
+                          +-------------+-------------+
+                          |                           |
+                         YES                         NO
+                          |                           |
+                          v                           v
+                     Continue                  Reject Login
+
+
+                               |
+                               v
+
+                  RegisterSessionAuthenticationStrategy
+
+                               |
+                               v
+
+                       SessionRegistry
+
+
+#######################################################################################
+# SESSION MANAGEMENT vs JWT
+#######################################################################################
+
+Traditional Session
+
+Browser
+  |
+JSESSIONID
+  |
+HttpSession
+  |
+Server Memory
+
+✅ Maximum Sessions
+✅ Expiry
+✅ Logout
+✅ Concurrent Login Control
+
+-----------------------------------------------
+
+JWT Stateless
+
+JWT
+ |
+Browser
+ |
+Server
+
+❌ No SessionRegistry
+❌ No ConcurrentSessionControl
+❌ No MaximumSessions
+
+You must build:
+
+✅ UserSession Table
+✅ SessionId
+✅ Refresh Tracking
+✅ Dup Login Logic
+
+
+#######################################################################################
+# WHAT SPRING PROVIDES FOR FREE
+#######################################################################################
+
+✅ Session Fixation Protection
+
+✅ Concurrent Session Control
+
+✅ Session Timeout
+
+✅ Maximum Session Count
+
+✅ Invalid Session Detection
+
+✅ Session Registry
+
+✅ Session Expiry Handling
+
+✅ Session Destruction Events
+
+✅ Logout Session Cleanup
+
+✅ HttpSession Listener Integration
+
+✅ Remember-Me Session Integration
+
+#######################################################################################
+# WHAT YOU MUST BUILD FOR JWT PROJECT
+#######################################################################################
+
+✅ SessionId inside JWT
+
+✅ Refresh Token
+
+✅ Refresh Usage Count
+
+✅ Refresh Token Reuse Detection
+
+✅ Device Tracking
+
+✅ Token Revocation DB
+
+✅ Absolute Session Timeout
+
+✅ Single Login For JWT Users
+
+#######################################################################################

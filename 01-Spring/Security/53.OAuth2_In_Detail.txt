@@ -1,0 +1,861 @@
+╔══════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║                                                                                                      ║
+║                    OAUTH 2.0 + OPENID CONNECT (OIDC)                                                 ║
+║                                                                                                      ║
+║             THE COMPLETE DEEP-DIVE FROM ZERO TO SPRING SECURITY                                      ║
+║                                                                                                      ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+
+
+████████████████████████████████████████████████████████████████████████████████████████
+CHAPTER 1 : THE WORLD BEFORE OAUTH
+████████████████████████████████████████████████████████████████████████████████████████
+
+Imagine the internet before OAuth.
+
+You have:
+
+🟦 Gmail
+🟦 Facebook
+🟦 Twitter
+🟦 Linkedin
+
+Now a third-party application wants access to your Gmail contacts.
+
+For example:
+
+┌──────────────┐
+│ Contact App  │
+└──────┬───────┘
+       │
+       ▼
+
+Needs Gmail Contacts
+
+
+How was this done?
+
+The app asked:
+
+"Give me your gmail username and password"
+
+User:
+
+┌────────────────────┐
+│ gmail@gmail.com    │
+│ myPassword123      │
+└────────────────────┘
+
+Then:
+
+Third-party app directly logs into Gmail as YOU.
+
+
+DANGERS
+
+❌ App knows your password
+❌ App can change password
+❌ App can delete emails
+❌ App can read everything
+❌ Password gets stored somewhere
+
+This was a disaster.
+
+
+
+████████████████████████████████████████████████████████████████████████████████████████
+CHAPTER 2 : WHY OAUTH WAS CREATED
+████████████████████████████████████████████████████████████████████████████████████████
+
+OAuth solves one problem:
+
+═══════════════════════════════════════
+Allow Application A to access
+Resource B
+
+WITHOUT
+
+sharing my password.
+═══════════════════════════════════════
+
+
+Example
+
+Instead of:
+
+┌──────────┐
+│ Password │
+└────┬─────┘
+     ▼
+
+Application
+
+we do:
+
+┌───────────┐
+│ Token     │
+└─────┬─────┘
+      ▼
+
+Application
+
+
+Password never leaves Google.
+
+
+
+████████████████████████████████████████████████████████████████████████████████████████
+CHAPTER 3 : WHAT EXACTLY IS OAUTH?
+████████████████████████████████████████████████████████████████████████████████████████
+
+OAuth = Open Authorization
+
+Keyword:
+
+🟥 AUTHORIZATION
+
+NOT
+
+🟥 AUTHENTICATION
+
+
+OAuth answers:
+
+═══════════════════
+Can this application
+access this resource?
+═══════════════════
+
+OAuth DOES NOT answer:
+
+═══════════════════
+Who is this user?
+═══════════════════
+
+
+That confusion created OIDC later.
+
+
+
+████████████████████████████████████████████████████████████████████████████████████████
+CHAPTER 4 : THE FOUR OAUTH ACTORS
+████████████████████████████████████████████████████████████████████████████████████████
+
+
+🟦 Resource Owner
+
+The User
+
+      You
+
+
+🟦 Client Application
+
+Spring Boot App
+
+
+🟦 Authorization Server
+
+Google
+Microsoft
+Github
+
+
+🟦 Resource Server
+
+Google API
+Gmail API
+Calendar API
+
+
+
+Diagram
+
+
+┌─────────────┐
+│ User        │
+└──────┬──────┘
+       │
+       ▼
+
+┌─────────────┐
+│ Spring App  │
+└──────┬──────┘
+       │
+       ▼
+
+┌──────────────────┐
+│ Authorization     │
+│ Server            │
+│ Google            │
+└──────┬────────────┘
+       │
+       ▼
+
+┌──────────────────┐
+│ Resource Server  │
+│ Gmail API        │
+└──────────────────┘
+
+
+
+████████████████████████████████████████████████████████████████████████████████████████
+CHAPTER 5 : AUTHORIZATION CODE FLOW
+████████████████████████████████████████████████████████████████████████████████████████
+
+
+This is the flow used by Spring Security today.
+
+
+┌──────────┐
+│ User     │
+└────┬─────┘
+     │
+     ▼
+
+/oauth2/authorization/google
+
+     │
+     ▼
+
+┌─────────────────────────┐
+│ Google Login Page       │
+└──────────┬──────────────┘
+           │
+           ▼
+
+Enter Username Password
+
+           │
+           ▼
+
+Google verifies credentials
+
+           │
+           ▼
+
+Consent Page
+
+"Allow this application
+to access email/profile?"
+
+           │
+           ▼
+
+YES
+
+           │
+           ▼
+
+┌─────────────────────┐
+│ Authorization Code  │
+└─────────┬───────────┘
+          │
+          ▼
+
+Spring Backend
+
+          │
+          ▼
+
+Access Token
+
+          │
+          ▼
+
+Google APIs
+
+
+IMPORTANT
+
+Google never sends the password.
+
+Only code and tokens.
+
+
+
+████████████████████████████████████████████████████████████████████████████████████████
+CHAPTER 6 : WHAT IS AUTHORIZATION CODE?
+████████████████████████████████████████████████████████████████████████████████████████
+
+
+Example
+
+
+code =
+4/0AUn6Hd90UoqnXvN6Tvq3AdSTzQ
+
+
+This code means:
+
+═══════════════════════
+Google already
+authenticated user.
+
+ Exchange me
+for an Access Token.
+═══════════════════════
+
+
+Authorization Code is NOT:
+
+❌ JWT
+❌ Access Token
+❌ ID Token
+
+It's just a temporary exchange ticket.
+
+
+Valid only for a short time.
+
+
+
+████████████████████████████████████████████████████████████████████████████████████████
+CHAPTER 7 : ACCESS TOKEN
+████████████████████████████████████████████████████████████████████████████████████████
+
+
+After authorization code exchange:
+
+Google gives:
+
+┌───────────────────┐
+│ Access Token      │
+└───────────────────┘
+
+Example
+
+access_token =
+ya29.a0AfH6SMC...
+
+
+Purpose:
+
+Access APIs.
+
+
+Example
+
+
+GET /userinfo
+
+Authorization:
+Bearer access_token
+
+
+Google checks:
+
+Valid?
+
+      │
+      ▼
+
+YES
+
+      │
+      ▼
+
+Profile Returned
+
+
+
+Think:
+
+Access Token = Entry Ticket
+
+
+Movie Hall
+
+Ticket
+  │
+  ▼
+Movie Access
+
+Without ticket
+
+No entry
+
+
+
+████████████████████████████████████████████████████████████████████████████████████████
+CHAPTER 8 : SCOPE
+████████████████████████████████████████████████████████████████████████████████████████
+
+
+Scopes define permissions.
+
+
+Example
+
+
+openid
+profile
+email
+
+
+means
+
+
+┌──────────────┐
+│ email access │
+└──────────────┘
+
+┌──────────────┐
+│ profile      │
+└──────────────┘
+
+┌──────────────┐
+│ identity     │
+└──────────────┘
+
+
+More scopes:
+
+calendar.read
+
+drive.read
+
+gmail.read
+
+
+Google shows:
+
+═══════════════════════════
+This app wants to:
+
+Read email
+
+Read profile
+
+Read calendar
+═══════════════════════════
+
+
+User grants permission.
+
+
+
+████████████████████████████████████████████████████████████████████████████████████████
+CHAPTER 9 : THE BIG PROBLEM IN OAUTH
+████████████████████████████████████████████████████████████████████████████████████████
+
+
+OAuth answers:
+
+✅ Permission
+
+
+BUT NOT:
+
+✅ Identity
+
+
+Question:
+
+Who is the user?
+
+
+OAuth says:
+
+"I don't know."
+
+
+
+Problem:
+
+Spring needs identity.
+
+
+Need:
+
+name
+
+email
+
+subject id
+
+picture
+
+roles
+
+etc
+
+
+Therefore
+
+OIDC was born.
+
+
+
+████████████████████████████████████████████████████████████████████████████████████████
+CHAPTER 10 : WHAT IS OIDC?
+████████████████████████████████████████████████████████████████████████████████████████
+
+OIDC
+
+=
+
+OpenID Connect
+
+
+Formula:
+
+
+┌──────────┐
+│ OAuth2   │
+└────┬─────┘
+     │
+     ▼
+
++ Identity Layer
+
+     │
+     ▼
+
+┌──────────┐
+│ OIDC     │
+└──────────┘
+
+
+
+OAUTH
+
+Authorization
+
+
+OIDC
+
+Authentication + Authorization
+
+
+
+████████████████████████████████████████████████████████████████████████████████████████
+CHAPTER 11 : ID TOKEN
+████████████████████████████████████████████████████████████████████████████████████████
+
+
+OIDC introduces:
+
+
+┌────────────┐
+│ ID TOKEN   │
+└────────────┘
+
+
+Access Token:
+
+"Can access APIs"
+
+
+ID Token:
+
+"Who is this user"
+
+
+Example Payload
+
+
+{
+ "sub":"109748458419181729725",
+ "email":"buddharthysuprith91@gmail.com",
+ "name":"Suprith Buddharthy91",
+ "picture":"https://...",
+ "iss":"https://accounts.google.com",
+ "aud":"client-id"
+}
+
+
+Everything Spring displayed in logs came
+from the ID Token.
+
+
+
+████████████████████████████████████████████████████████████████████████████████████████
+CHAPTER 12 : TOKENS IN OIDC
+████████████████████████████████████████████████████████████████████████████████████████
+
+
+Usually OIDC gives
+
+
+┌────────────────┐
+│ Access Token   │
+└────────────────┘
+
+Used for APIs
+
+
+┌────────────────┐
+│ ID Token       │
+└────────────────┘
+
+Used for Identity
+
+
+┌────────────────┐
+│ Refresh Token  │
+└────────────────┘
+
+Used to obtain new tokens
+
+
+
+Diagram
+
+
+Authorization Code
+          │
+          ▼
+
+┌───────────────────┐
+│ Token Endpoint    │
+└────────┬──────────┘
+         │
+         ▼
+
+    Access Token
+         +
+      ID Token
+         +
+    Refresh Token
+
+
+
+████████████████████████████████████████████████████████████████████████████████████████
+CHAPTER 13 : HOW SPRING SECURITY USES OIDC
+████████████████████████████████████████████████████████████████████████████████████████
+
+
+oauth2Login()
+
+      │
+      ▼
+
+OAuth2AuthorizationRequestRedirectFilter
+
+      │
+      ▼
+
+Google Login
+
+      │
+      ▼
+
+Authorization Code
+
+      │
+      ▼
+
+OAuth2LoginAuthenticationFilter
+
+      │
+      ▼
+
+OidcAuthorizationCodeAuthenticationProvider
+
+      │
+      ▼
+
+ID Token Validation
+
+      │
+      ▼
+
+OidcUser
+
+      │
+      ▼
+
+OAuth2AuthenticationToken
+
+      │
+      ▼
+
+SecurityContext
+
+
+Exactly what you saw in logs.
+
+
+
+████████████████████████████████████████████████████████████████████████████████████████
+CHAPTER 14 : WHAT YOU SAW IN YOUR LOGS
+████████████████████████████████████████████████████████████████████████████████████████
+
+
+Spring extracted:
+
+
+email
+=
+buddharthysuprith91@gmail.com
+
+
+name
+=
+Suprith Buddharthy91
+
+
+sub
+=
+109748458419181729725
+
+
+picture
+=
+Google Profile Image
+
+
+Those come from:
+
+✅ ID Token
+
+NOT
+
+✅ Access Token
+
+
+
+████████████████████████████████████████████████████████████████████████████████████████
+CHAPTER 15 : WHY GENERATE OUR OWN JWT AFTER GOOGLE LOGIN?
+████████████████████████████████████████████████████████████████████████████████████████
+
+
+Production Architecture
+
+
+Google Login
+
+      │
+      ▼
+
+OIDC Authentication
+
+      │
+      ▼
+
+Extract User Info
+
+      │
+      ▼
+
+Generate Internal JWT
+
+      │
+      ▼
+
+Cookie
+
+      │
+      ▼
+
+JWT Filter
+
+      │
+      ▼
+
+Protected APIs
+
+
+
+Reason:
+
+We don't want every API call talking
+to Google.
+
+
+Authenticate once.
+
+Use our JWT afterwards.
+
+
+
+████████████████████████████████████████████████████████████████████████████████████████
+CHAPTER 16 : COMPLETE REAL WORLD REQUEST FLOW
+████████████████████████████████████████████████████████████████████████████████████████
+
+
+┌───────┐
+│ User  │
+└───┬───┘
+    │
+    ▼
+
+Login With Google
+
+    │
+    ▼
+
+┌──────────────────────┐
+│ Google OIDC Server   │
+└──────────┬───────────┘
+           │
+           ▼
+
+Authorization Code
+
+           │
+           ▼
+
+Spring Boot Backend
+
+           │
+           ▼
+
+Access Token
+ID Token
+
+           │
+           ▼
+
+Validate Signature
+
+           │
+           ▼
+
+Extract User
+
+           │
+           ▼
+
+Generate JWT
+
+           │
+           ▼
+
+HttpOnly Cookie
+
+           │
+           ▼
+
+Browser
+
+           │
+           ▼
+
+Future API Calls
+
+           │
+           ▼
+
+JWT Filter
+
+           │
+           ▼
+
+SecurityContext
+
+           │
+           ▼
+
+Controllers
+
+
+
+══════════════════════════════════════════════════════════════════════════════════════════
+
+INTERVIEW ANSWER
+
+OAuth 2.0 is a delegated authorization framework that allows applications to access protected resources without sharing user passwords. OAuth itself is not an authentication protocol and is primarily concerned with permissions and delegated access. OpenID Connect (OIDC) extends OAuth 2.0 by adding an identity layer through the ID Token, enabling user authentication and identity verification. Modern platforms such as Google, Microsoft, GitHub, Okta, Auth0 and Azure Entra ID implement OAuth 2.0 together with OIDC. During login, the user authenticates with the Identity Provider, the client receives an Authorization Code, exchanges it for Access, ID and optionally Refresh Tokens, validates those tokens, extracts user identity information and typically generates its own internal JWT for securing downstream APIs.
+══════════════════════════════════════════════════════════════════════════════════════════

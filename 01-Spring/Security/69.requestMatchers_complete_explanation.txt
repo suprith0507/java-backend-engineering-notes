@@ -1,0 +1,728 @@
+🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦
+█        SPRING SECURITY requestMatchers() COMPLETE GUIDE           █
+🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦
+
+🟩 WHAT IS requestMatchers() ?
+
+requestMatchers() is the URL Authorization Engine of Spring Security.
+
+Purpose:
+
+✅ Control WHO can access URL
+✅ Control WHICH ROLE can access URL
+✅ Control WHICH AUTHORITY can access URL
+✅ Allow or Deny requests
+✅ Configure public APIs
+✅ Configure authenticated APIs
+✅ Configure anonymous APIs
+✅ Configure endpoint specific rules
+
+It executes inside:
+
+AuthorizationFilter
+       ↓
+AuthorizationManager
+       ↓
+requestMatchers(...)
+       ↓
+ALLOW / DENY
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 INTERNAL FLOW
+
+Browser
+   │
+   ▼
+Tomcat
+   │
+   ▼
+DelegatingFilterProxy
+   │
+   ▼
+Spring Security Filter Chain
+   │
+   ▼
+Authentication Filters
+   │
+   ▼
+Authentication Object Created
+   │
+   ▼
+AuthorizationFilter
+   │
+   ▼
+requestMatchers()
+   │
+   ▼
+Rule Matched ?
+   │
+   ├── NO
+   │      ▼
+   │   Next Rule
+   │
+   └── YES
+          ▼
+      Access Check
+          ▼
+      Pass ?
+          ▼
+     Controller
+
+Important:
+
+Request Matchers are evaluated TOP TO BOTTOM.
+
+First Matching Rule Wins.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 MOST IMPORTANT RULE
+
+BAD:
+
+.requestMatchers("/**").permitAll()
+
+.requestMatchers("/admin/**").hasRole("ADMIN")
+
+The first rule already matched.
+
+Admin rule never executes.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+GOOD:
+
+.requestMatchers("/admin/**")
+.hasRole("ADMIN")
+
+.requestMatchers("/**")
+.permitAll()
+
+Specific → Generic
+
+Always.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟩 BASIC URL MATCHING
+
+http.authorizeHttpRequests(auth -> auth
+
+    .requestMatchers("/admin/**")
+        .hasRole("ADMIN")
+
+    .requestMatchers("/user/**")
+        .hasRole("USER")
+
+    .anyRequest()
+        .authenticated()
+);
+
+Meaning:
+
+/admin/create
+/admin/delete
+
+Need ADMIN
+
+/user/profile
+/user/orders
+
+Need USER
+
+Everything else authenticated.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 permitAll()
+
+.requestMatchers("/public/**")
+.permitAll()
+
+Meaning:
+
+❌ No login required
+❌ No JWT required
+❌ No Role required
+
+Can be accessed by:
+
+Anonymous User
+Authenticated User
+Admin User
+
+Example:
+
+/swagger-ui/**
+/v3/api-docs/**
+/health
+/login
+/register
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 authenticated()
+
+.requestMatchers("/customer/**")
+.authenticated()
+
+Meaning:
+
+✅ User must login
+
+No role requirement.
+
+USER role ✅
+
+ADMIN role ✅
+
+MANAGER role ✅
+
+Any authenticated user ✅
+
+Anonymous ❌
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 fullyAuthenticated()
+
+.requestMatchers("/account/**")
+.fullyAuthenticated()
+
+Must be fully authenticated.
+
+Rejects certain remember-me scenarios.
+
+Less commonly used.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 denyAll()
+
+.requestMatchers("/danger/**")
+.denyAll()
+
+Nobody can access.
+
+Used when endpoint exists but should be disabled.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 anonymous()
+
+.requestMatchers("/register")
+.anonymous()
+
+Only guest users allowed.
+
+Logged-in user:
+
+403
+
+Anonymous:
+
+200
+
+Useful for:
+
+Login page
+Registration page
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 hasRole()
+
+.requestMatchers("/admin/**")
+.hasRole("ADMIN")
+
+Internally:
+
+ROLE_ADMIN
+
+checked in Authentication authorities.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 hasAnyRole()
+
+.requestMatchers("/management/**")
+.hasAnyRole("ADMIN","MANAGER")
+
+Equivalent:
+
+ROLE_ADMIN
+OR
+ROLE_MANAGER
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 hasAuthority()
+
+.requestMatchers("/customer/read")
+.hasAuthority("READ_CUSTOMER")
+
+Checks exact authority.
+
+Authorities:
+
+READ_CUSTOMER
+WRITE_CUSTOMER
+DELETE_CUSTOMER
+
+Fine Grained Security.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 hasAnyAuthority()
+
+.requestMatchers("/customer/**")
+.hasAnyAuthority(
+    "READ_CUSTOMER",
+    "WRITE_CUSTOMER"
+)
+
+At least one authority required.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 access()
+
+Most Powerful URL Authorization.
+
+Used for SpEL expressions.
+
+.requestMatchers("/admin/**")
+.access(
+    new WebExpressionAuthorizationManager(
+       "hasRole('ADMIN') and hasAuthority('DELETE_USER')"
+    )
+)
+
+Meaning:
+
+Need BOTH
+
+ROLE_ADMIN
+AND
+DELETE_USER
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 CUSTOM AUTHORIZATION MANAGER
+
+.requestMatchers("/secure/**")
+.access(customAuthorizationManager)
+
+Used when logic becomes complex.
+
+Example:
+
+Working Hours Check
+IP Validation
+Country Validation
+Subscription Check
+Premium Customer Check
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 MULTIPLE URLS
+
+.requestMatchers(
+     "/admin/**",
+     "/manager/**",
+     "/supervisor/**"
+)
+.hasRole("ADMIN")
+
+One rule for many patterns.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 HTTP METHOD BASED SECURITY
+
+GET
+
+.requestMatchers(
+      HttpMethod.GET,
+      "/customers/**"
+)
+.hasAuthority("READ_CUSTOMER")
+
+POST
+
+.requestMatchers(
+     HttpMethod.POST,
+     "/customers/**"
+)
+.hasAuthority("WRITE_CUSTOMER")
+
+DELETE
+
+.requestMatchers(
+     HttpMethod.DELETE,
+     "/customers/**"
+)
+.hasAuthority("DELETE_CUSTOMER")
+
+PUT
+
+.requestMatchers(
+     HttpMethod.PUT,
+     "/customers/**"
+)
+.hasAuthority("UPDATE_CUSTOMER")
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 REAL ENTERPRISE EXAMPLE
+
+http.authorizeHttpRequests(auth -> auth
+
+.requestMatchers(HttpMethod.GET,
+"/customers/**")
+.hasAuthority("READ_CUSTOMER")
+
+.requestMatchers(HttpMethod.POST,
+"/customers/**")
+.hasAuthority("WRITE_CUSTOMER")
+
+.requestMatchers(HttpMethod.PUT,
+"/customers/**")
+.hasAuthority("UPDATE_CUSTOMER")
+
+.requestMatchers(HttpMethod.DELETE,
+"/customers/**")
+.hasAuthority("DELETE_CUSTOMER")
+
+);
+
+Classic CRUD Security.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 REGEX MATCHERS
+
+.requestMatchers(
+    RegexRequestMatcher.regexMatcher(
+        "/employee/[0-9]+"
+    )
+)
+.authenticated()
+
+Matches:
+
+/employee/1
+/employee/99
+/employee/777
+
+Does not match:
+
+/employee/abc
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 MVC MATCHERS
+
+MvcRequestMatcher.Builder mvc =
+     new MvcRequestMatcher.Builder(
+        introspector
+     );
+
+.requestMatchers(
+        mvc.pattern("/admin/**")
+)
+.hasRole("ADMIN")
+
+Uses Spring MVC Path Matching Engine.
+
+Recommended in MVC applications.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 PATH PATTERN EXAMPLES
+
+/admin/*
+
+Matches:
+
+/admin/create
+/admin/delete
+
+Does not match:
+
+/admin/user/create
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+/admin/**
+
+Matches:
+
+/admin/create
+
+/admin/user/create
+
+/admin/a/b/c
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+/admin/?
+
+Matches:
+
+/admin/a
+
+Does not match:
+
+/admin/ab
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 STATIC RESOURCES
+
+.requestMatchers(
+ "/css/**",
+ "/js/**",
+ "/images/**"
+)
+.permitAll()
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 SWAGGER SECURITY
+
+.requestMatchers(
+ "/swagger-ui/**",
+ "/v3/api-docs/**"
+)
+.permitAll()
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 ACTUATOR SECURITY
+
+.requestMatchers("/actuator/health")
+.permitAll()
+
+.requestMatchers("/actuator/**")
+.hasRole("ADMIN")
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 JWT APPLICATION EXAMPLE
+
+@Bean
+SecurityFilterChain securityFilterChain(
+HttpSecurity http) throws Exception {
+
+    return http
+
+      .csrf(csrf -> csrf.disable())
+
+      .sessionManagement(session ->
+          session.sessionCreationPolicy(
+              SessionCreationPolicy.STATELESS
+          )
+      )
+
+      .authorizeHttpRequests(auth -> auth
+
+          .requestMatchers(
+              "/auth/login",
+              "/auth/register"
+          )
+          .permitAll()
+
+          .requestMatchers("/admin/**")
+          .hasRole("ADMIN")
+
+          .requestMatchers("/manager/**")
+          .hasAnyRole(
+              "ADMIN",
+              "MANAGER"
+          )
+
+          .requestMatchers(
+               HttpMethod.GET,
+               "/employee/**"
+          )
+          .hasAuthority("READ_EMPLOYEE")
+
+          .requestMatchers(
+               HttpMethod.POST,
+               "/employee/**"
+          )
+          .hasAuthority("WRITE_EMPLOYEE")
+
+          .anyRequest()
+          .authenticated()
+      )
+
+      .build();
+}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 requestMatchers + Method Security
+
+Layer 1
+
+.requestMatchers("/employee/**")
+.authenticated()
+
+Allows authenticated users.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Layer 2
+
+@PreAuthorize(
+   "hasAuthority('READ_EMPLOYEE')"
+)
+
+public Employee getEmployee(Long id){
+
+}
+
+Now:
+
+Authentication Required ✅
+
+Authority Required ✅
+
+Both Checked.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 COMPLETE EXECUTION FLOW
+
+Browser
+   │
+   ▼
+Tomcat
+   │
+   ▼
+DelegatingFilterProxy
+   │
+   ▼
+FilterChainProxy
+   │
+   ▼
+Security Filters
+   │
+   ▼
+UsernamePasswordAuthenticationFilter
+OR
+JwtAuthFilter
+OR
+OAuth2AuthenticationFilter
+   │
+   ▼
+Authentication Created
+   │
+   ▼
+SecurityContextHolder
+   │
+   ▼
+AuthorizationFilter
+   │
+   ▼
+requestMatchers
+   │
+   ▼
+Authorized ?
+   │
+   ├────────NO──────► 403
+   │
+   ▼ YES
+DispatcherServlet
+   │
+   ▼
+Controller
+   │
+   ▼
+AOP Proxy
+   │
+   ▼
+MethodSecurityInterceptor
+   │
+   ▼
+@PreAuthorize
+   │
+   ▼
+Authorized ?
+   │
+   ├────────NO──────► 403
+   │
+   ▼ YES
+Service
+   │
+   ▼
+Repository
+   │
+   ▼
+Database
+   │
+   ▼
+Response
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🏆 ENTERPRISE RECOMMENDATION
+
+LEVEL 1
+requestMatchers()
+
+Purpose:
+URL Security
+
+────────────────────
+
+LEVEL 2
+@PreAuthorize()
+
+Purpose:
+Business Security
+
+────────────────────
+
+LEVEL 3
+@PostAuthorize()
+
+Purpose:
+Returned Object Security
+
+────────────────────
+
+LEVEL 4
+@PostFilter()
+
+Purpose:
+Collection Filtering
+
+────────────────────
+
+LEVEL 5
+Custom AuthorizationManager
+
+Purpose:
+Advanced Enterprise Rules
+
+────────────────────
+
+BEST PRACTICE:
+
+SecurityFilterChain
+       +
+requestMatchers()
+       +
+JWT/OAuth2
+       +
+@EnableMethodSecurity
+       +
+@PreAuthorize()
+       +
+@PostFilter()
+
+This is the architecture followed by most production-grade Spring Boot enterprise applications.

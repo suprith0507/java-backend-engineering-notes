@@ -1,0 +1,936 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║                         SPRING SECURITY AUTHORIZATION                              ║
+║                     THE COMPLETE DEEP DIVE (THEORY + CODE)                         ║
+║                        FROM BEGINNER TO ARCHITECT LEVEL                            ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+🟩 AUTHENTICATION vs AUTHORIZATION
+
+Most developers confuse these.
+
+AUTHENTICATION
+--------------
+"WHO ARE YOU?"
+
+Examples:
+
+Username + Password
+OTP
+JWT Validation
+OAuth Login
+Finger Print
+
+Result:
+
+Authenticated User
+
+
+AUTHORIZATION
+-------------
+"WHAT ARE YOU ALLOWED TO DO?"
+
+Examples:
+
+ADMIN can delete account
+CUSTOMER cannot delete account
+MANAGER can approve loans
+
+Result:
+
+Permission Granted or Denied
+
+
+======================================================================================
+REAL WORLD BANK EXAMPLE
+======================================================================================
+
+User:
+-------------
+Username = bankuser
+Role     = CUSTOMER
+
+Request:
+
+DELETE /customers/10
+
+Authentication:
+---------------
+✅ User verified
+
+Authorization:
+--------------
+❌ CUSTOMER cannot delete customers
+
+Result:
+
+403 Forbidden
+
+
+======================================================================================
+FULL SPRING SECURITY FLOW
+======================================================================================
+
+         Request
+            |
+            v
+ ┌──────────────────────┐
+ │ Security FilterChain │
+ └──────────┬───────────┘
+            |
+            v
+ ┌──────────────────────┐
+ │ Authentication       │
+ │ Manager              │
+ └──────────┬───────────┘
+            |
+            v
+ ┌──────────────────────┐
+ │ UserDetailsService   │
+ └──────────┬───────────┘
+            |
+            v
+      User Verified
+            |
+            v
+ ┌──────────────────────┐
+ │ SecurityContext      │
+ │ Holder               │
+ └──────────┬───────────┘
+            |
+            v
+ ┌──────────────────────┐
+ │ Authorization        │
+ │ Manager              │
+ └──────────┬───────────┘
+            |
+      +-----+------+
+      |            |
+      v            v
+
+   ALLOW      ACCESS DENIED
+
+
+
+======================================================================================
+SECURITY CONTEXT
+======================================================================================
+
+Authorization always happens using:
+
+SecurityContextHolder
+
+Internally:
+
+SecurityContextHolder
+            |
+            v
+Authentication
+            |
+            v
+Principal
+Authorities
+
+
+
+Example:
+
+Authentication authentication =
+        SecurityContextHolder
+                .getContext()
+                .getAuthentication();
+
+
+
+authentication:
+
+Username:
+---------
+bankuser
+
+Authorities:
+------------
+ROLE_CUSTOMER
+
+
+
+======================================================================================
+WHERE DOES ROLE COME FROM?
+======================================================================================
+
+Your Entity
+
+@Override
+public Collection<? extends GrantedAuthority>
+getAuthorities() {
+
+    return List.of(
+
+            new SimpleGrantedAuthority(
+                    "ROLE_" + role
+            )
+    );
+}
+
+
+DATABASE
+
+username   role
+------------------------
+bankuser   CUSTOMER
+adminuser  ADMIN
+
+
+Generated Authorities
+
+bankuser
+----------
+ROLE_CUSTOMER
+
+
+adminuser
+----------
+ROLE_ADMIN
+
+
+
+======================================================================================
+AUTHORIZATION USING URLS
+======================================================================================
+
+@Configuration
+public class SecurityConfig {
+
+    @Bean
+    SecurityFilterChain securityFilterChain(
+            HttpSecurity http)
+            throws Exception {
+
+        return http
+
+                .authorizeHttpRequests(auth ->
+
+                        auth
+
+                                .requestMatchers(
+                                        "/auth/login")
+                                .permitAll()
+
+                                .requestMatchers(
+                                        "/customer/**")
+                                .hasRole(
+                                        "CUSTOMER")
+
+                                .requestMatchers(
+                                        "/admin/**")
+                                .hasRole(
+                                        "ADMIN")
+
+                                .anyRequest()
+                                .authenticated()
+
+                )
+
+                .build();
+    }
+}
+
+
+======================================================================================
+HOW SPRING EVALUATES THIS
+======================================================================================
+
+Request
+
+/admin/deleteCustomer
+
+
+User:
+
+ROLE_CUSTOMER
+
+
+
+Evaluation
+
+requestMatchers("/admin/**")
+            .hasRole("ADMIN")
+
+
+ROLE_CUSTOMER
+      =
+ROLE_ADMIN ?
+
+
+Answer:
+
+FALSE
+
+
+Result:
+
+403 Forbidden
+
+
+
+======================================================================================
+permitAll()
+======================================================================================
+
+.requestMatchers(
+        "/login")
+.permitAll()
+
+
+Meaning:
+
+Everybody can access.
+
+
+Examples:
+
+POST /login
+POST /register
+POST /forgot-password
+
+
+No Authentication Required.
+
+
+
+======================================================================================
+authenticated()
+======================================================================================
+
+.anyRequest()
+.authenticated()
+
+
+Meaning:
+
+Must be logged in.
+
+Role doesn't matter.
+
+
+Examples:
+
+ROLE_ADMIN
+
+✅ Allowed
+
+
+ROLE_CUSTOMER
+
+✅ Allowed
+
+
+Anonymous
+
+❌ Rejected
+
+
+
+======================================================================================
+denyAll()
+======================================================================================
+
+.requestMatchers(
+        "/internal/**")
+.denyAll()
+
+
+Result:
+
+Everyone blocked
+
+Even ADMIN.
+
+
+
+======================================================================================
+hasRole()
+======================================================================================
+
+.requestMatchers(
+        "/admin/**")
+.hasRole("ADMIN")
+
+
+Spring automatically adds:
+
+ROLE_
+
+
+Internally:
+
+.hasRole("ADMIN")
+
+becomes
+
+ROLE_ADMIN
+
+
+Therefore
+
+authority
+
+must be:
+
+ROLE_ADMIN
+
+
+
+======================================================================================
+hasAuthority()
+======================================================================================
+
+.requestMatchers(
+        "/admin/**")
+.hasAuthority(
+        "ROLE_ADMIN")
+
+
+Exact match.
+
+
+Spring does NOT add ROLE_.
+
+
+Diagram:
+
+hasRole("ADMIN")
+        |
+        v
+ROLE_ADMIN
+
+
+hasAuthority("ROLE_ADMIN")
+        |
+        v
+ROLE_ADMIN
+
+
+Same Result
+
+
+
+======================================================================================
+MULTIPLE ROLES
+======================================================================================
+
+.hasAnyRole(
+        "ADMIN",
+        "MANAGER"
+)
+
+
+ROLE_ADMIN
+-----------
+✅ Allowed
+
+
+ROLE_MANAGER
+-------------
+✅ Allowed
+
+
+ROLE_CUSTOMER
+--------------
+❌ Rejected
+
+
+
+======================================================================================
+MULTIPLE AUTHORITIES
+======================================================================================
+
+.hasAnyAuthority(
+        "ACCOUNT_VIEW",
+        "ACCOUNT_UPDATE"
+)
+
+
+ACCOUNT_VIEW
+--------------
+✅ Allowed
+
+
+ACCOUNT_DELETE
+--------------
+❌ Rejected
+
+
+
+======================================================================================
+ROLE BASED AUTHORIZATION
+======================================================================================
+
+ROLE_ADMIN
+
+Permissions:
+
+Create Customer
+Delete Customer
+Create Account
+Delete Account
+Approve Loan
+
+
+ROLE_MANAGER
+
+Approve Loan
+Approve Customer
+
+
+ROLE_CUSTOMER
+
+View Account
+Transfer Money
+
+
+
+Entity
+
+private String role;
+
+
+Result:
+
+ROLE_ADMIN
+
+or
+
+ROLE_CUSTOMER
+
+
+
+======================================================================================
+PERMISSION BASED AUTHORIZATION
+======================================================================================
+
+Bank Application
+
+
+ACCOUNT_READ
+
+ACCOUNT_WRITE
+
+ACCOUNT_DELETE
+
+LOAN_APPROVE
+
+
+User
+
+bankmanager
+
+
+Authorities
+
+ACCOUNT_READ
+ACCOUNT_WRITE
+LOAN_APPROVE
+
+
+Implementation
+
+@Override
+public Collection<? extends GrantedAuthority>
+getAuthorities() {
+
+    return List.of(
+
+        new SimpleGrantedAuthority(
+            "ACCOUNT_READ"),
+
+        new SimpleGrantedAuthority(
+            "ACCOUNT_WRITE"),
+
+        new SimpleGrantedAuthority(
+            "LOAN_APPROVE")
+    );
+}
+
+
+
+======================================================================================
+METHOD LEVEL AUTHORIZATION
+======================================================================================
+
+@EnableMethodSecurity
+
+
+@Configuration
+
+@EnableMethodSecurity
+
+public class SecurityConfig {
+
+}
+
+
+
+
+======================================================================================
+@PreAuthorize
+======================================================================================
+
+@PreAuthorize(
+        "hasRole('ADMIN')")
+@GetMapping("/all")
+public List<CustomerDTO>
+getAllCustomers() {
+
+}
+
+
+ROLE_ADMIN
+------------
+✅ Allowed
+
+
+ROLE_CUSTOMER
+-------------
+❌ Rejected
+
+
+
+======================================================================================
+@PreAuthorize + Authority
+======================================================================================
+
+@PreAuthorize(
+        "hasAuthority('LOAN_APPROVE')")
+public void approveLoan() {
+
+}
+
+
+Authority Exists
+
+✅
+
+
+Authority Missing
+
+❌
+
+
+
+======================================================================================
+MULTIPLE CONDITIONS
+======================================================================================
+
+@PreAuthorize(
+
+        "hasRole('ADMIN') "
+      + "or "
+      + "hasRole('MANAGER')"
+
+)
+public void approveLoan() {
+
+}
+
+
+ADMIN
+--------
+✅
+
+MANAGER
+---------
+✅
+
+CUSTOMER
+---------
+❌
+
+
+
+======================================================================================
+AND CONDITIONS
+======================================================================================
+
+@PreAuthorize(
+
+      "hasRole('ADMIN') "
+    + "and "
+    + "hasAuthority('CUSTOMER_DELETE')"
+
+)
+public void deleteCustomer() {
+
+}
+
+
+Must have BOTH.
+
+
+ADMIN
+-----------
+✅
+
+CUSTOMER_DELETE
+-----------
+✅
+
+
+Else
+
+❌
+
+
+======================================================================================
+ACCESSING LOGGED IN USER
+======================================================================================
+
+Authentication authentication =
+
+        SecurityContextHolder
+                .getContext()
+                .getAuthentication();
+
+
+String username =
+
+        authentication.getName();
+
+
+
+Collection<? extends GrantedAuthority>
+authorities =
+
+ authentication.getAuthorities();
+
+
+
+======================================================================================
+CUSTOM AUTHORIZATION
+======================================================================================
+
+@Component
+
+public class CustomAuthorization {
+
+    public boolean canAccessAccount(
+            String username,
+            Long accountId) {
+
+        return true;
+    }
+}
+
+
+Use:
+
+@PreAuthorize(
+
+   "@customAuthorization"
+ + ".canAccessAccount("
+ + "authentication.name,"
+ + "#accountId)"
+
+)
+public AccountDTO
+getAccount(Long accountId) {
+
+}
+
+
+This allows:
+
+OWNER ACCESS
+
+
+Example
+
+Account Owner
+
+✅ Allowed
+
+
+Another Customer
+
+❌ Rejected
+
+
+
+======================================================================================
+INTERNAL AUTHORIZATION FLOW
+======================================================================================
+
+Incoming Request
+        |
+        v
+Security Filter Chain
+        |
+        v
+AuthenticationManager
+        |
+        v
+UserDetailsService
+        |
+        v
+User Authenticated
+        |
+        v
+SecurityContextHolder
+        |
+        v
+AuthorizationManager
+        |
+        v
+RequestMatcher Evaluation
+        |
+        +---------------------------+
+        |                           |
+        v                           v
+
+    Authorized              Access Denied
+        |                           |
+        v                           v
+
+Controller                 403 Forbidden
+
+
+
+======================================================================================
+401 vs 403
+======================================================================================
+
+NO TOKEN
+---------
+401 Unauthorized
+
+Reason:
+
+Authentication Missing
+
+
+
+BAD PASSWORD
+------------
+401 Unauthorized
+
+Reason:
+
+Authentication Failed
+
+
+
+TOKEN VALID
+ROLE INVALID
+------------
+403 Forbidden
+
+Reason:
+
+Authorization Failed
+
+
+
+Example:
+
+ROLE_CUSTOMER
+
+calls
+
+DELETE /admin/users
+
+
+Authentication:
+-----------
+✅ Success
+
+
+Authorization:
+-----------
+❌ Failure
+
+
+Result:
+
+403 Forbidden
+
+
+
+======================================================================================
+MOST COMMON BANKING CONFIGURATION
+======================================================================================
+
+@Bean
+SecurityFilterChain securityFilterChain(
+        HttpSecurity http)
+        throws Exception {
+
+    return http
+
+            .authorizeHttpRequests(auth ->
+                    auth
+
+                            .requestMatchers(
+                                    "/auth/**")
+                            .permitAll()
+
+                            .requestMatchers(
+                                    "/admin/**")
+                            .hasRole("ADMIN")
+
+                            .requestMatchers(
+                                    "/manager/**")
+                            .hasAnyRole(
+                                            "ADMIN",
+                                            "MANAGER")
+
+                            .requestMatchers(
+                                    "/customer/**")
+                            .authenticated()
+
+                            .anyRequest()
+                            .denyAll()
+
+            )
+
+            .oauth2ResourceServer(
+                    oauth ->
+                            oauth.jwt(
+                                    Customizer
+                                            .withDefaults()
+                            )
+            )
+
+            .build();
+}
+
+
+======================================================================================
+INTERVIEW SUMMARY
+======================================================================================
+
+✅ Authentication = WHO ARE YOU
+
+✅ Authorization = WHAT CAN YOU DO
+
+✅ Authorization uses Authorities from Authentication object
+
+✅ Authorities are stored inside SecurityContextHolder
+
+✅ permitAll() = everyone
+
+✅ authenticated() = login required
+
+✅ hasRole("ADMIN") = ROLE_ADMIN
+
+✅ hasAuthority("ACCOUNT_READ") = exact authority
+
+✅ @PreAuthorize = method level security
+
+✅ Authorization failure = 403
+
+✅ Authentication failure = 401
+
+✅ SecurityContextHolder is the source of authorization information
+
+✅ AuthorizationManager performs access decision in Spring Security 6/7
+
+✅ RequestMatcherDelegatingAuthorizationManager is used internally for URL based authorization

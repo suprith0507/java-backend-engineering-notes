@@ -1,0 +1,604 @@
+/*************************************************************************************************
+*                   ENTERPRISE JWT IMPLEMENTATION - IMPORTANT METHODS ONLY
+*       ACCESS TOKEN + REFRESH TOKEN + ROTATION + REUSE DETECTION + LOGOUT
+**************************************************************************************************
+
+FLOW
+
+LOGIN
+  |
+  +--> ACCESS TOKEN (5 MIN)
+  |
+  +--> REFRESH TOKEN (30 DAYS)
+  |
+  +--> STORE REFRESH TOKEN HASH IN DB
+
+API CALL
+  |
+  +--> JWT FILTER VALIDATES ACCESS TOKEN
+
+ACCESS TOKEN EXPIRED
+  |
+  +--> /refresh
+  |
+  +--> VALIDATE REFRESH TOKEN
+  |
+  +--> ROTATE REFRESH TOKEN
+  |
+  +--> ISSUE NEW ACCESS TOKEN
+
+LOGOUT
+  |
+  +--> REVOKE SESSION
+  |
+  +--> DELETE REFRESH COOKIE
+
+**************************************************************************************************
+* application.yaml
+**************************************************************************************************
+
+jwt:
+  access-secret: accessSecretKeyForSigningAccessTokens123456789
+  refresh-secret: refreshSecretKeyForSigningRefreshTokens123456789
+  access-expiry: 300000
+  refresh-expiry: 2592000000
+
+**************************************************************************************************
+* UserSession Entity
+**************************************************************************************************/
+
+@Entity
+public class UserSession {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String sessionId;
+
+    private String username;
+
+    private String deviceId;
+
+    private String refreshTokenHash;
+
+    private LocalDateTime expiryDate;
+
+    private boolean revoked;
+
+}
+
+/**************************************************************************************************
+* JwtService
+**************************************************************************************************/
+
+@Service
+@RequiredArgsConstructor
+public class JwtService {
+
+    @Value("${jwt.access-secret}")
+    private String accessSecret;
+
+    @Value("${jwt.refresh-secret}")
+    private String refreshSecret;
+
+    @Value("${jwt.access-expiry}")
+    private long accessExpiry;
+
+    @Value("${jwt.refresh-expiry}")
+    private long refreshExpiry;
+
+    /**********************************************************************************************
+     * ACCESS SECRET
+     **********************************************************************************************/
+    private SecretKey getAccessSecretKey() {
+
+        return Keys.hmacShaKeyFor(
+                accessSecret.getBytes(StandardCharsets.UTF_8)
+        );
+    }
+
+    /**********************************************************************************************
+     * REFRESH SECRET
+     **********************************************************************************************/
+    private SecretKey getRefreshSecretKey() {
+
+        return Keys.hmacShaKeyFor(
+                refreshSecret.getBytes(StandardCharsets.UTF_8)
+        );
+    }
+
+    /**********************************************************************************************
+     * GENERATE ACCESS TOKEN
+     **********************************************************************************************/
+    public String generateAccessToken(UserDetails userDetails,
+                                      String deviceId) {
+
+        return Jwts.builder()
+                .subject(userDetails.getUsername())
+
+                .claim("token_type", "ACCESS")
+                .claim("deviceId", deviceId)
+
+                .issuedAt(new Date())
+
+                .expiration(
+                        new Date(
+                                System.currentTimeMillis() + accessExpiry
+                        )
+                )
+
+                .signWith(
+                        getAccessSecretKey(),
+                        Jwts.SIG.HS256
+                )
+
+                .compact();
+    }
+
+    /**********************************************************************************************
+     * GENERATE REFRESH TOKEN
+     **********************************************************************************************/
+    public String generateRefreshToken(String username,
+                                       String sessionId,
+                                       String deviceId) {
+
+        return Jwts.builder()
+
+                .subject(username)
+
+                .claim("token_type", "REFRESH")
+                .claim("sessionId", sessionId)
+                .claim("deviceId", deviceId)
+
+                .issuedAt(new Date())
+
+                .expiration(
+                        new Date(
+                                System.currentTimeMillis() + refreshExpiry
+                        )
+                )
+
+                .signWith(
+                        getRefreshSecretKey(),
+                        Jwts.SIG.HS256
+                )
+
+                .compact();
+    }
+
+    /**********************************************************************************************
+     * EXTRACT ALL CLAIMS
+     **********************************************************************************************/
+    public Claims extractAccessClaims(String token) {
+
+        return Jwts.parser()
+                .verifyWith(getAccessSecretKey())
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
+    }
+
+    public Claims extractRefreshClaims(String token) {
+
+        return Jwts.parser()
+                .verifyWith(getRefreshSecretKey())
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
+    }
+
+    /**********************************************************************************************
+     * ACCESS TOKEN VALIDATION
+     **********************************************************************************************/
+    public boolean validateAccessToken(String token) {
+
+        Claims claims = extractAccessClaims(token);
+
+        return "ACCESS".equals(
+                claims.get("token_type")
+        );
+    }
+
+    /**********************************************************************************************
+     * REFRESH TOKEN VALIDATION
+     **********************************************************************************************/
+    public boolean validateRefreshToken(String token) {
+
+        Claims claims = extractRefreshClaims(token);
+
+        return "REFRESH".equals(
+                claims.get("token_type")
+        );
+    }
+
+    /**********************************************************************************************
+     * UTILITY METHODS
+     **********************************************************************************************/
+    public String extractUsername(String token) {
+
+        return extractAccessClaims(token)
+                .getSubject();
+    }
+
+    public String extractSessionId(String refreshToken) {
+
+        return extractRefreshClaims(refreshToken)
+                .get("sessionId", String.class);
+    }
+
+}
+
+/**************************************************************************************************
+* Login Service
+**************************************************************************************************/
+
+@Service
+@RequiredArgsConstructor
+public class AuthService {
+
+    private final AuthenticationManager authenticationManager;
+    private final JwtService jwtService;
+    private final UserSessionRepository sessionRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    public LoginResponse login(LoginRequest request,
+                               HttpServletResponse response) {
+
+        Authentication authentication =
+                authenticationManager.authenticate(
+
+                        new UsernamePasswordAuthenticationToken(
+                                request.getUsername(),
+                                request.getPassword()
+                        )
+                );
+
+        UserDetails user =
+                (UserDetails) authentication.getPrincipal();
+
+        String sessionId =
+                UUID.randomUUID().toString();
+
+        String deviceId =
+                UUID.randomUUID().toString();
+
+        String accessToken =
+                jwtService.generateAccessToken(
+                        user,
+                        deviceId
+                );
+
+        String refreshToken =
+                jwtService.generateRefreshToken(
+                        user.getUsername(),
+                        sessionId,
+                        deviceId
+                );
+
+        UserSession session = new UserSession();
+
+        session.setSessionId(sessionId);
+
+        session.setUsername(
+                user.getUsername()
+        );
+
+        session.setDeviceId(deviceId);
+
+        session.setRefreshTokenHash(
+                passwordEncoder.encode(refreshToken)
+        );
+
+        session.setRevoked(false);
+
+        session.setExpiryDate(
+                LocalDateTime.now().plusDays(30)
+        );
+
+        sessionRepository.save(session);
+
+        Cookie cookie =
+                new Cookie(
+                        "refreshToken",
+                        refreshToken
+                );
+
+        cookie.setHttpOnly(true);
+        cookie.setSecure(true);
+        cookie.setPath("/");
+        cookie.setMaxAge(30 * 24 * 60 * 60);
+
+        response.addCookie(cookie);
+
+        return new LoginResponse(accessToken);
+    }
+}
+
+/**************************************************************************************************
+* JWT FILTER
+**************************************************************************************************/
+
+@Component
+@RequiredArgsConstructor
+public class JwtAuthenticationFilter
+        extends OncePerRequestFilter {
+
+    private final JwtService jwtService;
+    private final UserDetailsService userDetailsService;
+
+    @Override
+    protected void doFilterInternal(
+
+            HttpServletRequest request,
+            HttpServletResponse response,
+            FilterChain filterChain)
+
+            throws ServletException, IOException {
+
+        String authHeader =
+                request.getHeader(
+                        HttpHeaders.AUTHORIZATION
+                );
+
+        if(authHeader == null ||
+           !authHeader.startsWith("Bearer ")) {
+
+            filterChain.doFilter(
+                    request,
+                    response
+            );
+
+            return;
+        }
+
+        String token =
+                authHeader.substring(7);
+
+        if(!jwtService.validateAccessToken(token)) {
+
+            filterChain.doFilter(
+                    request,
+                    response
+            );
+
+            return;
+        }
+
+        String username =
+                jwtService.extractUsername(token);
+
+        UserDetails userDetails =
+                userDetailsService
+                        .loadUserByUsername(username);
+
+        UsernamePasswordAuthenticationToken auth =
+                new UsernamePasswordAuthenticationToken(
+
+                        userDetails,
+                        null,
+                        userDetails.getAuthorities()
+                );
+
+        SecurityContextHolder.getContext()
+                .setAuthentication(auth);
+
+        filterChain.doFilter(
+                request,
+                response
+        );
+    }
+}
+
+/**************************************************************************************************
+* REFRESH TOKEN ENDPOINT
+**************************************************************************************************/
+
+@Service
+@RequiredArgsConstructor
+public class RefreshTokenService {
+
+    private final JwtService jwtService;
+    private final UserSessionRepository sessionRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    public String refresh(String refreshToken,
+                          HttpServletResponse response) {
+
+        /**************************************************************************************
+         * STEP 1
+         * VALIDATE JWT
+         **************************************************************************************/
+        jwtService.validateRefreshToken(refreshToken);
+
+        /**************************************************************************************
+         * STEP 2
+         * EXTRACT SESSION ID
+         **************************************************************************************/
+        String sessionId =
+                jwtService.extractSessionId(refreshToken);
+
+        UserSession session =
+                sessionRepository
+                        .findBySessionId(sessionId)
+                        .orElseThrow();
+
+        /**************************************************************************************
+         * STEP 3
+         * REUSE DETECTION
+         **************************************************************************************/
+        boolean validToken =
+                passwordEncoder.matches(
+                        refreshToken,
+                        session.getRefreshTokenHash()
+                );
+
+        if(!validToken) {
+
+            session.setRevoked(true);
+
+            sessionRepository.save(session);
+
+            throw new RuntimeException(
+                    "Refresh Token Reuse Detected"
+            );
+        }
+
+        /**************************************************************************************
+         * STEP 4
+         * ROTATE TOKEN
+         **************************************************************************************/
+        String newRefreshToken =
+                jwtService.generateRefreshToken(
+                        session.getUsername(),
+                        session.getSessionId(),
+                        session.getDeviceId()
+                );
+
+        session.setRefreshTokenHash(
+                passwordEncoder.encode(
+                        newRefreshToken
+                )
+        );
+
+        sessionRepository.save(session);
+
+        /**************************************************************************************
+         * STEP 5
+         * ISSUE NEW ACCESS TOKEN
+         **************************************************************************************/
+        UserDetails user =
+                User.builder()
+                        .username(session.getUsername())
+                        .password("N/A")
+                        .authorities(List.of())
+                        .build();
+
+        String newAccessToken =
+                jwtService.generateAccessToken(
+                        user,
+                        session.getDeviceId()
+                );
+
+        Cookie cookie =
+                new Cookie(
+                        "refreshToken",
+                        newRefreshToken
+                );
+
+        cookie.setHttpOnly(true);
+        cookie.setSecure(true);
+
+        response.addCookie(cookie);
+
+        return newAccessToken;
+    }
+}
+
+/**************************************************************************************************
+* LOGOUT
+**************************************************************************************************/
+
+@Service
+@RequiredArgsConstructor
+public class LogoutService {
+
+    private final UserSessionRepository repository;
+
+    public void logout(String refreshToken) {
+
+        String sessionId =
+                jwtService.extractSessionId(
+                        refreshToken
+                );
+
+        UserSession session =
+                repository.findBySessionId(sessionId)
+                        .orElseThrow();
+
+        session.setRevoked(true);
+
+        repository.save(session);
+    }
+}
+
+/**************************************************************************************************
+* SECURITY CONFIG
+**************************************************************************************************/
+
+@Bean
+SecurityFilterChain securityFilterChain(
+        HttpSecurity http) throws Exception {
+
+    return http
+
+            .csrf(csrf -> csrf.disable())
+
+            .sessionManagement(sm ->
+                    sm.sessionCreationPolicy(
+                            SessionCreationPolicy.STATELESS
+                    ))
+
+            .authorizeHttpRequests(auth -> auth
+
+                    .requestMatchers(
+                            "/api/auth/login",
+                            "/api/auth/refresh"
+                    )
+
+                    .permitAll()
+
+                    .anyRequest()
+                    .authenticated())
+
+            .addFilterBefore(
+                    jwtAuthenticationFilter,
+                    UsernamePasswordAuthenticationFilter.class
+            )
+
+            .build();
+}
+
+/**************************************************************************************************
+* INTERVIEW SUMMARY
+**************************************************************************************************
+
+ACCESS TOKEN
+------------
+type=ACCESS
+signed using ACCESS_SECRET
+5 minutes expiry
+stored in memory
+used for every API call
+
+REFRESH TOKEN
+-------------
+type=REFRESH
+signed using REFRESH_SECRET
+30 days expiry
+stored as HttpOnly Cookie
+stored hashed in DB
+used only on /refresh
+
+ROTATION
+--------
+R1 --> R2 --> R3 --> R4
+
+REUSE DETECTION
+---------------
+Old token used again
+        |
+        V
+Session revoked
+
+RESULT
+------
+✓ Short attack window
+✓ Refresh token protection
+✓ Refresh token rotation
+✓ Reuse detection
+✓ Secure logout
+✓ Stateless APIs
+✓ Enterprise-grade JWT Architecture
+
+**************************************************************************************************/

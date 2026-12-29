@@ -1,0 +1,813 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║                                WHAT IS OAUTH ?                                    ║
+║                      WHY WAS OAUTH INVENTED ?                                     ║
+║                  WHAT OTHER PROTOCOLS EXIST ?                                     ║
+║                    WHY IS OAUTH SO POPULAR ?                                      ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+
+
+========================================================================================
+PART 1 : THE PROBLEM THAT OAUTH WAS CREATED TO SOLVE
+========================================================================================
+
+Imagine it is year 2005.
+
+A user wants a third-party application to access Gmail.
+
+Example:
+
+Mail Client Application
+            │
+            ▼
+
+Needs Gmail Access
+
+
+How can it access Gmail?
+
+Old Method:
+
+User gives Gmail Password
+to the Application.
+
+┌──────────────────┐
+│ Gmail Password   │
+│ mypassword123    │
+└────────┬─────────┘
+         ▼
+
+Third Party App
+
+         ▼
+
+Logs in as User
+
+
+BIG PROBLEM !!!
+
+The application now knows:
+
+✅ Gmail Password
+✅ Can read emails
+✅ Can delete emails
+✅ Can change password
+
+This is extremely dangerous.
+
+
+
+========================================================================================
+PART 2 : OAUTH DEFINITION
+========================================================================================
+
+OAuth stands for:
+
+    Open Authorization
+
+NOT Authentication.
+
+Repeat:
+
+❌ OAuth = Authentication
+
+✅ OAuth = Authorization
+
+OAuth was created to let one application access another application's resources
+WITHOUT sharing the user's password.
+
+
+Simple Definition:
+
+OAuth is a delegation protocol.
+
+User says:
+
+═══════════════════════════════════
+"Google,
+
+I allow this application
+to access my profile information.
+
+I do NOT want to give
+my password to the application."
+═══════════════════════════════════
+
+
+Google issues a token.
+
+Application uses token.
+
+Password never exposed.
+
+
+
+========================================================================================
+PART 3 : REAL WORLD ANALOGY
+========================================================================================
+
+Imagine:
+
+You own a house.
+
+You are going abroad.
+
+You want a friend to water the plants.
+
+Option 1
+
+Give house key.
+
+Friend can:
+
+✅ Water plants
+✅ Enter house
+✅ Open bedroom
+✅ Open locker
+
+Dangerous
+
+
+Option 2
+
+Give a temporary garden key.
+
+Friend can:
+
+✅ Access garden
+
+Cannot:
+
+❌ Enter bedroom
+❌ Open locker
+❌ Access valuables
+
+
+OAuth Token is this temporary key.
+
+
+Password = Master Key
+
+Access Token = Limited Key
+
+
+
+========================================================================================
+PART 4 : OAUTH PARTICIPANTS
+========================================================================================
+
+OAuth involves 4 actors.
+
+
+┌────────────────────────┐
+│ Resource Owner         │
+│ User                   │
+└─────────────┬──────────┘
+              │
+              ▼
+
+┌────────────────────────┐
+│ Client Application     │
+│ (Your Spring App)      │
+└─────────────┬──────────┘
+              │
+              ▼
+
+┌────────────────────────┐
+│ Authorization Server   │
+│ Google                 │
+│ Microsoft              │
+│ Github                 │
+└─────────────┬──────────┘
+              │
+              ▼
+
+┌────────────────────────┐
+│ Resource Server        │
+│ Gmail API              │
+│ Google Calendar API    │
+└────────────────────────┘
+
+
+
+========================================================================================
+PART 5 : COMPLETE OAUTH FLOW
+========================================================================================
+
+
+      User
+        │
+        ▼
+
+Login with Google
+
+        │
+        ▼
+
+Google Login Page
+
+        │
+        ▼
+
+Username + Password
+
+        │
+        ▼
+
+Google Validates
+
+        │
+        ▼
+
+Consent Screen
+
+"Allow App To Read Email?"
+
+        │
+        ▼
+
+User Clicks Allow
+
+        │
+        ▼
+
+Authorization Code
+
+        │
+        ▼
+
+Spring Application
+
+        │
+        ▼
+
+Access Token
+
+        │
+        ▼
+
+Google Resource APIs
+
+
+Diagram
+
+User
+ │
+ ▼
+
+Google Login
+ │
+ ▼
+
+Authorization Code
+ │
+ ▼
+
+Spring Backend
+ │
+ ▼
+
+Access Token
+ │
+ ▼
+
+Google APIs
+
+
+
+========================================================================================
+PART 6 : WHY NOT JUST USE USERNAME/PASSWORD?
+========================================================================================
+
+DaoAuthenticationProvider solves:
+
+✅ Authentication
+
+OAuth solves:
+
+✅ Delegation
+✅ Federated Identity
+✅ API Access
+✅ Single Sign-On
+
+They solve different problems.
+
+
+DAO Authentication
+
+Spring
+  │
+  ▼
+
+Database
+
+  │
+  ▼
+
+User Table
+
+Only your application.
+
+
+OAuth
+
+Application A
+Application B
+Application C
+Application D
+
+         │
+         ▼
+
+Google
+
+One identity provider.
+
+
+Much more scalable.
+
+
+
+========================================================================================
+PART 7 : BIGGEST ADVANTAGES OF OAUTH
+========================================================================================
+
+🟢 No password sharing
+
+App never sees user's password.
+
+
+🟢 Centralized Identity
+
+One account can access:
+
+Gmail
+Youtube
+Google Drive
+Google Calendar
+1000 apps
+
+
+🟢 Single Sign On
+
+Login once.
+
+Access many systems.
+
+
+🟢 Scope Based Permissions
+
+Allow:
+
+✅ Read Email
+
+Reject:
+
+❌ Delete Email
+
+
+🟢 Revocation
+
+Google can revoke token instantly.
+
+Much easier than changing password.
+
+
+🟢 Temporary Access
+
+Token expiration:
+
+5 minutes
+30 minutes
+1 hour
+
+Password doesn't expire this way.
+
+
+
+========================================================================================
+PART 8 : OAUTH IS NOT AUTHENTICATION
+========================================================================================
+
+Very Important Interview Question.
+
+OAuth was designed for:
+
+Authorization
+
+
+Question:
+
+Who is this user?
+
+OAuth originally doesn't care.
+
+
+Question:
+
+Can app access resource?
+
+OAuth answers this.
+
+
+Example
+
+OAuth says:
+
+═══════════════════════════════
+This token can access
+
+profile
+email
+calendar
+═══════════════════════════════
+
+OAuth isn't proving identity.
+
+It is proving permissions.
+
+
+
+========================================================================================
+PART 9 : THEN WHAT IS OPENID CONNECT (OIDC)?
+========================================================================================
+
+Industry realized:
+
+"We need authentication too."
+
+Therefore:
+
+OpenID Connect (OIDC)
+
+was built on top of OAuth 2.0
+
+
+Formula
+
+OAuth 2.0
+     +
+Identity Layer
+     =
+OIDC
+
+
+OIDC adds:
+
+✅ ID Token
+✅ User Identity
+✅ Authentication
+
+
+Example
+
+With OIDC
+
+Google says:
+
+"This is Suprith"
+
+email:
+buddharthysuprith91@gmail.com
+
+subject:
+109748458419181729725
+
+
+
+========================================================================================
+PART 10 : MODERN REALITY
+========================================================================================
+
+Almost all:
+
+Google Login
+Microsoft Login
+Github Login
+Apple Login
+
+actually use:
+
+OAuth 2.0 + OIDC
+
+
+When people say:
+
+"OAuth Login"
+
+they usually mean:
+
+OIDC Authentication
+using OAuth Infrastructure
+
+
+
+========================================================================================
+PART 11 : OTHER AUTHENTICATION / AUTHORIZATION PROTOCOLS
+========================================================================================
+
+Before OAuth
+
+
+1. BASIC AUTHENTICATION
+
+username:password
+
+Base64 encoded
+
+
+Authorization:
+Basic YWRtaW46YWRtaW4=
+
+
+Problems
+
+❌ Password sent every request
+❌ No delegation
+❌ No SSO
+
+
+
+──────────────────────────────────
+
+2. FORM LOGIN
+
+Spring Form Login
+
+Browser
+    │
+    ▼
+
+Username Password
+
+    │
+    ▼
+
+Session
+
+Good for websites.
+
+Poor for API ecosystems.
+
+
+──────────────────────────────────
+
+3. SAML
+
+Security Assertion Markup Language
+
+Very popular in enterprises.
+
+Uses XML.
+
+
+Example
+
+Azure AD
+Okta
+ADFS
+
+
+Pros
+
+✅ Enterprise Ready
+✅ SSO
+
+
+Cons
+
+❌ XML Heavy
+❌ Very Complex
+
+
+Diagram
+
+User
+  │
+  ▼
+
+Azure AD
+
+  │ SAML Assertion
+  ▼
+
+Application
+
+
+
+──────────────────────────────────
+
+4. OAuth 2.0
+
+Token Based
+
+JSON
+
+API Friendly
+
+Mobile Friendly
+
+
+Best for:
+
+✅ APIs
+✅ Mobile Apps
+✅ Cloud Applications
+
+
+
+──────────────────────────────────
+
+5. OpenID Connect
+
+Built above OAuth
+
+Most popular today.
+
+
+Google Login
+
+Microsoft Login
+
+Github Login
+
+
+all use OIDC.
+
+
+
+──────────────────────────────────
+
+6. Kerberos
+
+Microsoft Active Directory
+
+Ticket Based Authentication
+
+
+Used heavily in:
+
+Windows Enterprises
+
+
+Pros
+
+✅ Strong security
+
+Cons
+
+❌ Difficult internet use
+
+
+
+──────────────────────────────────
+
+7. LDAP
+
+Directory Protocol
+
+Not authentication protocol itself.
+
+Stores identities.
+
+
+Commonly used with:
+
+Active Directory
+
+
+Example
+
+Corporate Employee Login
+
+
+
+========================================================================================
+PART 12 : MARKET COMPARISON
+========================================================================================
+
+┌────────────────────┬──────────────┬───────────────┬──────────────┐
+│ Protocol           │ AuthN        │ AuthZ         │ SSO          │
+├────────────────────┼──────────────┼───────────────┼──────────────┤
+│ Basic Auth         │ Yes          │ No            │ No           │
+│ Form Login         │ Yes          │ No            │ No           │
+│ LDAP               │ Partial      │ No            │ Limited      │
+│ Kerberos           │ Yes          │ Limited       │ Yes          │
+│ SAML               │ Yes          │ Yes           │ Yes          │
+│ OAuth2             │ No           │ Yes           │ Limited      │
+│ OpenID Connect     │ Yes          │ Yes           │ Yes          │
+└────────────────────┴──────────────┴───────────────┴──────────────┘
+
+
+
+========================================================================================
+PART 13 : WHY DID OAUTH WIN?
+========================================================================================
+
+Because modern systems need:
+
+✅ Mobile Apps
+
+✅ SPAs
+
+✅ Microservices
+
+✅ APIs
+
+✅ Cloud Platforms
+
+✅ Social Login
+
+✅ Identity Federation
+
+✅ Short-Lived Tokens
+
+✅ Zero Password Sharing
+
+
+OAuth was designed exactly for this world.
+
+
+SAML dominated:
+
+2005-2015
+
+OAuth + OIDC dominate:
+
+2015-Present
+
+
+
+========================================================================================
+PART 14 : WHAT SPRING SECURITY DOES INTERNALLY
+========================================================================================
+
+
+oauth2Login()
+        │
+        ▼
+
+OAuth2AuthorizationRequestRedirectFilter
+
+        │
+        ▼
+
+Google Login
+
+        │
+        ▼
+
+Authorization Code
+
+        │
+        ▼
+
+OAuth2LoginAuthenticationFilter
+
+        │
+        ▼
+
+OidcAuthorizationCodeAuthenticationProvider
+
+        │
+        ▼
+
+ID Token Validation
+
+        │
+        ▼
+
+OAuth2AuthenticationToken
+
+        │
+        ▼
+
+SecurityContext
+
+        │
+        ▼
+
+OAuthSuccessHandler
+
+        │
+        ▼
+
+Generate Internal JWT
+
+        │
+        ▼
+
+JWT Filter
+
+        │
+        ▼
+
+Protected APIs
+
+
+
+========================================================================================
+INTERVIEW ANSWER
+========================================================================================
+
+OAuth (Open Authorization) is a delegated authorization protocol that allows an application to access protected resources on behalf of a user without exposing the user's password. OAuth was created to solve the problem of password sharing between applications. Modern identity systems use OpenID Connect (OIDC) on top of OAuth 2.0 to provide both authentication and authorization. Competing technologies include Basic Authentication, Form Login, SAML, Kerberos, and LDAP, but OAuth/OIDC became the industry standard because they support Single Sign-On, mobile applications, APIs, microservices, cloud-native architectures, federated identity, scoped permissions, token-based security, and passwordless delegation.

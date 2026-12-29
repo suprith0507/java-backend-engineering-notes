@@ -1,0 +1,822 @@
+🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦
+█        SPRING SECURITY - REQUEST MATCHERS vs METHOD SECURITY        █
+🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦🟦
+
+🟩 1. WHAT IS requestMatchers() ?
+
+requestMatchers() is a URL LEVEL AUTHORIZATION mechanism.
+
+It decides:
+
+✅ Which URL can be accessed
+✅ Which role can access it
+✅ Which authority can access it
+✅ Whether authentication is required
+
+Example:
+
+http
+ |
+ +-- /api/admin/**
+ |
+ +-- /api/user/**
+ |
+ +-- /api/public/**
+
+Spring Security checks URL before Controller execution.
+
+Example:
+
+@Bean
+SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+
+    http.authorizeHttpRequests(auth -> auth
+
+        .requestMatchers("/api/public/**")
+            .permitAll()
+
+        .requestMatchers("/api/user/**")
+            .hasRole("USER")
+
+        .requestMatchers("/api/admin/**")
+            .hasRole("ADMIN")
+
+        .anyRequest()
+            .authenticated()
+    );
+
+    return http.build();
+}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟩 2. hasRole() vs hasAuthority()
+
+Most misunderstood topic in Spring Security.
+
+Example User:
+
+Username : john
+
+Authorities:
+
+ROLE_ADMIN
+READ_CUSTOMER
+WRITE_CUSTOMER
+DELETE_CUSTOMER
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟨 hasRole()
+
+.requestMatchers("/admin/**")
+.hasRole("ADMIN")
+
+Internally Spring converts:
+
+ADMIN
+  ↓
+ROLE_ADMIN
+
+Actual check:
+
+authentication.getAuthorities()
+       .contains("ROLE_ADMIN")
+
+Equivalent:
+
+.hasAuthority("ROLE_ADMIN")
+
+Both are same.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟨 hasAuthority()
+
+.requestMatchers("/customer/read")
+.hasAuthority("READ_CUSTOMER")
+
+No ROLE prefix attached.
+
+Checks exact authority.
+
+authentication.getAuthorities()
+      .contains("READ_CUSTOMER")
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟨 Difference
+
+hasRole("ADMIN")
+         ↓
+ROLE_ADMIN
+
+hasAuthority("ADMIN")
+         ↓
+ADMIN
+
+hasAuthority("ROLE_ADMIN")
+         ↓
+ROLE_ADMIN
+
+Thus:
+
+hasRole("ADMIN")
+=
+hasAuthority("ROLE_ADMIN")
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟩 3. WHY METHOD LEVEL SECURITY WHEN requestMatchers EXIST ?
+
+Many developers think:
+
+"URL is secured already.
+Why secure service methods?"
+
+Because URLs are NOT the only entry point.
+
+Example:
+
+Controller A
+    ↓
+Service
+
+Controller B
+    ↓
+Service
+
+Scheduler
+    ↓
+Service
+
+Kafka Consumer
+    ↓
+Service
+
+REST Endpoint
+    ↓
+Service
+
+Batch Job
+    ↓
+Service
+
+Method can be reached through many paths.
+
+Only securing URL is NOT enough.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟥 Security Problem
+
+@Controller
+class EmployeeController {
+
+    @GetMapping("/employees")
+    public List<Employee> getEmployees() {
+
+        return employeeService.getEmployees();
+    }
+}
+
+Service:
+
+@Service
+class EmployeeService {
+
+    public List<Employee> getEmployees() {
+        ...
+    }
+}
+
+Suppose tomorrow another controller gets added:
+
+@RestController
+class InternalController {
+
+    @GetMapping("/internal/employees")
+    public List<Employee> getEmployees() {
+
+        return employeeService.getEmployees();
+    }
+}
+
+Developer forgot requestMatcher.
+
+Now anyone can access employee data.
+
+Method Security prevents this.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟩 URL Security → OUTSIDE WALL
+
+🟩 Method Security → INSIDE VAULT
+
+Architecture:
+
+┌─────────────────────────────────────┐
+│ INTERNET                            │
+└──────────────┬──────────────────────┘
+               │
+               ▼
+     Spring Security Filters
+               │
+               ▼
+      requestMatchers()
+               │
+               ▼
+        Controller Layer
+               │
+               ▼
+     Method Security Layer
+               │
+               ▼
+          Service Layer
+               │
+               ▼
+            Database
+
+requestMatchers = Gate Security
+
+Method Security = Vault Security
+
+Best Practice:
+Use BOTH.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟩 COMPLETE REQUEST FLOW WITH requestMatchers ONLY
+
+Browser
+   │
+   ▼
+Tomcat
+   │
+   ▼
+SecurityFilterChain
+   │
+   ▼
+Authentication Filters
+   │
+   ▼
+JWT Filter / OAuth Filter
+   │
+   ▼
+Authentication Created
+   │
+   ▼
+AuthorizationFilter
+   │
+   ▼
+requestMatcher Check
+   │
+   ▼
+PASS ?
+   │
+   ├── NO
+   │      ↓
+   │    403
+   │
+   └── YES
+           ↓
+DispatcherServlet
+           ↓
+Controller
+           ↓
+Service
+           ↓
+Repository
+           ↓
+Response
+
+No security checks after controller.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟩 COMPLETE REQUEST FLOW WITH ONLY METHOD SECURITY
+
+Browser
+   │
+   ▼
+Tomcat
+   │
+   ▼
+Security Filters
+   │
+   ▼
+Authentication Completed
+   │
+   ▼
+DispatcherServlet
+   │
+   ▼
+Controller
+   │
+   ▼
+Service Method Called
+   │
+   ▼
+Method Security Interceptor
+   │
+   ▼
+@PreAuthorize()
+@Secured()
+@RolesAllowed()
+   │
+   ▼
+PASS ?
+   │
+   ├── NO
+   │      ↓
+   │     403
+   │
+   └── YES
+           ↓
+Repository
+           ↓
+Response
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟩 COMPLETE FLOW WITH BOTH
+
+Browser
+   │
+   ▼
+SecurityFilterChain
+   │
+   ▼
+Authentication
+   │
+   ▼
+requestMatchers()
+   │
+   ▼
+PASS ?
+   │
+   ├── NO → 403
+   │
+   └── YES
+           ↓
+DispatcherServlet
+           ↓
+Controller
+           ↓
+Method Security Interceptor
+           ↓
+@PreAuthorize()
+           ↓
+PASS ?
+           │
+           ├── NO → 403
+           │
+           └── YES
+                   ↓
+Service
+                   ↓
+Repository
+                   ↓
+Response
+
+TWO LEVEL SECURITY.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟩 ENABLE METHOD SECURITY
+
+Spring Security 6+
+
+@Configuration
+@EnableMethodSecurity
+public class SecurityConfig {
+
+}
+
+Internally enables:
+
+✅ @PreAuthorize
+✅ @PostAuthorize
+✅ @PreFilter
+✅ @PostFilter
+✅ @Secured
+✅ @RolesAllowed
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 METHOD SECURITY ANNOTATIONS
+
+1. @PreAuthorize
+2. @PostAuthorize
+3. @PreFilter
+4. @PostFilter
+5. @Secured
+6. @RolesAllowed
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟩 @PreAuthorize
+
+Most powerful annotation.
+
+Runs BEFORE method execution.
+
+Example:
+
+@PreAuthorize("hasRole('ADMIN')")
+public void deleteUser() {
+
+}
+
+Flow:
+
+Method Called
+      ↓
+PreAuthorize Check
+      ↓
+Allowed ?
+      ↓
+Method Executes
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟨 Common Expressions
+
+@PreAuthorize("isAuthenticated()")
+
+@PreAuthorize("isFullyAuthenticated()")
+
+@PreAuthorize("permitAll()")
+
+@PreAuthorize("denyAll()")
+
+@PreAuthorize("hasRole('ADMIN')")
+
+@PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
+
+@PreAuthorize("hasAuthority('READ_CUSTOMER')")
+
+@PreAuthorize("hasAnyAuthority('READ','WRITE')")
+
+@PreAuthorize("authentication.name=='john'")
+
+@PreAuthorize("principal.username=='john'")
+
+@PreAuthorize("#id == authentication.principal.id")
+
+@PreAuthorize("#username == authentication.name")
+
+@PreAuthorize("hasRole('ADMIN') and hasAuthority('DELETE_USER')")
+
+@PreAuthorize("hasRole('ADMIN') or hasRole('MANAGER')")
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟩 Method Parameter Usage
+
+@PreAuthorize("#userId == authentication.principal.id")
+public User getUser(Long userId) {
+
+}
+
+If:
+
+userId = 10
+
+loggedInUserId = 10
+
+PASS
+
+Else
+
+403
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟩 Bean Invocation
+
+@Component
+public class SecurityUtil {
+
+    public boolean canAccess(Long id) {
+
+        ...
+    }
+}
+
+Usage:
+
+@PreAuthorize("@securityUtil.canAccess(#id)")
+public Employee getEmployee(Long id) {
+
+}
+
+Spring invokes bean method.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟩 @PostAuthorize
+
+Runs AFTER method execution.
+
+Method executes first.
+
+Then authorization happens.
+
+Example:
+
+@PostAuthorize(
+"returnObject.owner == authentication.name"
+)
+public Employee getEmployee(Long id) {
+
+}
+
+Flow:
+
+Method Executes
+       ↓
+Object Returned
+       ↓
+Security Check
+       ↓
+Owner Match ?
+       ↓
+Return Result
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟨 Access Returned Object
+
+@PostAuthorize(
+"returnObject.createdBy == authentication.name"
+)
+
+returnObject = method return value
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟩 @PreFilter
+
+Filters input collection BEFORE method execution.
+
+Example:
+
+@PreFilter(
+"value='filterObject.owner == authentication.name'"
+)
+public void process(List<Employee> employees){
+
+}
+
+Before:
+
+[A,B,C,D]
+
+After:
+
+[A,C]
+
+Method receives only allowed items.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟩 @PostFilter
+
+Filters output collection AFTER execution.
+
+Example:
+
+@PostFilter(
+"filterObject.owner == authentication.name"
+)
+public List<Employee> employees(){
+
+}
+
+Method returns:
+
+[A,B,C,D]
+
+After filtering:
+
+[A,C]
+
+User sees only own data.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟩 @Secured
+
+Older annotation.
+
+Only role checks.
+
+Example:
+
+@Secured("ROLE_ADMIN")
+
+public void deleteUser() {
+
+}
+
+Multiple roles:
+
+@Secured({
+"ROLE_ADMIN",
+"ROLE_MANAGER"
+})
+
+Limitations:
+
+❌ No SpEL
+❌ No method params
+❌ No logical checks
+❌ No return object checks
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟩 @RolesAllowed
+
+JSR-250 Standard.
+
+Requires:
+
+@EnableMethodSecurity(jsr250Enabled = true)
+
+Usage:
+
+@RolesAllowed("ADMIN")
+
+public void createUser() {
+
+}
+
+Equivalent:
+
+@PreAuthorize("hasRole('ADMIN')")
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟨 Comparison
+
+@PreAuthorize     ✅ Most Powerful
+@PostAuthorize    ✅ Return Value Security
+@PreFilter        ✅ Input Filtering
+@PostFilter       ✅ Output Filtering
+@Secured          ✅ Simple Role Check
+@RolesAllowed     ✅ JSR Standard
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 WHAT HAPPENS INTERNALLY ?
+
+@EnableMethodSecurity
+        │
+        ▼
+Creates AOP Proxy
+        │
+        ▼
+Your Service Bean
+        │
+        ▼
+MethodSecurityInterceptor
+        │
+        ▼
+AuthorizationManager
+        │
+        ▼
+SpEL Evaluation
+        │
+        ▼
+AccessDecision
+
+Actual Flow:
+
+Controller
+     │
+     ▼
+Proxy Object
+     │
+     ▼
+MethodSecurityInterceptor
+     │
+     ▼
+PreAuthorizeAuthorizationManager
+     │
+     ▼
+Expression Handler
+     │
+     ▼
+SecurityContextHolder
+     │
+     ▼
+Authentication
+     │
+     ▼
+ALLOW / DENY
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟦 COMPLETE REAL WORLD EXAMPLE
+
+@RestController
+@RequestMapping("/employees")
+public class EmployeeController {
+
+    @GetMapping("/{id}")
+    public Employee getEmployee(
+            @PathVariable Long id) {
+
+        return service.getEmployee(id);
+    }
+}
+
+@Service
+public class EmployeeService {
+
+    @PreAuthorize(
+      "hasRole('ADMIN') or #id == authentication.principal.id"
+    )
+    public Employee getEmployee(Long id) {
+
+         return repository.findById(id).orElseThrow();
+    }
+
+    @PreAuthorize("hasAuthority('WRITE_EMPLOYEE')")
+    public void createEmployee(Employee employee){
+
+    }
+
+    @Secured("ROLE_ADMIN")
+    public void deleteEmployee(Long id){
+
+    }
+
+    @RolesAllowed("MANAGER")
+    public void approveEmployee(Long id){
+
+    }
+
+    @PostAuthorize(
+      "returnObject.owner == authentication.name"
+    )
+    public Employee getPrivateEmployee(Long id){
+
+         return repository.findById(id).orElseThrow();
+    }
+
+    @PostFilter(
+      "filterObject.owner == authentication.name"
+    )
+    public List<Employee> getAllEmployees(){
+
+         return repository.findAll();
+    }
+}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🟩 RECOMMENDED ENTERPRISE APPROACH
+
+SecurityFilterChain
+
+.requestMatchers("/public/**").permitAll()
+.requestMatchers("/admin/**").hasRole("ADMIN")
+.requestMatchers("/employee/**").authenticated()
+
+            +
+            +
+            +
+
+@EnableMethodSecurity
+
+@Service
+
+@PreAuthorize(...)
+@PostAuthorize(...)
+@PostFilter(...)
+@Secured(...)
+
+Reason:
+
+Layer 1 = URL Protection
+Layer 2 = Business Protection
+
+🏆 BEST PRACTICE
+
+requestMatchers()  → Who can enter the building
+@PreAuthorize()    → Which room they can enter
+@PostAuthorize()   → Whether they can see returned data
+@PostFilter()      → Which returned records they can see
+@PreFilter()       → Which input records they can send
+@Secured()         → Simple role checks
+@RolesAllowed()    → Standardized role checks
+
+ENTERPRISE APPLICATIONS ALMOST ALWAYS USE:
+✅ requestMatchers()
+✅ JWT/OAuth Authentication
+✅ @EnableMethodSecurity
+✅ @PreAuthorize()
+Together for defense in depth.

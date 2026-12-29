@@ -1,0 +1,705 @@
+╔════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║                                                                                                    ║
+║          🟦 FILTER CHAINS FOR USERNAME/PASSWORD LOGIN vs OAUTH2/OIDC LOGIN                         ║
+║                                                                                                    ║
+║               WHAT FILTERS EXECUTE ? WHEN ? AND WHY ?                                              ║
+║                                                                                                    ║
+╚════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 FIRST IMPORTANT CONCEPT
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+Many developers think:
+
+Form Login
+and
+OAuth Login
+
+have completely different filter chains.
+
+
+That is NOT true.
+
+
+Spring executes:
+
+┌────────────────────────────┐
+│ SAME FILTER CHAIN          │
+└─────────────┬──────────────┘
+              │
+              ▼
+
+Different Filters Become Active
+
+based on URL pattern.
+
+
+
+Think about it as:
+
+
+┌────────────┐
+│ Request A  │
+└─────┬──────┘
+      │
+      ▼
+
+Filter 1 ✅
+Filter 2 ✅
+Filter 3 ✅
+Filter 4 ❌
+Filter 5 ❌
+
+
+
+vs
+
+
+
+┌────────────┐
+│ Request B  │
+└─────┬──────┘
+      │
+      ▼
+
+Filter 1 ✅
+Filter 2 ✅
+Filter 3 ✅
+Filter 4 ✅
+Filter 5 ✅
+
+
+
+The same chain exists.
+
+Different filters activate.
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 FORM LOGIN FILTER CHAIN
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+Suppose:
+
+
+POST /login
+
+
+username=admin
+
+password=Welcome@123
+
+
+
+Flow
+
+
+┌─────────────┐
+│ Browser     │
+└──────┬──────┘
+       │
+       ▼
+
+POST /login
+
+       │
+       ▼
+
+┌──────────────────────────┐
+│ DisableEncodeUrlFilter   │
+└────────────┬─────────────┘
+             │
+             ▼
+
+┌──────────────────────────┐
+│ SecurityContextHolder    │
+└────────────┬─────────────┘
+             │
+             ▼
+
+┌──────────────────────────┐
+│ LogoutFilter             │
+└────────────┬─────────────┘
+             │
+             ▼
+
+┌──────────────────────────┐
+│ UsernamePassword         │
+│ AuthenticationFilter     │
+└────────────┬─────────────┘
+             │
+             ▼
+
+AuthenticationManager
+
+             │
+             ▼
+
+ProviderManager
+
+             │
+             ▼
+
+DaoAuthenticationProvider
+
+             │
+             ▼
+
+UserDetailsService
+
+             │
+             ▼
+
+Database
+
+             │
+             ▼
+
+Authenticated User
+
+             │
+             ▼
+
+SecurityContext
+
+             │
+             ▼
+
+HttpSession
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟩 VERY IMPORTANT
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+In Form Login
+
+Authentication starts here:
+
+
+┌─────────────────────────────┐
+│ UsernamePasswordAuthFilter  │
+└──────────────┬──────────────┘
+               │
+               ▼
+
+AuthenticationManager
+
+
+
+because username and password already exist.
+
+
+
+Browser supplied:
+
+
+username
+
+password
+
+
+
+Therefore AuthenticationManager can start immediately.
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 FORM LOGIN COMPLETE FLOW
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+┌──────────┐
+│ Browser  │
+└────┬─────┘
+     │ username/password
+     ▼
+
+┌──────────────────────────┐
+│ UsernamePasswordFilter   │
+└────────────┬─────────────┘
+             │
+             ▼
+
+┌──────────────────────────┐
+│ AuthenticationManager    │
+└────────────┬─────────────┘
+             │
+             ▼
+
+┌──────────────────────────┐
+│ ProviderManager          │
+└────────────┬─────────────┘
+             │
+             ▼
+
+┌──────────────────────────┐
+│ DaoAuthProvider          │
+└────────────┬─────────────┘
+             │
+             ▼
+
+┌──────────────────────────┐
+│ UserDetailsService       │
+└────────────┬─────────────┘
+             │
+             ▼
+
+┌──────────────────────────┐
+│ Database                 │
+└──────────────────────────┘
+
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 OAUTH2 / OIDC LOGIN FILTER CHAIN
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+
+Now compare with
+
+
+GET
+
+/oauth2/authorization/google
+
+
+
+Flow
+
+
+┌──────────┐
+│ Browser  │
+└────┬─────┘
+     │
+     ▼
+
+/oauth2/authorization/google
+
+     │
+     ▼
+
+┌────────────────────────────────────┐
+│ DisableEncodeUrlFilter             │
+└────────────────┬───────────────────┘
+                 │
+                 ▼
+
+┌────────────────────────────────────┐
+│ SecurityContextHolderFilter        │
+└────────────────┬───────────────────┘
+                 │
+                 ▼
+
+┌────────────────────────────────────┐
+│ LogoutFilter                       │
+└────────────────┬───────────────────┘
+                 │
+                 ▼
+
+┌────────────────────────────────────┐
+│ OAuth2AuthorizationRequest         │
+│ RedirectFilter                     │
+└────────────────┬───────────────────┘
+                 │
+                 ▼
+
+Generate State
+
+Generate Nonce
+
+Generate PKCE
+
+Store Session
+
+Redirect Google
+
+
+
+NO AuthenticationManager YET
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟥 MOST IMPORTANT DIFFERENCE
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+During:
+
+
+/oauth2/authorization/google
+
+
+there is NO
+
+
+AuthenticationManager
+
+NO
+
+ProviderManager
+
+NO
+
+OidcAuthenticationProvider
+
+
+
+running yet.
+
+
+
+Reason:
+
+
+
+What should they authenticate?
+
+
+
+No code
+
+No token
+
+No user
+
+No id token
+
+No access token
+
+
+
+exist yet.
+
+
+
+So authentication is impossible.
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 GOOGLE AUTHENTICATES USER
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+
+Spring redirects here
+
+
+┌──────────────┐
+│ Google       │
+└──────┬───────┘
+       │
+       ▼
+
+Username
+
+Password
+
+MFA
+
+Consent
+
+
+
+Google authenticates user.
+
+
+Spring waits.
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 GOOGLE RETURNS AUTHORIZATION CODE
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+
+Request
+
+
+GET
+
+/login/oauth2/code/google
+
+
+
+NOW things become interesting.
+
+
+Flow
+
+
+┌─────────────┐
+│ Browser     │
+└─────┬───────┘
+      │
+      ▼
+
+/login/oauth2/code/google
+
+      │
+      ▼
+
+┌───────────────────────────────┐
+│ OAuth2LoginAuthentication     │
+│ Filter                        │
+└───────────────┬───────────────┘
+                │
+                ▼
+
+Create
+
+OAuth2LoginAuthenticationToken
+
+
+
+NOW AuthenticationManager can finally run.
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 OAUTH AUTHENTICATION PHASE
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+
+┌──────────────────────────────┐
+│ OAuth2LoginAuthFilter        │
+└──────────────┬───────────────┘
+               │
+               ▼
+
+┌──────────────────────────────┐
+│ AuthenticationManager        │
+└──────────────┬───────────────┘
+               │
+               ▼
+
+┌──────────────────────────────┐
+│ ProviderManager              │
+└──────────────┬───────────────┘
+               │
+               ▼
+
+
+┌──────────────────────────────┐
+│ OAuth2LoginAuthProvider      │
+└──────────────┬───────────────┘
+               │
+               ▼
+
+
+┌──────────────────────────────┐
+│ OidcAuthorizationCode        │
+│ AuthenticationProvider       │
+└──────────────┬───────────────┘
+               │
+               ▼
+
+Google Token Endpoint
+
+               │
+               ▼
+
+Access Token
+
+ID Token
+
+Refresh Token
+
+               │
+               ▼
+
+Validate Signature
+
+               │
+               ▼
+
+Create OidcUser
+
+               │
+               ▼
+
+OAuth2AuthenticationToken
+
+               │
+               ▼
+
+SecurityContext
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 SIDE BY SIDE COMPARISON
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+
+FORM LOGIN
+
+
+Browser
+   │
+   ▼
+
+UsernamePasswordFilter
+
+   │
+   ▼
+
+AuthenticationManager
+
+   │
+   ▼
+
+ProviderManager
+
+   │
+   ▼
+
+DaoAuthenticationProvider
+
+   │
+   ▼
+
+Database
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────
+
+
+
+
+OAUTH LOGIN
+
+
+Browser
+   │
+   ▼
+
+OAuth2AuthorizationRequestFilter
+
+   │
+   ▼
+
+Generate State
+
+Generate Nonce
+
+Generate PKCE
+
+   │
+   ▼
+
+Redirect Google
+
+   │
+   ▼
+
+Google Login
+
+   │
+   ▼
+
+Authorization Code
+
+   │
+   ▼
+
+OAuth2LoginAuthenticationFilter
+
+   │
+   ▼
+
+AuthenticationManager
+
+   │
+   ▼
+
+ProviderManager
+
+   │
+   ▼
+
+OidcAuthorizationCodeAuthenticationProvider
+
+   │
+   ▼
+
+Google Token Exchange
+
+   │
+   ▼
+
+ID Token Validation
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 FILTERS UNIQUE TO FORM LOGIN
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+┌────────────────────────────────────────┐
+│ UsernamePasswordAuthenticationFilter   │
+└────────────────────────────────────────┘
+
+Handles:
+
+POST /login
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟨 FILTERS UNIQUE TO OAUTH2 LOGIN
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+┌────────────────────────────────────────┐
+│ OAuth2AuthorizationRequest             │
+│ RedirectFilter                         │
+└────────────────────────────────────────┘
+
+
+Handles:
+
+/oauth2/authorization/google
+
+
+
+──────────────────────────────────
+
+
+┌────────────────────────────────────────┐
+│ OAuth2LoginAuthenticationFilter        │
+└────────────────────────────────────────┘
+
+
+Handles:
+
+/login/oauth2/code/google
+
+
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+🟦 ULTIMATE INTERVIEW ANSWER
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+
+For username/password login, the key filter is UsernamePasswordAuthenticationFilter. It extracts the username and password from the HTTP request and immediately invokes AuthenticationManager, which delegates to ProviderManager and then DaoAuthenticationProvider.
+
+For OAuth2/OIDC login, authentication cannot begin immediately because there is no username, password, authorization code, access token, or ID token available yet. Therefore Spring first executes OAuth2AuthorizationRequestRedirectFilter, which generates state, nonce, PKCE, stores the authorization request in the session, and redirects the user to Google. After Google authenticates the user and returns an authorization code, OAuth2LoginAuthenticationFilter creates an OAuth2LoginAuthenticationToken and finally invokes AuthenticationManager, which delegates to OAuth2LoginAuthenticationProvider and OidcAuthorizationCodeAuthenticationProvider to complete OIDC authentication.

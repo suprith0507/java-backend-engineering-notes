@@ -1,0 +1,1100 @@
+╔════════════════════════════════════════════════════════════════════════════════════════════════════╗
+║                                                                                                    ║
+║                    🟦 ALL 4 JWT ARCHITECTURE COMBINATIONS                                           ║
+║                                                                                                    ║
+║      TOKEN GENERATION                    TOKEN VALIDATION                                           ║
+║      ────────────────                    ────────────────                                           ║
+║                                                                                                    ║
+║      CASE 1 : Form Login                 + Custom JWT Filter                                       ║
+║      CASE 2 : OAuth2 Login               + Custom JWT Filter                                       ║
+║      CASE 3 : Form Login                 + oauth2ResourceServer()                                  ║
+║      CASE 4 : OAuth2 Login               + oauth2ResourceServer()                                  ║
+║                                                                                                    ║
+╚════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+
+
+
+####################################################################################################
+####################################################################################################
+##
+## CASE 1
+## FORM LOGIN + CUSTOM JWT FILTER
+##
+####################################################################################################
+####################################################################################################
+
+
+====================================================================================================
+🟨 HIGH LEVEL FLOW
+====================================================================================================
+
+
+Username/Password
+
+      │
+
+      ▼
+
+DaoAuthenticationProvider
+
+      │
+
+      ▼
+
+Generate JWT
+
+      │
+
+      ▼
+
+JWT Filter
+
+      │
+
+      ▼
+
+SecurityContext
+
+      │
+
+      ▼
+
+Controller
+
+
+
+====================================================================================================
+🟨 LOGIN CONTROLLER
+====================================================================================================
+
+@RestController
+@RequiredArgsConstructor
+public class AuthController {
+
+    private final AuthenticationManager
+                authenticationManager;
+
+    private final JWTService jwtService;
+
+    @PostMapping("/login")
+    public String login(
+            @RequestBody LoginRequest request) {
+
+        Authentication auth =
+            authenticationManager.authenticate(
+
+                new UsernamePasswordAuthenticationToken(
+                    request.getUsername(),
+                    request.getPassword()
+                ));
+
+        return jwtService
+                .generateToken(
+                    request.getUsername());
+    }
+}
+
+
+
+====================================================================================================
+🟨 INTERNAL LOGIN FLOW
+====================================================================================================
+
+
+POST /login
+
+   │
+
+   ▼
+
+AuthenticationManager
+
+   │
+
+   ▼
+
+ProviderManager
+
+   │
+
+   ▼
+
+DaoAuthenticationProvider
+
+   │
+
+   ▼
+
+UserDetailsService
+
+   │
+
+   ▼
+
+Database
+
+   │
+
+   ▼
+
+Authentication Success
+
+   │
+
+   ▼
+
+generateToken()
+
+   │
+
+   ▼
+
+JWT Returned
+
+
+
+====================================================================================================
+🟨 JWT VALIDATION
+====================================================================================================
+
+@Component
+@RequiredArgsConstructor
+public class JWTFilter
+        extends OncePerRequestFilter {
+
+    private final JWTService jwtService;
+
+    private final UserDetailsService
+            userDetailsService;
+
+    @Override
+    protected void doFilterInternal(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            FilterChain filterChain)
+            throws IOException,
+                   ServletException {
+
+        String authHeader =
+                request.getHeader(
+                    "Authorization");
+
+        if(authHeader != null &&
+           authHeader.startsWith("Bearer ")) {
+
+            String token =
+                    authHeader.substring(7);
+
+            String username =
+                    jwtService
+                      .extractUsername(token);
+
+            UserDetails user =
+                    userDetailsService
+                       .loadUserByUsername(
+                           username);
+
+            Authentication auth =
+               new UsernamePasswordAuthenticationToken(
+                    user,
+                    null,
+                    user.getAuthorities());
+
+            SecurityContextHolder
+                    .getContext()
+                    .setAuthentication(auth);
+        }
+
+        filterChain.doFilter(
+                request,
+                response);
+    }
+}
+
+
+
+====================================================================================================
+🟨 REQUEST FLOW
+====================================================================================================
+
+
+Bearer JWT
+
+     │
+
+     ▼
+
+JWTFilter
+
+     │
+
+     ▼
+
+JWTService
+
+     │
+
+     ▼
+
+UserDetailsService
+
+     │
+
+     ▼
+
+SecurityContextHolder
+
+     │
+
+     ▼
+
+Controller
+
+
+
+AuthenticationManager
+
+❌ NOT USED
+
+
+ProviderManager
+
+❌ NOT USED
+
+
+
+
+####################################################################################################
+####################################################################################################
+##
+## CASE 2
+## OAUTH2 LOGIN + CUSTOM JWT FILTER
+##
+####################################################################################################
+####################################################################################################
+
+
+====================================================================================================
+🟨 HIGH LEVEL FLOW
+====================================================================================================
+
+
+Google Login
+
+      │
+
+      ▼
+
+OidcAuthorizationCodeAuthenticationProvider
+
+      │
+
+      ▼
+
+Generate JWT
+
+      │
+
+      ▼
+
+JWT Filter
+
+      │
+
+      ▼
+
+SecurityContext
+
+      │
+
+      ▼
+
+Controller
+
+
+
+====================================================================================================
+🟨 SECURITY CONFIG
+====================================================================================================
+
+@Bean
+SecurityFilterChain security(
+        HttpSecurity http)
+        throws Exception {
+
+    return http
+
+      .oauth2Login(Customizer.withDefaults())
+
+      .addFilterBefore(
+          jwtFilter,
+          UsernamePasswordAuthenticationFilter.class)
+
+      .build();
+}
+
+
+
+====================================================================================================
+🟨 SUCCESS HANDLER
+====================================================================================================
+
+@Component
+@RequiredArgsConstructor
+public class OAuthSuccessHandler
+      extends SimpleUrlAuthenticationSuccessHandler {
+
+    private final JWTService jwtService;
+
+    @Override
+    public void onAuthenticationSuccess(
+
+            HttpServletRequest request,
+            HttpServletResponse response,
+            Authentication authentication)
+
+            throws IOException {
+
+        OidcUser oidcUser =
+            (OidcUser)
+            authentication.getPrincipal();
+
+        String email =
+                oidcUser.getEmail();
+
+        String jwt =
+                jwtService
+                    .generateToken(email);
+
+        Cookie cookie =
+                new Cookie(
+                    "accessToken",
+                    jwt);
+
+        response.addCookie(cookie);
+
+        response.sendRedirect("/home");
+    }
+}
+
+
+
+====================================================================================================
+🟨 LOGIN FLOW
+====================================================================================================
+
+
+/oauth2/authorization/google
+
+       │
+
+       ▼
+
+OAuth2AuthorizationRequestRedirectFilter
+
+       │
+
+       ▼
+
+Google Login
+
+       │
+
+       ▼
+
+Authorization Code
+
+       │
+
+       ▼
+
+OAuth2LoginAuthenticationFilter
+
+       │
+
+       ▼
+
+AuthenticationManager
+
+       │
+
+       ▼
+
+ProviderManager
+
+       │
+
+       ▼
+
+OidcAuthorizationCodeAuthenticationProvider
+
+       │
+
+       ▼
+
+OidcUser
+
+       │
+
+       ▼
+
+OAuthSuccessHandler
+
+       │
+
+       ▼
+
+Generate JWT
+
+       │
+
+       ▼
+
+Cookie Returned
+
+
+
+====================================================================================================
+🟨 JWT VALIDATION
+====================================================================================================
+
+
+Exactly SAME JWTFilter
+
+as CASE 1
+
+
+
+Bearer JWT
+
+     │
+
+     ▼
+
+JWTFilter
+
+     │
+
+     ▼
+
+SecurityContextHolder
+
+
+
+AuthenticationManager
+
+❌ NOT USED DURING VALIDATION
+
+
+
+
+####################################################################################################
+####################################################################################################
+##
+## CASE 3
+## FORM LOGIN + oauth2ResourceServer()
+##
+####################################################################################################
+####################################################################################################
+
+
+====================================================================================================
+🟨 HIGH LEVEL FLOW
+====================================================================================================
+
+
+Username/Password
+
+      │
+
+      ▼
+
+DaoAuthenticationProvider
+
+      │
+
+      ▼
+
+Generate JWT
+
+      │
+
+      ▼
+
+oauth2ResourceServer()
+
+      │
+
+      ▼
+
+SecurityContext
+
+      │
+
+      ▼
+
+Controller
+
+
+
+====================================================================================================
+🟨 LOGIN CONTROLLER
+====================================================================================================
+
+
+Exactly SAME as CASE 1
+
+
+@PostMapping("/login")
+public String login(
+        @RequestBody LoginRequest request) {
+
+    Authentication auth =
+        authenticationManager.authenticate(
+
+            new UsernamePasswordAuthenticationToken(
+                request.getUsername(),
+                request.getPassword()));
+
+    return jwtService.generateToken(
+            request.getUsername());
+}
+
+
+
+====================================================================================================
+🟨 SECURITY CONFIG
+====================================================================================================
+
+@Bean
+SecurityFilterChain security(
+    HttpSecurity http)
+    throws Exception {
+
+    return http
+
+        .csrf(csrf ->
+            csrf.disable())
+
+        .oauth2ResourceServer(
+            oauth ->
+                oauth.jwt(
+                    Customizer.withDefaults()))
+
+        .authorizeHttpRequests(auth ->
+            auth.anyRequest()
+                .authenticated())
+
+        .build();
+}
+
+
+
+====================================================================================================
+🟨 JWT DECODER
+====================================================================================================
+
+@Bean
+public JwtDecoder jwtDecoder() {
+
+    SecretKey key =
+        Keys.hmacShaKeyFor(
+            Decoders.BASE64.decode(
+                    secret));
+
+    return NimbusJwtDecoder
+            .withSecretKey(key)
+            .build();
+}
+
+
+
+====================================================================================================
+🟨 VALIDATION FLOW
+====================================================================================================
+
+
+Bearer JWT
+
+      │
+
+      ▼
+
+BearerTokenAuthenticationFilter
+
+      │
+
+      ▼
+
+AuthenticationManager
+
+      │
+
+      ▼
+
+ProviderManager
+
+      │
+
+      ▼
+
+JwtAuthenticationProvider
+
+      │
+
+      ▼
+
+JwtDecoder
+
+      │
+
+      ▼
+
+JwtAuthenticationToken
+
+      │
+
+      ▼
+
+SecurityContextHolder
+
+      │
+
+      ▼
+
+Controller
+
+
+
+AuthenticationManager
+
+✅ USED
+
+
+ProviderManager
+
+✅ USED
+
+
+JwtAuthenticationProvider
+
+✅ USED
+
+
+
+
+####################################################################################################
+####################################################################################################
+##
+## CASE 4
+## OAUTH2 LOGIN + oauth2ResourceServer()
+##
+####################################################################################################
+####################################################################################################
+
+
+====================================================================================================
+🟨 THIS IS THE MOST MODERN ENTERPRISE DESIGN
+====================================================================================================
+
+
+
+Google Login
+
+       │
+
+       ▼
+
+OIDC Authentication
+
+       │
+
+       ▼
+
+Generate Internal JWT
+
+       │
+
+       ▼
+
+oauth2ResourceServer()
+
+       │
+
+       ▼
+
+Protected APIs
+
+
+
+====================================================================================================
+🟨 SECURITY CONFIG
+====================================================================================================
+
+@Bean
+SecurityFilterChain security(
+      HttpSecurity http)
+      throws Exception {
+
+    return http
+
+       .oauth2Login(oauth ->
+            oauth.successHandler(
+                oauthSuccessHandler))
+
+       .oauth2ResourceServer(
+            oauth ->
+                oauth.jwt(
+                    Customizer.withDefaults()))
+
+       .build();
+}
+
+
+
+====================================================================================================
+🟨 SUCCESS HANDLER
+====================================================================================================
+
+@Component
+@RequiredArgsConstructor
+public class OAuthSuccessHandler
+      extends SimpleUrlAuthenticationSuccessHandler {
+
+    private final JWTService jwtService;
+
+    @Override
+    public void onAuthenticationSuccess(
+
+            HttpServletRequest request,
+            HttpServletResponse response,
+            Authentication authentication)
+
+            throws IOException {
+
+        OidcUser oidcUser =
+                (OidcUser)
+                authentication.getPrincipal();
+
+        String email =
+                oidcUser.getEmail();
+
+        String token =
+                jwtService
+                     .generateToken(email);
+
+        Cookie cookie =
+                new Cookie(
+                        "accessToken",
+                        token);
+
+        cookie.setHttpOnly(true);
+
+        response.addCookie(cookie);
+
+        response.sendRedirect("/home");
+    }
+}
+
+
+
+====================================================================================================
+🟨 LOGIN FLOW
+====================================================================================================
+
+
+Angular
+
+    │
+
+    ▼
+
+Login With Google
+
+    │
+
+    ▼
+
+OAuth2AuthorizationRequestRedirectFilter
+
+    │
+
+    ▼
+
+Google Login
+
+    │
+
+    ▼
+
+Authorization Code
+
+    │
+
+    ▼
+
+OAuth2LoginAuthenticationFilter
+
+    │
+
+    ▼
+
+AuthenticationManager
+
+    │
+
+    ▼
+
+ProviderManager
+
+    │
+
+    ▼
+
+OidcAuthorizationCodeAuthenticationProvider
+
+    │
+
+    ▼
+
+OidcUser
+
+    │
+
+    ▼
+
+OAuthSuccessHandler
+
+    │
+
+    ▼
+
+Generate Internal JWT
+
+    │
+
+    ▼
+
+Cookie Returned
+
+
+
+====================================================================================================
+🟨 API VALIDATION FLOW
+====================================================================================================
+
+
+Bearer JWT
+
+      │
+
+      ▼
+
+BearerTokenAuthenticationFilter
+
+      │
+
+      ▼
+
+AuthenticationManager
+
+      │
+
+      ▼
+
+ProviderManager
+
+      │
+
+      ▼
+
+JwtAuthenticationProvider
+
+      │
+
+      ▼
+
+JwtDecoder
+
+      │
+
+      ▼
+
+JwtAuthenticationToken
+
+      │
+
+      ▼
+
+SecurityContextHolder
+
+      │
+
+      ▼
+
+Controller
+
+
+
+####################################################################################################
+####################################################################################################
+##
+## FINAL COMPARISON
+##
+####################################################################################################
+####################################################################################################
+
+
+CASE 1
+
+Username/Password
+      │
+      ▼
+DaoAuthenticationProvider
+      │
+      ▼
+Generate JWT
+      │
+      ▼
+JWTFilter
+      │
+      ▼
+SecurityContext
+
+
+
+AuthenticationManager During Validation
+
+❌ NO
+
+
+
+--------------------------------------------------------------------------------
+
+
+
+CASE 2
+
+Google Login
+      │
+      ▼
+OidcAuthorizationCodeAuthenticationProvider
+      │
+      ▼
+Generate JWT
+      │
+      ▼
+JWTFilter
+      │
+      ▼
+SecurityContext
+
+
+
+AuthenticationManager During Validation
+
+❌ NO
+
+
+
+--------------------------------------------------------------------------------
+
+
+
+CASE 3
+
+Username/Password
+      │
+      ▼
+DaoAuthenticationProvider
+      │
+      ▼
+Generate JWT
+      │
+      ▼
+oauth2ResourceServer()
+      │
+      ▼
+BearerTokenAuthenticationFilter
+      │
+      ▼
+AuthenticationManager
+      │
+      ▼
+ProviderManager
+      │
+      ▼
+JwtAuthenticationProvider
+      │
+      ▼
+SecurityContext
+
+
+
+AuthenticationManager During Validation
+
+✅ YES
+
+
+
+--------------------------------------------------------------------------------
+
+
+
+CASE 4  ⭐ ENTERPRISE RECOMMENDED
+
+Google Login
+      │
+      ▼
+OidcAuthorizationCodeAuthenticationProvider
+      │
+      ▼
+Generate Internal JWT
+      │
+      ▼
+oauth2ResourceServer()
+      │
+      ▼
+BearerTokenAuthenticationFilter
+      │
+      ▼
+AuthenticationManager
+      │
+      ▼
+ProviderManager
+      │
+      ▼
+JwtAuthenticationProvider
+      │
+      ▼
+SecurityContext
+      │
+      ▼
+Protected APIs
+
+
+
+AuthenticationManager During Validation
+
+✅ YES
+
+
+ProviderManager
+
+✅ YES
+
+
+AuthenticationProviders
+
+✅ YES
+
+
+Spring Standard Architecture
+
+✅ YES
+
+
+Modern OAuth2 + JWT Enterprise Design
+
+✅ YES
