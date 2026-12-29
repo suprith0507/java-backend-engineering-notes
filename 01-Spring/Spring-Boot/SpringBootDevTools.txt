@@ -1,0 +1,584 @@
+╔════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+                           🚀 SPRING BOOT DEVTOOLS - COMPLETE MASTER NOTES 🚀                                              
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 WHAT IS DEVTOOLS?                                                                                                      
+ Spring Boot DevTools is a development-time utility that improves developer productivity by providing automatic restart,  
+ faster restart, LiveReload support, template-cache disabling, development-friendly defaults, and automatic detection     
+ of classpath changes. It is intended ONLY for development and should not be used in production.                          
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 DEPENDENCY                                                                                                             
+ <dependency>                                                                                                              
+   <groupId>org.springframework.boot</groupId>                                                                             
+   <artifactId>spring-boot-devtools</artifactId>                                                                           
+   <scope>runtime</scope>                                                                                                  
+   <optional>true</optional>                                                                                               
+ </dependency>                                                                                                             
+                                                                                                                           
+ runtime  → Needed only while application is running                                                                       
+ optional → Prevents accidental inclusion in production                                                                    
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 WHY DEVTOOLS EXISTS?                                                                                                   
+ WITHOUT DEVTOOLS                                                                                                          
+ Code Change → Stop App → Start App → JVM Startup → Spring Startup → Hibernate Startup → Test                            
+                                                                                                                           
+ WITH DEVTOOLS                                                                                                             
+ Code Change → Save → Auto Restart → Test                                                                                  
+                                                                                                                           
+ Result: Faster development cycle and significantly improved productivity.  
+
+IF YOU remove something and add the samething again it wont reload . it looks for the changes in .class file and then only it will trigger.VVVVVIMP 
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 BIGGEST MISCONCEPTION                                                                                                  
+ "DevTools restarts for every key stroke."                                                                                 
+                                                                                                                           
+ ❌ FALSE                                                                                                                  
+                                                                                                                           
+ Example:                                                                                                                  
+ public ProductDTO getProductById(                                                                                         
+ public ProductDTO getProductById(Long id)                                                                                 
+ return repository.findById(id);                                                                                           
+                                                                                                                           
+ While typing, DevTools does NOTHING.                                                                                      
+                                                                                                                           
+ Actual Flow:                                                                                                              
+ Write Code → Save → Compile → .class File Changes → DevTools Detects Change → Restart                                    
+                                                                                                                           
+ No compilation = No restart                                                                                                
+ No classpath change = No restart                                                                                           
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 WHAT IF I PRESS CTRL+S MANY TIMES?                                                                                     
+                                                                                                                           
+ Scenario 1: Auto Build Disabled                                                                                            
+ Save → No Compilation → No Restart                                                                                         
+                                                                                                                           
+ Scenario 2: Auto Build Enabled                                                                                             
+ Save → Compilation → Restart                                                                                               
+                                                                                                                           
+ Enterprise teams either:                                                                                                   
+ a) Keep auto-build enabled for instant feedback                                                                            
+ b) Keep auto-build disabled and manually build when required                                                               
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 REQUIRED INTELLIJ SETTINGS                                                                                             
+ 1. File → Settings → Build, Execution, Deployment → Compiler                                                              
+    ✅ Build project automatically                                                                                         
+                                                                                                                           
+ 2. Ctrl + Shift + A → Registry                                                                                             
+    Search: compiler.automake.allow.when.app.running                                                                       
+    ✅ Enable it                                                                                                           
+                                                                                                                           
+    Why?                                                                                                                   
+    Running App → Save File → Auto Build → Updated .class Files → DevTools Restart                                         
+                                                                                                                           
+ 3. File → Settings → System Settings                                                                                      
+    ✅ Save files automatically if application is idle                                                                     
+                                                                                                                           
+ Minimum Setup:                                                                                                            
+ ✅ spring-boot-devtools dependency                                                                                         
+ ✅ Build project automatically                                                                                             
+ ✅ compiler.automake.allow.when.app.running                                                                                
+ ✅ Auto Save                                                                                                               
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 INTERNAL ARCHITECTURE (MOST IMPORTANT INTERVIEW TOPIC)                                                                 
+                                                                                                                           
+                                   SPRING BOOT APPLICATION                                                                 
+                                             │                                                                             
+                              ┌──────────────┴──────────────┐                                                              
+                              ▼                             ▼                                                              
+                    🟦 BASE CLASSLOADER            🟩 RESTART CLASSLOADER                                                  
+                    -------------------            ---------------------                                                   
+                    Spring Framework               Controllers                                                             
+                    Hibernate                      Services                                                                
+                    Third Party Jars               Repositories                                                            
+                    Libraries                      Entities                                                                
+                    Dependencies                   DTOs                                                                    
+                                                                                                                           
+                    Loaded Once                    Reloaded Frequently                                                     
+                    Never Reloaded                 Reloaded On Changes                                                     
+                                                                                                                           
+ This dual-classloader architecture is the secret behind DevTools performance.                                             
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 DOES DEVTOOLS RESTART THE ENTIRE APPLICATION?                                                                          
+                                                                                                                           
+ ⚠ VERY IMPORTANT INTERVIEW QUESTION                                                                                       
+                                                                                                                           
+ DevTools DOES restart the Spring Application Context.                                                                     
+ DevTools DOES NOT restart the JVM.                                                                                        
+                                                                                                                           
+ Therefore when a class changes:                                                                                            
+                                                                                                                           
+ DevTools Detects Change                                                                                                   
+        ↓                                                                                                                  
+ Spring Context Shutdown                                                                                                   
+        ↓                                                                                                                  
+ Beans Destroyed                                                                                                           
+        ↓                                                                                                                  
+ Tomcat Shutdown                                                                                                           
+        ↓                                                                                                                  
+ Hibernate Shutdown                                                                                                        
+        ↓                                                                                                                  
+ DataSource Shutdown                                                                                                       
+        ↓                                                                                                                  
+ Spring Context Created Again                                                                                              
+        ↓                                                                                                                  
+ Tomcat Starts Again                                                                                                       
+        ↓                                                                                                                  
+ Hibernate Starts Again                                                                                                    
+        ↓                                                                                                                  
+ Beans Recreated                                                                                                           
+        ↓                                                                                                                  
+ Application Ready                                                                                                         
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 WHY IS HIBERNATE LOADING AGAIN?                                                                                        
+                                                                                                                           
+ Example Log:                                                                                                              
+ Closing JPA EntityManagerFactory                                                                                          
+ HikariPool Shutdown                                                                                                       
+ Hibernate Processing PersistenceUnitInfo                                                                                  
+ HikariPool Starting                                                                                                       
+ Bootstrapping Spring Data JPA Repositories                                                                                
+                                                                                                                           
+ This is NORMAL.                                                                                                           
+                                                                                                                           
+ Why?                                                                                                                      
+ DevTools restarts the Spring Context.                                                                                     
+ Hibernate is a Spring-managed component.                                                                                  
+ Therefore Hibernate must be recreated.                                                                                    
+                                                                                                                           
+ Hibernate Reload ✅                                                                                                       
+ Tomcat Reload ✅                                                                                                          
+ DataSource Reload ✅                                                                                                      
+ Beans Reload ✅                                                                                                           
+ JVM Reload ❌                                                                                                             
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 WHY IS DEVTOOLS STILL FASTER?                                                                                          
+                                                                                                                           
+ WITHOUT DEVTOOLS                                                                                                          
+ Stop JVM → Start JVM → Load Spring → Load Hibernate → Load Tomcat → Start App                                            
+ Time = 5 to 30+ Seconds                                                                                                   
+                                                                                                                           
+ WITH DEVTOOLS                                                                                                             
+ Same JVM Running → Context Restart → Beans Reload                                                                         
+ Time = Usually 1 to 3 Seconds                                                                                             
+                                                                                                                           
+ Example from your logs:                                                                                                   
+ Started SpringFeaturesApplication in 0.941 seconds                                                                        
+                                                                                                                           
+ That is the benefit of DevTools.                                                                                          
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 WHY ARE TABLES DROPPING AND RECREATING?                                                                                
+                                                                                                                           
+ Because of:                                                                                                               
+ spring.jpa.hibernate.ddl-auto=create                                                                                      
+                                                                                                                           
+ On every restart Hibernate executes:                                                                                       
+ DROP TABLE                                                                                                                
+ CREATE TABLE                                                                                                              
+ CREATE SEQUENCE                                                                                                           
+                                                                                                                           
+ Your logs show exactly that:                                                                                              
+ drop table if exists product_entity                                                                                       
+ create table product_entity                                                                                               
+                                                                                                                           
+ For learning:                                                                                                             
+ ✅ ddl-auto=create                                                                                                        
+                                                                                                                           
+ For day-to-day development:                                                                                               
+ ✅ ddl-auto=update                                                                                                        
+                                                                                                                           
+ update = Preserve existing data and only update schema                                                                    
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 WHY DID APPLICATION RESTART TWICE?                                                                                     
+                                                                                                                           
+ Your Logs:                                                                                                                
+ Restarting due to 1 deletion                                                                                              
+ Restarting due to 1 addition                                                                                              
+                                                                                                                           
+ Typically IntelliJ does:                                                                                                  
+ Old .class Deleted → New .class Created                                                                                   
+                                                                                                                           
+ DevTools sees:                                                                                                            
+ Event 1 → Deletion                                                                                                        
+ Event 2 → Addition                                                                                                        
+                                                                                                                           
+ Result: Two Restart Cycles                                                                                                
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 LIVERLOAD                                                                                                              
+ Without LiveReload: HTML Change → Save → Refresh Browser                                                                  
+ With LiveReload: HTML Change → Save → Browser Auto Refresh                                                                
+ Useful For: Thymeleaf, JSP, HTML, CSS, FreeMarker, Mustache                                                              
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 TEMPLATE CACHE DISABLING                                                                                                
+ DevTools automatically disables template caching during development.                                                      
+                                                                                                                           
+ Supported Templates:                                                                                                      
+ ✅ Thymeleaf                                                                                                              
+ ✅ FreeMarker                                                                                                             
+ ✅ Mustache                                                                                                               
+ ✅ Groovy Templates                                                                                                       
+                                                                                                                           
+ Benefit: UI changes become visible immediately.                                                                           
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 IMPORTANT DEVTOOLS PROPERTIES                                                                                          
+ spring.devtools.restart.enabled=true                      → Enable restart                                                 
+ spring.devtools.restart.exclude=static/**                → Exclude paths from restart                                     
+ spring.devtools.restart.additional-exclude=docs/**       → Additional exclusions                                           
+ spring.devtools.restart.additional-paths=config          → Watch extra directories                                         
+ spring.devtools.restart.trigger-file=.reloadtrigger      → Manual restart trigger                                           
+ spring.devtools.livereload.enabled=true                  → Browser auto refresh                                            
+ spring.devtools.livereload.port=35729                    → LiveReload port                                                  
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 TRIGGER FILE (ENTERPRISE FAVORITE)                                                                                     
+ spring.devtools.restart.trigger-file=.reloadtrigger                                                                       
+                                                                                                                           
+ Without Trigger File                                                                                                      
+ Save → Restart                                                                                                            
+ Save → Restart                                                                                                            
+ Save → Restart                                                                                                            
+                                                                                                                           
+ With Trigger File                                                                                                         
+ Save 100 Times → No Restart                                                                                                
+ Modify .reloadtrigger → Single Restart                                                                                    
+                                                                                                                           
+ Gives complete control over when restart happens.                                                                         
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 TIME RELATED PROPERTIES (VERY IMPORTANT)                                                                               
+                                                                                                                           
+ spring.devtools.restart.poll-interval=2s                                                                                  
+ Meaning: How often DevTools checks for changes.                                                                           
+ Default ≈ 1 second                                                                                                        
+ Example: poll-interval=5s → Check every 5 seconds                                                                         
+                                                                                                                           
+ spring.devtools.restart.quiet-period=1s                                                                                   
+ Meaning: How long DevTools waits before restarting after it detects changes.                                              
+                                                                                                                           
+ Without quiet-period                                                                                                      
+ Entity.class changed → Restart                                                                                             
+ Service.class changed → Restart                                                                                            
+ Controller.class changed → Restart                                                                                         
+                                                                                                                           
+ With quiet-period                                                                                                         
+ Detect Changes → Wait → No More Activity → Single Restart                                                                 
+                                                                                                                           
+ Combined Example                                                                                                          
+ poll-interval=2s                                                                                                          
+ quiet-period=1s                                                                                                           
+                                                                                                                           
+ Save File → 2 sec Detection → 1 sec Wait → Restart                                                                        
+                                                                                                                           
+ Approx Delay = Poll Interval + Quiet Period                                                                               
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 INTERVIEW RAPID REVISION                                                                                                
+ DevTools = Development Utility                                                                                             
+ Restarts Spring Context ✅                                                                                                 
+ Restarts Hibernate ✅                                                                                                      
+ Restarts Tomcat ✅                                                                                                         
+ Restarts Beans ✅                                                                                                          
+ Restarts DataSource ✅                                                                                                     
+ Restarts JVM ❌                                                                                                            
+ Uses Dual ClassLoaders ✅                                                                                                  
+ Faster Than Normal Restart ✅                                                                                              
+ Supports LiveReload ✅                                                                                                     
+ Disables Template Cache ✅                                                                                                 
+ Trigger File Gives Manual Control ✅                                                                                       
+ poll-interval = Detection Frequency ✅                                                                                     
+ quiet-period = Restart Waiting Time ✅                                                                                     
+ ddl-auto=create causes tables to drop/recreate on every restart ✅                                                        
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🎯 ULTIMATE INTERVIEW DEFINITION                                                                                          
+ "Spring Boot DevTools is a development-time utility that improves developer productivity by providing fast application   
+ restart, LiveReload support, template-cache disabling, configurable restart behavior, and a dual-classloader mechanism  
+ which restarts the Spring Application Context without restarting the JVM, making development significantly faster."      
+╚════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+
+╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+                          🎯 SPRING BOOT DEVTOOLS TRIGGER FILE - COMPLETE NOTES 🎯                                     
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 WHAT IS A TRIGGER FILE?                                                                                             
+ A Trigger File is a special file monitored by Spring Boot DevTools. Instead of restarting the application whenever    
+ classpath changes are detected, DevTools waits until this specific file is modified. This gives developers manual     
+ control over when application restart should happen.                                                                   
+                                                                                                                        
+ Property:                                                                                                              
+ spring.devtools.restart.trigger-file=.reloadtrigger                                                                    
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 WHY IS TRIGGER FILE REQUIRED?                                                                                       
+ In large enterprise projects developers save code dozens or even hundreds of times while coding.                       
+                                                                                                                        
+ Without Trigger File                                                                                                   
+ Save → Restart                                                                                                         
+ Save → Restart                                                                                                         
+ Save → Restart                                                                                                         
+ Save → Restart                                                                                                         
+                                                                                                                        
+ Result: Excessive restart activity.                                                                                    
+                                                                                                                        
+ With Trigger File                                                                                                      
+ Save 100 Times → No Restart                                                                                            
+ Build Project → No Restart                                                                                             
+ Modify Trigger File → Single Restart                                                                                   
+                                                                                                                        
+ Result: Full restart control.                                                                                          
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 BIGGEST CONFUSION                                                                                                   
+ When we write:                                                                                                         
+ spring.devtools.restart.trigger-file=.reloadtrigger                                                                    
+                                                                                                                        
+ We are NOT passing a file path.                                                                                        
+ We are only passing a filename.                                                                                        
+                                                                                                                        
+ Many developers ask:                                                                                                   
+ "How does DevTools know where the file is located?"                                                                    
+                                                                                                                        
+ Answer:                                                                                                                
+ DevTools searches for that filename inside the application's CLASSPATH resources.                                      
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 MOST COMMON LOCATION                                                                                                
+                                                                                                                        
+ Project Structure                                                                                                      
+                                                                                                                        
+ Project Root                                                                                                           
+ │                                                                                                                      
+ ├── src                                                                                                                
+ │   └── main                                                                                                           
+ │       └── resources                                                                                                  
+ │           ├── application.properties                                                                                 
+ │           └── .reloadtrigger                                                                                         
+ │                                                                                                                      
+ └── pom.xml                                                                                                            
+                                                                                                                        
+ Recommended Location = src/main/resources                                                                              
+ because resources folder is automatically added to classpath.                                                          
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 HOW DEVTOOLS FINDS THE FILE                                                                                         
+                                                                                                                        
+ Application Startup                                                                                                    
+         ↓                                                                                                              
+ Read application.properties                                                                                            
+         ↓                                                                                                              
+ Read trigger-file property                                                                                             
+         ↓                                                                                                              
+ Search classpath for file named ".reloadtrigger"                                                                       
+         ↓                                                                                                              
+ Start monitoring the file                                                                                              
+         ↓                                                                                                              
+ Wait for modifications                                                                                                 
+         ↓                                                                                                              
+ Restart only when trigger file changes                                                                                 
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 COMPLETE CONFIGURATION                                                                                              
+                                                                                                                        
+ application.properties                                                                                                 
+                                                                                                                        
+ spring.devtools.restart.enabled=true                                                                                   
+ spring.devtools.restart.trigger-file=.reloadtrigger                                                                    
+                                                                                                                        
+ Create File:                                                                                                           
+ src/main/resources/.reloadtrigger                                                                                      
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 WHAT SHOULD BE INSIDE THE FILE?                                                                                     
+                                                                                                                        
+ Nothing special.                                                                                                       
+ DevTools does NOT care about content.                                                                                  
+                                                                                                                        
+ Examples:                                                                                                              
+ version=1                                                                                                              
+                                                                                                                        
+ OR                                                                                                                     
+                                                                                                                        
+ restart                                                                                                                
+                                                                                                                        
+ OR                                                                                                                     
+                                                                                                                        
+ dummy                                                                                                                  
+                                                                                                                        
+ OR                                                                                                                     
+                                                                                                                        
+ 1                                                                                                                      
+                                                                                                                        
+ Content value is irrelevant.                                                                                            
+ DevTools monitors LAST MODIFIED TIMESTAMP of the file.                                                                 
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 EXAMPLE WORKFLOW                                                                                                    
+                                                                                                                        
+ File Content Initially                                                                                                 
+ version=1                                                                                                              
+                                                                                                                        
+ Application Running                                                                                                    
+                                                                                                                        
+ Modify Controller                                                                                                      
+ Save                                                                                                                   
+                                                                                                                        
+ Result → NO RESTART                                                                                                    
+                                                                                                                        
+ Modify Service                                                                                                         
+ Save                                                                                                                   
+                                                                                                                        
+ Result → NO RESTART                                                                                                    
+                                                                                                                        
+ Modify Entity                                                                                                          
+ Save                                                                                                                   
+                                                                                                                        
+ Result → NO RESTART                                                                                                    
+                                                                                                                        
+ Open .reloadtrigger                                                                                                    
+ Change: version=1                                                                                                      
+ To:     version=2                                                                                                      
+ Save                                                                                                                   
+                                                                                                                        
+ Result → SINGLE RESTART OCCURS                                                                                         
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 CAN THE FILE HAVE ANY NAME?                                                                                         
+ YES.                                                                                                                   
+                                                                                                                        
+ Example 1                                                                                                              
+ spring.devtools.restart.trigger-file=.reloadtrigger                                                                    
+ Create file → .reloadtrigger                                                                                           
+                                                                                                                        
+ Example 2                                                                                                              
+ spring.devtools.restart.trigger-file=mytrigger.txt                                                                     
+ Create file → mytrigger.txt                                                                                            
+                                                                                                                        
+ Example 3                                                                                                              
+ spring.devtools.restart.trigger-file=restart.now                                                                       
+ Create file → restart.now                                                                                              
+                                                                                                                        
+ Rule: Filename in property must exactly match filename present in classpath.                                           
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 ENTERPRISE PROJECT USAGE                                                                                             
+                                                                                                                        
+ Enterprise teams commonly use:                                                                                         
+                                                                                                                        
+ spring.devtools.restart.trigger-file=.reloadtrigger                                                                    
+                                                                                                                        
+ src/main/resources/.reloadtrigger                                                                                      
+                                                                                                                        
+ Workflow                                                                                                               
+ Write Code                                                                                                             
+ Save Code                                                                                                              
+ Build Code                                                                                                             
+ More Changes                                                                                                           
+ More Saves                                                                                                             
+                                                                                                                        
+ No Restart Yet                                                                                                         
+                                                                                                                        
+ Ready To Test?                                                                                                         
+       ↓                                                                                                                
+ Open .reloadtrigger                                                                                                    
+ Add Space                                                                                                              
+ Save File                                                                                                              
+       ↓                                                                                                                
+ Single Restart                                                                                                         
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 ADVANTAGES                                                                                                          
+ ✅ Complete restart control                                                                                             
+ ✅ Prevents unnecessary restarts                                                                                        
+ ✅ Useful in large microservices                                                                                        
+ ✅ Reduces CPU usage during development                                                                                 
+ ✅ Better developer productivity                                                                                        
+ ✅ Avoids repeated Hibernate/Tomcat/JPA restarts                                                                        
+ ✅ Useful when working on multiple files simultaneously                                                                  
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 DISADVANTAGES                                                                                                       
+ ❌ Need manual trigger action                                                                                           
+ ❌ Easy to forget modifying trigger file                                                                                
+ ❌ Not necessary for small learning projects                                                                            
+ ❌ Slightly slower feedback cycle                                                                                        
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🟢 SHOULD YOU USE IT NOW?                                                                                              
+ Learning Spring Boot?                                                                                                  
+ ❌ Usually No                                                                                                           
+                                                                                                                        
+ Large Enterprise Application?                                                                                          
+ ✅ Often Yes                                                                                                            
+                                                                                                                        
+ For learning purposes, normal DevTools auto restart helps understand how Spring Context, Tomcat, Hibernate, JPA,     
+ DataSource, and Beans reload after classpath changes.                                                                  
+╠════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+ 🎯 INTERVIEW ONE-LINER                                                                                                 
+ "spring.devtools.restart.trigger-file allows developers to control application restarts manually. DevTools monitors    
+ a specific file available in the application classpath (commonly src/main/resources/.reloadtrigger) and triggers a    
+ restart only when that file is modified, preventing unnecessary restarts during development."                         
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
+
+
+spring.devtools.restart.enabled=true
+spring.devtools.restart.trigger-file=.reloadtrigger
+spring.devtools.restart.poll-interval=2s
+spring.devtools.restart.quiet-period=1s
+spring.devtools.livereload.enabled=true
+spring.devtools.restart.exclude=static/**
+
+restart.enabled       → Enable/Disable restart
+trigger-file          → Manual restart control
+poll-interval         → Change detection frequency
+quiet-period          → Restart wait period
+exclude               → Ignore restart for folders
+additional-paths      → Monitor extra folders
+livereload.enabled    → Browser auto refresh
+remote.secret         → Remote DevTools security
+
+
+┌─────────────────────────────────────────────────────────────┐
+│ restart.enabled                                             │
+├─────────────────────────────────────────────────────────────┤
+│ Enables / Disables DevTools Restart                         │
+└─────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────┐
+│ restart.trigger-file                                        │
+├─────────────────────────────────────────────────────────────┤
+│ Restart only when specified file changes                    │
+│ Example: .reloadtrigger                                     │
+└─────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────┐
+│ restart.poll-interval                                       │
+├─────────────────────────────────────────────────────────────┤
+│ How often DevTools checks for changes                       │
+│ Example: 2s, 5s                                             │
+└─────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────┐
+│ restart.quiet-period                                        │
+├─────────────────────────────────────────────────────────────┤
+│ How long DevTools waits before restarting                   │
+│ after detecting changes                                     │
+└─────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────┐
+│ restart.exclude                                             │
+├─────────────────────────────────────────────────────────────┤
+│ Ignore folders for restart                                  │
+│ static/**, public/**                                        │
+└─────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────┐
+│ restart.additional-exclude                                  │
+├─────────────────────────────────────────────────────────────┤
+│ Add more exclusions                                         │
+└─────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────┐
+│ restart.additional-paths                                    │
+├─────────────────────────────────────────────────────────────┤
+│ Watch extra directories                                     │
+└─────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────┐
+│ livereload.enabled                                          │
+├─────────────────────────────────────────────────────────────┤
+│ Browser Auto Refresh                                        │
+└─────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────┐
+│ livereload.port                                             │
+├─────────────────────────────────────────────────────────────┤
+│ LiveReload Server Port (Default 35729)                      │
+└─────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────┐
+│ remote.secret                                               │
+├─────────────────────────────────────────────────────────────┤
+│ Secret key for Remote DevTools                              │
+└─────────────────────────────────────────────────────────────┘

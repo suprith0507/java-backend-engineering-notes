@@ -1,0 +1,179 @@
+╔══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╗
+                      🚀 %LOGGER + CONSOLE LOGGING + FILE LOGGING COMPLETE MASTER NOTES 🚀                                       
+                           (SPRING BOOT + SLF4J + LOGBACK SENIOR GUIDE)                                                          
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🎯 WHAT IS %LOGGER?                                                                                                               
+ %logger is a Logback Pattern Conversion Word that prints the Logger Name (usually the fully qualified class name that created   
+ the log message). Every time LoggerFactory.getLogger(SomeClass.class) creates a logger, that class name becomes the logger name. 
+ Example: private static final Logger log = LoggerFactory.getLogger(PaymentService.class);                                        
+ Logger Name = com.company.payment.service.PaymentService                                                                          
+ When pattern contains %logger, Logback prints that logger name.                                                                  
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🏗️ LOGGER CREATION FLOW                                                                                                           
+ LoggerFactory.getLogger(PaymentService.class)                                                                                    
+                                │                                                                                                  
+                                ▼                                                                                                  
+ ┌──────────────────────────────────────────────────────────────────────────────────────────┐                                       
+ │ Logger Name Stored By Logback                                                          │                                       
+ │ com.company.payment.service.PaymentService                                             │                                       
+ └──────────────────────────────────────────────────────────────────────────────────────────┘                                       
+                                │                                                                                                  
+                                ▼                                                                                                  
+ Pattern Uses %logger                                                                                                              
+                                │                                                                                                  
+                                ▼                                                                                                  
+ Logger Name Printed Into Log Output                                                                                                
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟩 %LOGGER VARIATIONS                                                                                                              
+ %logger      → Full Logger Name                                                                                                   
+ %logger{0}   → Simple Class Name Only                                                                                             
+ %logger{20}  → Abbreviated Package Names To Fit 20 Characters                                                                     
+ %logger{36}  → Abbreviated Package Names To Fit 36 Characters                                                                     
+ %logger{50}  → Abbreviated Package Names To Fit 50 Characters                                                                     
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🔵 EXAMPLE 1 : %logger                                                                                                             
+ Actual Class : com.company.payment.controller.checkout.quickflow.PaymentController                                                 
+ Pattern : %logger                                                                                                                 
+ Output  : com.company.payment.controller.checkout.quickflow.PaymentController                                                     
+ ✅ Full Class Path                                                                                                                 
+ ✅ Best For Debugging                                                                                                              
+ ✅ Easily Identify Exact Package                                                                                                  
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟡 EXAMPLE 2 : %logger{0}                                                                                                          
+ Actual Class : com.company.payment.controller.checkout.quickflow.PaymentController                                                 
+ Pattern : %logger{0}                                                                                                               
+ Output  : PaymentController                                                                                                       
+ ✅ Small Logs                                                                                                                      
+ ✅ Most Compact Format                                                                                                             
+ ❌ Package Information Lost                                                                                                        
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🟠 EXAMPLE 3 : %logger{20}                                                                                                         
+ Actual Class : com.company.payment.controller.checkout.quickflow.PaymentController                                                 
+ Pattern : %logger{20}                                                                                                              
+ Output  : c.c.p.c.q.PaymentController                                                                                              
+ OR                                                                                                                                
+ Output  : a.p.c.c.q.f.PaymentController                                                                                           
+ (Depends On Actual Package Structure)                                                                                             
+ Logback Abbreviates Package Names Automatically To Fit Inside Length Constraint.                                                  
+ This is why you see weird outputs like:                                                                                            
+ a.p.c.c.q.f                                                                                                                       
+ c.c.p.s                                                                                                                           
+ o.s.b.a.w                                                                                                                         
+ Nothing is wrong. Logback is intentionally shortening package names.                                                              
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🔥 HOW TO STOP a.p.c.c.q.f STYLE OUTPUT?                                                                                           
+ Do NOT use: %logger{20}                                                                                                            
+ Do NOT use: %logger{36} (if you want complete path)                                                                               
+ Use:                                                                                                                              
+ <pattern>%d %-5level %logger - %msg%n</pattern>                                                                                   
+ Result:                                                                                                                           
+ 2026-11-20 INFO com.company.payment.controller.checkout.quickflow.PaymentController - Payment Success                             
+ ✅ Full Package Name Restored                                                                                                      
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🏆 PRODUCTION RECOMMENDATION FOR %LOGGER                                                                                            
+ Development Environment  → %logger                                                                                                 
+ Troubleshooting          → %logger                                                                                                 
+ Audit Logs              → %logger                                                                                                  
+ Production Applications → %logger{36} or %logger{50}                                                                              
+ Small Systems           → %logger{0}                                                                                               
+ Senior Developer Choice → %logger OR %logger{50}                                                                                  
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🎯 HOW CONSOLE LOGGING WORKS?                                                                                                      
+ By default Spring Boot includes ConsoleAppender.                                                                                  
+ Architecture:                                                                                                                     
+ log.info() → SLF4J → Logback → ConsoleAppender → Terminal/IntelliJ/Eclipse/VSCode Console                                        
+ Example Appender:                                                                                                                 
+ <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">                                                             
+     <encoder>                                                                                                                     
+         <pattern>%d %-5level %logger - %msg%n</pattern>                                                                           
+     </encoder>                                                                                                                    
+ </appender>                                                                                                                       
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 📺 DEFAULT SPRING BOOT CONSOLE ARCHITECTURE                                                                                        
+ ┌──────────┐    ┌──────────┐    ┌──────────┐    ┌──────────────────┐    ┌─────────────┐                                          
+ │ log.info │ → │  SLF4J   │ → │ Logback  │ → │ ConsoleAppender  │ → │ Console     │                                          
+ └──────────┘    └──────────┘    └──────────┘    └──────────────────┘    └─────────────┘                                          
+ Logs Visible In: IntelliJ Console / Terminal / Docker Console                                                                     
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 📂 FILE LOGGING ARCHITECTURE                                                                                                       
+ ┌──────────┐    ┌──────────┐    ┌──────────┐    ┌──────────────┐    ┌────────────────┐                                            
+ │ log.info │ → │  SLF4J   │ → │ Logback  │ → │ FileAppender │ → │ application.log│                                           
+ └──────────┘    └──────────┘    └──────────┘    └──────────────┘    └────────────────┘                                            
+ Logs Stored In Physical Files Instead Of Console.                                                                                 
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🚫 HOW TO DISABLE CONSOLE LOGGING COMPLETELY?                                                                                      
+ Remove ConsoleAppender Reference From Root Logger.                                                                                
+ Bad (Console Enabled):                                                                                                            
+ <root level="INFO">                                                                                                               
+     <appender-ref ref="CONSOLE"/>                                                                                                 
+     <appender-ref ref="FILE"/>                                                                                                    
+ </root>                                                                                                                           
+ Console + File Logging                                                                                                            
+ Good (Console Disabled):                                                                                                          
+ <root level="INFO">                                                                                                               
+     <appender-ref ref="FILE"/>                                                                                                    
+ </root>                                                                                                                           
+ Result:                                                                                                                           
+ ❌ No Console Output                                                                                                               
+ ✅ File Logging Only                                                                                                               
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🏗️ FILE-ONLY PRODUCTION SETUP                                                                                                      
+ <root level="INFO">                                                                                                               
+     <appender-ref ref="FILE"/>                                                                                                    
+     <appender-ref ref="ERROR_FILE"/>                                                                                              
+ </root>                                                                                                                           
+ Output:                                                                                                                           
+ logs/application.log                                                                                                              
+ logs/application-error.log                                                                                                        
+ Nothing Printed To Console.                                                                                                       
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🌐 WHAT ABOUT SPRING / TOMCAT / HIBERNATE LOGS?                                                                                    
+ Common Misconception:                                                                                                              
+ "Application Logs", "Tomcat Logs", "Spring Logs" Are Separate.                                                                    
+ Spring Boot Actually Routes Most Of Them Through Same Pipeline.                                                                   
+ org.springframework.*  → Spring Framework Logs                                                                                    
+ org.hibernate.*        → Hibernate Logs                                                                                            
+ org.apache.tomcat.*    → Embedded Tomcat Logs                                                                                     
+ com.company.*          → Your Logs                                                                                                 
+ All Flow Through:                                                                                                                 
+ SLF4J → Logback → Appenders                                                                                                       
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🔥 HOW TO REDUCE SPRING/TOMCAT/HIBERNATE NOISE?                                                                                    
+ <logger name="org.springframework" level="INFO"/>                                                                                
+ <logger name="org.hibernate" level="WARN"/>                                                                                       
+ <logger name="org.apache.catalina" level="WARN"/>                                                                                 
+ <logger name="org.apache.tomcat" level="WARN"/>                                                                                   
+ Result:                                                                                                                           
+ Application Logs → Detailed                                                                                                       
+ Spring Logs     → Reduced                                                                                                         
+ Hibernate Logs  → Reduced                                                                                                         
+ Tomcat Logs     → Reduced                                                                                                         
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🎯 HOW TO ALMOST COMPLETELY DISABLE FRAMEWORK LOGGING?                                                                             
+ <logger name="org.springframework" level="ERROR"/>                                                                               
+ <logger name="org.hibernate" level="ERROR"/>                                                                                      
+ <logger name="org.apache" level="ERROR"/>                                                                                         
+ <logger name="com.company" level="DEBUG"/>                                                                                        
+ <root level="ERROR">                                                                                                              
+     <appender-ref ref="FILE"/>                                                                                                    
+ </root>                                                                                                                           
+ Result: Mostly Only Application Logs Appear.                                                                                      
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🏆 SENIOR PRODUCTION LOG PATTERN                                                                                                   
+ <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{correlationId}] %-5level %logger - %msg%n</pattern>                          
+ Output Example:                                                                                                                   
+ 2026-11-20 10:25:30.123 [http-nio-8080-exec-1] [ORD-12345] INFO                                                                  
+ com.company.payment.service.PaymentService - Payment Successful                                                                   
+ Includes: Timestamp ✅ Thread ✅ Correlation Id ✅ Full Logger ✅ Level ✅ Message ✅                                               
+╠══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╣
+ 🧠 SENIOR DEVELOPER MEMORY MODEL                                                                                                   
+ %logger      → Full Class Path                                                                                                    
+ %logger{0}   → Class Name Only                                                                                                    
+ %logger{20}  → Abbreviated Package Names                                                                                          
+ a.p.c.c.q.f  → Package Abbreviation, NOT Error                                                                                    
+ ConsoleAppender → Writes To IDE/Terminal                                                                                          
+ FileAppender    → Writes To Files                                                                                                 
+ Remove CONSOLE From Root → Disable Console Logging                                                                                
+ Configure org.springframework/org.hibernate/org.apache → Reduce Framework Noise                                                   
+ Production Best Practice → File Logging + Error File + MDC CorrelationId + Full Package Name Pattern                             
+╚══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════╝
