@@ -1,0 +1,519 @@
+🤖══════════════════════════════════════════════════════════════════════════════🤖
+                    MODERN TYPES OF AI USED IN INDUSTRY
+                (The AI Categories You Hear About Today)
+🤖══════════════════════════════════════════════════════════════════════════════🤖
+
+Today when people say "AI", they are usually referring to these categories:
+
+                                    AI
+                                     │
+      ┌────────────┬────────────┬────────────┬────────────┬────────────┐
+      ▼            ▼            ▼            ▼            ▼
+  Predictive     GenAI         NLP      Computer     AI Agents
+      AI                          Vision
+                                     │
+                                     ▼
+                                   LLMs
+
+═══════════════════════════════════════════════════════════════════════════════
+🟢 1. PREDICTIVE AI
+═══════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+Predict future outcomes using historical data.
+
+Flow:
+
+Historical Data
+       │
+       ▼
+Machine Learning Model
+       │
+       ▼
+Prediction
+
+Examples:
+
+✅ Stock Price Prediction
+✅ Customer Churn Prediction
+✅ Fraud Detection
+✅ Sales Forecasting
+✅ Weather Forecasting
+
+Example:
+
+Input:
+Customer purchases, complaints, usage history
+
+Output:
+"Customer has 85% chance of leaving"
+
+Used In:
+
+🏦 Banking
+📞 Telecom
+🛒 E-Commerce
+🏥 Healthcare
+
+Popular Algorithms:
+
+• Regression
+• Random Forest
+• XGBoost
+• Decision Trees
+
+═══════════════════════════════════════════════════════════════════════════════
+🟣 2. GENERATIVE AI (GenAI)
+═══════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+Create NEW content.
+
+Flow:
+
+Prompt
+   │
+   ▼
+Generative Model
+   │
+   ▼
+New Content
+
+Can Generate:
+
+✅ Text
+✅ Images
+✅ Code
+✅ Video
+✅ Audio
+✅ Documents
+
+Examples:
+
+• ChatGPT
+• Copilot
+• Gemini
+• Claude
+• MidJourney
+• DALL-E
+
+Example:
+
+Prompt:
+"Write a Spring Boot Controller"
+
+Output:
+Entire Controller Code
+
+Use Cases:
+
+✅ Coding Assistance
+✅ Content Creation
+✅ Documentation
+✅ Customer Support
+✅ Image Generation
+
+This is the hottest AI category today.
+
+═══════════════════════════════════════════════════════════════════════════════
+🔵 3. LARGE LANGUAGE MODELS (LLMs)
+═══════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+Understand and generate human language.
+
+LLM is a SUBSET of Generative AI.
+
+Relationship:
+
+Generative AI
+      │
+      ▼
+     LLMs
+      │
+      ▼
+ Language Tasks
+
+Examples:
+
+✅ GPT-4o
+✅ GPT-5
+✅ Claude
+✅ Gemini
+✅ Llama
+✅ Mistral
+
+Input:
+
+"Explain Spring Security"
+
+Output:
+
+Detailed Explanation
+
+Capabilities:
+
+✅ Reasoning
+✅ Coding
+✅ Translation
+✅ Summarization
+✅ Question Answering
+
+Spring AI Usually Connects To:
+
+• OpenAI
+• Gemini
+• Claude
+• Ollama
+• Azure OpenAI
+
+═══════════════════════════════════════════════════════════════════════════════
+🟠 4. NLP (Natural Language Processing)
+═══════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+Understand human language.
+
+Flow:
+
+Text
+ │
+ ▼
+NLP Processing
+ │
+ ▼
+Meaning
+
+Examples:
+
+Input:
+"I love Spring Boot"
+
+Output:
+Positive Sentiment
+
+Used For:
+
+✅ Chatbots
+✅ Translation
+✅ Sentiment Analysis
+✅ Spell Checking
+✅ Search Engines
+
+Products Using NLP:
+
+• Google Search
+• Grammarly
+• ChatGPT
+• Alexa
+
+Think of NLP as:
+
+"Teaching computers human language."
+
+═══════════════════════════════════════════════════════════════════════════════
+🟤 5. COMPUTER VISION
+═══════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+Understand images and videos.
+
+Flow:
+
+Image
+  │
+  ▼
+Vision Model
+  │
+  ▼
+Analysis
+
+Examples:
+
+✅ Face Recognition
+✅ Number Plate Detection
+✅ Medical Scan Analysis
+✅ Defect Detection
+✅ CCTV Monitoring
+
+Input:
+
+📷 Image
+
+Output:
+
+"This contains a dog."
+
+Popular Models:
+
+• YOLO
+• ResNet
+• Vision Transformers
+
+═══════════════════════════════════════════════════════════════════════════════
+🟡 6. SPEECH AI
+═══════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+Understand and generate speech.
+
+Flow:
+
+🎤 Audio
+   │
+   ▼
+Speech Recognition
+   │
+   ▼
+Text
+
+OR
+
+Text
+ │
+ ▼
+Speech Generation
+ │
+ ▼
+Voice
+
+Examples:
+
+✅ Siri
+✅ Alexa
+✅ Google Assistant
+✅ Voice Bots
+
+Use Cases:
+
+✅ Call Centers
+✅ Voice Assistants
+✅ Meeting Transcription
+✅ Accessibility
+
+═══════════════════════════════════════════════════════════════════════════════
+🔴 7. MULTIMODAL AI
+═══════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+Handle multiple data types simultaneously.
+
+Can Understand:
+
+✅ Text
+✅ Images
+✅ Audio
+✅ Video
+
+Flow:
+
+Text + Image + Audio
+          │
+          ▼
+     One AI Model
+          │
+          ▼
+       Response
+
+Example:
+
+Upload Image:
+
+"What's in this image?"
+
+AI examines image and answers.
+
+Examples:
+
+• GPT-4o
+• Gemini
+• Claude
+
+This is where modern AI is moving.
+
+═══════════════════════════════════════════════════════════════════════════════
+🟢 8. EMBEDDING MODELS
+═══════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+Convert text into numbers (vectors).
+
+Flow:
+
+Text
+ │
+ ▼
+Embedding Model
+ │
+ ▼
+Vector
+
+Example:
+
+"Spring Boot Security"
+
+    ▼
+
+[0.45, 0.87, 0.22, 0.91 ...]
+
+Used For:
+
+✅ Semantic Search
+✅ RAG
+✅ Recommendations
+✅ Similarity Search
+
+Spring AI Uses These For:
+
+• Vector Databases
+• Knowledge Bases
+• Document Search
+
+═══════════════════════════════════════════════════════════════════════════════
+🟣 9. RAG (RETRIEVAL AUGMENTED GENERATION)
+═══════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+Allow LLMs to answer using external knowledge.
+
+Without RAG:
+
+Question
+   │
+   ▼
+LLM Knowledge Only
+   │
+   ▼
+Answer
+
+With RAG:
+
+Question
+   │
+   ▼
+Vector Search
+   │
+   ▼
+Relevant Documents
+   │
+   ▼
+LLM
+   │
+   ▼
+Accurate Answer
+
+Examples:
+
+✅ Company Chatbots
+✅ Internal Documentation Search
+✅ PDF Q&A Systems
+
+This is one of the MOST important enterprise AI architectures.
+
+═══════════════════════════════════════════════════════════════════════════════
+🔵 10. AI AGENTS
+═══════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+Allow AI to perform actions instead of only answering.
+
+Traditional LLM:
+
+Question
+   │
+   ▼
+Answer
+
+AI Agent:
+
+Question
+   │
+   ▼
+Reason
+   │
+   ▼
+Choose Tool
+   │
+   ▼
+Execute Action
+   │
+   ▼
+Answer
+
+Examples:
+
+✅ Send Email
+✅ Query Database
+✅ Call APIs
+✅ Create Tickets
+✅ Book Meetings
+
+Example:
+
+User:
+"Find today's orders and email me the summary."
+
+Agent:
+
+Step 1 → Query Database
+Step 2 → Generate Summary
+Step 3 → Send Email
+Step 4 → Respond
+
+Popular In:
+
+• Spring AI
+• LangChain
+• OpenAI Agents
+• Microsoft Copilot
+
+═══════════════════════════════════════════════════════════════════════════════
+🏆 WHAT A SPRING AI DEVELOPER SHOULD FOCUS ON
+═══════════════════════════════════════════════════════════════════════════════
+
+                    Modern AI Stack
+
+User
+ │
+ ▼
+ChatClient
+ │
+ ▼
+LLM (GPT/Gemini/Claude)
+ │
+ ├── Prompt Engineering
+ │
+ ├── Structured Output
+ │
+ ├── Function Calling
+ │
+ ├── Chat Memory
+ │
+ ├── Advisors
+ │
+ ├── Embeddings
+ │
+ ├── Vector DB
+ │
+ ├── RAG
+ │
+ └── AI Agents
+ │
+ ▼
+Business Applications
+
+Most Important Topics:
+
+🥇 Generative AI
+🥇 LLMs
+🥇 Prompt Engineering
+🥇 Embeddings
+🥇 Vector Databases
+🥇 RAG
+🥇 Function Calling
+🥇 AI Agents
+🥇 MCP
+🥇 Spring AI ChatClient
+🥇 Structured Output
+🥇 Chat Memory
+🥇 Advisors

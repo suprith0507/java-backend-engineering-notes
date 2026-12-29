@@ -1,0 +1,608 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║                         🚀 EMBEDDINGS + VECTORS + PGVECTOR                         ║
+║                     COMPLETE LEARNING SUMMARY (SPRING AI)                          ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+🟢 BIG PICTURE
+
+Until now we have learned:
+
+    Text
+      ↓
+    Embedding Model
+      ↓
+    Vector
+      ↓
+    Store in PGVector
+      ↓
+    Similarity Search
+      ↓
+    Retrieve Relevant Documents
+      ↓
+    Feed to LLM (RAG)
+
+This is the foundation of almost every modern AI application.
+
+
+══════════════════════════════════════════════════════════════════════════════════════
+🟡 WHAT IS AN EMBEDDING?
+══════════════════════════════════════════════════════════════════════════════════════
+
+An Embedding is a mathematical representation of meaning.
+
+Example:
+
+Text:
+
+    "I love movies"
+
+OpenAI converts it into:
+
+    [-0.34, 0.81, 0.12, -0.44, 0.91, ...]
+
+This giant list of numbers is called an:
+
+    ✅ Embedding
+    ✅ Vector Representation
+    ✅ Semantic Representation
+
+Why?
+
+Because computers cannot understand:
+
+    "I love movies"
+
+They understand:
+
+    [0.23, 0.74, -0.14 ...]
+
+
+
+══════════════════════════════════════════════════════════════════════════════════════
+🟡 WHAT IS A VECTOR?
+══════════════════════════════════════════════════════════════════════════════════════
+
+A Vector is simply:
+
+    Ordered List Of Numbers
+
+Example:
+
+    [1, 2, 3]
+
+is a vector.
+
+In AI:
+
+    [-0.12,
+      0.44,
+      0.99,
+      ...
+      1536 values
+    ]
+
+is an embedding vector.
+
+
+For:
+
+    text-embedding-3-small
+
+Vector Size:
+
+    1536 Dimensions
+
+Example:
+
+    [0.12, -0.44, 0.88 .... 1536 values]
+
+
+
+══════════════════════════════════════════════════════════════════════════════════════
+🟡 WHY DO WE NEED EMBEDDINGS?
+══════════════════════════════════════════════════════════════════════════════════════
+
+Keyword Search:
+
+    Query:
+    "space movie"
+
+Document:
+    "Interstellar"
+
+Problem:
+
+    No common words
+    Search may fail
+
+Vector Search:
+
+    "space movie"
+          ↓
+
+    Embedding
+
+          ↓
+
+    [0.2,0.3,0.8...]
+
+          ↓
+
+    Compare Meaning
+
+          ↓
+
+    Interstellar
+
+Returned Successfully
+
+
+Vector Search understands:
+
+    Meaning
+
+instead of:
+
+    Exact Words
+
+
+
+══════════════════════════════════════════════════════════════════════════════════════
+🟡 HOW DOES OPENAI GENERATE EMBEDDINGS?
+══════════════════════════════════════════════════════════════════════════════════════
+
+Input:
+
+    "Interstellar is a movie about space."
+
+          ↓
+
+OpenAI Embedding Model
+
+          ↓
+
+text-embedding-3-small
+
+          ↓
+
+Machine Learning Model
+
+          ↓
+
+Vector
+
+          ↓
+
+[0.23,
+ 0.77,
+ -0.44,
+ ...
+ 1536 values]
+
+
+Code:
+
+    float[] vector =
+        embeddingModel.embed(
+            "Interstellar is a movie about space"
+        );
+
+
+
+══════════════════════════════════════════════════════════════════════════════════════
+🟡 WHAT IS STORED IN PGVECTOR?
+══════════════════════════════════════════════════════════════════════════════════════
+
+You might think:
+
+    Only Vector
+
+is stored.
+
+Actually Spring AI stores:
+
+    Content
+    Metadata
+    Embedding
+
+Example:
+
+┌────────────────────────────────────────────┐
+│ CONTENT                                    │
+├────────────────────────────────────────────┤
+│ Interstellar is a movie about space        │
+└────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────┐
+│ METADATA                                   │
+├────────────────────────────────────────────┤
+│ title=Interstellar                         │
+│ year=2014                                  │
+│ genre=Science Fiction                      │
+└────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────┐
+│ EMBEDDING                                  │
+├────────────────────────────────────────────┤
+│ [0.55,-0.22,0.99,...]                      │
+└────────────────────────────────────────────┘
+
+
+
+══════════════════════════════════════════════════════════════════════════════════════
+🟡 WHAT HAPPENS WHEN WE CALL vectorStore.add() ?
+══════════════════════════════════════════════════════════════════════════════════════
+
+Code:
+
+    vectorStore.add(documents);
+
+Internal Flow:
+
+    Document
+
+        ↓
+
+    Extract Text
+
+        ↓
+
+    EmbeddingModel.embed()
+
+        ↓
+
+    OpenAI API Call
+
+        ↓
+
+    Generate Vector
+
+        ↓
+
+    Store In PGVector
+
+
+Conceptually:
+
+    vectorStore.add(document)
+
+becomes:
+
+    embeddingModel.embed(document.getText())
+
+            ↓
+
+    INSERT INTO vector_store (...)
+
+
+So YES
+
+    vectorStore.add()
+
+internally uses:
+
+    embeddingModel.embed()
+
+
+
+══════════════════════════════════════════════════════════════════════════════════════
+🟡 WHAT IS DOCUMENT INGESTION?
+══════════════════════════════════════════════════════════════════════════════════════
+
+Very Important Interview Question.
+
+Document Ingestion means:
+
+    Reading Documents
+            +
+    Creating Embeddings
+            +
+    Storing Embeddings
+            +
+    Creating Search Index
+
+Diagram:
+
+    Document
+        ↓
+    Chunking
+        ↓
+    Embedding
+        ↓
+    Vector Generation
+        ↓
+    Storage
+        ↓
+    Indexing
+
+Entire Process = INGESTION
+
+
+
+══════════════════════════════════════════════════════════════════════════════════════
+🟡 WHAT DID WE STORE?
+══════════════════════════════════════════════════════════════════════════════════════
+
+Movie Documents
+
+    Interstellar
+
+    The Dark Knight
+
+    Inception
+
+
+Metadata
+
+    Title
+    Year
+    Genre
+    Director
+    Rating
+
+Example:
+
+    new Document(
+            "Interstellar ...",
+            Map.of(
+                "title","Interstellar",
+                "year",2014,
+                "genre","Science Fiction"
+            )
+    );
+
+
+
+══════════════════════════════════════════════════════════════════════════════════════
+🟡 WHAT HAPPENS DURING SEARCH?
+══════════════════════════════════════════════════════════════════════════════════════
+
+Query:
+
+    "movie about space travel"
+
+           ↓
+
+Embedding Generated
+
+           ↓
+
+[0.16,
+ 0.84,
+ 0.27,
+ ...]
+
+           ↓
+
+Compare With Stored Vectors
+
+           ↓
+
+PGVector Similarity Search
+
+           ↓
+
+Nearest Matches
+
+
+Result:
+
+    Interstellar
+
+because its vector lies very close to:
+
+    "movie about space travel"
+
+
+
+══════════════════════════════════════════════════════════════════════════════════════
+🟡 HOW DOES VECTOR SIMILARITY WORK?
+══════════════════════════════════════════════════════════════════════════════════════
+
+Imagine vectors as points in space.
+
+                         Space Movies
+
+                               ●
+                              /
+                             /
+                            /
+                           /
+                     ● Interstellar
+
+
+ Action Movies ●
+
+                 ● Dark Knight
+
+
+Query:
+
+    "movie about outer space"
+
+becomes:
+
+               ● Query
+
+Very close to:
+
+               ● Interstellar
+
+Very far from:
+
+               ● Dark Knight
+
+
+Therefore:
+
+    Interstellar returned first.
+
+
+This comparison uses:
+
+    ✅ Cosine Similarity
+    ✅ Euclidean Distance
+    ✅ Inner Product
+
+PGVector supports all these.
+
+
+
+══════════════════════════════════════════════════════════════════════════════════════
+🟡 OUR SPRING AI FLOW
+══════════════════════════════════════════════════════════════════════════════════════
+
+Client
+
+     ↓
+
+Controller
+
+     ↓
+
+EmbeddingAndVectorService
+
+     ↓
+
+vectorStore.add()
+
+     ↓
+
+EmbeddingModel
+
+     ↓
+
+OpenAI
+text-embedding-3-small
+
+     ↓
+
+1536-Dimensional Vector
+
+     ↓
+
+PGVector Database
+
+     ↓
+
+Stored Successfully
+
+
+
+══════════════════════════════════════════════════════════════════════════════════════
+🟡 OUR SEARCH FLOW
+══════════════════════════════════════════════════════════════════════════════════════
+
+User Query
+
+      ↓
+
+"movies about dreams"
+
+      ↓
+
+vectorStore.similaritySearch()
+
+      ↓
+
+embeddingModel.embed(query)
+
+      ↓
+
+Query Vector
+
+      ↓
+
+PGVector Search
+
+      ↓
+
+TopK = 3
+
+      ↓
+
+Inception
+Interstellar
+Dark Knight
+
+
+
+══════════════════════════════════════════════════════════════════════════════════════
+🟡 INTERVIEW SUMMARY
+══════════════════════════════════════════════════════════════════════════════════════
+
+Text
+    ↓
+Embedding Model
+    ↓
+Embedding Vector
+    ↓
+Store In Vector DB
+    ↓
+Vector Indexing
+    ↓
+Similarity Search
+    ↓
+Relevant Documents
+    ↓
+LLM
+    ↓
+Final Answer
+
+Key Terms:
+
+✅ Embedding
+    Numerical representation of meaning
+
+✅ Vector
+    Ordered list of numbers
+
+✅ Vector Database
+    Database optimized for similarity search
+
+✅ PGVector
+    PostgreSQL extension for vectors
+
+✅ Ingestion
+    Text → Embedding → Storage
+
+✅ Retrieval
+    Query → Embedding → Similarity Search
+
+✅ RAG
+    Retrieval Augmented Generation
+
+✅ VectorStore
+    Handles Embedding + Storage + Retrieval
+
+✅ EmbeddingModel
+    Generates vectors from text
+
+
+🔥 MOST IMPORTANT TAKEAWAY
+
+    vectorStore.add(document)
+
+internally performs:
+
+        embeddingModel.embed(
+            document.getText()
+        )
+
+and then stores:
+
+        Content
+        Metadata
+        Embedding Vector
+
+inside PGVector.
+
+Similarly:
+
+    vectorStore.similaritySearch(query)
+
+internally performs:
+
+        embeddingModel.embed(query)
+
+and then compares that vector against all stored vectors to find the most semantically similar documents.

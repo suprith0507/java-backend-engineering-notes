@@ -1,0 +1,802 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║                         🚀 AGENTIC AI COMPLETE GUIDE                               ║
+║               WHAT • WHY • HOW • MCP • TOOLS • SPRING AI                          ║
+║                    COMPLETE ENTERPRISE IMPLEMENTATION                              ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+Source Definition:
+
+Spring AI documentation describes MCP as a protocol for AI applications
+to access tools, resources and prompts exposed by external systems,
+while Tool Calling enables models to execute tools. MCP can expose
+remote tools that become ToolCallbacks. 【1-25885f】【2-2b6e8e】
+
+Now let's understand where Agentic AI fits.
+
+══════════════════════════════════════════════════════════════════════════════════════
+██████████████████████████████████████████████████████████████████████████████████████
+█ WHAT IS AGENTIC AI?                                                                █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Traditional AI:
+
+User
+ │
+ ▼
+Question
+ │
+ ▼
+LLM
+ │
+ ▼
+Answer
+
+═══════════════════════════════
+
+Agentic AI:
+
+User
+ │
+ ▼
+Goal
+ │
+ ▼
+AI Reasoning
+ │
+ ▼
+Planning
+ │
+ ▼
+Tool Selection
+ │
+ ▼
+Execute Tool
+ │
+ ▼
+Evaluate Result
+ │
+ ▼
+Maybe Execute More Tools
+ │
+ ▼
+Final Goal Achieved
+
+═══════════════════════════════
+
+The key phrase is:
+
+        GOAL ORIENTED AI
+
+instead of
+
+        QUESTION ANSWERING AI
+
+═══════════════════════════════
+
+Traditional AI
+
+User:
+    What is London weather?
+
+AI:
+    15°C
+
+Done.
+
+═══════════════════════════════
+
+Agentic AI
+
+User:
+    Plan a weekend trip to Paris, book a hotel,
+    check weather, create itinerary and email me.
+
+AI:
+
+✅ Check weather
+
+✅ Search hotels
+
+✅ Select hotel
+
+✅ Build itinerary
+
+✅ Create email
+
+✅ Send email
+
+Goal completed.
+
+══════════════════════════════════════════════════════════════════════════════════════
+██████████████████████████████████████████████████████████████████████████████████████
+█ WHY AGENTIC AI WAS CREATED?                                                        █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Classic LLM Limitation:
+
+Question
+    ↓
+One Response
+
+═══════════════════════════════
+
+Real Business Needs
+
+Question
+    ↓
+Multiple Systems
+
+    ↓
+
+Multiple Steps
+
+    ↓
+
+Multiple Decisions
+
+    ↓
+
+Final Outcome
+
+═══════════════════════════════
+
+Example
+
+Telecom User
+
+"Why is my sim blocked?"
+
+To answer:
+
+Step 1:
+    Find customer
+
+Step 2:
+    Get account
+
+Step 3:
+    Check billing
+
+Step 4:
+    Check suspension reason
+
+Step 5:
+    Explain issue
+
+Multiple actions required.
+
+Agentic AI was created to solve this.
+
+══════════════════════════════════════════════════════════════════════════════════════
+██████████████████████████████████████████████████████████████████████████████████████
+█ WHAT MAKES AN AI AGENT?                                                            █
+██████████████████████████████████████████████████████████████████████████████████████
+
+An AI becomes an Agent when it can:
+
+✅ Think
+
+✅ Plan
+
+✅ Decide
+
+✅ Use Tools
+
+✅ Observe Results
+
+✅ Retry
+
+✅ Execute Tasks
+
+✅ Work Toward Goal
+
+═══════════════════════════════
+
+Agent Loop
+
+Question
+
+   │
+
+   ▼
+
+Reason
+
+   │
+
+   ▼
+
+Plan
+
+   │
+
+   ▼
+
+Call Tool
+
+   │
+
+   ▼
+
+Observe
+
+   │
+
+   ▼
+
+Need More Data?
+
+   │
+
+ ┌─Yes─────────┐
+ │             │
+ ▼             │
+
+Call Next Tool │
+
+ │             │
+
+ └─────────────┘
+
+   │
+
+   ▼
+
+Final Answer
+
+══════════════════════════════════════════════════════════════════════════════════════
+██████████████████████████████████████████████████████████████████████████████████████
+█ TOOL CALLING vs AGENTIC AI                                                         █
+██████████████████████████████████████████████████████████████████████████████████████
+
+TOOL CALLING
+
+Question
+    │
+    ▼
+LLM
+    │
+    ▼
+Tool
+    │
+    ▼
+Response
+
+One Tool
+
+One Action
+
+═══════════════════════════════
+
+AGENTIC AI
+
+Question
+    │
+    ▼
+LLM
+    │
+    ▼
+Tool #1
+    │
+    ▼
+Analyze
+
+    │
+
+    ▼
+
+Tool #2
+
+    │
+
+    ▼
+
+Analyze
+
+    │
+
+    ▼
+
+Tool #3
+
+    │
+
+    ▼
+
+Final Response
+
+Agentic AI may use many tools.
+
+Tool Calling is just one capability.
+
+══════════════════════════════════════════════════════════════════════════════════════
+██████████████████████████████████████████████████████████████████████████████████████
+█ MCP vs AGENTIC AI                                                                  █
+██████████████████████████████████████████████████████████████████████████████████████
+
+This is where most developers get confused.
+
+═══════════════════════════════
+
+MCP
+
+Answers
+
+"Where are tools located?"
+
+═══════════════════════════════
+
+Agentic AI
+
+Answers
+
+"How should we solve the goal?"
+
+═══════════════════════════════
+
+MCP
+
+      Transport Protocol
+
+═══════════════════════════════
+
+Agentic AI
+
+      Decision Making Framework
+
+═══════════════════════════════
+
+Think
+
+MCP
+    =
+Road
+
+Agent
+    =
+Driver
+
+Tool
+    =
+Vehicle
+
+═══════════════════════════════
+
+Without Agent
+
+Road useless.
+
+Without MCP
+
+Agent can still use local tools.
+
+They solve different problems.
+
+══════════════════════════════════════════════════════════════════════════════════════
+██████████████████████████████████████████████████████████████████████████████████████
+█ ENTERPRISE AGENT ARCHITECTURE                                                      █
+██████████████████████████████████████████████████████████████████████████████████████
+
+                           User
+
+                             │
+
+                             ▼
+
+                        AI Agent
+
+                             │
+
+         ┌───────────────────┼───────────────────┐
+
+         ▼                   ▼                   ▼
+
+       Memory              RAG                Planning
+
+         ▼                   ▼                   ▼
+
+      History          Vector Search     Reasoning
+
+                             │
+
+                             ▼
+
+                         Tool Layer
+
+               ┌───────────┼───────────┐
+
+               ▼           ▼           ▼
+
+          Local Tool   MCP Tool   API Tool
+
+               ▼           ▼           ▼
+
+           Database     GitHub      Jira
+
+                             │
+
+                             ▼
+
+                        Goal Achieved
+
+══════════════════════════════════════════════════════════════════════════════════════
+██████████████████████████████████████████████████████████████████████████████████████
+█ SIMPLE AGENT IMPLEMENTATION IN SPRING AI                                           █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Goal
+
+User:
+
+    Check weather and summarize
+    travel recommendation.
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+Weather Tool
+
+@Service
+public class WeatherTools {
+
+    @Tool(
+      name = "weather_tool",
+      description =
+      "Get weather information"
+    )
+    public String getWeather(
+             String city)
+    {
+        return "London temperature is 7°C";
+    }
+}
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+Agent Controller
+
+@RestController
+@RequiredArgsConstructor
+public class TravelAgentController {
+
+    private final ChatClient chatClient;
+
+    private final WeatherTools
+            weatherTools;
+
+    @PostMapping("/agent")
+
+    public String runAgent(
+            @RequestBody String goal)
+    {
+
+        return chatClient.prompt()
+
+                .system("""
+
+                    You are an autonomous
+                    travel agent.
+
+                    To achieve the user's goal:
+
+                    1. Think step by step.
+
+                    2. Use available tools
+                       when needed.
+
+                    3. Collect information.
+
+                    4. Produce final answer.
+
+                    """)
+
+                .user(goal)
+
+                .tools(weatherTools)
+
+                .call()
+
+                .content();
+    }
+}
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+User
+
+Plan London trip
+
+═══════════════════════════════
+
+Agent Thinking
+
+Need weather
+
+═══════════════════════════════
+
+Tool Call
+
+weather_tool()
+
+═══════════════════════════════
+
+Observation
+
+7°C
+
+═══════════════════════════════
+
+Final Response
+
+Recommend carrying jacket.
+
+══════════════════════════════════════════════════════════════════════════════════════
+██████████████████████████████████████████████████████████████████████████████████████
+█ MULTI-TOOL AGENT                                                                    █
+██████████████████████████████████████████████████████████████████████████████████████
+
+@Service
+public class CustomerTools {
+
+    @Tool
+    public String getCustomer(
+            String mobileNo)
+    {
+        return "Customer Found";
+    }
+}
+
+@Service
+public class BillingTools {
+
+    @Tool
+    public String getBills(
+            String mobileNo)
+    {
+        return "Unpaid Bill";
+    }
+}
+
+@Service
+public class NetworkTools {
+
+    @Tool
+    public String getNetworkStatus(
+            String mobileNo)
+    {
+        return "Suspended";
+    }
+}
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+Agent Controller
+
+@RestController
+@RequiredArgsConstructor
+public class TelecomAgent {
+
+    private final ChatClient chatClient;
+
+    private final CustomerTools
+            customerTools;
+
+    private final BillingTools
+            billingTools;
+
+    private final NetworkTools
+            networkTools;
+
+    @PostMapping("/agent")
+
+    public String investigate(
+           @RequestBody String prompt)
+    {
+
+        return chatClient.prompt()
+
+            .system("""
+
+                You are a telecom
+                support agent.
+
+                Investigate the problem.
+
+                Use any tools required.
+
+                Explain root cause.
+
+                """)
+
+            .user(prompt)
+
+            .tools(
+                customerTools,
+                billingTools,
+                networkTools
+            )
+
+            .call()
+
+            .content();
+    }
+}
+
+═══════════════════════════════
+
+Possible Agent Flow
+
+User
+
+ "Why is my sim blocked?"
+
+           │
+
+           ▼
+
+getCustomer()
+
+           │
+
+           ▼
+
+getBills()
+
+           │
+
+           ▼
+
+getNetworkStatus()
+
+           │
+
+           ▼
+
+Reasoning
+
+           │
+
+           ▼
+
+Answer
+
+══════════════════════════════════════════════════════════════════════════════════════
+██████████████████████████████████████████████████████████████████████████████████████
+█ AGENTIC AI + MCP                                                                    █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Now imagine:
+
+Customer Tool
+
+is not local.
+
+It exists on
+
+Customer MCP Server
+
+═══════════════════════════════
+
+Agent
+
+      │
+
+      ▼
+
+MCP Client
+
+      │
+
+      ▼
+
+Customer MCP Server
+
+      │
+
+      ▼
+
+Customer Database
+
+═══════════════════════════════
+
+Agent decides
+
+which tool
+
+═══════════════════════════════
+
+MCP provides
+
+where tool lives
+
+═══════════════════════════════
+
+Together
+
+Agentic AI
+       +
+Tool Calling
+       +
+MCP
+       +
+RAG
+       +
+Memory
+
+=
+
+Modern Enterprise AI Platform
+
+══════════════════════════════════════════════════════════════════════════════════════
+██████████████████████████████████████████████████████████████████████████████████████
+█ INTERVIEW ANSWERS                                                                   █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Q. What is Agentic AI?
+
+Answer:
+
+Agentic AI is an AI system capable of reasoning, planning,
+selecting tools, executing actions, observing results,
+and iteratively working toward a goal rather than simply
+answering a single prompt.
+
+────────────────────────────────────────
+
+Q. What is the difference between Tool Calling and Agentic AI?
+
+Tool Calling
+    =
+    Ability to execute tools.
+
+Agentic AI
+    =
+    Ability to decide when and why
+    tools should be executed.
+
+────────────────────────────────────────
+
+Q. What is the difference between MCP and Agentic AI?
+
+MCP
+    =
+    Standard protocol for exposing
+    and consuming remote tools. 【1-25885f】【2-2b6e8e】
+
+Agentic AI
+    =
+    Goal-oriented reasoning and
+    orchestration layer.
+
+────────────────────────────────────────
+
+Q. Can Agentic AI use MCP?
+
+YES.
+
+Agent
+    →
+    Decides Tool
+
+MCP
+    →
+    Provides Tool
+
+────────────────────────────────────────
+
+Q. Enterprise Architecture?
+
+User
+  ↓
+Agent
+  ↓
+Memory
+  ↓
+RAG
+  ↓
+Tool Calling
+  ↓
+MCP
+  ↓
+Enterprise Systems
+  ↓
+Final Goal Achievement

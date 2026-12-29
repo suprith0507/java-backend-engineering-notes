@@ -1,0 +1,763 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║             🚀 SPRING AI ADVISORS - ALL IMPORTANT ATTRIBUTES                       ║
+║                     SPRING AI 1.0.x COMPLETE GUIDE                                 ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+⚠️ IMPORTANT
+
+When people say:
+
+    "Advisor Attributes"
+
+They usually mean ONE of these:
+
+1. Advisor Interface Methods
+2. ChatClientRequest Properties
+3. ChatClientResponse Properties
+4. Advisor Context Variables
+5. Advisor Chain Objects
+6. Built-in Advisor Configuration Options
+
+We will cover ALL OF THEM.
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ COMPLETE ADVISOR ARCHITECTURE                                                      █
+██████████████████████████████████████████████████████████████████████████████████████
+
+                     User Question
+
+                            │
+
+                            ▼
+
+                  ChatClientRequest
+
+                            │
+
+                            ▼
+
+                     Advisor A
+
+                            │
+
+                            ▼
+
+                     Advisor B
+
+                            │
+
+                            ▼
+
+                     Advisor C
+
+                            │
+
+                            ▼
+
+                           LLM
+
+                            │
+
+                            ▼
+
+                 ChatClientResponse
+
+                            │
+
+                            ▲
+
+                     Advisor C
+
+                            ▲
+
+                     Advisor B
+
+                            ▲
+
+                     Advisor A
+
+                            ▲
+
+                          Return
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ CALLADVISOR IMPORTANT METHODS                                                      █
+██████████████████████████████████████████████████████████████████████████████████████
+
+public interface CallAdvisor {
+
+    ChatClientResponse adviseCall(
+            ChatClientRequest request,
+            CallAdvisorChain chain);
+
+    String getName();
+
+    int getOrder();
+}
+
+These are the most important methods.
+
+═══════════════════════════════════════════════
+
+getName()
+
+Purpose
+
+    Unique advisor name
+
+Example
+
+@Override
+public String getName() {
+    return "CustomRagAdvisor";
+}
+
+Used By
+
+✅ Debugging
+✅ Logging
+✅ Advisor identification
+
+═══════════════════════════════════════════════
+
+getOrder()
+
+Purpose
+
+Controls execution order.
+
+Example
+
+@Override
+public int getOrder() {
+    return 100;
+}
+
+Smaller number executes first.
+
+Example
+
+Advisor A = 10
+
+Advisor B = 20
+
+Advisor C = 30
+
+Execution
+
+Advisor A
+    ↓
+Advisor B
+    ↓
+Advisor C
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ CHATCLIENTREQUEST OBJECT                                                           █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Inside advisor:
+
+public ChatClientResponse adviseCall(
+         ChatClientRequest request,
+         CallAdvisorChain chain)
+
+request contains everything
+about incoming prompt.
+
+Think:
+
+HttpServletRequest
+        for Web
+
+ChatClientRequest
+        for AI
+
+═══════════════════════════════════════════════
+
+Important Parts
+
+request
+
+ ├── prompt
+ ├── context
+ ├── advisorParams
+ └── execution data
+
+═══════════════════════════════════════════════
+
+Architecture
+
+ChatClientRequest
+
+      │
+
+      ├── Prompt
+
+      ├── Messages
+
+      ├── Context
+
+      ├── Parameters
+
+      ├── User Input
+
+      └── Advisor Data
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ PROMPT                                                                             █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Very important.
+
+Example
+
+Prompt prompt =
+        request.prompt();
+
+Contains
+
+✅ System Messages
+
+✅ User Messages
+
+✅ Assistant Messages
+
+✅ Tool Messages
+
+Diagram
+
+Prompt
+
+  │
+
+  ├── System Message
+
+  ├── User Message
+
+  ├── Assistant Message
+
+  └── Tool Message
+
+═══════════════════════════════════════════════
+
+Example
+
+String question =
+     request.prompt()
+            .getUserMessage()
+            .getText();
+
+Get user question.
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ CONTEXT MAP                                                                        █
+██████████████████████████████████████████████████████████████████████████████████████
+
+One of the most powerful things.
+
+request.context()
+
+returns
+
+Map<String,Object>
+
+Think:
+
+Request Attributes
+
+of HTTP Request
+
+═══════════════════════════════════════════════
+
+Add Data
+
+request.context()
+       .put("customerId",
+            "1001");
+
+request.context()
+       .put("tenantId",
+            "LONDON");
+
+request.context()
+       .put("userRole",
+            "ADMIN");
+
+═══════════════════════════════════════════════
+
+Retrieve Data
+
+String customerId =
+      (String)
+      request.context()
+             .get("customerId");
+
+═══════════════════════════════════════════════
+
+Real Usage
+
+Security Advisor
+        ↓
+
+Add User Id
+
+        ↓
+
+RAG Advisor
+
+Read User Id
+
+        ↓
+
+Perform User Specific Search
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ ADVISORPARAMS                                                                      █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Another metadata area.
+
+Used for passing parameters
+between advisors.
+
+Example
+
+request.advisorParams()
+       .put("department",
+            "billing");
+
+Later
+
+String dept =
+    request.advisorParams()
+            .get("department");
+
+Used by
+
+✅ RAG Advisor
+✅ Memory Advisor
+✅ Search Advisor
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ CALLADVISORCHAIN                                                                   █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Available inside advisor.
+
+CallAdvisorChain chain
+
+Think
+
+FilterChain
+
+of Spring Security.
+
+═══════════════════════════════════════════════
+
+Most important method
+
+chain.nextCall(request);
+
+Example
+
+ChatClientResponse response =
+      chain.nextCall(request);
+
+Without this:
+
+LLM never gets called.
+
+Flow
+
+Advisor
+
+   │
+
+   ▼
+
+chain.nextCall()
+
+   │
+
+   ▼
+
+Next Advisor
+
+   │
+
+   ▼
+
+LLM
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ CHATCLIENTRESPONSE                                                                 █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Returned from
+
+chain.nextCall()
+
+Example
+
+ChatClientResponse response =
+        chain.nextCall(request);
+
+Contains generated answer.
+
+═══════════════════════════════════════════════
+
+Architecture
+
+ChatClientResponse
+
+      │
+
+      ├── ChatResponse
+
+      ├── Metadata
+
+      ├── Usage
+
+      ├── Token counts
+
+      └── AI response
+
+═══════════════════════════════════════════════
+
+Used For
+
+✅ Post Processing
+✅ Logging
+✅ Auditing
+✅ Cost Calculation
+
+═══════════════════════════════════════════════
+
+Example
+
+String aiText =
+       response.chatResponse()
+              .getResult()
+              .getOutput()
+              .getText();
+
+print(aiText);
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ TOKEN USAGE METADATA                                                               █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Some models provide
+
+response.chatResponse()
+        .getMetadata();
+
+Contains
+
+✅ Prompt Tokens
+
+✅ Completion Tokens
+
+✅ Total Tokens
+
+Example
+
+Prompt Tokens
+
+    120
+
+Completion Tokens
+
+    300
+
+Total
+
+    420
+
+Useful for
+
+✅ Billing
+✅ Monitoring
+✅ Usage Dashboard
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ BUILT-IN QUESTIONANSWERADVISOR OPTIONS                                             █
+██████████████████████████████████████████████████████████████████████████████████████
+
+QuestionAnswerAdvisor
+
+      │
+
+      ▼
+
+VectorStore Search
+
+Important Configuration
+
+═══════════════════════════════════════════════
+
+SearchRequest
+
+Example
+
+QuestionAnswerAdvisor.builder(
+        vectorStore
+)
+.searchRequest(
+
+    SearchRequest.builder()
+         .topK(5)
+         .similarityThreshold(0.80)
+         .build()
+
+)
+.build();
+
+═══════════════════════════════════════════════
+
+topK
+
+Meaning
+
+How many chunks
+to retrieve.
+
+topK = 3
+
+Returns
+
+Chunk1
+Chunk2
+Chunk3
+
+═══════════════════════════════════════════════
+
+similarityThreshold
+
+Meaning
+
+Minimum score accepted.
+
+0.95
+
+Very strict
+
+0.50
+
+Very relaxed
+
+═══════════════════════════════════════════════
+
+Real Example
+
+topK = 10
+
+similarityThreshold = 0.70
+
+Good for enterprise search.
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ MESSAGECHATMEMORYADVISOR OPTIONS                                                   █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Builder Parameters
+
+MessageChatMemoryAdvisor
+        .builder(chatMemory)
+
+Possible Configuration
+
+conversationId
+
+messageWindowSize
+
+memory name
+
+Diagram
+
+Conversation
+
+Message1
+Message2
+Message3
+Message4
+Message5
+
+        ↓
+
+Message Window
+
+Last N messages
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ SIMPLELOGGERADVISOR OPTIONS                                                        █
+██████████████████████████████████████████████████████████████████████████████████████
+
+Configuration
+
+SimpleLoggerAdvisor.builder()
+
+Used For
+
+✅ Prompt Logging
+
+✅ Response Logging
+
+✅ Debugging
+
+Output
+
+Request:
+What is Spring AI?
+
+Response:
+Spring AI is ...
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+██████████████████████████████████████████████████████████████████████████████████████
+█ PRACTICAL ENTERPRISE EXAMPLE                                                       █
+██████████████████████████████████████████████████████████████████████████████████████
+
+@Component
+public class AuditAdvisor
+        implements CallAdvisor {
+
+    @Override
+    public ChatClientResponse adviseCall(
+            ChatClientRequest request,
+            CallAdvisorChain chain) {
+
+        String requestId =
+                UUID.randomUUID()
+                        .toString();
+
+        request.context()
+               .put("requestId",
+                    requestId);
+
+        long start =
+                System.currentTimeMillis();
+
+        ChatClientResponse response =
+                chain.nextCall(request);
+
+        long end =
+                System.currentTimeMillis();
+
+        System.out.println(
+             "Request Id : " +
+              requestId);
+
+        System.out.println(
+             "Time : " +
+             (end - start));
+
+        return response;
+    }
+
+    @Override
+    public String getName() {
+
+        return "AuditAdvisor";
+    }
+
+    @Override
+    public int getOrder() {
+
+        return 100;
+    }
+}
+
+══════════════════════════════════════════════════════════════════════════════════════
+
+🎯 MOST IMPORTANT THINGS TO REMEMBER
+
+ChatClientRequest
+    →
+    Everything coming into AI
+
+Prompt
+    →
+    All messages sent to model
+
+Context
+    →
+    Shared advisor data
+
+AdvisorParams
+    →
+    Advisor metadata
+
+CallAdvisorChain
+    →
+    Next advisor / LLM invocation
+
+ChatClientResponse
+    →
+    Everything returned from AI
+
+getName()
+    →
+    Advisor identifier
+
+getOrder()
+    →
+    Advisor execution order
+
+topK
+    →
+    Number of vector search results
+
+similarityThreshold
+    →
+    Minimum similarity score
+
+conversationId
+    →
+    Memory conversation identifier
+
+messageWindowSize
+    →
+    Number of retained messages
+
+The BEST analogy is:
+
+    HttpServletRequest
+    HttpServletResponse
+    FilterChain
+
+                ⇓
+
+    ChatClientRequest
+    ChatClientResponse
+    CallAdvisorChain
+
+Spring AI advisors are essentially AI-aware filter chains that can
+inspect, modify, enrich, route, secure, log, remember, retrieve,
+augment, and transform prompts and responses before and after the
+LLM invocation. 

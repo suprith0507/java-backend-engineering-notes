@@ -1,0 +1,817 @@
+🤖══════════════════════════════════════════════════════════════════════════════🤖
+                    SPRING AI INTERNAL ARCHITECTURE
+            WHAT HAPPENS WHEN YOU ADD OPENAI / OLLAMA / AZURE
+              BUILD TIME • STARTUP TIME • RUNTIME EXECUTION
+🤖══════════════════════════════════════════════════════════════════════════════🤖
+
+═══════════════════════════════════════════════════════════════════════════════
+🎯 FIRST UNDERSTAND THE BIG PICTURE
+═══════════════════════════════════════════════════════════════════════════════
+
+Many developers think:
+
+"Adding spring-ai-starter-model-openai dependency
+ magically connects to OpenAI"
+
+❌ Wrong
+
+What actually happens:
+
+Maven Dependency
+        │
+        ▼
+Downloads Spring AI Libraries
+        │
+        ▼
+Spring Boot Auto Configuration
+        │
+        ▼
+Bean Creation
+        │
+        ▼
+ChatModel Creation
+        │
+        ▼
+ChatClient Creation
+        │
+        ▼
+Provider API Calls
+
+Spring AI is essentially:
+
+                    ABSTRACTION LAYER
+
+Application
+      │
+      ▼
+ Spring AI
+      │
+      ├──────── OpenAI
+      ├──────── Azure OpenAI
+      ├──────── Ollama
+      ├──────── Gemini
+      └──────── Claude
+
+Same Programming Model.
+
+
+═══════════════════════════════════════════════════════════════════════════════
+🌟 TOP LEVEL SPRING AI ARCHITECTURE
+═══════════════════════════════════════════════════════════════════════════════
+
+                           ChatClient
+                                │
+                                ▼
+                          ChatModel
+                                │
+          ┌─────────────────────┼─────────────────────┐
+          ▼                     ▼                     ▼
+  OpenAiChatModel     AzureOpenAiChatModel    OllamaChatModel
+          │                     │                     │
+          ▼                     ▼                     ▼
+      OpenAiApi         AzureOpenAiApi         OllamaApi
+          │                     │                     │
+          ▼                     ▼                     ▼
+      REST API             Azure API           Ollama Server
+
+═══════════════════════════════════════════════════════════════════════════════
+
+═══════════════════════════════════════════════════════════════════════════════
+🏗 WHEN YOU ADD OPENAI DEPENDENCY
+═══════════════════════════════════════════════════════════════════════════════
+
+Dependency:
+
+<dependency>
+   <groupId>org.springframework.ai</groupId>
+   <artifactId>spring-ai-starter-model-openai</artifactId>
+</dependency>
+
+═══════════════════════════════════════════════════════════════════════════════
+⚙ BUILD TIME (MAVEN PHASE)
+═══════════════════════════════════════════════════════════════════════════════
+
+mvn clean install
+
+         │
+         ▼
+
+Maven Reads pom.xml
+
+         │
+         ▼
+
+Finds Dependency
+
+spring-ai-starter-model-openai
+
+         │
+         ▼
+
+Downloads JARs
+
+         │
+         ▼
+
+spring-ai-openai
+spring-ai-core
+spring-ai-model
+spring-web
+jackson
+spring-boot-autoconfigure
+
+         │
+         ▼
+
+Stored in
+
+.m2/repository
+
+Diagram:
+
+Maven
+ │
+ ▼
+pom.xml
+ │
+ ▼
+Dependency Resolution
+ │
+ ▼
+JAR Download
+ │
+ ▼
+Classpath Creation
+ │
+ ▼
+Application Packaging
+
+Nothing connects to OpenAI yet.
+
+No API calls.
+
+No model loading.
+
+Just libraries downloaded.
+
+═══════════════════════════════════════════════════════════════════════════════
+🚀 APPLICATION STARTUP PHASE
+═══════════════════════════════════════════════════════════════════════════════
+
+spring-boot:run
+
+OR
+
+java -jar app.jar
+
+         │
+         ▼
+
+Spring Boot Starts
+
+         │
+         ▼
+
+Reads META-INF
+
+         │
+         ▼
+
+Discovers Auto Configurations
+
+         │
+         ▼
+
+OpenAiAutoConfiguration
+
+         │
+         ▼
+
+Creates Beans
+
+Important:
+
+Because dependency exists,
+AutoConfiguration becomes eligible.
+
+═══════════════════════════════════════════════════════════════════════════════
+🏗 OPENAI AUTO CONFIGURATION INTERNALLY
+═══════════════════════════════════════════════════════════════════════════════
+
+Spring Boot Startup
+
+        │
+        ▼
+
+AutoConfiguration.imports
+
+        │
+        ▼
+
+OpenAiAutoConfiguration
+
+        │
+        ▼
+
+OpenAiConnectionProperties
+
+        │
+        ▼
+
+OpenAiApi
+
+        │
+        ▼
+
+OpenAiChatModel
+
+        │
+        ▼
+
+ChatClient.Builder
+
+        │
+        ▼
+
+Beans Registered
+
+Diagram:
+
+ApplicationContext
+    │
+    ├── OpenAiApi
+    │
+    ├── OpenAiChatModel
+    │
+    ├── EmbeddingModel
+    │
+    └── ChatClient.Builder
+
+═══════════════════════════════════════════════════════════════════════════════
+📚 IMPORTANT CLASSES CREATED FOR OPENAI
+═══════════════════════════════════════════════════════════════════════════════
+
+OpenAiApi
+
+Purpose:
+Low Level REST Client
+
+Responsibilities:
+
+✅ HTTP Requests
+✅ Authentication
+✅ JSON Serialization
+✅ API Communication
+
+Think:
+
+Jdbc Driver Equivalent
+
+───────────────────────────────────────────────────────────────────────────────
+
+OpenAiChatModel
+
+Purpose:
+
+Implementation of ChatModel
+
+Diagram:
+
+ChatModel
+    ▲
+    │
+    │ implements
+    │
+OpenAiChatModel
+
+Responsible For:
+
+✅ Prompt Processing
+✅ Model Invocation
+✅ Response Parsing
+
+───────────────────────────────────────────────────────────────────────────────
+
+ChatClient.Builder
+
+Purpose:
+
+Creates ChatClient
+
+ChatClient
+      │
+      ▼
+OpenAiChatModel
+
+═══════════════════════════════════════════════════════════════════════════════
+🏗 HIERARCHY (OPENAI)
+═══════════════════════════════════════════════════════════════════════════════
+
+ChatModel
+    ▲
+    │
+    ├── OpenAiChatModel
+    │
+    ├── AzureOpenAiChatModel
+    │
+    ├── OllamaChatModel
+    │
+    ├── GeminiChatModel
+    │
+    └── AnthropicChatModel
+
+Spring AI Programming Against:
+
+ChatModel
+
+Not
+
+OpenAiChatModel
+
+That's the secret.
+
+═══════════════════════════════════════════════════════════════════════════════
+🦙 WHAT HAPPENS WITH OLLAMA?
+═══════════════════════════════════════════════════════════════════════════════
+
+Dependency:
+
+spring-ai-starter-model-ollama
+
+═══════════════════════════════════════════════════════════════════════════════
+⚙ BUILD TIME
+═══════════════════════════════════════════════════════════════════════════════
+
+Maven Downloads:
+
+spring-ai-ollama
+spring-ai-core
+spring-web
+
+Stored in .m2
+
+No model download.
+
+No Llama model download.
+
+Many developers think:
+
+Dependency ⇒ Llama Download
+
+❌ Wrong
+
+Only Java Libraries downloaded.
+
+═══════════════════════════════════════════════════════════════════════════════
+🚀 STARTUP TIME
+═══════════════════════════════════════════════════════════════════════════════
+
+Spring Boot Starts
+
+       │
+       ▼
+
+OllamaAutoConfiguration
+
+       │
+       ▼
+
+Reads
+
+spring.ai.ollama.base-url
+
+       │
+       ▼
+
+Creates
+
+OllamaApi
+
+       │
+       ▼
+
+Creates
+
+OllamaChatModel
+
+Diagram:
+
+Application
+     │
+     ▼
+OllamaChatModel
+     │
+     ▼
+Ollama REST API
+     │
+     ▼
+Local Llama Model
+
+═══════════════════════════════════════════════════════════════════════════════
+🦙 WHERE IS THE MODEL IN OLLAMA?
+═══════════════════════════════════════════════════════════════════════════════
+
+Important:
+
+Spring AI DOES NOT RUN THE MODEL
+
+Spring AI DOES NOT LOAD THE MODEL
+
+Spring AI DOES NOT MANAGE GPU
+
+Instead:
+
+Spring AI
+     │
+     ▼
+HTTP Request
+     │
+     ▼
+Ollama Server
+     │
+     ▼
+Llama Model
+
+Example:
+
+localhost:11434
+
+Spring AI communicates using REST.
+
+═══════════════════════════════════════════════════════════════════════════════
+☁ WHAT HAPPENS WITH AZURE OPENAI?
+═══════════════════════════════════════════════════════════════════════════════
+
+Dependency:
+
+spring-ai-starter-model-azure-openai
+
+═══════════════════════════════════════════════════════════════════════════════
+⚙ BUILD TIME
+═══════════════════════════════════════════════════════════════════════════════
+
+Downloads:
+
+spring-ai-azure-openai
+azure-ai-openai
+azure-core
+
+═══════════════════════════════════════════════════════════════════════════════
+🚀 STARTUP TIME
+═══════════════════════════════════════════════════════════════════════════════
+
+AzureOpenAiAutoConfiguration
+
+          │
+          ▼
+
+Reads:
+
+spring.ai.azure.openai.endpoint
+
+spring.ai.azure.openai.api-key
+
+          │
+          ▼
+
+Creates:
+
+AzureOpenAiApi
+
+          │
+          ▼
+
+Creates:
+
+AzureOpenAiChatModel
+
+═══════════════════════════════════════════════════════════════════════════════
+🏗 HIERARCHY COMPARISON
+═══════════════════════════════════════════════════════════════════════════════
+
+                    ChatModel
+                        ▲
+                        │
+        ┌───────────────┼───────────────┐
+        │               │               │
+        ▼               ▼               ▼
+OpenAiChatModel  AzureOpenAiChatModel  OllamaChatModel
+
+                     SAME API
+
+chatClient.prompt()
+          .user("Hello")
+          .call()
+
+Only backend changes.
+
+═══════════════════════════════════════════════════════════════════════════════
+🔥 WHAT HAPPENS WHEN ChatClient IS EXECUTED?
+═══════════════════════════════════════════════════════════════════════════════
+
+chatClient.prompt()
+          .user("Explain JPA")
+          .call()
+          .content();
+
+═══════════════════════════════════════════════════════════════════════════════
+STEP 1
+═══════════════════════════════════════════════════════════════════════════════
+
+ChatClient.prompt()
+
+Creates:
+
+PromptRequest
+
+Diagram:
+
+User Input
+    │
+    ▼
+Prompt Object
+
+═══════════════════════════════════════════════════════════════════════════════
+STEP 2
+═══════════════════════════════════════════════════════════════════════════════
+
+.user()
+
+Creates:
+
+UserMessage
+
+Diagram:
+
+User Text
+    │
+    ▼
+UserMessage
+
+═══════════════════════════════════════════════════════════════════════════════
+STEP 3
+═══════════════════════════════════════════════════════════════════════════════
+
+Advisors Execute
+
+Example:
+
+SimpleLoggerAdvisor
+
+MessageChatMemoryAdvisor
+
+QuestionAnswerAdvisor
+
+Flow:
+
+Request
+  │
+  ▼
+Advisor1
+  │
+  ▼
+Advisor2
+  │
+  ▼
+Advisor3
+
+═══════════════════════════════════════════════════════════════════════════════
+STEP 4
+═══════════════════════════════════════════════════════════════════════════════
+
+ChatClient Delegates
+
+        │
+        ▼
+
+ChatModel.call()
+
+Diagram:
+
+ChatClient
+     │
+     ▼
+ChatModel
+
+═══════════════════════════════════════════════════════════════════════════════
+STEP 5
+═══════════════════════════════════════════════════════════════════════════════
+
+Provider Specific ChatModel Executes
+
+OpenAI:
+
+OpenAiChatModel.call()
+
+Ollama:
+
+OllamaChatModel.call()
+
+Azure:
+
+AzureOpenAiChatModel.call()
+
+═══════════════════════════════════════════════════════════════════════════════
+STEP 6
+═══════════════════════════════════════════════════════════════════════════════
+
+Request DTO Creation
+
+OpenAI Example
+
+ChatRequest
+
+      │
+      ▼
+
+JSON
+
+{
+ "model":"gpt-4o",
+ "messages":[...]
+}
+
+═══════════════════════════════════════════════════════════════════════════════
+STEP 7
+═══════════════════════════════════════════════════════════════════════════════
+
+API Layer
+
+OpenAiApi
+
+OllamaApi
+
+AzureOpenAiApi
+
+Responsible For:
+
+✅ HTTP
+✅ Authentication
+✅ Serialization
+
+Flow:
+
+Chat Model
+     │
+     ▼
+API Layer
+     │
+     ▼
+HTTP Client
+
+═══════════════════════════════════════════════════════════════════════════════
+STEP 8
+═══════════════════════════════════════════════════════════════════════════════
+
+Remote AI Processes Request
+
+OpenAI Cloud
+      OR
+Azure OpenAI
+      OR
+Ollama Local Model
+
+Result Generated
+
+═══════════════════════════════════════════════════════════════════════════════
+STEP 9
+═══════════════════════════════════════════════════════════════════════════════
+
+JSON Response Returned
+
+Provider Response
+
+        │
+        ▼
+
+Mapped To
+
+AssistantMessage
+
+        │
+        ▼
+
+Generation
+
+        │
+        ▼
+
+ChatResponse
+
+═══════════════════════════════════════════════════════════════════════════════
+STEP 10
+═══════════════════════════════════════════════════════════════════════════════
+
+ChatResponse Returned
+
+        │
+        ▼
+
+ChatClient
+
+        │
+        ▼
+
+content()
+
+        │
+        ▼
+
+String
+
+═══════════════════════════════════════════════════════════════════════════════
+🏆 COMPLETE RUNTIME EXECUTION FLOW
+═══════════════════════════════════════════════════════════════════════════════
+
+User
+ │
+ ▼
+Controller
+ │
+ ▼
+Service
+ │
+ ▼
+ChatClient
+ │
+ ▼
+Prompt
+ │
+ ▼
+UserMessage
+ │
+ ▼
+Advisors
+ │
+ ├── Logging
+ │
+ ├── Memory
+ │
+ └── RAG
+ │
+ ▼
+ChatModel Interface
+ │
+ ├── OpenAiChatModel
+ │
+ ├── AzureOpenAiChatModel
+ │
+ └── OllamaChatModel
+ │
+ ▼
+API Layer
+ │
+ ├── OpenAiApi
+ │
+ ├── AzureOpenAiApi
+ │
+ └── OllamaApi
+ │
+ ▼
+HTTP Client
+ │
+ ▼
+Model Provider
+ │
+ ▼
+Response JSON
+ │
+ ▼
+ChatResponse
+ │
+ ▼
+ChatClient
+ │
+ ▼
+String / Entity(Class)
+ │
+ ▼
+Controller
+ │
+ ▼
+User
+
+═══════════════════════════════════════════════════════════════════════════════
+🎯 MOST IMPORTANT INTERVIEW ANSWER
+═══════════════════════════════════════════════════════════════════════════════
+
+Adding:
+
+✅ spring-ai-starter-model-openai
+✅ spring-ai-starter-model-ollama
+✅ spring-ai-starter-model-azure-openai
+
+DOES NOT load or run an AI model.
+
+It primarily does four things:
+
+1. Downloads provider-specific Spring AI libraries.
+2. Enables provider-specific AutoConfiguration.
+3. Creates provider-specific beans (OpenAiChatModel, OllamaChatModel, AzureOpenAiChatModel).
+4. Registers them behind common Spring AI abstractions (ChatModel, ChatClient, EmbeddingModel, VectorStore Integration).
+
+The real AI model continues running either:
+• In OpenAI Cloud
+• In Azure OpenAI Cloud
+• In Ollama Server (localhost:11434)
+while Spring AI acts as the abstraction and orchestration layer between your Spring Boot application and the model provider.
