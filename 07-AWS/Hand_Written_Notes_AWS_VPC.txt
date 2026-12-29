@@ -1,0 +1,883 @@
+How to decide the VPC Range:
+
+   1. Find out how many elements we have in the network,
+   2.Find out if we have any on prem or hybrid cloud IPs and  we cant use any IPs which are overlapping with other servers/cloud providers of our business.
+   3.keep buffer to accomodate growth
+   4.Fin out Zones and AZs that we need
+   
+   
+   Main VPC can be minimum /28 ( 16 addresses)
+   Main VPC can be maximum /16( 65536 addresses)--------------------------VVVVVVVIMP to design the whole VPC
+   
+   
+   VPC can be min /28 and max  /16
+   subnet is also same. it can be minimum /28 and max /16 equal to VPC limit.
+   
+   
+   
+   
+   usually we want 3 environments.  Dev test Prod and one buffer environment
+                                    so create 2 AWS accounts dev, test,prod,buffer
+									
+		   we want to host our application in one region with atleast 3 AZs and one buffer Az.
+   
+    VPC is per region. so we cant group multi regions into one VPC. we need to have one VPC per region.
+    If we want to deploy our application across multiple regions then we need to consider each region as seperate and create seperate seperate VPCs.
+
+
+    For now , we will assume that we want to deploy the SHP application in London Region. we want to have Dev test prod and one spare environment.
+    so we will go ahead and create one VPC per account.
+
+
+    Consider the scenario for one AWS account. Lets say Prod account. 
+    Lets calculate inside prod account, what we want.
+
+    we will create a VPC inside this Prod account in London region. we need to host this app in 3+1 AZs
+    Also in every AZ we need 4 tiers. web tier, app tier, db tier and one buffer tier.
+
+
+    per AWS account------>4 AZs
+                          4 tiers per Az
+						 =16 different blocks we need per VPC
+                         =16 diferent IP address groups we want.
+
+    for 4 AWS accounts------> 16 *4 =64 distinct IP addresses groups we want.
+	                          But we dont want this as each VPC should have a unique IP . we calculated 64 thinking that all VPCs have same IP.
+							  that is not the case. we want only 16 groups per region.
+	                         
+    
+	Also we want to choose a / value in such a way that there will be a provision for accommodating many servers per subnet later in the future.
+	so we should not choose bigger values like /32 ( 1 address) /24(256 addresses)
+	we should choose atleast some 5000 ip addresses per subnet.
+	
+	so look at the /values
+	
+	VPC allows only from /28 to 16
+	
+	/28( 28 network bits and 4 host bits)--->so 16 unique addresses
+	/27( 27 network bits and 5 host bits)--->so 32 unique addresses
+	/26( 26 network bits and 6 host bits)--->so 64 unique addresses
+	/25( 25 network bits and 7 host bits)--->so 128 unique addresses
+	/24( 24 network bits and 8 host bits)--->so 256 unique addresses
+	/23( 23 network bits and 9 host bits)--->so 512 unique addresses
+	/22( 22 network bits and 10 host bits)--->so 1024 unique addresses
+	/21( 21 network bits and 11 host bits)--->so 2048 unique addresses
+	/20( 20 network bits and 12 host bits)--->so 4096 unique addresses
+	/19( 19 network bits and 13 host bits)--->so 8192 unique addresses
+	/18( 18 network bits and 14 host bits)--->so 16384 unique addresses
+	/17( 17 network bits and 15 host bits)--->so 32768 unique addresses
+	/16( 16 network bits and 16 host bits)--->so 65536 unique addresses
+
+  so each of our subnets should be able to accomodate 4k to 5k servers. 
+  lets pick /20 because /19 if you pick it will have 8192 addresses. 
+  it is waste. we just need 4k servers per subnet. that itself is far far far more capacity planning.
+
+
+  now we decided the subnet mask for a VPC subnet.
+  But we need in total   16 such subnets across our project( 4 AWS accounts and 16 groups per account)
+  
+  
+  
+  which IP range CIDR we need to choose for the main VPC such that it will be able to split the IP range into 16 groups.
+  
+  U should know , by now
+  
+  /16 is the lower boundary for VPC . we cant go below /16
+  
+ if we take one main VPC CIDR range as /16 then we can split it into 2 /17 ---------------->2
+                                                                   each /17 into 2 /18---------->2*2
+																   each /18 into 2 /19----------->2*(2*2)
+																   each /19 into 2 /20----------->2[2*(2*2)]=16 groups
+																   
+																   
+																   so /16 means 65536 addresses
+																   split into 16 groups of 4096 addresses each
+																   
+																   
+																   
+  if we take one main VPC CIDR range as /17 then we can split it into 
+                                                                   each /17 into 2 /18---------->2
+																   each /18 into 2 /19----------->2*(2)
+																   each /19 into 2 /20----------->2[2*(2)]=8 groups
+																   
+																   
+																   so /17 means 32768 addresses
+																   split into 8 groups of 4096 addresses each
+       
+  
+  
+   we dont want to go less than /16 as we want the max allowed no of IP addresses per VPC. so lets stick to /16 for main CIDR.
+   
+  
+																   
+    so now we have decided main IP CIDR as /16 ( 65536 addresses)  and each subnet CIDR as /20(4096 addresses)
+
+
+    pick up the IP address of the main VPC such that it doesnt clash with any of the exisitng servicess.
+
+
+   lets choose 10.16.0.0/16	 for convenience.
+   
+   
+      so main VPC CIDR is 10.16.0.0/16
+	  
+	  
+	                    individual subnets will be 1/16th of this range
+						
+						which is 10.16.0.0/20
+						
+		pick up one one main VPC CIDR for the remaining 3 AWS dev test and buffer accounts.
+
+
+
+
+VPC Basics:
+--------------
+
+        VPC is a regional service. It can have multiple AZs.
+        we can multiple VPCs in a region.
+        It is isolated environment and nothing goes in and out of VPC by default. It is a network boundary.
+        It provides an isolated blast radius . Anything happening in VPC will impact only this VPC and anything connecting to this VPC and nothing else.
+        There will be a default VPC always present per region with 	one subnet per AZ present in that region.
+        Custom VPCs allow us to create us to create own network.
+        Custom VPCs support Hybrid networking allowing us to connect to on prem services.
+        When we create VPC, we need to choose Default Tenancy or Dedicated Tenancy.
+        When we choose default, it will allow us to choose tenancy again per resource level.
+        When we choose Dedicated, then it wont allow you to choose per resource and it creates all the resources in this VPC on dedicated hosts creating more cost.
+        Choose Dedicated only and only if we really need it.
+   
+        VPC can use IPV4 private and public IPs.
+        By default , everything uses private IPs and public IPs are used only when we want to make a resource public.
+        A mandatory  private IPV4 cider block is allocated per VPC.
+        VPC IP Addresses on AWS can be as small as /28 ( 16 addresses) and max up to /16 ( 65356 addresses).
+		we cant use /15 or /14 or anything lesser than /16.
+		Optional secondary IPV4 cider block can also be associated with VPC after creation of VPC.( up to 5 and can be extended further using SR)
+		VPC can be configured to use IPV6 addresses by assinging a IPV6 /56 cider to the VPC.
+		
+		
+		Range of IPs to be used, incase of IPV6, will be allocated by AWS or we can select to use our own IPV6 addresses (which we own it) we cant use random IPV6 addresses..
+		IPV6 addresses doesnt have public and private concept. All are public in nature. if we use IPV6 , we still need to add routing to access public internet.
+		
+DNS in VPC:
+-----------
+
+		AWS VPCs have fully featured DNs. It is provided by R53. 
+		It is available on the 'VPC IP +2'
+		enableDNsHostnames settings , when enabled to true, will allow us to give public DNs names to instances.
+		enableDNSresolution setting enables DNS resolution in VPC. if it is set to false, then the DNS of the VPC wont work.
+
+DHCP (Dynamic Host configuration Protocol): 
+-------------------------------------------       
+	   DHCP protocol is used to obtain IP address to a host dynamically.
+       One DHCP option set is applied to a VPC and this same configuration flows to all the subnets in the VPC.
+       A DHCP option set can be created but can't be changed. we need to create a new one and attach it to VPC if we want to change the DHCP.
+       It controls DNS servers, BIOS servers etc.
+ 	   
+		
+		
+VPC Subnets:
+------------
+
+        A VPC has a group of subnets . subnets host resources like EC2,DB etc.
+        A subnet is AZ resilient service. 
+        A subnet is tied to only one and exactly one Az.If AZ fails then the subnet also fails.
+        A SUBNET IS PART OF ONLY ONE AZ.  HOWEVER, an AZ CAN CONTAIN MULTIPLE SUBNETS FROM SAME/DIFFERENT VPCs .
+        A Subnet is by default created as a private subnet.
+		
+		ONE SUBNET IS CREATED ONLY ON ONE AZ. IT CAN'T BE LINKED TO MULTIPLE AZs.
+		Logically, one AZ can have 0 or more Subnets.
+		Subnet, by default, uses IPV4 addressing and it should be allocated a CIDR which is subset of the main VPC CIDR.
+		Subnet CIDR should not override with any other CIDR ranges in the VPC.
+		Optionally,Subnet can also be enabled for IPV6 addresses as long as the main VPC is also enabled for IPV6.
+		/64 CIDR  ( which is a subset of /56 IPV6 VPC CIDR) is allocated to subnet.  (2 power 8---> 256  '/64' sub groups are possible from the main VPC IPV6 CIDR /56 )
+		By default,Subnets in a VPC can communicate with eachother.
+		Isolation is outside VPC. Subnets inside VPC can freely communicate with each other.
+		
+		
+		
+		Reserved IPs in Subnet:( 5)
+		---------------------------
+		    5 IP addresses are reserved inside a subnet always and we cant use them for our use.
+			
+			eg: 10.16.16.0/20 ( 10.16.16.0   to 10.16.31.255) 
+			
+			1. First address ( called Network Address) cant be used.   
+			2. Network Address+1 is reserved for VPC Router to move data in and out of VPC. VPC Router interacts with all the subnets using this address.
+			3. Network Address+2 is reserved for DNS. ( Actually VPC Base address+2 is used for VPC's DNS) still subnet's +2 address is reserved though not used directly for DNs.
+			4. Network Address+3 is reserved for future use.
+			5.Last Address ( Network Broadcast Address). Though Broadcast is not allowed inside a VPC. But still this address is reserved.
+		
+		
+		    we have an option to enable public IPV4 address to a subnet automatically. This is required to make a subnet public.
+			we have an option to enable public IPV6 address to the resources inside the subnet. 
+		
+
+		
+
+
+Subnet Ranges:
+         As per above decision  main VPC CIDR is 10.16.0.0/16 (63356 addresses) and to go till /20 in this CIDR to get 16 subgroups each of 4096 address.
+
+          /16 to /17
+		  
+		 10.16.0.0/16          10.16.0.0   to 10.16.127.255
+		                       10.16.128.0 to 10.16.255.255
+		  
+		  /17 to /18
+		  
+    		    1. 10.16.0.0   to 10.16.127.255
+				  
+				    10.16.0.0 to  10.16.63.255
+				    10.16.64.0 to 10.16.127.255           
+							   
+				2.	10.16.128.0 to 10.16.255.255
+                    
+                    10.16.128.0  to  10.16.191.255
+                    10.16.192.255 to 10.15.255.255					
+		  
+		/18 to /19
+            
+            1.	10.16.0.0 to  10.16.63.255
+                    10.16.0.0 to 10.16.31.255
+                    10.16.32.0 to 10.16.63.255
+					
+            2.  10.16.64.0 to 10.16.127.255
+			        10.16.64.0 to 10.16.95.255
+					10.16.96.255 to 10.16.127.255
+					
+					
+            3.  10.16.128.0  to  10.16.191.255
+			       10.16.128.0 to 10.16.159.255
+				   10.16.160.255 to 10.16.191.255
+				   
+ 		    4.  10.16.192.255 to 10.15.255.255
+			    
+				10.16.192.255 to 10.16.223.255
+				10.16.224.255 to 10.16.255.255
+				
+		/19 to /20
+
+            1.	10.16.0.0 to     10.16.31.255         10.16.0.0  to  10.16.15.255    10.16.16.0 to 10.16.31.255
+            2.	10.16.32.255 to  10.16.63.255	      10.16.32.0 to  10.16.47.255    10.16.48.0 to 10.16.63.255
+            3.	10.16.64.0 to    10.16.95.255  	      10.16.64.0 to  10.16.79.255    10.16.80.0 to 10.16.95.255
+            4.	10.16.96.255 to  10.16.127.255		  10.16.96.0 to  10.16.111.255   10.16.112.0 to 10.16.127.255
+			5.  10.16.128.0 to   10.16.159.255        10.16.128.0 to 10.16.143.255   10.16.144.0 to 10.16.159.255
+			6.  10.16.160.255 to 10.16.191.255        10.16.160.0 to 10.16.175.255   10.16.176.0 to 10.16.191.255
+			7.  10.16.192.255 to 10.16.223.255        10.16.192.0 to 10.16.207.255   10.16.208.0 to 10.16.223.255
+			8.  10.16.224.255 to 10.16.255.255        10.16.224.0 to 10.16.239.255   10.16.240.0 to 10.16.255.255
+			
+Final Tip after splitting like this:
+
+
+we know main VPN IP Address  :  
+                       Step1: find out how many addresses you want in your VPC.  ( min allowed 256  /28  and max allowed is /16  65536) and find a non overlapping suitable IP address format for the VPC.
+                              VPN CIDR :  10.16.0.0/16  ( because we wanted maximum possible(AWS supported) addresses in our VPC)
+							  
+						Step2: Find out how many regions,AZs and how many subnets in each region you want
+                                Regions:1   
+								AZs: 3+1(buffer)   
+								Subnets per AZ( app+db+web+buffer=4)
+                                Total subnets:  16								
+								
+                                /20 if we go one step down we will get 2 equal groups. one more split on this 2 will get 4 equal groups.
+								Formula:  To get (2 power n) equal groups we need n levels of splittting
+                                          To get 16 equal groups we need 4 levels of spliting
+                                         Subnet CIDR: /16
+										 
+										 
+
+								
+								We are basically splitting that third dotted position number(256) into equal parts right
+								                                 that number is 256. 256  number we splitted into 16 equal parts so each will have 256/16 =16 as the splitting factor
+															                      256 number if we split into 32 equal parts  
+																				  ( case where cidr is /21 from root /16) then we need to divide them into 32 ==> 256 number split into 32 equal parts  256/32 == 8 will be the splitting factor
+																				  
+																				  
+								Split Interval Formula :  256/no of equal groups we want
+								                          256/16
+														  16
+														  
+								10.16.0.0/16   just add +15 to the third dotted position and write down 16 equal splits
+								
+    AZ1                         A    10.16.0.0 to  10.16.15.255------------buffer tier for future use
+                                     10.16.16.0 to 10.16.31.255------------DB tier AZ1
+									 10.16.32.0 to 10.16.47.255------------App tier AZ1
+									 10.16.48.0 to 10.16.63.255------------webtier AZ1
+-----------------------------------------------------------------------------------------------------------------------------------------------------									 
+									 
+	AZ2							B	 10.16.64.0 to  10.16.79.255------------buffer tier for future use
+									 10.16.80.0 to  10.16.95.255------------DB tier AZ2
+									 10.16.96.0 to  10.16.111.255------------App tier AZ2
+									 10.16.112.0 to 10.16.127.255------------webtier AZ2
+-----------------------------------------------------------------------------------------------------------------------------------------------------									 
+	AZ3							C	 10.16.128.0 to 10.16.143.255------------buffer tier for future use
+									 10.16.144.0 to 10.16.159.255------------DB tier AZ3
+									 10.16.160.0 to 10.16.175.255------------App tier AZ3
+									 10.16.176.0 to 10.16.191.255------------webtier AZ3
+-----------------------------------------------------------------------------------------------------------------------------------------------------									 
+	Buffer AZ(future use)		D	 10.16.192.0 to 10.16.207.255------------buffer tier for future use
+									 10.16.208.0 to 10.16.223.255------------DB tier bufferAZ
+									 10.16.224.0 to 10.16.239.255------------App tier bufferAZ
+									 10.16.240.0 to 10.16.255.255------------webtier bufferAZ
+-----------------------------------------------------------------------------------------------------------------------------------------------------									 
+									 observe first range is just a multiple of 16 and the end range is simply +15 to the first range third dot position number.
+                   					 we split them into 4 groups A B C D   D is for buffer Az
+									 A B C is for one one Az
+									 inside each AZ first range is for buffer tier
+									                second range is for DB tier
+													third range is for App tier
+													fourth range is for web tier
+ -------------------------------------------------------------------------------------------------------
+VPC uses IPV6 /56 CIDR by default
+
+Lets use  /64 CIDR for the IPV6 addresses for the subnets  (  56 to 64 is 8 levels of splitting so we will get 256 subgroups. we can go till only 4 levels to get 16 groups  but instructor did 256 groups. so lets follow the same)
+
+
+Sample :2600:abcdefg:3985:9600::/56
+this 9600 number increment it by 1 for every subnet and use downward twice to move 56 to 64
+
+sample subnet IPV6 CIDR:2600:abcdefg:3985:9601::/64
+
+-----------------------------------------------
+
+ 
+NAME CIDR AZ CustomIPv6Value
+
+sn-reserved-A 10.16.0.0/20 AZA IPv6 00---------------> times to increment 9600  here it should be 9600
+sn-db-A 10.16.16.0/20 AZA IPv6 01---------------> times to increment 9600  here it should be 9601
+sn-app-A 10.16.32.0/20 AZA IPv6 02--------------> times to increment 9600  here it should be 9602
+sn-web-A 10.16.48.0/20 AZA IPv6 03
+
+sn-reserved-B 10.16.64.0/20 AZB IPv6 04
+sn-db-B 10.16.80.0/20 AZB IPv6 05
+sn-app-B 10.16.96.0/20 AZB IPv6 06
+sn-web-B 10.16.112.0/20 AZB IPv6 07
+
+sn-reserved-C 10.16.128.0/20 AZC IPv6 08
+sn-db-C 10.16.144.0/20 AZC IPv6 09
+sn-app-C 10.16.160.0/20 AZC IPv6 0A
+sn-web-C 10.16.176.0/20 AZC IPv6 0B
+
+Remember to enable auto assign ipv6 on every subnet you create.  This doesnt make the subnet public.
+
+we need to enable auto assign ipv4 on the subnet to make it a public subnet.  
+-------------------------------------------------------------------------------------------------------------------------
+
+
+VPC Router:  It is a highly device present in a VPC by default or custom.
+             It simply works and available all the time.
+			 Router has a network interface with every subnet in the VPC. The Network+1 address of the subnet is reserved to interact with this VPC Router.
+			 By Default, without any configuration, routes the traffic within the VPC.
+			 VPC Router moves the traffic between two resources in different subnets in the VPC.
+			 
+			 Route Table  associated with a subnet defines what VPC Router will do when data will leave that subnet.
+			 VPC Route Table will be linked to a subnet if there is no route table associated with a subnet.
+			 If we associate a custom route table to a subnet then the VPC Route table will be delinked from that subnet.
+			 A VPC will have ONE AND ONLY ONE Main Route table.
+			 A Subnet can only have ONE AND ONLY ONE RT linked to it.
+			 A ROUTE TABLE CAN BE LINKED TO ONE OR MORE SUBNETS.
+			 
+			 
+			 Route table
+			 
+			 Destination      Target   Status
+			 
+			 Destination is where you want to reach finally
+			 Target is the next immediate hop to reach the final Destination.
+			 
+			 
+			 If there are more than one matching entries in the route table  then the /x cidr it will check  
+			 bigger the x higher the priority.
+			 if /32 then it is one single IP addresss
+			 so if /24 and /32 is there in the RT then it gives preference to /32
+			 
+			 
+			 Router will send traffic to next immediate hop /Target.
+			 
+			 All RT will have  one local route matching to the IPV4 VPC CIDR Range.
+			 All RT will have  one local route matcing the IPV6 CIDR range of the VPC.
+			 
+			 Local route always take priority.
+			 
+			 A RT can be attached to 0 or more subnets.
+			 A subnet has only 1 RT. It will be the main VPC RT or the custom RT.
+			 
+			 
+Internet Gateway:  It is regionally resilient gateway. 
+                    we need a GW per VPC. we dont need it per AZ.
+                    VPC can have no IGW or only 1 IGW.
+                    IGW can have 0 VPCs attached or only 1 VPC attached.
+                    VPC with no IGW is called a private VPC.
+					IGW runs from the AWS public Zone.
+					It moves the traffic from VPC to the AWS public zone and internet.
+					It is managed by AWS and hence its performance is managed by AWS.
+					
+					
+					HOW TO MAKE A SUBNET PUBLIC:(VVVVIMP)
+					-----------------------------
+					1.we create one IGW and attach it to a VPC.
+					2.we create a custom RT and attach it to all the web tier subnets.
+					3.we then create the local route in the RT pointing to this IGW as target.( both IPV4 and IPV6)
+					
+					Destination   Target
+					0.0.0.0/0       IGW
+					::/0            IGW
+					
+					we will not be able to change the default local routes of a RT pointing to the IPV4 and IPV6 address of the VPC and target as local.
+					4.we then make the  web subnets to AUTO ASSIGN  PUBLIC IPV4 address and OPTIONALLY AUTO ASSIGN PUBLIC IPV6 Addresses
+					Then the subnet becomes a public subnet.
+					
+					
+If a Server is a public subnet as per above rules,
+                  
+                It has a private IPV4 address
+                         public IPV4 addresss    /////VVVVIMP: This  public IPV4 address is not tied to the host or the host OS. 
+						                                       only Private IPV4 address is tied to the host or host OS.  OS of this host doesnt know any information about its public IPV4 address. It knows only about its private IPV4 address. 
+															    This public IPV4  record is created on the IGW in the form a private IP to public IP mapping. 
+                         
+						 
+						 public IPV6 address ( optional)  
+						      VVVVIMP:        ALL IPV6 address used by AWS are public in nature. There is no concept of public private in IPV6. so the OS knows about the public IPV6 address.
+
+                It is in a subnet which route is tied to the IGW.
+
+			1.	When a packet of data leaves a server in this subnet it will send 
+				 sourceIP: Private IPV4 address
+				 Destination: Open internet some server
+				 
+				 This packet reaches the IGW as we configured this routing in the RT of the subnet in which this server is sitting.
+				 
+				 IGW will now transforms the packet like below
+				  sourceIP: Corresponding Public IPV4 address of the server
+				 Destination: Open internet some server
+				 
+				 private IPV4 is not publicy routable. only public IPV4 address is publicly routable.
+				 
+				 
+				 
+			2.when the destination server sends the data, it sends like this.
+			     
+				  Source: Open internet some server
+				  Destination:  Public IPV4 address of the server
+				  
+				  
+				  Packet reaches IGW and it changes the data as below
+				 
+			         Source: Open internet some server
+				    Destination: Corresponding PRIVATE IPV4 address of the server
+
+                				
+			***IGW doesnt do any kind of translation on IPV6 address. as there is no public private concept in IPV6. all IPV6 are public by default.
+			
+			 Intergateway replacing the private IPV4 address with its public IPV4 address and VICE versa is NETWORK ADDRESS TRANSLATION(NAT) .
+			 To be specific, it is static NAT.
+			 This is one to one mapping. one public IPV4 address for one private IPV4 address.
+
+
+
+
+BASTIAN HOST/JUMP BOX:
+
+            	It is an instance in private subnet in a VPC. It is used to allow incoming management connections.
+                All incoming management connections arrive at BASTIAN host and then get routed to the other  internal only elements in the VPC.
+				It is a management zone or entry point for private VPC.
+				we can configure it to accept connections from only certain IPs or on premise network .
+				There are alternate ways to Bastian hosts.They are bad and have better options than jump box.
+				like we have NAT gateways better than jump box.
+				
+				
+				
+Stateful VS stateless firewall:
+
+
+             Recollect that data travels in the form of packets on layer3 from source to destination.(IP protocol)
+			 To avoid packet collision, to control the transmission rate , TCP protocol is added on layer4.
+			 This layer will bring in the concept of a specific port to be used between source and destination.
+			 Put together it is called TCP/IP Protocol as this operates over IP protocol.
+			 
+			 
+			 Understand that a connection is of two parts. Request and Response.
+			 Request is from source to destination. Response is from destination back to source.
+			 Response is the inverse of Request.
+			 Direction of Request and Direction of Response depends on the perspective with which we are looking at them.
+			 
+			 From a client perspective, request is outbound and response is inbound.
+			 From a server perspective, request is inbound and response is outbound.
+			 
+			 so, we cant exactly determine the direction of request and response.
+			 But , one thing is sure that response is in opposite direction of request.
+			 
+			 
+			 Client uses a random port( 0 to 65536) to communicate to the server. This is called ephimerial Port.
+			 Server is running on a fixed port( 80 in case of http and 443  incase of https)
+			 
+			 So, request from client is sent to server and server reads it on port 443.
+			     Response from server is sent to client on the random port that the client choose for the communication.
+				 
+			Understand that there are two parts in a connection. Request and Response. 
+            Request is on port 443 and response on port 12345.
+			
+			 
+			 This perspective can change if the server itself wants to talk to an outside server.
+			 In that case request will be from the AWS server to open internet( Outbound)
+			              response will be from open internet to the AWS serer(inbound)  // from the AWS server perspective.
+						  
+						 so we just define  inbound rules and outbound rules while defining the fireflow. we dont bother if it is request or response.
+                            Inbound can be request or response from the server perspective
+                            Outbound can be request or response from the server perspective.
+                   							
+
+            Firewall: It is a rule created at a subnet level/host level to allow or deny the traffic.
+                      It is like a watchman to be precise . Sitting at the entry point and allows/denies traffic.
+
+
+            These firewalls(rules) are of two types:  Stateless firewall and Stateful firewall.
+
+            Stateless firewall: This rule is not intelligent enough to understand that the response sent from a server corresponds to which request.
+                                It will treat request and response as two independent entities.
+                                It cant link response to the request.
+                                So, if we apply a stateless firewall for a given entity, then we need to define 2 rules. 
+                                Inbound Rule: On which Ports the server can accept the requests ( eg: 80,443,22)
+                                OutboundRule: on which ports the server can send responses( this rule should be broad enough to accept reponses on any random port as client can pick any random port for communication and expect that the server sends the response on this random port)
+                                This is admin overhead as we need to define inbound and outbound( server perspective) rules in this type of firewall.
+                                This type of firewall is applied to subnets( called as NACL in AWS)
+
+            Stateful Firewall:	This rule is very much intelligent enough to understand that the response sent from a server corresponds to which request.
+                                It will treat request and response as SAME entities.
+								It CAN link response to the request.
+								So, if we apply a Stateful firewall for a given entity, then we need to define one single rules.( inbound rule).
+								This AVOIDS admin overhead as we need to only inbound and outbound is automatically determined by the firewall.
+								This type of firewall is applied to hosts( called as Security Group in AWS)
+								
+								Whatever firewalls we raise in GeSS is stateful firewalls as we raise only inbound connection(outbound is automatically determined by the firewall)
+								we dont raise 2 fireflows from SABOR to GeSS. we just raise one FF from SABOR to GESS. response sent from GeSS to SABOR is automatically taken care by the fireflow.
+								
+								
+NACL:
+
+        A network access control list (ACL) is an optional layer of security for your VPC that acts as a firewall for controlling traffic in and out of one or more subnets. 
+	    You might set up network ACLs with rules similar to your security groups in order to add an additional layer of security to your VPC.
+		
+		
+		Stateless firewall concept is applied to NACLs.
+		NACLs are associated to subnets.
+		Every subnet has for sure 1 NACL ( default NACL if we dont create  custom NACL if we create and attach)
+		1 NACL can be attached to multiple subnets.
+		one subnet can contain only 1 NACL.
+		
+		NACLs impose rules on the data flowing inside and outside the subnet.
+		NACLS DONT APPLY TO THE DATA FLOW WITHIN THE SUBNET( from one server to other server within the same subnet)
+        NACL has inbound rules( for data entering the subnet)
+                 outbound rules( for data leaving the subnet)
+                 data can be a request or response depending on the situation. it doesnt matter. it treats it as just inflow and outflow.
+        
+        An NACL RULE CAN ALLOW OR DENY TRAFFIC.
+
+        within the inbound rules, every rule has got a ruleID. it goes from 0 to higer values of ruleID.
+        If we have 2 rules (allow and deny) on same source then whatever comes first( lesser ruleID) will be pickedup and the other one will be ignored.
+        
+        we need individual rules for inbound and outbound.
+
+       Example : If client laptop wants to talk to AWS server on https port 443
+                 we need to add one inbound rule on the  web subnet hosting this AWS server on port 443 and source as internet address(0.0.0.0/0).
+                 we need to add one outbound rule on ephimeral ports(1024-65536) and destination as internet address(0.0.0.0/0) assuming the client laptop uses these ports to talk to the AWS server				 
+ 
+		         Inbound and outbound rules can have the same RULEID.
+				 
+				 
+		         If client laptop wants to talk to AWS server on https port 443
+                 we need to add one inbound rule on the  web subnet hosting this AWS server on port 443 and source as internet address(0.0.0.0/0).
+                 we need to add one outbound rule on ephimeral ports(1024-65536) and destination as internet address(0.0.0.0/0) assuming the client laptop uses these ports to talk to the AWS server.
+				 
+				 Lets say to send the data to the client, this web tier server needs to talk to a app server hosted on the APP SUBNET 
+				 
+				 we need to add one outbound rule on the  web subnet hosting this AWS server on port 61000 and destination as app server IP address
+                 we need to add one inbound rule on the web subnet on ephimeral ports(1024-65536) and source as appserver.
+				 
+				 we need to add one inbound rule on the  app subnet hosting this APP server on port 61000 and source as webserver 
+                 we need to add one outbound rule on ephimeral ports(1024-65536) and destination as webserver
+				 
+				 This will further complicate if we have the server to communicate to patching server and there are many servers hosted across subnets and they want to talk to each other.
+                 WE NEED TO BE AWARE OF THE EPHIMERAL PORTS ON WHICH THE SOURCE SERVERS CAN ACCEPT THE REPONSE BACK. THIS IS NOT SO FEASIBLE OPTION. SOURCE CAN BE UNKNOWN ENTITIES TOO.
+				 
+				 
+				 
+				 DEFAULT NACL: it is created when a vpc is created. it will have default inbound and out bound rules with implicit deny and explicit allow. so net effect is all traffic is allowed.
+				              so default NACL doesnt have any effect to the traffic flow.
+				
+                CUSTOM NACL: initially not assocaited to any subnet. they have default deny on inbound and outbound. so default NACL blocks all the traffic .
+				
+  	   
+                NACLS are used generally for denying the traffic and we use security groups for allow.
+				
+				NACLs cant be assigned to any AWS resources . they can be linked only to subnets.
+				they dont contain any logical resources. they contain only the IP CIDRs and ports and just allow/deny.
+			 
+			 
+			 
+Security Groups:
+
+            It is a firewall applied to Instance's Network Interface( not to the server directly VVVIMP)
+            The firewall applied here is a stateful firewall.
+            It is intelligent enough to understand on which connection the request came and hence it can send back the response on that same connection with the desired ephimeral port. No outbound required.
+            We define only the Inbound Rule in this type of fireflow.
+			If Request is allowed by the rule then the response is automatically allowed. no need to add an outbound rule.
+            we can add IP address/CIDR range/other logical resources in the inbound rules( NACLs dont support addition of logical resources)
+            we can add another security group as a source in one security group inbound rule.
+            WE CAN ONLY ADD ALLOW RULE. IF WE DONT ADD ANYRULE, IT IS IMPLICIT DENY.
+            We dont have provision to add EXPLICIT DENY.
+            We need to use NACL in conjuction with sercurity group to deny few things at subnet level using NACL and allow things at SG level.
+            we can add the source as the name of the security group itself( This is called self referencing)
+            This will enable the servers within to communicate with each other. 
+			Self referencing also allows us to scale up and scale down servers without having the need to edit the fireflow to add the new servers.
+			
+			
+NAT Gateway:
+
+        NAT means Network Address Translation. NAT devices just replaces IPaddress as required. They do only this much.
+        IGW does NATing. IT is static NAT ( one to one mapping of private to public IPV4 address)
+        IP Masquerading: Hidding a whole range of IPs/CIDR range behind a single IPV4 address( MANY TO ONE MAPPING==> Many private IPV4 to one single public IPV4 address).
+        NAT Gateway gives only OUTGOING ACCESS . Incoming Access doesnt work with NAT Gateway. 
+        We can't initiate connection from internet to this private IPV4 IPs.
+		
+		Private Subnet will contain many Private servers. We dont make this public. we keep it private.
+		NAT Gateway needs to be configured in a PUBLIC SUBNET. This NAT gateway ,since it is in public subnet, has got its own public IPV4 address.
+		we add a route in the private subnet to point the traffic to the NAT Gateway.
+		NAT Gateway will anyways point to the IGW as it is part of the public subnet and a public subnet will always have a route to its IGW. No explicit route required.
+		
+		Any Data  reaches from the private server to the NAT gateway. NAT Gateway does an address replacement. It replaces the private server IP with its own PRIVATE IPV4 ADDRESS.===>we need add a route on the private subnet and make it point to NAT gateway.
+		Data now reaches the IGW from NAT gateway. IGW now replaces the NAT Gateway's Private IPV4 address with NAT GATEways Public IPV4 address and sends to internet.( This is anyways default job of IGW). No explicit route required as the pubic route always linked to IGW.
+		NAT Gateway does many to one mapping.
+		IGW does one to one mapping.
+		we use NAT Gateway in conjunction with IGW to save IPV4 addresses.
+		
+		
+		NAT GAteway always runs from a public subnet.
+		NAT GATEWAYS USE ELASTIC IPs( Static IPV4 address)
+		NAT GATEWAYS are AZ resilient.They fail when an AZ fails.
+		To make it Regionally resilient, we need add one NAT Gateway in public subnet per AZ. we need a RT linked to all private subnets in the  AZ pointing to This NAT Gateway.
+		
+		NAT GATEWAY IS NOT REGIONALLY REZILIENT. IT FAILS IF THE AZ FAILS. IT IS NOT LIKE IGW. IGW IS REGIONALLY RESILIENT.
+		
+		NAT Gateways are managed by AWS. They scale up to 45 GBPs. we can deploy more NAT GAteways when we need more bandwidth.
+		NAT Gateways are charged for hourly . 4 dollars per hour. partial hours are billed as full hours.
+		Data processing charge of around 4 dollars per GB of data is also applied in conjunction with this above charge.
+		
+		
+		
+		VVVVIMP : IGW is Regionally Resilient.  NAT Gateway is AZ resilient.
+		NAT GATEWAYS ARE NOT FREE TIER AVAILABLE.
+		
+		
+		
+		
+		Nat gateway  vs NAT INSTANCE:
+		
+		we can make an EC2 instance run as NAT instance.
+		If an instance is running as a nat instance, EC2 drops any data that this server sends by its own. 
+		It wont send its own data.( generated by its own network card) . it receives data from other servers in the VPC and sends data to open internet.
+		
+		To allow EC2 as NAT instance, we need to disable Source and destination checks on that EC2 instance by right clicking on the instance in the console UI.
+		
+		Nat gateway  vs NAT INSTANCE both need a public IPV4 address. they need to be run from a public subnet and they both need a route to IGW.
+		
+		NAT INSTANCE IS NOT prefered as it needs to be custom managed. we need to use this option only for small level of network or small business.
+		
+		when we need high availability use NAt gateway.
+		
+		NAT Instance is on EC2 instance. it will fail if the EC2 hardware fails. it will fail if the AZ fails.
+		NAT Gateway fails only when the entire AZ fails. IT is not tied to any EC2 instance.
+		
+		
+		NAT Gateway scales automatically in terms of bandwidth. NAT GATEWAYS ARE NOT FREE TIER AVAILABLE.
+		
+		NAT INSTANCES can be connected onto. They can be used for multi purposes. THEY CAN BE USED FOR PORT FORWARDING.
+		
+		NAT GATEWAY CANT BE USED FOR PORT FORWARDING AS WE DONT HAVE ACCESS TO LOGIN TO NAT GATEWAY UNLIKE NAT INSTANCE.
+		
+		NAT INSTANCE CAN BE USED AS A BASTIAN HOST. NAT GATEWAY CANT BE USED AS A BASTIAN HOST.
+		
+		NAT INSTANCE can be linked to security groups and NACLs via its subnet.
+		
+		NAT Gateways dont support security groups we can only use NACLs with NAT GATEWAYS as they are part of a subnet.===========VVVVIMP FOR EXAM
+		
+		
+		NAT concept is not required for  public IPV6 addresses. 
+		They dont work with IPV6 address.-------------------------->VVVVIMP
+		only we use NAT for private IPV4 to public IPV4 address translation.
+		IGW will work directly with IPV6 address. 
+		
+		we can add a default route with IPV6 address(::/0) of a private server to the  IGW and make the server publicly accessible.
+		
+		AS LONG AS YOU DONT HAVE A NACL OR SECURITY GROUP RESTRICTION, any public IPV6 address in AWS can communicate directly with AWS public zone and internet.
+		
+		
+		Egress only Internet Gateway: This works only with IPV6 addresses.This is used when we want to give IPV6 instance outgoing only access to public zone and public internet.
+		
+		
+		
+		
+Advanced VPC concepts:
+==================
+
+VPC FLow Logs:
+-------------
+		They only capture packet metadata. it cant capture packet data.
+		if we want to capture the packet actual data, we need to install packet sniffer on the EC2 instance.
+		metadata is source ip destination ip port numbers protocols etc.
+		This logs help us to analyse the flow of data in the VPC.
+		we attach virtual monitors at 3 levels to capture logs.
+				1. to a vpc to monitor all the ENIs in a VPC
+				2 to a partcular subnet to monitor all the ENIS in that subnet 
+				3. to a particular ENI interface 
+				
+				They capture logs from the point at which they are enabled and downwards.
+				They can capture metadata on connections that are ACCEPTED REJECTED ALL by the VPC.
+		These logs are not real time. traffic flow gets captured onto flow logs after a certain dealy.
+
+		Destinations: S3 or cloud watchlogs
+		using S3 we can access the logs directly and integrate with third party log analyser or AWS Athena and run		SQL like queries for data analysis.
+		using cloudwatch logs we can integrate it with other AWS analysis products and be able to see the logs on CW logs console.
+		
+		
+		Sample FlowLog record:
+		version , AccountiD,  Elasticinterfaceid ,sourceip,  destinationip ,sourceport, destinationport, protocolnumber packets bytes start end action(ACCEPT/REJECT) logstatus
+		
+		protocol number ICMP 1 TCP 6 UDP 17
+		action defines whether this packet is accepted or rejected by the security group or NACL.
+		
+		Security group is stateless so we see 1 records for a single packet.
+		NACLs are stateful so we see 2 record for a single packet. request and response are evaluated seperatley.
+		
+		Access to EC2 METADATA service 169.254.169.254 ,DHCP,Amazon DNS server,Amazon windows license logs are not recorded on VPC FLow logs
+		
+      	   
+		   
+Egress only internet gateway:
+-----------------------------
+	Egress		E means external means from server to outside
+	Ingress     I mean internal means from outside to server.
+
+  IPV4 address can be private and public. Private IPs are not publicly routable. public IPV4 addresses are publicly routable if the firewall allows.
+  IPV6 addresses dont have private concept. All IPV6 addresses are publicly routable. 
+
+
+	we use NATGateway to make a private IPV4 addresses public internet.
+	UNDERSTAND THAT THIS IS OUTBOUND ONLY. NATGATEWAY allows private EC2 instances to public internet and get responses.it can allow respone of this request back.it wont allow requetsts from outside
+	NAT DOESNT ALLOW INBOUND open internet to server connections.
+	NAT works only with IPV4 addresses only.It doesnt work for only IPV6 enabled servers.
+	
+	IPV6 addresses are publicly routable by default. 
+	we dont have a control on inbound and outbound connections when we are using IPV6 enabled instances.
+	Normal IGW allow both IPV4 and IPV6 addresses .But Normal IGW allow IPV6 addresses to connect outside and inside VPC.
+	we need some kind of product like NAT GAteway to restrict inbound connection on IPV6 addresses and allow only outbound.
+	
+	Egress only IGW is defined for that purpose. 
+	They allow IPV6 server connections to outside internet and block inbound connections.
+	
+	
+Gateway Endpoint:
+---------------
+Imagine a situation where we want our entire VPC to be private and no internet access is allowed.
+now we want to access S3 and DynamoDb from our VPC. These are running in AWS public Zone .
+So it is next to impossible to access them from a VPC which blocks open internet connectivity.
+
+To address this, we have gateway endpoints. They are associated to a subnet's routing table. we dont create any resource in a subnet they are just logical routing cofigs.
+when attached to a subnet they associate a prefix list to the routetable of the subnet to establish the connectity from that subnet to S3 or dynamoDB.
+
+Remember, we need to create NAT GW in public subnet and link it to a private subnet server to give it internet connectitvity.
+we dont need to have IGW or NATGateway when we are using Gateway endpoint.
+Gateway Endpoint alone is sufficient to connect to S3 or DynamoDB from our private and most secure VPC.
+
+we define Endpoint Policy to control the traffic flow via this GW EP.
+we can also further tighten the S3 bucket by adding bucket policy to allow traffic only from the Gateway Endpoints and deny rest.
+
+They are regional services. u cant use them for outside the region. they are defined for one particular taget.
+so we need on endpoint to access s3 and one endpoint to access dynamoDb and they work only in that region.
+THEY ARE NOT ACCESSSIBLE FROM OUTSIDE OF THE VPC.
+They are highly available by default and we dont need to worry about replication them across AZs. AWS manages replication and HA.
+
+VPC Endpoint:
+============
+This is also  used to give access to AWS public services from a server running from a private subnet.
+They dont use Routing tables or logical prefix list.
+They make use of DNS names.
+They work  with S3 .They dont work with DynamoDb. for DynamoDB use Gateway endpoint.
+They work with other AWS public services like SQS,SNS.
+THEY ARE NOT HA BY DEFAULT.
+THEY ARE CREATED INSIDE A SPECIFIC SUBNET.
+we need to create them one per subnet in an AZ. 
+we can control them using security groups as they are actually created in a subnet like an EC2 server.
+They can be linked to Enpoint Policies similar to gateway endpoints.
+THEY WORK ONLY WITH TCP AND IPV4.
+They use PRIVATELINK which allows external aws services or third party services to be injected into VPC and make them accessible.
+This privatelink helps to inject third party services without having to create any extra infra.
+
+Gateway endpoints use a prefix list which is a logical respresentation of an public zone aws service.
+they are linked to route tables to allow access from vpc.
+
+Interface endpoints use VPC.
+when we create an IEP inside a subnet for a particular endpoint, we get a Default endpoint DNS which can be used to access that public zone service.
+we need to make code changes to our app to use this DNS to access the outside service without having to make any routng table changes.
+
+we get a regional level DNS or a zonal level DNS to access that outside public zone aws service.
+we can use any of these DNS name to access.
+
+we can also create a private DNS which use R53 DNS hostedzone to access the outside resources.
+this option is enabled by default.
+
+without using IEP, accessing a service for example SNS works like this.
+
+SNS will have an ARN which resolves to a public space IP.
+traffic routes from public subnets to vpc to this sns service
+traffic routes from NATGW to IGW to SNS for servers sitting in private subnet.
+
+with IEP, we dont use any router or routing table or IGW or NATGW.
+apps using the default DNS provided by the  Interface endpoint will get access to the SNS directly . 
+				no iGW involved. 
+				DNS resolve to the public IP address of the SNS
+if we use private DNS, sns default DNS will be overriden and all the traffic goes via the private DNS.
+						DNS  resolve to the private IP address of the Interface endpoint.
+						DNS  doesn't resolve to the public IP address of the SNS
+
+
+Gateway endpoints are VPC logical objects. so they are HA by default
+Interface endpoints are physical entities created in a subnet like EC2 servers. so we need to take care of the HA.
+ communicate with another VPC.
+ 
+
+VPC Peering:
+===========
+
+This is used to make one private VPC communicate with another  private VPC.
+one peering connection exactly connects only two VPCs.
+peering can be done on cross regions /same regions and on same or cross accounts.
+we can enable an option where public dns names of the services one one VPC resolve to the private IP address within VPC peering.
+we can refer security group of one VPC in another VPC if they are in same region.
+if they are in different regions, we can refer the IP addresses of the other region VPCs security group .
+
+
+one VPC connects to exactly only one
+VPC peering is not transitive.
+
+If A connects to B
+   B connects to C
+Then A is not connected to C.  we cant route or use B as intermediate and try to reach C. This is not possible.
+
+we cant add a inboundrule or outboundrule specifying the securitygroupnmae of A in C if there is no peering configured. 
+However, we can refer CIDR ranges and add rules though there is no peering.
+But still this wont help us to reach C. we need to have a defined peering between A and c to establish the connectivity.
+
+we need to have A to B  ,B to C and C to A peering to make them communicate. 
+
+when we peer A and B , a logical VPC gateway object is created on each VPC.
+we refer this gateway objects in the route tables of each VPC to configure connectivity.
+
+we should not choose CIDR ranges in such a way that they overlap with the peer.
+THIS IS NOT ALLOWED.
+Data is encrypted and travels over global aws network rather than the normal internet. This improves performance significantly.
+
+
+
+
+

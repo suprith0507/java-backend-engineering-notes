@@ -1,0 +1,357 @@
+EC2 Bootstrapping:
+-----------------
+
+
+        It is the process where scripts are run when an instance is first run.
+		we can bring the instance to running with a certain pre configurations and software installations.
+		It is outside of EC2. Bootstrapping is the process of self configuration.
+		It helps for build automation.
+		AMI with a prebaked configuration also does this job of pre configuration.
+		
+		We pass this user-data during instance creation under the advanced section of the ec2 launch form.
+		we can also pass this user-data as an attribute to our EC2 instance cloudformation template if we dont want to do it from the UI.
+		
+		
+		EC2 user data is injected to the EC2 instance by the EC2 meta data service and can be accessed within the EC2 instance at the IP
+		
+		http://169.254.169.254/latest/user-data  ( it will be meta-data for instance meta data)
+		userdata is a part of metadata service.
+		
+		Whatever configured using the userdata , it will be executed by the OS only once at the launch time.
+		
+		EC2 doesnt validate or interpret this userdata. we can pass any kinds of commands(good and bad).
+		EC2 service injects this userdata into the EC2 instance and the instance OS executes it at the launch time.
+		
+		
+		Theere is some software in the OS of the instance which reads this userdata using the ipaddress above and executes it.
+		After running this script, the instance will be ready and running if the script execution is successful.
+		The instance will still be in running state if the script execution fails.
+		
+		If the script is malicious, then the instance will be in failed state because of the bad config passed in the userdata.
+		EC2 instace looks at it as an opaque (non transparent data). It wont try to understand what is inside the userdata.
+		Dont try to store any credentials in the userdaata.
+		userdata will be 16kB max.If we want to pass more then pass one file when has the downloadable link to the bigger data.
+		Userdata can be modified when we stop the instance. But it is executed ONE AND ONLY ONCE AT THE TIME OF EXECUTION.
+		
+		
+Boot Time to Service Data:	
+-------------------------
+          The time taken to bring up the service to running state after it is launched.
+          It takes the time taken by AWS to launch the instance and any extra configurations we pass in bootstapping script.
+
+         Usually, AWS launch time will be in minutes. But the post launch manual/automatic configuration can be in minutes or hours depending on the type of script
+         We can shorten the post launch time by baking complex configurations into the AMI itself by AMI baking .
+
+        we can use a combination of AMI baking(complex configurations) and post launch boot strapping(simple configurations) to achieve a quick boot time to service time.
+		
+		
+		To see the userdata :
+
+		TOKEN=`curl -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600"`
+
+curl -H "X-aws-ec2-metadata-token: $TOKEN" -v http://169.254.169.254/latest/meta-data/
+
+curl -H "X-aws-ec2-metadata-token: $TOKEN" -v http://169.254.169.254/latest/user-data/
+
+
+Boot Strapping logs are stored at /var/log/cloud-int.log
+                                 /var/log/cloud-int-ouput.log
+								 
+								 These commands are used to debug any issues with the userdata passed to the instance.
+								 
+-------------------------------------------------------------------------------------------------------
+
+we can provide 
+ PublicEC2:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: "t3.micro"
+      ImageId: !Ref LatestAmiId
+      IamInstanceProfile: !Ref SessionManagerInstanceProfile
+      SubnetId: !Ref SubnetWEBA
+      SecurityGroupIds: 
+        - !Ref InstanceSecurityGroup
+      Tags:
+        - Key: Name
+          Value: A4L-PublicEC2
+      UserData:
+        Fn::Base64: !Sub |---------------------------------------------------------> this is to ensure that the userdata is base64 encoded. from UI we dont to worry about it.if we dont pass base64 encoded data, UI does it. but cloudformation we need to pass this tag.it runs as a shell script.
+          #!/bin/bash -xe
+          # STEP 2 - Install system software - including Web and DB
+          dnf install wget php-mysqlnd httpd php-fpm php-mysqli mariadb105-server php-json php php-devel cowsay -y
+          # STEP 3 - Web and DB Servers Online - and set to startup
+          systemctl enable httpd
+          systemctl enable mariadb
+          systemctl start httpd
+          systemctl start mariadb
+          # STEP 4 - Set Mariadb Root Password
+          mysqladmin -u root password ${DBRootPassword}
+          # STEP 5 - Install Wordpress
+          wget http://wordpress.org/latest.tar.gz -P /var/www/html
+          cd /var/www/html
+          tar -zxvf latest.tar.gz
+          cp -rvf wordpress/* .
+          rm -R wordpress
+          rm latest.tar.gz
+          # STEP 6 - Configure Wordpress
+          cp ./wp-config-sample.php ./wp-config.php
+          sed -i "s/'database_name_here'/'${DBName}'/g" wp-config.php
+          sed -i "s/'username_here'/'${DBUser}'/g" wp-config.php
+          sed -i "s/'password_here'/'${DBPassword}'/g" wp-config.php
+          # Step 6a - permissions   
+          usermod -a -G apache ec2-user   
+          chown -R ec2-user:apache /var/www
+          chmod 2775 /var/www
+          find /var/www -type d -exec chmod 2775 {} \;
+          find /var/www -type f -exec chmod 0664 {} \;
+          # STEP 7 Create Wordpress DB
+          echo "CREATE DATABASE ${DBName};" >> /tmp/db.setup
+          echo "CREATE USER '${DBUser}'@'localhost' IDENTIFIED BY '${DBPassword}';" >> /tmp/db.setup
+          echo "GRANT ALL ON ${DBName}.* TO '${DBUser}'@'localhost';" >> /tmp/db.setup
+          echo "FLUSH PRIVILEGES;" >> /tmp/db.setup
+          mysql -u root --password=${DBRootPassword} < /tmp/db.setup
+          sudo rm /tmp/db.setup
+          # STEP 8 COWSAY
+          echo "#!/bin/sh" > /etc/update-motd.d/40-cow
+          echo 'cowsay "Amazon Linux 2023 AMI - Animals4Life"' >> /etc/update-motd.d/40-cow
+          chmod 755 /etc/update-motd.d/40-cow
+          update-motd								 
+		  
+		  
+AWS:CloudFormation:Int:
+-----------------------
+        This is used inside a cloud formation template to create much complex boot strapping.
+		cfn-init is the way we can pass complex boot strapping instructions to an EC2 instance than the simple user-data .
+		
+		As discussed, we can pass userdata from the AWS managment console or from cloud formation.
+		
+		cfn-int is a helper script installed on the EC2 instance.
+		It is a configuration management system.
+		userdata runs line by line. cfn-int can run in a procedural manner. we can set the desired state of the EC2 instance using cfn-int
+		we can instruct cfn-int to install certain version of httpd. we can tell it to install or update if present.
+		user data will not have that much flexibility.
+		cfn-int can be used to create users/groups/create files with certain permissions/can run some commands/control services on an instance/download files from outside.
+		
+		we pass the cfn-int in cloud formation template under AWS::CloudFormation:Init
+		
+		THE CFN stack will keep the resource as creation in progress until it gets the signal back from the EC2 instance that everything is ok.
+		
+		CFN INIT logs are stored at /var/log/cloud-int-cmd.log in the server
+		
+		
+		
+		
+        PublicEC2:
+		Type: AWS::EC2::Instance
+		ResourceSignal:
+        Timeout: PT15M-------------------timeout configured for 15m
+		Metadata:AWS::CloudFormation:Init------------------------------->
+	ConfigSets:
+          wordpress_install:
+            - install_cfn
+            - software_install
+            - configure_instance
+            - install_wordpress
+            - configure_wordpress
+        install_cfn:
+          files:
+            /etc/cfn/cfn-hup.conf:
+              content: !Sub |
+                [main]
+                stack= ${AWS::StackId}
+                region=${AWS::Region}
+              group: root
+              mode: '000400'
+              owner: root
+            /etc/cfn/hooks.d/cfn-auto-reloader.conf:
+              content: !Sub |
+                [cfn-auto-reloader-hook]
+                triggers=post.update
+                path=Resources.EC2Instance.Metadata.AWS::CloudFormation::Init
+                action=/opt/aws/bin/cfn-init -v --stack ${AWS::StackName} --resource EC2Instance --configsets wordpress_install --region ${AWS::Region}
+              group: root
+              mode: '000400'
+              owner: root
+		                  -----------------there is so much script here
+		
+		  
+		 UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash -xe
+          /opt/aws/bin/cfn-init -v --stack ${AWS::StackId} --resource EC2Instance --configsets wordpress_install --region ${AWS::Region}
+          /opt/aws/bin/cfn-signal -e $? --stack ${AWS::StackId} --resource EC2Instance --region ${AWS::Region}
+		  
+		  
+		  This creates a stack. the stack creates an EC2 instance and then runs the user-data script.
+		  cfn-int communicates with the cloudformation stack and gets the data from the stack. 
+		  cfn-int works with stack updates also. user-data works only once. if we update the template, user-data wont get executed. but cfn-int gets executed even when there are updates on the stack template.
+		  cfn-signal : This is the feedback component. 
+		               once the instance is created using the CFN template, the instance passes the feedback about the execution back to the CFN stack.
+		               
+       	  CreationPolicy: we link it to the logical resource( here EC2 instance) we can define rules here like timeout . 
+		                  The stack waits for a signal from the resource until this timeout and shows errors if the creation is not completed on time.
+		  
+		  
+		  
+-----------------------------
+
+
+EC2 Instance Roles:
+-------------------
+
+        Recollect, IAM roles are  assumed by one AWS service to another service . IAM role grants temp credentials internally to the caller service to call another service.
+
+        EC2 instance role is an IAM role assumed by the EC2 instance to access other AWS services like S3.
+
+        Instance role has got a permisssions policy which defines the permissions.
+      
+        Here in this case, EC2 instance should get temp credentials from IAM to access other services.
+
+
+       Instance profile is created when an instance role is created. Instance profile contains IAM role.
+	   This instance profile is attached to the EC2 instance not the IAM role to be precise.
+	   Temporary credentials are injected to the EC2 instance via EC2 meta-data service under the following path in the server iam/security-credentials/role-name
+	   Applications running inside EC2 instance will use these to access the other AWS services.
+	   These credentials are always valid. EC2 and security token service work together to keep these credentials up to date and not expired as long as the instance profile is attached to the EC2 instance.
+	   
+	
+
+
+curl http://169.254.169.254/latest/meta-data/iam/security-credentials/
+
+ouput:  A4LInstanceRole ----------> This is the IAM role created and attached to the instance from the instance settings--secuirty-->>modify IAM role
+	
+ 
+
+curl http://169.254.169.254/latest/meta-data/iam/security-credentials/A4LInstanceRole
+
+output:
+{
+  "Code" : "Success",
+  "LastUpdated" : "2026-06-03T20:08:48Z",
+  "Type" : "AWS-HMAC",
+  "AccessKeyId" : "ASIA2XBKS45BYRQ6XMJW",
+  "SecretAccessKey" : "M+VQnOxED9IRHvMBECfA1ZJ8BiYYhw0uySBhRpjB",
+  "Token" : "IQoJb3JpZ2luX2VjEH0aCXVzLWVhc3QtMSJHMEUCIF3w7ADoRIEW1F/d61eQ9OzgVemIipw41ATD0AsuC83yAiEA3L/TkNqMcAzWKOa3X6Pp0oKe1ngF8ajTdsBQNRxGzJgqugUIRRAAGgw3MzY2NzYyMTA0OTkiDEOCXkHOGVrVvpd9HSqXBQy2k5f/T4mDcNlBYH3VdOOJkPfIVGLkvWN0IcUc3/j4zSrF/wIh2fzI0v2V3ix2IUdjltqDcJ5gtrDmHReBnUki7wnNEfMZTal71pmrtqODmkNZYNatJgyKvkUYa0NQrWPLKZNEZqhg0w01s4YQl121c633EGjqn4Cm+ZOPCJRzIKP0in8jaFC5daRkG2O4JC1aZHM5KA+tpWycpKrDezq78fpo4g66SpZ4aCKFQlu4Zgyo1CuClh0Qg/OrN77iOUUj+yWLOiHwUrB/rK35nMBkSnyvXcFX0+340c/vDSpcvftbFCT22vRmA0vCMEmK2g6jqaFszUq/stnsH1vegQ0K3csNLcbbnW2l0UwggJs+nIBJzAm6wFOsAOSJswj+S3vK0Rnx9Vw9iwc9G2J4Xv8F/89urJWxZ/Idlv5WcanY6b0Zn94MmtGrfgwMs4D/O3VBfhVFVsfLm1mIA/Ebd8D6PW58gYthPOD+Oz+dVET+DZ9qq/3jmhOvslwO0z7d3fiPXhYJlmEu9FGOfV6PpVfv1uDwJ6ghIlLoqe/umbhJafYeZrqendQ9IwLc58UvETmVT/S4TEWDyxPXnxU9wpGLs97SOX20U3tWnO0bCS3HkE2umAhIcyyZm+ZzPtTBjDXZXF+4sUH91SE0JR8YD1CU6Ismzis0Oi0E9r+D24H702HFvjJl/emPDlKf/AafKtGuEg3gdxKMGdPQh/5zFX1IBjpAhTg2aKPg3V0weR3RZTPEY4+MDQu1k58RoBRto25oAJvhVKmJU00geVZmR3uO3fbkxD1+P7/iFiM9ENBHB6dB5O4rKJ8tnhhThk8pMHLjDxjiX1qlggnmS1MrKQ2bfqn7bz5dUwLkG7c1gvj1WE/5psfNMDDjk4LRBjqxAYTAYc1vJ9ATM+ojUvdG1st1BH4YsSuAQ52S63cDWWhu8kdzwGi5nkxJKkQPazLk0/9hE/mfPIPnR5EvFEHJ1zJKn6ThH7QekS93arMdC+CijJa3URufpErOr0+td3tAXLE8p3vAXrfCLbV9CxCklj/iRsznYSVEfMiiVbuM3XIzwSuCDAgLv6ZINajYUy7xd/MO3RqIGyvA3VxNZb8popzHxTPJ64QAG3wrR+vrSt5/gg==",
+  "Expiration" : "2026-06-04T02:44:07Z"
+}[ec2-user@ip-10-16-52-11 ~]$ ^C
+[ec2-user@ip-10-16-52-11 ~
+
+
+
+AWS CLI Configuration settings and preceedence:
+
+whenever we run an AWS CLI command like aws s3 ls --xyz
+
+The CLI first looks for the commandline options provided using -- and then 
+          it checks for any credentials  stored on environment variables and then  
+		  it checks for any credentials stored on the CLI credentials file located at userhome/.aws/configure
+		  it checks for any container credentials provided by IAM roles created as part of ECS
+		  it checks for any instance profile credentials provided by the IAM role created and attached to a normal EC2 instance
+
+ 
+ ------------
+ 
+ 
+ AWS systems Manager ---->Parameters Store:
+ ------------------------------------
+      
+	      1.Passing secrets in the user-data is bad practice.
+		  2. we can store such passwords or secrets in the parameters store.
+		  3.Many AWS services integrate with this Parameter store.
+		  4.It is an AWS service. Parameter store is a regional service.
+		  5.It offers the ability to store Strings,Stringlist and secureStrings(uses KMS)
+		  6. we can store license codes, database connection strings etc on this service.
+		  7. we can store parameters in a hierarchial structure and with versioning.
+		  8. This is similar to Vault.
+		  9.we can store parameters in plain text and cyphers.
+		  10. It intergrates with IAM and KMS to achieve role seperation and encryption.
+		  11.There are public parameters available to everyone. (eg: AMIID )
+		  12.we can integrate with Events 
+		  
+		  
+		  aws ssm get-parameters --names /myparametercreatedontheparameterstore
+		  
+		  aws ssm get-parameters-path --names /relativepath
+		  
+		   aws ssm get-parameters-path --names /relativepath --with-decryption  shows secureStrings in decrypted form. but this needs the user to have proper IAM permissions to KMS and SSM.
+		   
+=========================
+
+CloudWatch:
+
+        CloudWatch Logs monitors external attributes of an EC2 instance.
+        To log the data of certain application logs and internal processes at OS level we need to install cloudwatch Agent on the EC2 instance.
+        Recollect, Cloudwatch collects and stores logs in its cloudwatch logs. Logs are stored in the form of log groups and log groups fit under log streams.
+        we need to configuration and permissions defined on the server to be able to send the logs onto Cloudwatch logs service from the EC2 instance.
+
+
+
+       we will have an EC2 instance. 
+	   we install cloudwatch agent on it. 
+	   we configure what to inject onto cloud watch logs service.
+	   we need access for the agent to interact with cloudwatch from the instance. (create an IAM role/EC2 instance profile and attach it to the EC2 instance )
+	   we create one log group and log stream and inject that onto cloudwatch.
+	   We can use systems management parameter store to store the agent config data so that it can be used across instances.
+	   
+	   
+	   sudo dnf install amazon-cloudwatch-agent
+	   
+	   sudo /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-config-wizard
+# Accept all defaults, until default metrics .. pick advanced.
+	   # Config will be stored in /opt/aws/amazon-cloudwatch-agent/bin/config.json and stored in SSM
+	   # Load Config and start agent
+sudo /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -c ssm:AmazonCloudWatch-linux -s
+
+
+---------------------------------------
+
+EC2 Placement Groups:
+
+     when we lauch an instance, AWS decides where the server should locate.
+	 we can influence where our server wants to be using placement groups
+	 
+	 
+	 Cluster Placement Group: All servers sit in a single AZ and a single cluster
+	                          we create the group and launch all the instances in the group all at the sametime.
+							  Use same type of instance and launch all at same type so that AWS can place them at one place.
+							  Servers will get placed into an singleAZ. we dont specify AZ we specify group while launching the instance.
+							  Servers will get placed to same rack and sometimes same host.
+							  They are all directly connected to each other and achieve around 10GBPs transfer rate.
+							  Connections between these servers have lowest latency and max packet transmission rate possible in AWS.
+							  we use this when we need highest performance and we are ok to agree to the risk that any issue on the rack will take down all the servers.
+							  we cant span servers across AZs. all of them sit in a single rack in an AZ.
+							  Not every instance type supports cluster placement group.
+							  Recommended to launch all the instances of same instance type and all at a time.(not mandatory though)
+							  VPC peering is possible but it impacts performance.
+							  High compute scientific analysis servers we opt this mode.
+							  
+	 
+	 Spread placement Group: Servers are spread across AZs for isolation.
+	                        Instances created in this group are created on seperate racks. they are isolated interms of power supply and networks.
+							WE CAN ONLY CREATE 7 INSTANCES PER AZ(HARD LIMIT CANT BE RESET)
+							They provide infrastructure isolation.
+							each instance runs on its own rack and have got its own power and network.
+							Not supported when we use dedicated hosts.
+							where we need small number of compute resources and we want them to highly resilient and have a less blast radius.
+	 
+	 Partition Placement Group: Groups of servers are spread across AZs.
+	                            They are similar to Spread placement groups.
+								They are designed in cases where want more than 7 instances per AZ but we want them to isolated and have isolated blast radius and achieve resilience.
+								we can create maximum 7 PARTITION PLACEMENTS GROUPS IN AN AZ.
+								we can launch as many instances as we want within a group.
+								each group is isolated interms of hardware .No sharing between partitions.
+								They are designed for huge scale parallel processing servers.
+								we can see which instances are in which partitions.
+								used in partition based applications like HDFS,HBASE,casandra.
+								if we launch many servers at a time, it is possible that AWS creates all in one hardware.such cases we can use partition placement group and isolate group of instances.
+								we can decide how many servers we want in each group.or we can allow AWS to control it.
+								
+	 
+DEDICATED HOSTS:
+----------------
+Dedicated hosts are EC2 Hosts which support a certain type of instance which are dedicated to your account.
+
+You can pay an on-demand or reserved price for the hosts and then you have no EC2 instance pricing to pay for instances running on these dedicated hosts.
+
+Generally dedicated hosts are used for applications which use physical core/socket licensing	   

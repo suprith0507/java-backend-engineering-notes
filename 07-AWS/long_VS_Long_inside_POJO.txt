@@ -1,0 +1,134 @@
+LONG vs Long in Spring Boot DTOs (Why PUT Request Failed)
+
+DTO Before:
+
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+public class EmployeeDTO {
+
+    private long id;
+    private String name;
+    private String email;
+    private Integer age;
+    private LocalDate dateOfJoining;
+    private Boolean isActive;
+}
+
+Request Body:
+
+{
+    "name":"suprith",
+    "email":"suprith@fgmail.com",
+    "age":12,
+    "dateOfJoining":"2018-06-12",
+    "isActive":true
+}
+
+Notice that JSON does not contain the "id" field.
+
+When the request arrives, Spring sees:
+
+@RequestBody EmployeeDTO employee
+
+Spring uses Jackson internally to convert JSON into an EmployeeDTO object.
+
+Internally Jackson does something similar to:
+
+EmployeeDTO dto = new EmployeeDTO();
+
+Then it starts reading JSON field by field:
+
+dto.setName("suprith");
+dto.setEmail("suprith@fgmail.com");
+dto.setAge(12);
+dto.setDateOfJoining(...);
+dto.setIsActive(true);
+
+Since there is no "id" field in JSON, Jackson has no value available for id.
+
+The problem is that id is declared as:
+
+private long id;
+
+long is a primitive type.
+
+Primitive types cannot store null.
+
+Examples:
+
+long id = null;       // Invalid
+int age = null;       // Invalid
+boolean flag = null;  // Invalid
+double salary = null; // Invalid
+
+When Jackson attempts to deserialize the object and encounters a missing/null value for a primitive field, it throws:
+
+HttpMessageNotReadableException:
+Cannot map null into type long
+
+This happens before your controller method executes because Spring is still trying to create the EmployeeDTO object.
+
+After changing:
+
+private long id;
+
+to
+
+private Long id;
+
+everything works.
+
+Reason:
+
+Long is a Wrapper Class, not a primitive.
+
+Wrapper classes can store null values.
+
+Example:
+
+Long id = null;       // Valid
+Integer age = null;   // Valid
+Boolean flag = null;  // Valid
+
+Now when JSON does not contain id, Jackson can safely do:
+
+dto.setId(null);
+
+and continue creating the object successfully.
+
+Difference Between Primitive and Wrapper Types:
+
+long      -> primitive
+Long      -> wrapper
+
+int       -> primitive
+Integer   -> wrapper
+
+boolean   -> primitive
+Boolean   -> wrapper
+
+double    -> primitive
+Double    -> wrapper
+
+Default Values:
+
+Primitive:
+long id;
+System.out.println(id);
+
+Output:
+0
+
+Wrapper:
+Long id;
+System.out.println(id);
+
+Output:
+null
+
+Why Wrapper Classes Are Preferred in DTOs:
+
+Client may:
+1. Send a value

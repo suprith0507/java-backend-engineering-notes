@@ -1,0 +1,272 @@
+
+Virtulization: we have a physical host. It has an OS called Host OS.we create multiple VMs from the physical host. we use hypervisor to control the VMs.
+               Each VM has got its own OS called guest OS.,file system,network,disks etc.
+			    so, it is actually OS virtualization to be precise.
+				This is much better than having one one physical host for one one server.
+				But here also we have some problems and this is not so efficient utilisation of the space and resources.
+				we have Guest OS in every VM. OS itself occupies majority of the space and resources.
+				If we have 10 VMs on the same physical host, then we have 10 guest OSs. Ideally this is duplication of OS.This consumes so much of the resources.
+				If we can have a system which can use one single OS (preferably the host OS) itself that will be a game changer interms of space and resources.
+				
+				To address this we go for containerization.
+				
+				
+Containerization: we will have a host(physical or virtual)
+                  we have the host OS. Instead of hypervisor, we have container Engine like Docker.
+                  we dont have to create multiple VMS with each one having its own OS.
+                  
+                 Instead we have small small chambers called containers.
+                 Each Container runs a single process utilising the host OS. It gives an effect of an isolated OS.
+                 Each container is an isolated process having its own filesystem and resources and it can run serveral applications and sub processes.
+                 WE DONT NEED TO HAVE ANY GUEST OS.
+                It is built with only that much resources that are required to run the application it is inteded to run.
+                An OS can have many of such containers which is a compact package of resources just sufficient enough to run the services intended.
+                THERE IS NO OS, so THEY ARE MUCH LIGHTER THAN THE VMS. WE CAN RUN MANY MANY CONTAINERS ON A SAME PHYSICAL HOST where we were running VMS.
+
+                A container can be run on a VM also.need not be physical host always. Doing so, will help us to plan the VM resources effectively and help us to deploy many apps on a single VM.
+
+
+
+                A VM is a running copy of an EBS volume. we will have a running copy of an OS which is running on an isolated environment.
+                A container is a running copy of a docker Image.
+
+
+Image:  An Image is made up of multiple light weight layers.
+        An Image is created from a docker file.
+        we define what are the infra components, software, applications we need on the image( Iaac template).
+		An Image will be created from a docker file or from a base image.
+		Base image contains the basic minimal resource details.It is a super thin layer of resources
+		
+		
+		eg:  FROM centos:7----------------------------------------> It instructs docker to create a docker image with centos7 base image.
+		     MAINTAINER the centos project------------------------> to perform software updates
+			 RUN yum install httpd--------------------------------->This line adds a new layer to the image with the apache httpd software. Each layer contains the differences made to the layer when created.
+			     yum clean all
+				 
+			 EXPOSE 80
+             ADD run-httpd.sh  /run-httpd.sh----------------------->This line adds a new file system layer to the docker image.
+             RUN chmod 755 run-httpd.sh
+             
+             CMD ["/run-httpd.sh"]		
+
+            
+            Output of this file is a docker image with individual file system or software layers stacked on on the other.
+            A Docker image will be used to create a container. A container is simply a running copy of the image.
+            A CONTAINER CONTAINS AN ADDITIONAL READ WRITE FILE SYSTEM LAYER WHICH IS UNIQUE TO THAT CONTAINER ALONE. other layers imported from the image are read only, they can't be edited.
+            Application generated data will be stored on the RW container.
+            
+           We can use one single Image and create hunderds of containers. Each container will be similar to the other and contain all the layers from the Image.
+           But each container will contain its own RW FS LAYER WHICH WILL MAKE IT different from the other container.
+		   
+		   VMS will have different differnt volume sizes . containers are not like that. most of them are identical to each other if they are created from a single image.
+		   we can control the wastage of unused or leftover disk spaces(usually happens with VM) and run many containers in the same given resource.
+		   
+		   REUSE ARCHITECTURE of the container will help us to save the disk space and other resources.
+		   
+		  
+CONTAINER REGISTRY: It is a hub of container images.
+                    There will be public registries like DOCKER HUB.
+                    we will have many OS images released by the vendors like centos
+                    we will have custom created and images and published to the open world so that people can use it for their needs.
+                     
+					  There will be private and paid registries also where we need to pay and buy the image.
+
+                      we can take an image from this hub and create a container on our host.					
+
+		   
+		Key concepts: Docker files are used to build docker images which are then used to create containers.
+		              Images are portable and they run exactly as expected without any kind of deviation with same software version.
+					  Containers are isolated,super light and use host OS.
+					  Layers are read only in an image. Image is a collection of layers.
+					  we can significantly save the resources and capacity using containers.
+					  containers run as a process in the host OS. they dont need to have an oS by themself.
+					  containers use very little memory, They provide same level of isolation as VMs.
+					  Anything running on container needs to be exposed to outside world as containers are isolated by default.
+					  
+					  
+					  
+					  Horizontal scaling: adding more VMs. there may be some left over space or resource or we may not be using 100 percent of the allocated resources and we simply keep adding VMs.
+					  containerization: adding more containers on a given VM or physical host.
+					  
+					  
+		
+Sample Docker File:
+                FROM redhat/ubi8-----------------------------------> base component of the docker image.
+
+				LABEL maintainer="Animals4life"--------------------> description about the image.
+
+				RUN yum -y install httpd---------------------------> to install apache webserver
+
+				COPY index.html /var/www/html/---------------------> copies index.html from the current folder where this file is being used to create image to the server path
+
+				COPY containerandcat*.jpg /var/www/html/-----------> copies these files to /var/www/html/
+
+				ENTRYPOINT ["/usr/sbin/httpd", "-D", "FOREGROUND"]--> which service to run when the image is used to create a container. 
+
+				EXPOSE 80------------------------------------------> which service is exposed by the docker container to the docker engine
+	
+# Install Docker Engine on EC2 Instance
+sudo dnf install docker
+sudo service docker start
+sudo usermod -a -G docker ec2-user
+
+LOGOUT and login
+
+sudo su - ec2-user
+
+# Build Docker Image
+cd container
+docker build -t containerofcats .
+docker images --filter reference=containerofcats
+
+# Run Container from Image
+docker run -t -i -p 80:80 containerofcats
+
+# Upload Container to Dockerhub (optional)
+docker login --username=YOUR_USER
+docker images
+docker tag IMAGEID YOUR_USER/containerofcats
+docker push YOUR_USER/containerofcats:latest	
+		
+
+
+
+-----------------------------------------------------------------------
+
+
+Elastic Container Service(ECS):
+------------------------------
+        
+		 
+		  
+		  
+		         we can deploy docker on an EC2 and run containers.
+				 ECs is the AWs prouduct for running containers.
+				 ECS uses clusters which run in EC2 mode which use EC2 instances as container hosts
+				                                Fargate mode where AWS manages the EC2 hosts by themselves and we just have to configure and manage containers.
+												
+				ECs accepts containers and it is a managed container based compute service by AWS.
+				
+				Cluster: we create cluster where containers run.
+				
+				Container Images reside on a hub like docker hub. it is called Elastic container registry on AWS.
+				                                                   It is the repo of containers.
+				
+				Container Definition:This defines the ECS where the Image is located, which port to be used by the container.
+				                     It points to an image stored in an ECS container registry.
+									 
+				--------------------
+                Task Definition: Task is a self contained application. A task can have one container definition or multiple container definitions.
+                                 Task in ECS represents an application. It stores all the container definitions.
+                                 They store the information about the resources like CPU,RAM and network and compatibility mode(EC2/fargate) used by the task.
+                                 It stores Task roles. It is the IAM role assumed by the task to access AWS services and products.
+
+                                 Task definition is different. container definition is different.
+                                 one Task Definition can have one or more container definitions.
+								 Task doesnt scale on its own. it is not highly available on its own.
+						
+
+				Service Definition: It defines how we want a task to scale, how many copies of tasks to run. 
+				                    how much resources we need to run the task. 
+									HA and resilience can be configured on service.
+									we can add a load balancer before the service to load balance the tasks.
+									this is used usually in production to handle substantial work load.
+									
+				we deploy a task or a service on to the ECS cluster.
+
+	
+
+Cluster modes in ECS:
+--------------------
+
+            EC2 mode  and Fargate mode
+
+            EC2 mode:
+            ---------
+                    we have ECS Management components:
+                                1.scheduling
+                                2.orchestration
+                                3.cluster management
+                                4.placement Engine
+
+                            In this mode an ECS Cluster is created in a VPC.EC2 instances are used to run containers.
+							we specify the initial size that controls how many containers can be created.
+							This size is controlled by an Auto Scaling Group(ASG)
+							we are responsbile for the EC2 hosts that acts as containers. we need to manage the EC2 instances on our own.
+							ECS uses container registry either DockerHUB or the AWS ECR.
+							we define tasks and service defintions inside ECS.
+							using this tasks and services container images are deployed on to the EC2 hosts.
+							we need to manage the capacity of the cluster.
+							Suitable when we want to manage the containers on our own.
+							WE CAN MAKE USE OF EC2 pricing models and get cost benefit.
+							But we need to pay for the EC2 hosts whether or not an ECS container is running on the host.
+							It avoids management overhead w.r.t containers
+							
+			Fargate mode: we dont have to manage EC2 istances.
+                          Farget has no servers to manage. we dont have to pay for the EC2 instances.
+						  Farget mode has still got the ECS management components
+						  1.scheduling
+                                2.orchestration
+                                3.cluster management
+                                4.placement Engine
+						we also have ECR, images, tasks and services in fargate mode.
+                        
+                        Containers are not deployed on to EC2 instances.
+                        AWS maintains a  Fargate shared infrastructure platform used by all customers .Each customer is isolated.
+                        the image rules are applied to the fargate shared infrastructure not to any EC2 hosts.
+                        
+                        ECS tasks and services are running on Fargate shared infrastructure . 
+						But they are injected into a VPC and alloated an Elastic Network Interface card and an Ip address and networking resources.
+						Fargate mode , we only pay for the containers we are using and the resources they are using.
+						we dont have to manage/provision/pay for any EC2 hosts.
+						
+						Options with in Fargate:
+						------------------------
+						Fargate only
+                        Serverless - you don't think about creating or managing servers. Great for most common workloads.
+						
+						Fargate and Managed Instances
+                        Managed instances - Amazon ECS will manage patching and scaling on your behalf while giving you configurability about the types of instances. Great for more advanced workloads.
+						
+						Fargate and Self-managed instances
+                        Self-managed instances - you must ensure the instances are patched and scaled properly, and you have full control over the instances.
+						
+						
+						
+ 	EC2 VS  ECS EC2 mode VS ECS Fargate mode:
+    ----------------------------------------
+        If we use containers use ECS for production usage and to isolate applications.
+
+        LARGE WORK LOAD AND PRICE CONSCIOUS USE ECS EC2 mode  ( if you are ok to manage the container hosts)
+        LARGE WORK LOAD AND DONT CARE ABOUT PRICE AND DONT WANT MORE MANAGEMENT OVERHEAD  use EC2 Fargate mode.
+
+        SMALL/BURST/BATCH/PERIODIC workloads use EC2 Fargate.  ec2 host in this case if we use it is wasting the server resources.
+       		
+							
+							
+          							
+Elastic Container Registry(ECR):
+-------------------------------
+
+            It is an AWS managed container image registry similar to docker hub	.
+            Images from ECR can be used in ECS and EKS.
+            Each AWS account has both public and private registries.
+            Each registry has multiple repositories. 
+            Each repository can have multiple Image
+            Each Image has got multiple tags.
+            Public Registry: anyone can have read only access. read write access needs permissions.Anyone can pull. Push needs permissions.
+            private Registry: we need permissions to read or write.	Push and pull needs permissions.
+			ECR is integrated with IAM to manage permissions.
+			ECR offers security scanning of the images Basic one and Advanced one using AWS Inspector.
+			ECR offers near real time metrics and these metrics are delivered into AWS cloud watch.
+			ECR logs all the API actions on to AWS CloudTrails.
+			ECR generates events and delivered into Event bridges.
+			Replciation of Images is posssible using ECR across regions and across accounts.
+
+
+			
+				
+		
+       		
+				
+	

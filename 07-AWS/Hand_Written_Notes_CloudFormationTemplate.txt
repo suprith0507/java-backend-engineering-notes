@@ -1,0 +1,146 @@
+Cloud Formation : It is Infrastructure as a code service.  we create stacks in Cloud Formation.
+                 we create a cloud formation template in YAML or JSON format .
+				 cloud formation template is used to create many AWS resources like IAM user, IAM group, IAM policy document,S3 bucket,EC2 instance, instance types,security groups and many more.
+				 
+
+
+Description is optional but should be placed if exists always below AWSTemplateFormatVersion. 
+Parameters are the values u defined in your template to be variables and you need to pass to the template before we go and create a stack.
+Resources are the AWS resources that you wnated the template to create. before creation resource is a logic entity. after running the template, it will create a physical entity 
+Outputs:It is the output you want to print when the creation is done by the stack.		
+
+The below template creates 4 resources
+
+one iam user
+one iam managed policy
+2 s3 buckets		 
+				
+
+WHEN A STACK is deleted, it deletes all the resources listed in the template.
+it will prompt u if you want to delete the stack alone or all the resources also alogn with the stack
+				
+				 
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  This template implements an IAM user 'Sally'
+  An S3 bucket for cat pictues
+  An S3 bucket for dog pictures
+  An S3 bucket for other animals
+  And permissions appropriate for Sally.
+Parameters:
+  sallypassword:
+    NoEcho: true
+    Description: IAM User Sallys Password
+    Type: String
+Resources:
+  catpics:
+    Type:  AWS::S3::Bucket
+  animalpics:
+    Type:  AWS::S3::Bucket
+  sally:
+    Type: AWS::IAM::User
+    Properties:
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/IAMUserChangePassword
+      LoginProfile:
+        Password: !Ref sallypassword
+        PasswordResetRequired: "true"
+  policy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties: 
+      Description: Allow access to all S3 buckets, except catpics
+      ManagedPolicyName: AllowAllS3ExceptCats
+      PolicyDocument: 
+        Version: 2012-10-17
+        Statement:
+          - Effect: Allow
+            Action: 's3:*'
+            Resource: '*' 
+          - Effect: Deny
+            Action: 's3:*'
+            Resource: [ !GetAtt catpics.Arn, !Join ['', [!GetAtt catpics.Arn, '/*']]]
+Outputs:
+  catpicsbucketname:
+    Description: Bucketname for catpictures (the best animal!)
+    Value: !Ref catpics
+  animalpicsbucketname:
+    Description: Bucketname for animalpics (the almost best animals!)
+    Value: !Ref animalpics
+  sallyusername:
+    Description: IAM Username for Sally
+    Value: !Ref sally
+	
+	
+	---------------------------------------------------
+	
+	
+	
+	Parameters:
+  LatestAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+  SSHandWebLocation:
+    Description: The IP address range that can be used to SSH to the EC2 instances
+    Type: String
+    MinLength: '9'
+    MaxLength: '18'
+    Default: 0.0.0.0/0
+    AllowedPattern: (\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})/(\d{1,2})
+    ConstraintDescription: must be a valid IP CIDR range of the form x.x.x.x/x. Default is 0.0.0.0/0 and is less safe.
+Resources:
+  EC2Instance:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: t3.micro
+      ImageId: !Ref LatestAmiId
+      IamInstanceProfile: !Ref SessionManagerInstanceProfile
+      SecurityGroups:
+        - !Ref InstanceSecurityGroup
+  InstanceSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Enable SSH access via port 22 and 80
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: '22'
+          ToPort: '22'
+          CidrIp: !Ref SSHandWebLocation
+        - IpProtocol: tcp
+          FromPort: '80'
+          ToPort: '80'
+          CidrIp: !Ref SSHandWebLocation
+  SessionManagerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service:
+                - ec2.amazonaws.com
+            Action:
+              - sts:AssumeRole
+      Path: /
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+  SessionManagerInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Path: /
+      Roles:
+        - !Ref SessionManagerRole
+Outputs:
+  InstanceId:
+    Description: InstanceId of the newly created EC2 instance
+    Value: !Ref EC2Instance
+  AZ:
+    Description: Availability Zone of the newly created EC2 instance
+    Value: !GetAtt EC2Instance.AvailabilityZone
+  PublicDNS:
+    Description: Public DNSName of the newly created EC2 instance
+    Value: !GetAtt EC2Instance.PublicDnsName
+  PublicIP:
+    Description: Public IP address of the newly created EC2 instance
+    Value: !GetAtt EC2Instance.PublicIp
+	

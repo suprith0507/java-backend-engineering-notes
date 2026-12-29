@@ -1,0 +1,815 @@
+    The OSI (Open Systems Interconnection) model is a framework that describes the functions and interactions of computer systems in a network. It is divided into seven layers, 
+with each layer responsible for specific functions in data transmission. Layer 1, 
+also known as the physical layer, is the first and lowest layer in the OSI model. 
+It is responsible for the physical transmission of data over a communication channel,
+ such as a wire, cable, or wireless signal. This layer defines the physical characteristics of the communication medium,
+ including voltage levels, cable types, and signaling methods, to ensure that data is transmitted accurately and reliably between devices.
+ In this lesson, we will explore the functions and protocols of Layer 1 in detail to understand how it enables communication between devices 
+ in a network.
+ 
+ The OSI (Open Systems Interconnection) model is a framework that describes the functions and interactions of computer systems 
+ in a network. It is divided into seven layers, with each layer responsible for specific functions in data transmission. Layer 2,
+ also known as the data link layer, is the second layer in the OSI model. It is responsible for the reliable transfer of data between 
+ two nodes on the same network segment. This layer defines protocols for the access and use of the physical network, such as addressing, 
+ flow control, and error detection and correction. In this lesson, we will explore 
+ the functions and protocols of Layer 2 in detail to understand how it enables communication between devices on the same network segment.
+ 
+ 
+ layers are just imaginary to understand how data travels in a network between source and destination
+  
+ Layer1 is the physical layer where data is transmitted in 1s and os using pulse code modulation. it doesnt have any intelligence .
+ It is just a transmission medium like a copper wire or an ethernet cable. It just trasmits data from source network card to the destination card
+  
+ so Layer2 is built. Layer2 is called Data link layer. It has got the intelligence to understand the data.
+ if we use hub in layer2 , it is a dumb device. if we connect multiple devices to a hub, if any one device sends data, then it broadcasts
+ to all the devices in the network.this is unwanted.Also if multiple devices transmit at a time then it creates disaterour called collision
+ To address this, in Layer2 hub is replaced with a Switch. 
+ Switch has got the intelligence to identify where to send the data received from a source. it doesnt blindly broadcast to all the devices in the network.
+ It maintains a route table specific to this Local Network called LAN.
+ This route table has got MACaddress(physical address of the machine) and the port.
+ Using this combination ,switch can identify the exact destination machine and send the data unlike hub and avoid collisions from muliple devices.
+ However, point to point collisions still exists
+ To avoid this , there is an intelligence built in layer2 .If a device is sending data at a given time and if some devices tries to send data at the same time then a wait signal is issued 
+ so that the device waits until the first device sends the data. this avoids data collisions.
+ Data in layer2 is built in the form of frames. 
+ frame contains various information like the actual data,MAC address, collision bit etc.(refer to the slide)
+ 
+ 
+ In Layer2, we use normal standard frames which has a header and data(1500 bytes). we also use jumbo frames which has same length header (like standard) and data up to 9000 bytes.
+ Jumbo frames are used in cases where we need to transmit more data in less time eg: AWS direct connect. Not every AWS service supports jumbo frames.
+ 
+ 
+ Now, Layer2 enables devices in a local network to communicate to each other properly using frames and a switch.
+ However, if we want to transmit data to some other LAN, then we need to establish connectivity to that LAN2 from our LAN1.
+ if we use only Layer2 technology and try to connect the world then we need connectivity links all over the world and also every LAN should follow the 
+ same protocol (frame definition mainly)globally then only they can communicate.
+ This is not a correct solution as setting up links is not possible globally.
+ 
+ 
+ To address this issue, Layer3 is brought in picture.
+ in layer3 we dont talk about frames. we use Internet Protocol. 
+ we have something called an IP Address. This address is different from MAC address
+ IP address is the network level address of the device. we have IPV4 address and IPV6 address
+ MAC address is the physical address of the device
+ Frame data from Layer2 is alone not a sufficient option for communication over a wide internet.
+ Hence, Frame  from the above layer2 is now attached to a Packet called Internet Packet and transmitted over the layer1.
+ it goes like l3(packet)--->l2(packet+frame)---->l1(pcm signal)
+ A packet contains information related to source IP addresss, Destination IP address ,Data ,Packet retention time etc.
+ if we use IPV4 notation, there is a certain structure defintion for the packet
+ if we use IPV6 address, there is a little differnt notation of the packet.
+ IPV6 has less scope for data in the packet. it has got more non data bits.
+ IPV4 has more scope for data in the packet. It has got less non data bits compared to IPV6. Hence IPV4 is used generally.
+ Data is now conveted to a packet from frame and sent over internet
+ 
+ 10.10.143.25 this is the IPaddress represenation. in this first two from the left are called network part and the last two are called host part.
+ 
+ this is called Dotted Decimal Notation.
+ 
+ Subnet Mask eg 255.255.0.0 this is in binary 111111111.11111111.0000000.0000000 
+ the 1s represent network part of the IP and 0s represent host part of the IP
+ Subnet Mask is used to identify if a destination IP address given is on the same network or it is a remote IPadress
+ 
+ we need to send a data packet from source to destination . How?
+ The data from our machine will first flow to our internet router provided by our internet service provider. 
+ This will maintain a route table that contains a source to destination/nexthop  IP address mapping.
+ Data will be forwaded by our router to the next hop.
+ Data travels over the internet via various hops and reaches the destination.
+ Routers are layer3 devices
+ Switches/  are layer2 devices.
+ 
+ 
+ 
+ Also, Data tramission needs frames . Frame needs the MAC address of the destination.
+ because data is transmitted as a combination of (packet+frame).
+ so we need a mac adress to generate a frame data.
+ Between  Layer2 and Layer3, there is an Adress Resolution Protocol broadcast happening.
+ This will broadcast a message saying this is the destination IP address tell me what is the MAc address.
+ if the destination is a remote  network address, then the MAC address of the nearest router is the output of the ARP protocol.
+ if the destination is a same network address, then the MAC address of the device is the output of the ARP protocol.
+ Data is now genereated as packet(from l3 containing the source IP and destination IP)+ frame( containing the source and destination MAC address)
+ and transmitted.
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ summary of L1,L2,L3
+ 
+ Lets say that we need to trasmit the data between 2 servers sitting in the same IP address range.
+ Laptop A wants to send data to Laptop B. Both are in same ip address range. means they belong to same local network.
+ using the subnet mask, we determined that they blong to the same network
+ 
+ Data flows like this  L3-->l2--->L1  ----------------=--------   L1--->L2--->L3
+ At source:
+ At L3, packet P is created with source and destination ip addresses
+ between L3 and L2, using ARP the MAC address of the destination is found
+ at L2, frame F is generated using the source and destination MAC address. Packet+Frame generated(P+F)( switch will be there here to send it to the right destination)
+ at L1, this frame+packet(P+F) is transcoded using PCM and transmitted as a signal over the transmission medium like copper or ethernet.
+ 
+ At destination:
+ L1 receives teh PCM signal and passes it to L2
+ L2 decodes the data. finds the destination MAC address from the received frame F and understands that this frame is inteded to itself
+ it strips the frame and passes the Packet P to L3
+ L3 reads the packet P. understands that the destination IP is itself.
+ It will now pass the data received to the laptop B
+ 
+ 
+ 
+ 
+ 
+Lets say that we need to  trasmit the data between 2 servers sitting in the different IP address range.
+Laptop A wants to send data to Laptop B. Both are in different ip address range. means they belong to different local network.
+ using the subnet mask, we determined that they blong to the same network
+ 
+ Data flows like this  L3-->l2--->L1  ---------=--------   L1--->L2--->L3            L3--->L2--->L1------L1--->L2--->L3     L3--->L2--->L1------L1--->L2--->L3 
+                       laptopA                               RouterA                   RouterA             RouterB           RouterB            Destination
+ {
+ At source:
+ At L3, packet P1 is created with source and destination ip addresses
+ between L3 and L2, using ARP the MAC address of the nearest router is found as the destination is a remoter server not sitting on the local network.
+ at L2, frame F1 is generated using the source and destination MAC address. Packet+Frame generated(P1+F1)( switch will be there here to send it to the right destination)
+ at L1, this frame+packet(P1+F1) is transcoded using PCM and transmitted as a signal over the transmission medium like copper or ethernet.
+ 
+ At RouterA
+ L1 receives teh PCM signal and passes it to L2
+ L2 decodes the data. finds the destination MAC address from the received frame F1 and understands that this frame is inteded to itself
+ it strips the frame and passes the Packet P1 to L2.
+ L3 reads the packet P1. understands that the destination IP is not itself.It will try to transmit again to nearest router.
+ }
+ 
+ {
+ At RouterA
+ At L3,Packet P1 is used again
+ At L3, routing table is used to find the next hop for the intended destination.
+ between L3 and L2, using ARP the MAC address of the routerB is found.
+ at L2, frame F2 is generated using the source and destination MAC address. Packet+Frame generated(P1+F2)
+ at L1, this frame+packet(P1+F2) is transcoded using PCM and transmitted as a signal over the transmission medium like copper or ethernet.
+ 
+ At RouterB
+ L1 receives teh PCM signal and passes it to L2
+ L2 decodes the data. finds the destination MAC address from the received frame F2 and understands that this frame is inteded to itself
+ it strips the frame and passes the Packet P1 to L2.
+ L3 reads the packet P1. understands that the destination IP is not itself.It will try to transmit again to nearest router.
+ }
+ 
+ 
+  {
+ At RouterB
+ At L3,Packet P1 is used again
+ At L3, routing table is used to find the next hop for the intended destination.
+ between L3 and L2, using ARP the MAC address of the destination is found.
+at L2, frame F3 is generated using the source and destination MAC address. Packet+Frame generated(P1+F3)
+at L1, this frame+packet(P1+F3) is transcoded using PCM and transmitted as a signal over the transmission medium like copper or ethernet.
+ 
+ At Destination
+ L1 receives teh PCM signal and passes it to L2
+ L2 decodes the data. finds the destination MAC address from the received frame F3 and understands that this frame is inteded to itself
+ it strips the frame and passes the Packet P1 to L2.
+ L3 reads the packet P1. understands that the destination IP is itself.
+  It will now pass the data received to the laptop B
+ }
+ 
+ 
+ 
+ 
+ Till now it seems fine. But....
+ 
+ Real time problems with this IP protocol and routing concepts.
+ each IP packet is independent. Sender sends packets . it goes over L3 and L2 layers on the internet. 
+ But few packets may get lost in middle, 
+ few may get received in a different sequence as compared to that transmitted at the input side
+ there may be source and destination speed synchronisation and generation/consumption speed mismatch
+ To address this we need some other functionality also to control the packet transmission.
+ 
+ 
+ There is no split up of packets based on application or source. 
+ If a laptop has got 20 applications sending packets to a destination laptop all packets will mix up and get received at destination latop.
+ There is no dedicated channel for application to application communication using only layer3.
+
+ If we observe, IP packet contains IPadress of source and destination . It contains data. But it doesnt contain any application specific data.
+ so the packets sent from different applciations from the same laptop are all same. How can a destination laptop identify which packet is from which application?
+ so we need the idea of application to application dedicated channnel and also packet transmission control algorithm.
+
+ so there comes layer4
+ 
+ 
+ 
+
+ Layer4 has got 2 protocols
+ 
+ TCP Trasmission control protocol ---> slower and reliable---> used by application layer protocols like http https ssh
+ TCP is a connection oriented protocol. it sets up a dedicated connection(called Port) between source and destination for communication. Hence reliable but slower
+ UDP user datagram protocol---> less reliable and faster--->not used frequently
+ both of them run on IP
+hence called TCP IP  or UDP IP Protocol
+
+
+we send a TCP segment along with the IP packet using Layer4. This has TCP header and data parts
+TCP header has got many important fields
+Source Port ,Destination Port---> for dedicated channel setup
+Sequence number,Ack,flags  ---> for controlling packet sequencing. Ack will be sent for each packet from the destination to source. in case of error no ack then packet is retransmitted.
+window--> for pausing packets
+checksum--> error control
+urgent flag--> for priortising a packet
+options,padding
+
+Source IP destination IP present in IP packet
+Source Port Destination Port present in TCP segment
+together they form a valid data set
+
+
+between source and destination there will be one connection open.
+on this comming outgoing stream of segements will be from source to destination 
+incoming stream of TCP segments will be from destination to source
+Accordingly, the source and destination port value gets sets in each TCP segment
+It is a single connection . source side one port called ephimeral or local port
+                            destination side one port called known port
+							they communicate with each other on these two ports
+							so this is called a single connection
+							it has inflow and outflow. inflow and outflow together it is called a connection.
+
+
+
+
+Secured Communication using SSL/TLS:
+
+Now,we are able to send the data from source to destination in a proper manner over a dedicated channel in the form of TCP/IP segments.
+we are also able to ensure that the packets are reaching in a properly.error correction is applied and we also have ack system which ensures that the packets are reached safely.
+we also take care of retransmitting the packets which didnt send any ACK back.( this is used by DDOS for SYNC Flood.attackers initaite sockets and never respond back to server. so server keeps waiting on the established connection)
+But.....
+
+Are we sure that the server with whom the client is talking is really the genuine person or some fake spoofed malicious server?
+Is the data transmitted in the form of segments is safe and cant be intruded or corrupted by middlemen during the transmisson?
+can someone able to read the TCP segments/packets transmitted and copy your data?  think of banks.
+so for this purpose just TCP segments alone wont help.we need some security.
+we need to ensure that we transmit the data in an encrypted format such that no one can understand it except the intended server.
+also we need to send request to only the intended server and not to any fake server
+
+for this purpose, we add TLS/SSL security over out TCP segment.
+Secure socket layer(SSL)
+Transport layer security(TLS)
+TLS is a newer and more secure version of SSL. Used for client and server privacy and data integrity.
+TLS ensures privacy by encrypting the data between the client and server.
+TLS does identify verification. It  can perform two way verification. But usually,Client verifies the servers identity in particular.
+TLS ensures a reliable connection. It ensures taht the data is not altered or tampered during the transit.
+
+Once a channel is established between client and server at Layer 4 after the ack and agreement betweenn server and client over the TCP segments, then an additional step is performed as below.
+
+
+Background: Server generates a private key.key using its details like organisation,private key, assocaited DNS etc
+            It then generates a Certificate signin Request(CSR)
+			using this CSR , it gets a certificate chain( public certificate,intermediate certificate, root certificate) by a trusted agency like public trusted certificate authority CA
+			CA signs your certficate and gives you a certificate chain.
+			If a certificate is signed by CA then it will be trusted universally by all the browsers/clients
+			Server sets up this public certificate in its webserver
+			only server knows the private key. it is never exposed to client.
+			
+			
+			over the established TCP/IP connection or channel after the initial TCP agreement, client then makes extra steps to verify the server iddentity 
+			
+			1.Cypher suite agreement: client sends a list of cyphers supported by it to the server.SSL/TLS version
+			                        Server sends one particular cypher suite protocol that it supports. If the server cant understand/support the cyphers sent by client, the communication breaks.
+									It also sends the server certificate which is signed by CA.This server certificate contains the public key.
+									
+									
+		    2.Authentication by client: client then authenticates the public certificate. 
+			                            it verifies if the certificate is not expired. a valid certificate signed by CA
+										It verifies if the public key is valid.
+                                        It also verifies if the domain name in the certificate is matching with the domain name pointed to the server
+										Browser takes help from the CA authority to validate these things if this certificae is really issued by CA and all details are matching correctly.
+										
+										Client then sends some random data encryped using the public key and sends it to the server to see if the server can decrypt it correctly.
+										if the server doesnt have a proper private key then it cant decrypt this random request and the client validation fails.
+										client also verifies if the data received from the server is signed usign the server's private key or not with the help of CA.
+										Client encrypts the data using the public key and sends it to server. server decrypts using the privatekey.Data cant be dectypted by public key. it needs only private key.only server can decrypt the data. not even the client.
+										Client only verify that the data sent by the server is signed in with its private key or not while sending the data using the public key that it possess
+										Since client doesnt have a private key they cant decypt the data. so server doesnt send  enrypted data to the client. it sends data singed in by the private key. client receives data signed by server. validates then uses. NO need of private key to be present at client.
+										client will trust the server only if all these above steps pass.
+									    If someone comes in middle and spoofs the server and generate a fake publickey using a fake private key and try to communicate to the client as the real server,client will be able to sense this fraud with the help of the CA authority. CA authority can tell the client if the certficate/keys sent by the server really coming from the server. 
+										
+										IMPORTANT POINT TO NOTE IS Client encypts the data using public key and sends data to server . server decrytps and reads
+										                           Server signs the data using the private key (because it knows client cant decrypt the data as it has not got the key).
+																   Client will receive the data verifies that it is signed by the server using its private key or not and then accepts the data.
+										
+				till here it is asymmetric encryption		(public private keys are used)			
+										
+			3.Key Exchange phase	: we move from asymmetric encruption to symmetric encruption here in this phase.
+			                          Client generates a pre master key using the public key and sends to server
+									  server decrytps this using the private key
+									  Using this premaster key and the agreed cypher suite server generates a master secret
+									  using this premaster key and the agreed cypher suite client also genreates the same master secret
+									  They use this common master secret now for the remaining communication.(one key only so symmetric)
+									  using this master secret until the connection is open, various session keys are generated and then used for encrypting the data
+									  Both sides TLS /SSL handshake is succesful
+									  Data exchanged here after is encryped data( not the TCP segment data anymore)
+									  This happens every single time a https call is made to the server.
+									  
+									  After TCP handshake, TLS/SSL handshake happens.
+									  
+			
+										
+
+							
+							
+Layer5 talks about the session or state of the connection
+
+A connection has two things outbound and inbound.
+outbound( laptop local port to server dedicated port)
+inbound(server dedicated port to the same laptop local port)
+If a firewall treats these both as seperate and applies differnt rules for both it is called a stateless firewall.
+If a firewall treats both as one and allow one if it allows the other then it is called a statefull firewall
+AWS uses stateless firewalls for NACL and statefull firewalls for security group							
+
+
+
+
+Concept of firewall:
+
+
+we have seen in detail how the data is transmitted over internet from source to destination and how the data is transformed at various stages of layers at source and destination servers
+Just as a quick revision, data is in the form of segemts at layer4 containing the transmission protocol details
+                          IP packets are appended at layer3 after determining the source and destinatoin IPs using route tables
+						  Frame is cretaed and attached to this above data at layer2 after running an ARP protocol to find the mac address of the destination
+						  Data is converted to PCM pulse and transmitted over the channel
+						  we also saw SSL/TLS is for encrypting the data and verfiying the identity of the server by client.
+
+Firewall is a set of rules checked during the entry and exit of the data at a particular layer.This is like a check point before allowing the data inside or outside
+Firewall is like a watchman sitting at the corresponding layer
+SSL/TLS is for sending the data in the form of encrypted cyphers instead of simple 0s or 1s
+
+Firewall is applied at layer3 and layer4. this firewall can see the packets and segments . It has an understanding of  layer2 frames also.
+Firewall is applied at layer5 . It can understand the inflow outflow like layer4 and it can also understand that they both belong to same session.It can understand about segments,packets,frames
+
+These firewalls can only understand the data in the form of segemnts packets and frames. SSL when applied on this can send the data in encrypted form.
+These firewalls dont understand whether the data that the client is sending is a valid data or malicious data like adult content.
+These firewalls or layers cant understand if the data is a proper data or some malicious content sent by the attacker to intrude into the server.
+
+Layer5 firewall cant understand the data of layer6/7. meaning it doesn know what is http what is https 
+layer4 cant understand the data which is at layer. meaning it doesnt know what is session what is http what is https
+
+
+SSL/TLS as we saw verifies server's identity, encrytps the data once verified and transmits. It has not got anything to understand the nature of the data.
+
+so we applly firewalls at Layer7 (Application Layer)
+Application Layer uses protocols like http https smtp, ftp ,sftp etc.
+Firewall applied at this layer can understand the nature of the data, the headers , 
+the request content etc and it can block the content at layer7 itself before it can actually reach layer5/4/3 firewalls.
+Layer 7 can block malware,certain applciations like facebook to be accessed from ur server, it can block the data leaving ur server and getting uploaded onto dropbox etc.
+
+Applying firewall at layer7 doesnt mean that we cant apply firewall at layer4/5/3
+this is inaddition to the other layer firewall
+each layer firewall has a different purpose and we need them all in total for a secure and fast communication.
+
+
+
+
+
+
+Address Translation:
+
+private IPs we assign internally.
+but to communicate on the internet we need a unique IP address acorss the internet. Fot this purpose we use Network Address Translation.
+
+NAT is used to assign a public unique IP address to a given private IP address.
+
+Static NAT does a one to one allocation . each private IP is allocated with a static public IP. This is what AWS IGW does.
+Dynamic NAT does a one to one allocation . each private IP is allocated with a dynamic public IP. 
+Port Adress Translation called PAT. it allocates one same public IP to a group of provate IPs. this is used by AWS Nate Gateway
+NAT device uses a NAT table contatining the mapping of public IP to privateIP and Port to resolve and find out the intended private IP for data reception and transmission.
+
+
+
+IPV4 addresses are around 4 billions. it is like less than 1 IP available per person alive on planet earth.
+
+To address this scarcity, IPV6 is introduced. This is like around 50 octillion IPs per person alive on planet earth.
+
+IPV4 is 0.0.0.0 to 255.255.255.255 divided into CLASS A B C D E and allocated to various categories of businesses
+
+Class A  0.0.0.0 to 127.255.255.255  128*256*256*256 addresses
+Class B  128.0.0.0 to 191.255.255.255  64 *256*256*256 addresses
+Class C  192.0.0.0 to so on..
+
+10.0.0.0 to 10.255.255.255 ( special range from class A used for internal usage within organisations)
+256*256*256 addresses
+
+172.16.0.0 to 172.31.255.255 (special range from class B used by AWS for default VPC)
+16*256*256 addresses
+
+192.168.0.0 to 192.168.255.255 ( special range class C addressses used by AWS for metadata service)
+256*256 addresses
+
+within IPV4 also there are some private ranges which organisations can use them freely within their network( not on public internet)
+eg: 10.0.0.0 used in AWS 
+
+there is also a 172.series used by AWS internally for default VPC purpose
+
+
+10.      10.     0.   0        
+8 bits+ 8 bits+8 bits+8 bits
+
+10.10.0.0/16  this means 16 bits ==> first 2 parts represent the network part and the remaining addresses are to be used for assiginig
+
+10.10.0.0------10.10.255.255
+
+
+similarly
+10.0.0.0/8 means only first part represents network.
+range is 10.0.0.0  to 10.255.255.255
+
+10.10.10.0/24 means first theree parts represent netwrok 
+range is 10.10.10.0----10.10.10.255 255 addresses
+
+10.10.10.10/32 means all 4 parts represent network. this is not a range. this is a single ip address
+
+
+IPV4 address has got 4 octets . each octet 8 bits . so total 32 bits.
+
+
+
+
+when we consider n bits from an octet for the network then
+                                                            it splits the range in to 2 power n sub groups
+															each group will now contain 2 power( 8-n) addresses
+
+
+
+
+172.19.64.0/25 means in this subnet first 25 bits correspond to network 
+so 25 bits belong to network and remaining 7 bits belong to host addresses.
+we will have 128 addresses possible fixing the 25 bits and using 7 bits to frame unique addreses( 2 power7)
+
+so the range will be  172.19.64.0-172.19.64.127
+                      172.19.64.128-172.19.64.255
+					  
+					  these two are part of /24 CIDR which is 172.19.64.0 to 172.19.64.255
+
+
+
+
+splitting:
+
+10.10.0.0/16 can be divided into two equal parts
+
+10.10.0.0  to 10.10.127.255
+10.10.128.0 to 10.10.255.255
+
+we name this as /17 prefix   
+
+10.10.0.0/17------------- we need to understand this as the first 17 bits represent network and the remaining 18 bits represents hosts 
+10.10.128.0/17
+
+
+
+now each of this can be divided into /18 networks of each
+
+
+10.10.0.0/17  (10.10.0.0  to 10.10. .255)
+
+10.10.0.0  to 10.10.63.255
+10.10.64.0 to 10.10.127.255)
+
+represent them as 10.10.0.0/18 
+                  10.10.64.0/18
+				  
+				  -------
+				  
+
+
+
+
+
+
+
+
+
+
+
+TLS communication steps:
+
+Cypher suites are agreed.
+Authentication happens
+keys are exchange.
+once these things are done then a secure encryption channel is established between the source and destination for futher communication.
+These things happen once a TCP connection is established between client and the server.(means in layer 4 transport layer after the tcp segment is exchanged and acknowledged)
+
+cypher suite is a protocol/encryption algorithm using which data is encrypted.
+cypher is an encoded text
+
+
+
+
+Encryption:
+
+Plain text:  text,image,document anything which is  in human readable format.
+algorithm : process of encryption like AES
+cypher : encoded data
+cypher text: output of the encryption.
+
+
+Symmetric Encryption: uses same key at source and destination to encrypt and decrypt the data. Computational complexity is less.
+But more prone to attack or comprimise
+more efficient for local networks and for devices encryption like laptop drive encryption
+
+
+Asymmetric Encryption: there is a public key genereated and shared publically to everyone
+                       there is a private key which only the destination server knows. 
+					   various clients use this public key and encrypt the data and send it to server
+					   only server can decrypt the data using the private key and understands it. No one else can understand it
+					   private key needs to be stored so so so safe and secure.
+					   computational complexity is more
+					   used by many protocols like SSH SSL/TLS
+					   
+					   some use asymmetric first to establish the trust and later use symmertic encryption using a key obtained from asymeetric encruption later to communicate
+					   This improves efficiency.
+					   
+					   In Asymmetric encryption, server holds the key . server need not verify the identity of the client because it has openly sent the public key to everyone.
+					   so it receives messages from everyone. it can decrypt the message and then decide what to do.
+					   
+					   But, on the other side , client has the public key alone. It doesnt really know if it is really talking to the destination server. 
+					   There could be someone in middle just collecting the data and pretending to the server.they cant interpret the data for sure as they dont have the private key.
+					   However they can spoof the data and send ack back to client and make it believe that is the server sending this message.
+					   
+					   
+					   To avoid this , in asymmetric encryption, we use the concept of signing.
+					   
+					   server generates a signed public key using the private key.
+					   server sends the data signed by the private key to the client.
+					   client can then verify whether this data is really signed by the server's private key with the help of the public key that it holds.
+					   client can also check whether this key is generated against the hostname of the server and the traffic is really coming from the server
+					   then only client will initiate further communication.
+					
+Stegonography:      The art of hiding something in something and sending it.Using Hidden ink to write on a paper and send it to people who then heat it to reveal the text is example. For outside world it is paper.only u know what it contains.
+                    Sometimes encryption alone is not sufficient. It is obvious that you encrypted and sent the data. someone like Govt can force you by law to decrypt it using your key.
+					To add extra layer of security, what we do is to add the encrypted text into some image and send it.
+					Receiver has the intelligence to derive the cypther text from the image and then decrypt it using his private key and understand the message.
+					
+           					
+					  
+
+Envelope Encryption: Encrypting the data using a key and then encrypting that key using another most secure key.
+                    In AWS, KMS uses envelope encryption.KMS has got a Key Encyption Key (KEK) .This stays within AWS. cant be accessed without proper permissions. higly secure. This is unique and used to generate millions of DEKs.
+                    AWS generates a Data encryption Key called DEK. It generates one more key called wrapped DEK using the most secure KEK.
+                    Data is then encrypted using DEK and the DEK is immediately discarded
+                    this encryped data and the wrapped EDK are stored side by side in object
+                    if someone wants to decrypt the message they need the key. the key is available. It is no use because that is also encrypted using another key only AWS knows.
+					
+                    This is not network level encryption. Network level is SSL example.
+					This is custom encryption imposed on the userdata at the application level
+					we encrypt the data converts to binaries . network will impose its own encryption at TCP level with SSL and at IP level with IPSEC and send the data
+                    Receiver side data will be received and the network level will decrupt it at TCP level using the private key of the SSL.
+					the final output after converting it back to text is an encrypted one.
+					then we use this KMS decryption alogorithm to decrypt the actual data.
+					
+					
+					once the data is arrived at the destination server lets say our S3 bucket,
+					S3 will make a call to the KMS to share the DEK for this data( not KEK)
+					S3 should be given enough priviliges via IAM to request for DEK
+					KMS then shares the DEK using which the data is decrypted and the DEK is immediately discarded.
+					DEKs are object specific. if someone can intercept one DEK then they can read only 1 object not the entire data.
+					millions of DEKs are generated using a single KEK and they are wrapped around using this same KEK and sent around.
+					object specific key. and that key also again encrytped. so less chances of stealing the DEK.
+					
+					
+					It is very much important to understand that encryption happens at various levels.
+					
+					Application level by the person using services like KMS
+					TCP segement level by the network using SSL/TLS
+					IP packet level by the server/network using IPSEC
+					And understand that whereever there is encryption there is a key involved and obviously these keys we store somewhere in our server or our AWS account.
+					if server comprimised then keys also comprimised.
+					
+					
+Hardware security Module(HSM): To avoid they keys being comprimised by storing them on the server, we store in a most safe devices called HSMs outside the server.
+                               Sever makes call to these physical HSM module for perfoming encryption or decruption of the data.
+							   
+
+
+Hashing:           Hash functions generates a unique hash value for every unique string.
+                   we can generate hash from input. but we cant do reverse. we cant generate input back from the hash.
+				   we use hasing to store passwords in the DB.
+				   Encryption is also not suggested way to store passwords because if anyone gets the data dump then they have the whole data dump.
+				   They can use their mastery to decrypt the password.
+				   Instead if we store hash, from our side atleast we dont really know what is the password. we just know the hash of it.we cant generate password from hash.
+				   when user inputs password then we generate the hash of it using the same method we used earlier to store the hash in DB
+				   if both hash values match then we say the passwords match.
+				   if password is comprimised then obviously anyone can get inside.
+				   Hashing doesnt give protection against attacks.It ensures we dont store the actual password.
+                   
+				   we are inputting password . our code accepts password and not hash. so attacker needs to pass password only.
+				   They can try all possible iterations of passwords to make our code generate a hash that matches the stored hash.
+				   so, firstly our hashing algorithm should be strong enough
+				   secondly, we should have logic to lock the out on 3 wrong trails.
+				   
+				   
+				   Hash function should be strong enough to generate a unique hash for every string
+				   If a Hash function generates same hash value for two different strings then it is called collision. 
+				   Collision is dangerous as dummy password can generate valid hash .then total damage
+				   
+				   MD5 is such weak hashing algorithm which generates many collisions and not prefered for production applications.
+				   SHA2-256 is a strong hashing algorithm and recommended for production application.
+				   
+				   Hashing is not encryption. we cant recover anything that we converted to hash.
+				   Hashing should be used for cases of the data like passwords which dont want to store anywhere.
+				   
+				   usually software exe files come with a hash file along with it.
+				   we can use this hash file, generate the hash of the exe file and then compare if both are same then we can trust the exe 
+				   
+				   But what if the hash shared by the vendor is tampered by the attacker to match the malicious exe's hash??
+				   this is where we use Signature
+				   the HASH is generated on the data
+				   the HASH is then signed by the private key which only the vendor has.
+				   this signed HASH is shared to the people. not the original Hash. Public key is also shared to people.
+				   No body else on this planet earth can generated a signed HASH value except the one who has the private key.
+				   people who download the exe take the hash of the downloaded hash. 
+				   they , instead of directly comparing the hash verifies the signature of the HASH using the public key.
+				   if the signature is verified then it means that the HASH is proper and provided by the owner only and no body else.
+
+
+
+
+
+DOMAIN NAME SERVER:
+------------------
+
+www.google.com--> human understandable
+10.12.122.36 --> humans cant remember
+
+
+DNS server
+Domain Name  IP address Mapping
+
+one DNS server wont be enough to serve/store the DNS records of  the entire world. 
+It will be vulnerable ,scaling problems arise as there are 34l millions of domains.Maintenance and updates are difficult with this approach.
+
+so we can have multiple DNS servers holding all the DNS mappings.
+But this approach is also not correct as it is redudant huge data across many servers.
+
+
+so we split the URL into parts and store it seperately. we store .co.uk in uk servers  .au in austrilain servers.
+
+
+DNS Zone--> netflix.com
+DNS ZOnes are stored on a Zone file.
+Zone files are stored on Name servers called Domain Name servers
+These Domain Name servers hold the latest/udpated zone file . They are called Authoritative sources
+To avoid long distance travel everytime, our local devices like browser/router/ISP providers cache the Domain information. They are Non Authoritative sources of the DNS data.
+
+
+DNS Root Zone is the starting Zone.
+DNS root zone is stored on a Root Zone file.(www)
+This Zone file is stored on name servers called Root Zone server.
+
+we have such  13 root zone servers holding the Root Zone information. 
+Root Zone is a database . It is managed by IANA.
+NASA, verizon,university of Maryland, ICAN manage the hardware of these 13 servers
+Internet Assigned Naming Authority IANA manages the content of root zone.
+Root Zone server stores only high level data . It doesnt store detailed information.
+Root Zone points links to Top level Domains.
+
+
+next Level is Top level Domain (TLD)
+.com is one TLD --->generic TLD
+.co.uk is one TLD, ----> country specific TLD
+ .co in is one TLD
+each TLD is hosted in one TLD servers.
+Root Zone points to these TLDs
+each TLD is managed by one one organistaion .
+ These organisaions are called Registries. .com TLD is managed by Verisign organisations
+ 
+ 
+.com TLD server stores the information of the all the name servers holding the information about the sites ending with .com
+ 
+ DNS Root Server-------> TLD server----->Individual Domain Name server.
+ 
+
+
+
+
+
+
+www.netflix.com--
+.com is stored on one domain called Top level domain . 
+this server has the information of all the servers holding the websites ending with .com
+nexflix.com (The TLD server has a link to the server hosting the name nextflix.com)
+In this way hierarchy is maintained.
+
+
+Root------> TLD server hosting.com---------------->  nexflix.com DNS server
+www                                                     twitter.com DNS server
+
+
+
+www.netflix.com
+
+Application wants to connect to www.netflix.com
+It looks if the information about this is cached. if found it will use that to connect
+                                                  if not found, then it will ask the DNS Resolver (sitting inside your ISP router) for the ip address of the www.netflix.com
+												  if found, DNS resolver will return the IP address
+												  if not found, it will ask one of the 13 root zone servers( these 13 ips are hardcoded on most of the ISP DNS resolvers)
+												  resolver asks root server do you know www.nexflix.com
+												  it will say i dont know the exact address.
+												  but i know about .com server (TLD) who may help you
+												  Root server will send the .com TLD server address to the DNS resolver
+												  DNS resovler will now ask the .com TLD , do you know www.netflix.com
+												  TLD will say i dont have exact address. But i can give the Name space server details who hosts the IP address of nextflix.com
+												  DNS resolver will get the exact address of www.netflix.com
+												  It will store it in its cache for future use and passes it to the application for further use
+
+
+Issues with this DNS resolver:
+                            Application Queries DNS resolver asking for who is www.suprithcompany.com
+                            DNS resolver initiates the	chain on the internet to root and TLD to find it out. Happy path it works fine.
+							However, when a DNS resolver is hacked,before the response comes back to the DNS resolver, intruders can pitch and feed a wrong IP address to the resolver.
+							Resolver will store this malicious IP address as the destination until the next lookup interval.
+							The user will now get a malicious server IP and it loads malware onto the browser when the website www.suprithcompany.com is invoked.
+							
+DNS Sec: To avoid this tampering, we use DNSSEC service. DNSSec works like a normal DNS resolver. It will also verify the identity and autenticity of the IP address returned by the DNS tree .							
+							
+
+
+Functioning of RRSEC DNS Resolver:
+
+                    Usually a DNS Name server /DNS Zone contains data in the form of Resource Records called RR
+					eg: www CNme record
+					    www.vip.org A record AAAA record  MX record.
+                    A zone contains various RR types . each RR contains its own RRset.
+                    There will be four MX(email exchange) RRs. All these 4 will have a same RRset.This RRsets will be signed in and protected using keys.
+                    There will be a public key  and private key(together  called ZOne signin key(ZSK)) as like that of any asymmetric encryption.
+					public part of the ZSK is also called DNSKey.
+                    The RRset is signed with this private key of the ZSK using algorithms like Digital Signature O TRON 9000 and genereates an RRsig. RRset and its RRsig are stored side by side.
+                    Using this RRSig , and the public key , we can verify if the RRset is proper one or not using hashing and signature verifiation(like we discussed for exe file and its hashkey verification example)
+                    However, this Zone signing key 's publickey is public and someone can spoof this using a fake private key, replace it with their own public key and they can replace the original RRset with corrupted RRset and also RRsig can be spoofed.
+                    This problem is there in SSL also that someone can pretend like server and send fake identity to the client. It is overcome with the help of third men called CA authority. Browser will check with CA authority if the server is the real one or a fake one pretending to be real.
+                   	Here, we dont have any thirdmen. so we use another key called Key signing key(KSK) to signin the public Zone signin key.(called DNSKey).
+                    The reference to the public part of KSK of this zonse server is with it's immediate TLD server. These servers confirm the identity that the KSK is a valid one and not a corrupted one. They are the exteranal thirdmen who will endorse that the KSK is valid and trustable.					
+					
+                    At this point, we understand lets say iconn.org as example
+					
+					iconn is a zone server. It has got data in the form of RR(resource records)
+					                                   Every RR having its own RRset
+													   4 MX type RRs having one common RRset
+													   Zone level Public key and private key (together called ZSK)
+													   Public key of this ZSK is called DNSKey
+													   All RRsets are signed using this DNSKey and corresponding RRSigs are genereted
+													   the DNSKey itself is signed by Key Signing key called KSK.
+													   KSK has also got public key and private key.
+													   private part of the KSK is used to sign the ZSK.
+													   The public KSK is freely available to everyone and is now attested/endorsed by its parent as below
+													   
+													   
+					Now on its immediate TLD .org  ,It has got its own data in the form of RR,RRsets,RRSigs,Its own public and private ZSK.
+					                                It has also got its own public and private KSK.
+													private part of the KSK is used to sign the ZSK.
+													The public KSK is freely available to everyone and is now attested/endorsed by its parent.
+                                                    Along with its own keys, it has also called DSRecords
+                                                    Each DSrecord is a hash value of the public KSK of all the child DNS servers that this TLD contains.
+													this DSRecord is signed usig its own private ZSK and a RRSIG DS is generated. this RRSIG DS validates that the DSrecord is a valid one and it can be verified by the public ZSK of this domain.
+													
+                  	Now on its immediate TLD which is the Root ZOne itself,	It has got its own data in the form of RR,RRsets,RRSigs,Its own public and private ZSK.
+					                                                        It has also got its own public and private KSK.
+																			private part of the KSK is used to sign the ZSK.
+																			The public KSK is freely available to everyone and is now attested/endorsed by an explicit trust model.
+                                                                             Along with its own keys, it has also called DSRecords.
+																		     Each DSrecord is a hash value of the public KSK of all the child DNS servers that this TLD contains.
+																			 this DSRecord is signed usig its own private ZSK and a RRSIG DS is generated. this RRSIG DS validates that the DSrecord is a valid one and it can be verified by the public ZSK of this domain.
+                                                                            
+                    The link breaks here. There is no one above root server holding the reference of the public KSK of the root server.
+                    The public and private KSK of the root servers are trusted by an explicit trust source as there is no parent above the root.
+					
+					The Trust of the Root Zone is ensured quarterly in the Signing cermony.it is called Trust Anchor Meeting.
+				    
+				    DNS root zone private KSK is stored safely in California and virgina in most secure HSMs .These HSMs never leave this locations. Access to this locations is most most secure.
+					The public KSK of the root zone is universally trusted by all the resolvers as it is linked to a most secure private KSK.
+					DNS root private KSK will be retrieved infront of everyone and used to sign the public KSK and public ZSK. public KSK will then become universally trustable.
+					Ceremony administrator,crypto officers(14), hardware controllers participate in this cermony.
+					
+												  
+Regitering a New Domain :
+
+
+Lets say we want a domain www.suprithcompany.com
+we approach Domain registrar companies like godaddy/hover/AWS R53 to check if the name is available for registattoin.
+if it is avaiable, this Registar company go aheads and passes on a request to DNS Hosting Provider companies(like godady/R53)
+                   to create a name a domain called suprithcompany.com and host it on a Name server 
+                   Registar will then go and make a request to the .com TLD maintainer	(verisign) to note down this new suprith.com domain into their records
+                  the TLD will store this inforamtoin and now start pointing to the newly created name server for the requesting coming on to suprith.com
+
+
+
+
+Person-----> Domain Registar company
+                   if available,------------------> DNS Hosting provider 
+                                                    create a named server suprith.com
+                                                    pass the info of this server back to Registar
+													
+													
+													Registrar------------------------> .com TLD Registy company verisign
+													                                   request to add suprith.com into their TLD Domain server
+																					   added and ponintng to the new suprith.com server
+																					   website is live on internet
+																					   
+													
+						

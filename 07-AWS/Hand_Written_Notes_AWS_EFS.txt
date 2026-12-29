@@ -1,0 +1,117 @@
+Elastic File system(EFS):
+========================
+
+         EBS Volumes can be attached to one instance . It cant be mounted onto multiple EC2 instances. It cant be accessible from other instances.
+		 EFS is closer to being stateless.
+		 EFS is an AWS implementation of NFS (NFS network file system)NFSV4
+		 we can create a file system and then mount them into multiple instances
+		 EFS storage exists outside of EC2 same like EBS.
+		 EBS is block storage. EFS is file storage.
+		 EFS is a private service and it is confined to the VPC. not to AZ. remember that
+		 EFS is accessible via mount targets.
+		 we can have a mount target inside each AZ.
+		 we can access EFS via other networks if our VPC is connected to other VPCs using VPC peering or VPN or AWS direct connect methods.
+		 EFS is accessible outside VPC using VPN and AWS Direct Connect.
+		 EFS runs inside a VPC.we create a file system inside EFS using POSIX permisssions.
+		 EFS is made available inside VPC via mount targets. these mount targets are inside a particular subnet in an AZ.
+		 
+		 Instances use this mount target to connect to the EFS.
+		 
+		 we can take EFS automatic backups.
+		 we can encrypt EFS using KMS just like EBS.
+		 we can use life cycle policies to move the data between the storage classes.
+         we can define File system policy custom or predefined - optional		 
+		 
+		 
+		 EFS is only for LINUX EC2 INSTANCES.
+		 EFS offers 2 performance modes
+		      general purpose: used for webserver latency sensitive applications
+			  max IO: high throughput and IOPS. but it has more latency. 
+			          generic workloads like bigdata, scientific analysis
+		EFs offers 2 thourghput mode:
+                  
+                    Bursting mode: throughput scales up based on the traffic
+                    Provisioned mode/enhanced mode: we define the thourghput in advance	
+					        This has got another 2 submodes
+					                 Elastic (Recommended)
+									Use this mode for workloads with unpredictable I/O. With Elastic Throughput, performance automatically scales with your workload activity and you only pay for the throughput you use (data transferred for your file systems per month). Learn more 
+									Provisioned
+									Use this mode if you can estimate your workload's throughput requirements. With Provisioned mode, you configure your file system's throughput and pay for throughput provisioned.
+
+        EFS offers 2 storage classes:
+               
+                 Standard:It is default. used for frequently accessed data. 
+                 Infrequent Access: used for infrequently accessed data and comes for relatively cheaper.		
+
+        			 
+		
+
+
+
+Commands:
+
+# INSTANCE A
+
+
+df -k
+sudo mkdir -p /efs/wp-content       -----------------  -p creates the entire path or missing path as required
+sudo dnf -y install amazon-efs-utils-------------------set of tools that allows the OS to interact with EFS
+cd /etc
+sudo nano /etc/fstab
+
+file-system-id:/ /efs/wp-content efs _netdev,tls,iam 0 0     get fid from the EFS console
+fs-08c9eaa122a2934f8:/ /efs/wp-content efs _netdev,tls,iam 0 0
+
+sudo mount /efs/wp-content
+df -k
+cd /efs/wp-content
+sudo touch amazingtestfile.txt
+
+# INSTANCE B
+
+df -k
+sudo dnf -y install amazon-efs-utils
+sudo mkdir -p /efs/wp-content
+sudo nano /etc/fstab
+file-system-id:/ /efs/wp-content efs _netdev,tls,iam 0 0
+sudo mount /efs/wp-content
+ls -la		
+
+
+
+
+
+=============
+
+CFN:
+
+ElasticFileSystem:
+    Type: AWS::EFS::FileSystem
+    Properties:
+      FileSystemTags:
+        - Key: Name
+          Value: !Join [ '', [ 'A4L-EFS-WordPress / ', !Ref 'AWS::StackName' ] ]
+  ElasticFileSystemMountTarget0:
+    Type: AWS::EFS::MountTarget
+    Properties:
+      FileSystemId: !Ref "ElasticFileSystem"
+      SecurityGroups:
+        - !Ref "InstanceSecurityGroup"
+      SubnetId: !Ref "SubnetAPPA"
+  ElasticFileSystemMountTarget1:
+    Type: AWS::EFS::MountTarget
+    Properties:
+      FileSystemId: !Ref "ElasticFileSystem"
+      SecurityGroups:
+        - !Ref "InstanceSecurityGroup"
+      SubnetId: !Ref "SubnetAPPB"
+  ElasticFileSystemMountTarget2:
+    Type: AWS::EFS::MountTarget
+    Properties:
+      FileSystemId: !Ref "ElasticFileSystem"
+      SecurityGroups:
+  
+  
+  
+  
+  

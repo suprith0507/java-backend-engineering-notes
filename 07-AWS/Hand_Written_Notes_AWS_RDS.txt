@@ -1,0 +1,629 @@
+Databases: Systems that store and manage data. 
+
+Based on how it is stored on disk and memory and retrieved and diplayed.
+
+SQL: It is the languauge used to retrieve and manage the data.
+
+RDBMS: It is relational database management systems. They have a structure to the data.
+       Data is stored in the form of tables.
+	   Schema of the table is fixed in RDBMS. It says what type of data is stored .
+	   Relations between tables and cloumns is also fixed in advance.
+	   Data relates together is stored in one table.
+	   Primary key is unique attribute of the table.
+	   we define relations like many to many, many to one, one to many ,one to one relationships.
+	   Composite Key is a key formed of two distict primary keys.
+	   Table schemas and relationships are fixed in advance and becomes difficult to amend it later.
+	   This is not suitable for applications whose data is not having a fixed pattern and relationships like instagram userdata.
+	   
+No SQL: Something which is not relational database.
+        There is no /weak schemas. 
+        Relationships between the tables are also handled in a different manner.
+		
+
+
+NON RDBMS or NO SQL Databases:
+------------------------------
+
+
+Key value Database:  Data is stored in the form of key and value. 
+                     it is a list of key and values. 
+					 No schema and structure and no relationships.
+					 Scalable .
+					 Super Fast since there is no structure.
+					 Only the key matters. value doesnt matter. it is opaque to the database. value could be anything. text/image/video.
+					 Used for In memory caching
+
+Wide Column Store:  There will be one or more keys. one is called partitiion key . second one is called sort or range key.
+                    Every record or item is still stored in key value format.
+                    All the records should have the same key pattern( 1 key or 2 keys.)
+                    logically similar records are grouped in this and this grouping is called a TABLE. This is not the RDBMS table.
+                    Every item can have any number of attributes. it can have some attributes or no attributes.
+                    Every item has to use the same key structure and should have a unique key/unique key combination.
+                    DYNAMO DB uses wide column store.
+                    it is faster.
+
+Document Database: NO SQL Database which stores data in the form of a document.
+                   A document can be an XML or JSON.
+                   Each Document will have a unique document ID. Value can be accessed using the documentID and we can traverse thourgh the document structure.
+                   useful for user profiles, catogules, content management systems.
+				   Document databases provide flexing indexing. we can get inside nested data structures.
+				   
+ROW BASED DATABASE: Data is stored as a group of rows on the disk.
+                    If we want to read one column, we need to read the whole row from the disk and then pick the attribute value from the row.
+                    we need to scan all the rows to search for any particular value.
+                    They are called oLTP. ONLINE TRANSACTION PROCESSING
+                    useful for performing transactions.	
+
+COLUMN BASED DATABASE: Data is stored in the form of individual columns.( all names in one cloumn as a group. all ages in one group all cities in one group)
+                       Useful for Reporting style of querying or analytics kind of querying.
+                        Redshift uses this kind of database.
+                        						
+Graph Databases: Relationships between nodes are calculated and stored alongside the data. relationships are not evaluated runtime while querying.
+                 Relationships called edges. They have a name and direction. They can have data attached to them.
+                 They can store complex relationships inside the database alongside the data.
+                 This will therfore reduce the load on the query to evaluate the relationship runtime.
+				 Neptune is AWS database product which uses graph database.
+				 Useful for complex social media data, think of graph database.
+				 
+
+
+ACID VS BASE:
+--------------
+
+Acid and Base are the transaction models used by the databases. They define how the transactions happen on a database.
+
+CAP Theorem:  Consistency ,Availability and Partition tolerance
+
+               Consistency: Every read to a DB gives us the most recent data or we will get an error.	
+ 			   
+               Availability: Every read to the DB, we get the response for sure with out any error. but the data may not be latest.
+			   
+			   Partition Tolerance: System is divided into multiple networks.The system continues to operate when there are dropped messages between these networks.
+
+
+CAP Theorem says that it is possible to deliver only 2 of these features.It is impossible to provide all 3 at once on a database system.
+
+            If a database runs on multiple nodes, then it is possible to provide only consistency or availability.
+			
+			
+ACID:
+    
+	
+	Transactions using ACID model on their database design are
+       Atomic
+       Consistent
+       Isolated
+	   Durable
+	   
+	   Atomic: Either all transactions will become successful or all transactions will be failure. There wont be some transactions pass and some fail(  eg : bank amount debit from one account and credit to other account)
+	   Consistent: Transactions of database move the database from one valid state to another state. intermediate states are not allowed.
+	   Isolated: Transactions to a database aare often executed parallely and they dont interfere with eachother . they run at at same time not sequentially.
+	   Durable:Transactions remains commited even after a successful operation. Restarts/power outages/crashes wont impact the data.
+	   
+	   ACID Implements  very rigid rules for handling the DB transactions.
+	   
+	   
+	   RDS Databases use ACID model .
+	   ACID MOdel limits the ability to scale.
+       	   
+		   
+BASE:
+        Transactions using ACID model on their database design are
+       Basically Available 
+       Soft State
+       Eventually Consistent
+	   
+	   Basically Available: Read and writes are available but any consistency gurantee. Data is not available immediately.It does its best to be consistent.
+	   Soft State: It delegates the application to handle the state of read write DB transactions.Application has to tolerate the fact that the data it reads is not latest.
+	   Eventually Consistent:we need to wait long enough to match the data taht we read recently from the DB is the most recently available data.Reads might not always return the latest data, They will be eventually consistent.
+	   
+	   
+		DBs using BASE are highly scalable and FAST as they dont have to worry about transactions in detail
+        DYNAMO DB USES BASE MODEL	as a whole
+        Dynamo DB Transactions is a special feature which uses ACID   VVVVVIMP
+		
+		
+		RDBMS or SQL DB or RDS uses ACID
+		No SQL DBs uses BASE
+		
+		if we see NO SQL DYNAMO DB mentioned together with ACID, they might be referring to Dynamo DB transactions.
+		
+		
+Databases on EC2:
+------------------
+
+    When it is needed?
+    ------------------
+     	
+		we can run Databases on EC2 instances when we
+		
+		Need access to OS of the EC2 instance running the database. AWS doesn't give access to the OS running the Amazon managed Databases.
+		Need DBRoot access to perform 	Advanced DB Tuning
+		Need Databases or versions which are not supported or provided by AWS.
+		Need specific OS+DB combination not provided by AWS
+		Need specific architecture (replication/resilience) not provided by AWS.
+		Need it blindly and mandated by client.
+		
+	Why it is not recommended?
+    ---------------------------
+       More Admin Overhead like patching/upgrade/additional maintenance cost.
+       Not so much good option w.r.t backups and DR management
+       EC2 runs on a single AZ. AZ failure leads to DB failure.
+	   AWS DB products provide more features
+	   EC2 instance will be on or off. so we cant do scaling when we run DB on EC2 instance.
+	   Replication is to be handled by ourselves and this will lead to lot of admin overhead.
+	   Performance is better for AWS Managed DBs
+	   
+Dmq^uwuevt2xOtF2Qt
+
+mysql -h 10.16.60.4  -u a4lwordpress -p a4lwordpress < a4lwordpress.sql 	
+
+
+
+
+Relational Database Service (RDS):
+---------------------------------
+
+   It is not Database as a service.
+   It is Database server as a service. we pay and receive DB server. not the database. we can choose to install supported DBs like oracle ,SQL.
+   WE dont have to worry about the DB maintenance.
+   There will be license cost for licensed DBs like oracle.
+   Amazon Aurora is a different product. It is a custom DB product which supports postgresql or my SQL DB. But it is designed by AWS and has got seperate features.
+   we dont have OS access or SSH access to the VM.
+   RDS custom will give us some extra access to the OS.
+
+
+  RDS runs in a VPC. It operates in subnets. iT is not like dynamic DB or S3 which are public services.
+  we need to create RDS subnet groups(public subnets or private subnets) and which will be referred by the RDS service to deploy the DB server.
+  These subnets are different and needs to be created from the RDS console. not from VPC. these point to  the VPC subnets itself. but it will needs to be mapped here.
+  These are subnet groups. not subnets. it is a group of subnets.
+  when we launch an RDS ,we need to choose DB subnet group.we choose HA option. Then it deploys 2 RDS instances one in the selected subnet and one in the other subnet(random if not specified)
+  we can connect to this RDS via VPN or direct connect from on premise.
+  we can launch RDS in public subnets also and if we choose HA then RDS deploys 2 RDS instances in 2 subnets and these will become publicly accessible(WORST DESIGN)
+  
+  RDS instances can have multiple DBs on them. They have their own EBS storage(one for primary and one for secondary)
+  primary instance replicate to standby using synchronous replication(always on kind of configuration)
+  we can configure read replicas to store the DB data using asynchronous replication into DIFFERENT AWS REGIONS.
+  we can backup RDS . AWS manages it and stores onto S3 internally.
+  For multi AZ RDS, backups occurs from standy server avoiding performance impact.
+  
+  
+  RDS COST is based on the
+  
+      1.Instance size and type
+	  2.EBS storage volumes choosen per GB storage
+	  3.For Multi AZ additional cost will be there.
+	  4.Backups and snapshosts come for extra cost
+	  5.Per GB Data transfer cost
+	  6.Licenses cost.(if the DB used is a licensed one like MS SQL or Oracle)
+	  
+	  
+ RDS  Modes of Operation:
+-------------------------
+
+RDS Multi AZ Instance Mode
+RDS Multi AZ Cluster Mode 
+
+
+RDS Multi AZ Instance Mode:  
+--------------------------
+
+         we have one primary instance and a standy instance where data is replicated synchronously to this standy sitting in another AZ in the same region.
+         Replication depends on type of database choosen and it is at a storage level. For SQL it will be via SQL server AlwaysOn or DB mirroring methods. For MySQL,MariaDB,oracle uses Amazon's failover technology.
+		 Access to the DB is via CNAME which by default points to the primary DB. we access only the primary DB. No access is allowed to the secondary unless tehre is a failover.
+		 Backups happen on standy. Data is moved to S3 and then replicated to multiple AZs in that region.
+		 Reads and writes are always to the primary instance.
+		 RDS detects failover and move to secondary. DB CNAME will now start pointing to the secondary automatically in 1min-2min depending on the DNS caching in our browser or application invoking the DB.
+		 
+		 Replication between primary and secondary is synchronous. Data is copied to primary and secondary before it is marked as commited.
+		 we have only one Standby replica which comes for extra cost and not part of free tier.
+		 Reads and writes are always to the primary.
+		 Failover takes 1-2 mins.
+		 Standy is always within the same region in another AZ.
+		 Backups are taken from secondary to improve performance.
+		 
+RDS Multi AZ Cluster Mode:
+-------------------------
+        we have one primary and 2 standby DB instances sitting in multiple AZs within the same region.
+        one writer reader and 2 readers.
+        Primary will be reader and writer. standy will be only readers.
+        Standy can be invoked only for read operations unlike instance mode where standby is not accessible.
+        Data is sent to the writer and marked as commited only if atleast one of the readers respond that is written.
+        Cluster is different in someway compared to Aurora.
+        Each Instance will still use its own local storage.
+        Cluster Endpoint: similar to the CNAME. it points to the primary and can be used to read and write.
+        Reader Endpoint: This can point to any one reader( could be primary also).Applications can make use of this reader endpoint to scale read operations.
+		Instance Endpoints: They point to a specific DB instance. not recommended. used for testing and fault finding or debugging.
+		
+		This runs on much faster hardware like graviton+local SSD storage.
+		Any writes are first pushed to local super fast storage and then pushed to EBS.
+		Replication is done using TRANSACTION LOGS AND THIS ALLOWS for FASTER FAILOVER COMPARED TO INSTANCE MODE( NEARLY 35 Seconds not like 1-2 minutes like instance mode)
+		Writes are considered as commited when atleast one readers confirms that the data is written properly.
+		
+		
+RDS Backup and Restore Methods:
+------------------------------
+
+    Manual Backups  (Snapshots)
+
+    Automatic Backups 	
+	
+	
+	Both of these use S3 buckets which are not visible and are managed by AWS.
+	we can see backups in RDS console . we will not be able to see any S3 buckets in the S3 console( VVVVIMP point for exam)
+	Since we are using S3, backups will be replicated to mutiple AZs in that region.
+	Backups are taken from standy instances if multiAZ enabled thereby there wont be any performance or io issues.
+	Backups are taken from the main instances for test and dev instances where there are no standby.
+	
+	
+	
+  	 Manual Backups  (Snapshots):
+	 ----------------------------
+	 These are not automatic. we need to run them. they function like EBS snapshots.
+	 They store backups in S3 managed fully by AWS.
+	 Backups are taken for the first time for the full data. there after it will be incremental backup.
+	 we see minor interruptions during backups.
+	 Snapshots are takn on wht whole databases not on individual databases.
+	 Instances where there is lot of data change, snapshots and their increments will take time.
+	 SNAPSHOTS DONT EXPIRE. WE NEED TO DELETE THEM MANUALLY.
+	 we can run per hour per day per week per month snapshots.
+	 we can take more frequent backups to achieve better RPO.
+	 
+	 
+	 Automated Backups:
+	 -----------------
+	 
+	Occur once per day.
+	First backup is full and rest is incremental backups.
+	They occur during the backup window defined at RDS level configured by us or AWS chooses a default window.
+	there will be small IO pause during backup.
+	In addition to this,DATABASE TRANSACTION LOGS are also backedup to S3 ONCE IN EVERY 5 MINUTES.
+	These transaction logs store the actual operations which change the data. those which are execured bny the database.
+	we will be able to restore to a point in time to a 5 MIN granularity. so we can achieve 5 min RP0.
+	These are not retained forever. we can set this from 0 to 35 days.
+	Data older than 35 days is automatically removed.
+	when we delete a DB, we can choosse to retain any automated backups. but they expire after their retention period.
+	To avoid this, we need to take a final SNAPSHOT before deleting the DB. this will be in our control and we can delete it whenever we want.
+	
+	we can also replicate backups (snapshots and transaction logs)to another AWS region.
+	Cross region data copy will be chargeable along with the storage charges on the destination.
+	THIS IS NOT DEFAULT AND NEEDS TO BE CONFIGURED EXPLICITLY.
+	
+	
+	Restore:
+	-------
+	RDS creates a new RDS instance when we restore an automated backup or a manual snapshot. So new DB and new DB details.(DB endpoint and DNS will change)
+	we need to change the application credentials to point to the new database.VVVVVVIMP
+	SNAPSHOTS restored may have not accurate RPOs.
+	But Automated Backups will offer less RPOs as they take 5 min backup of transaction logs.
+	Restoring Snapshots is not a fast process.
+	It takes time. so DB RTOs also needs to be considered for a DR process.
+	RESTORATION TAKES MORE TIME AND IMPACTS RTO.
+	
+	
+	
+	
+	Read Replicas:
+	--------------
+	This is similar to RDS Multi AZ cluster mode. but there we have only 2 copies. here we can have 5 read replicas per DB instance.
+	
+	 Data will copied to Read replicas in asynchronous replication method. Multi AZ mode uses synchronous replication.
+	 we can have read replicas in same region and other regions( cross region read replica) but Multi AZ mode we need to be in one region.
+	 AWS handles the network connectivity for cross region read replicas.
+	 
+	 Read replicas have got different addresses than the main DB address.
+	 Data is written to the primary DB first and then they are replicated to the read replicas. so there could be some delay in synchronization.
+	 
+	 
+	 Read replicas can be used to read the data like cluster mode.
+	 read replcas can have their own replicas again. Multiple levels of read replicas are possible but there will be so much lag in data sync.
+	 
+	 we can achieve global performance improvement for read workloads.
+	 Read replicas help us achieve RTO.
+	 
+	 Snapshots and backups help us achieve better RPO. but backup restoration takes a long time. so RTO is not achieved.
+	 READ REPLICAS OFFER AN ALMOST ZERO RTO. here we need not restore anything, the replica is a full copy of the database.
+	 we can simply PROMOTE Any one read replica as a primary isntance during a disaster in almost very very very less time.
+	 Read Replicas are read only untilt they are promoted.
+	 
+	 REad replicas are great for achieving great RTOs.
+	 But understand that they will be useful only if the diaster has not corrupted the data.
+	 If data corruption happened on the DB, then the replica also has got a corrupted copy. so that time backup restoration is the best option.
+	 
+	 we can achieve GLOBAL RESILIENCE by creating cross region read replicas.
+	 
+	 
+	 we can create a DB in dev mode on single server and then move it to instance mode and a standy
+	 
+	 
+	 
+	 
+RDS  Encryption at Transit and Encryption at Rest:
+--------------------------------------------------
+
+we use Encryption at Transit(SSL/TLS) as mandatory  in RDS for few databases at per user basis.
+Encryption at rest is supported in different ways depending on the database type.
+
+
+KMS Based Encryption:
+-----------------------
+	Default KMS and EBS Encrption are supported on the RDS hosts and the underlying EBS storage used by the RDS DB host servers.
+	DB  writes unecrypted data to the storage.It doesnt do any encryption. The Host where the RDS instance is running will encrypt the data before writing the data to the disk.
+	with KMS based encryption, KMS generate DEKS from the CMKs. These DEKs are loaded into the RDS hosts and these are used by the hosts to encrypt the data before storing the data into disk. DB doesnt need to do encryption in this method.
+	we can use customer managed or AWS managed CMKs which are then used to generate DEKs to perform the actual encryption operaiton.
+	Snapshots/backups/Data replicated between instances are also encrytpted using the customer master keys.
+	Encryption can't be removed once configured.
+
+
+TDE Based Encryption:
+---------------------
+	In addition to this KMS/EBS encryption, MS SQL and Oracle supports TDE( Transparent Data Encryption).
+	Data is encrytped within the database itself before it reaches the host that is running the DB instance,
+	Data is secure from the database itself.
+	RDS Oracle supports TDE Using CLOUDHSM , this makes it even more strong encryption mechanism,
+	TDE is a native DB inhouse DB encryption mechanism. Data is encrypted from the DB itself.
+
+
+
+IAM Authentication to RDS:
+-------------------------
+       Logins to RDS are controlled by the local DB users and not IAM users generally.
+	   we can configure RDS to allow IAM user authentication against a DB.
+	   we create local users on an RDS.we configure this to allow authentication using an AWS authentication token.
+	   
+	   we create an IAM user and an instance role and attach this role . The policy contains a mapping of the IAM user to local RDS user.
+	   This allows the IAM user to run a generate-db-auth-token command on IAM and generate a token.
+	   This token is valid for 15 minutes.
+	   we can use this token to login to the RDS without requiring a policy.
+	   
+	   This process only allows Authentication. Authorization is still controlled by the DB engine .
+	   
+	   
+
+RDS Custom:
+----------
+    In RDS, we dont have access to the DB server and the OS of the DB server. we have access to the Database only.
+	        DB patching,OS patching,DB upgrade,HA ,security of the DB server is taken care by the AWS.
+			we are given access to the database and not the server.
+			we will not be able to see any EC2 instance/EBS volumes/S3 backsup related to the RDS DB in our AWS account .It is managed internally by AWS.
+			
+			If we run database on EC2 we will manage the server and the DB. we need to patch the OS,DB,security etc.
+			
+			
+			RDS custom is used in cases where we need to get access to some OS level features and some of the DB related configurations.
+			RDS custom works only for MS SQL and Oracle.
+			we can do SSH,RDP to the DB server
+			we get access to see the EC2 instance,EBS volume,S3 buckets holding the backups or snapshots related to the RDS Instance.
+			DB Automation Settings needs to be paused for sometime, do the customizations to the RDS custom DB and then resume the inbuilt AWS RDS Automations.
+			
+			
+			DB installed on an on-prem server: we are responsible for  everything .the hardware,OS,DB,os patching,DB patching,DB High availability config,optimizations etc.
+            DB installed on an AWS RDS server: we are responsible for only DB tuning. everything else is AWS responbility like the hardware,OS,DB,os patching,DB patching,DB High availability config,optimizations etc.
+	        DB installed on an AWS EC2 server: we are responsible for  everything related to the DB .OS,DB,os patching,DB patching,DB High availability config,optimizations etc.
+			                                   EC2 instance hardware is taken care by AWS.
+
+	 
+	        DB installed on an AWS EC2 server: Hardware is AWs responbility.DB tuning is customer responsibility. Rest all are shared between AWS and Customer.
+	
+	
+
+
+AWS Aurora provisioned Version:
+-----------------------------
+
+     Aurora is part of RDS. But it has got much advanced features when compared to normal RDS Databases.
+
+     Here we have cluster. A cluster is made up of one primary server 0 or more READ REPLICAS in the AZs within a single region.
+	 we dont have replcias in RDS instance/cluster mode. we have instances there.if we want we can add read replicas for backup	.
+     Here in the architecture itself, we have read replicas instead of DB instances.
+     Replicas can be accessed for read operation. They can be used for read scaling. They also help for achieving regional resilience and help during failover.
+     AURORA DOESNT USE LOCAL STORAGE FROM THE DB SERVER. They use SHARED CLUSTER VOLUME AND IT IS AVAILABLE TO ALL THE REPLICAS IN THE CLUSTER.
+	 
+	 Cluster Volume is of max size 128TB. It is SSD Based EBS storage. There are 6 copies of this volume across AZs in the region.
+	 Storage data replication happens at storage level. NO EC2 instance resources are consumed.
+	 Primary DB can do read write. replicas can do only read.
+	 AURORA AUTOMATICALLY DETECTS FAILURES IN THE CLUSTER VOLUME AND REPAIRS THE DISK USING THE DATA FROM THE OTHER 5 STORAGE NODES OF THE CLUSTER.
+	 SO Aurora avoids Data loss and avoids the need for DB restore.(usually) .Tough and major corruptions will need DB restoration.
+	 We can have 15 Replicas per DB spread across multiple AZs in a region.
+	 Failover will be quicker because of replicas and cluster volume usage.
+	 
+	 Cluster Volumes is SSD based. So it offers high IOPS.
+	 Billing for the storage is very different.
+	 No need to allocate the storage needed when we create a cluster.
+	 Storage is based on the usage. upto 128TB we are billed based on consumption.
+	 
+	 It follows water mark type billing.  if we use 100Tb we will be billed for it. if we clear 10 TB space we are still billed for 100TB. we can use that 10TB if we want.
+	 If we want to reduce cost, we need to create a new cluster and migrate the data to the new cluster.
+	 
+	 Replicas can be added and removed without requiring to provide storage per instance.  it improves our ability to scale horizontally.
+	 Aurora cluster has multiple endpoints:
+	 
+	 cluster endpoint: It points to primary instance. used for read and write.
+	 Reader Endpoint: Points to all the available read replicas. if we add a new replica, then this endpoint will automatically updated to loadbalance and include the new replicas.
+	 Custom Endpoints can be created on the desired instances.
+	 
+	 
+	 COSTS IN AURORA:
+	 --------------
+	   There is no free tier option.
+	   Aurora doesnt support micro instances ( these are free). These are no supported. it supports only paid type of instances. so no free tier.
+	   Compute is charged hourly. minimum of 10min usage.
+	   GB per month usage cost.
+	   IO cost per request made to the cluster volume,
+	   we are given a free backup storage size equal to the size of the actual database.( Backup storage is free and included in the actual DB cost)
+	   
+	   
+	   Backups:
+	   --------
+	   we have snapshots, Automated backups same like RDS.
+	   Restores will create a BRAND NEW CLUSTER.
+	   WE ALSO GOT A FEATURE CALLED BACKTRACK. This allows us to rollback the database to a previous point in time without having to do a restore.
+	   we need to enable Backtrack on per cluster basis. This is a really powerful feature.
+	   
+	   FAST CLONE: This allows us to create a brand new database from an existing DB. It doesnt create one to one copy.
+	               Cloned database uses only tiny amount of data . It has the data that is present after the clone.
+				   Clones dont store the whole data. It stores only the data that got changed.
+	   
+	 
+     	 
+	
+	
+	Aurora Serveless:  This is like EC2 Fargate.
+	                   This is the Database as a service product.
+					   In RDS and Aurora provisioned, we will fix the storage size before creating the DB. we will be charged for the storage if we are using it or not.
+					   In Aurora serverless, we dont have to provision any fixed storage capacity or DB instances. the Aurora cluster will scale up and down based on the workload.
+					   we will be charged only on the storage used and on the requests made to the DB. if no requests are made to the DB then no charge is applied.
+					   we dont have to pay the maintenance cost of the EBS storage or the underlying EC2 istances.
+					   
+					   Admin overhead of managing individual DB instances is completely gone.
+					   we create a cluster but we dont need to provide any read replicas.
+					   
+					   we use AURORA CAPACITY UNITS which can be used to provide storage in the cluster. it can scale up and down to 0.
+					   Cluster storage is replciated across 6 AZs.
+					   consumption billing is per second basis.
+					   No disruption to service while scale up and down.
+					   
+					   we dont have read replicas. we have a shared cluster which is serverless.
+					   we have ACUs in a pool and manged by AWS. ACUs are stateless and used by many AWS customers.
+					   ACUs are allocated to the cluster on demand basis.
+					   When load increases beyond the ACUs, more ACUs will be allocated to the cluster. unused ACUs will be removed.
+					   ACUs scale up and down depending on the load.
+					   
+					   we have a shared proxy fleet managed by AWS completely.
+					   connection to the DB comes via this proxy fleet.
+					   Scaling can be fluid and we can scale up and down as there is no direct connection to DB. connection is via proxy fleet.
+					   
+					   Uses:
+					   
+					   Infrequently used applications
+					   dev test DBs. DB can be configured to pause during periods when we dont need the DB.
+					   New Applications where we are unsure about the load.
+					   Unpredictable workload.
+					   Variable workloads. peaks on certain times and normal load on other times.
+					   Multi Tenant Applications.
+					   
+					   
+					   
+Aurora Global Database:
+-----------------------
+            we can have one primary region. max 5 secondary regions.
+			
+			primary region will have one primary instance and upto 15 read replicas.
+			seconday regions can be upto 5 . each region can have 16 read replicas.
+			Cross Region replication is around 1 second which is very very very less and helps us to achieve better RPO and RTO.
+			Suitable for applications with global audience and want low DB latency.
+			secondary  reion replicas are read only. primary region only primary server is read write. replicas in primary are also read only.
+			It is good for cross region diaster recovery.
+			Good for Read scaling at a global level
+			Replication happens at a storage level so it takes very less time.
+			No Impact on DB performance as replication is only 1 second.
+			Replication is not bidirectional. It is always from primary to secondary.
+			
+			Any replica can be PROMOTED TO READ WRITE DURING DISASTER OR FAILOVER.
+			
+					   
+Aurora Multi Master Mode:
+------------------------
+
+        This is not serverless. This is still server mode.
+        Default Aurora Provisioned mode has one read write instance and 0 or more read replicas.
+        we have cluster endpoint pointing to the primary instance
+        we have readendpoint pointing to read replicas.
+        In failover, replicas need to be promoted to primary mode.
+		This is Active-Passive mode
+
+
+        Multi Master mode: All nodes are capable of read write.
+                           we have same shared cluster volume and multiple replcias.
+                           WE DONT HAVE CLUSTER ENDPOINT AND NO READENDPOINT.
+                           Application can connect any of the nodes or all the nodes in this mode and initiates operations directly.
+                           THIS IS ACTIVE-ACTIVE MODE.
+                           when one of the read write nodes receives a write request , it proposes the data to be commited to all the nodes.
+                           Each node confirms or rejects the proposal if  is conflicting.
+                           If anyone node accepts, it commits to storage and then the data gets replicated across every storage node.
+						   After that,other nodes can add the updated data into their in-memory caches.
+						   INSTANCES CACHE DATA.
+						  
+                          Single Master Aurora mode: cluster endpoint will start pointing to another read replica when the primary instance fails.
+                                                     There will be disruption for a while. This disruption is very less comapared to RDS.
+                                                     Still there is disruption.So it cant be fault tolerant DB. It can be HA DB.Active Passive Setup.
+													 
+													 Aurora Multi master mode: all the nodes are able to read and write(active active)
+													                           no cluster endpoint. app can connect to all the nodes.
+																			   so this can be a fault tolerant DB
+
+                													 
+ RDS Proxy ( Connection Pool):
+------------------------------
+        opening and closing connections to a database is time consuming and it puts unnecessary stress on the database.
+        When we use lot of lambda functions invoking RDS, they will be invoked when someone calls API and this creates open close situation.
+        Failure to standby takes times and connections open that time will fail.
+
+        RDS proxy maintains a connection pool of fixed connections. Application connects to the RDS proxy instead of the RDS DB.
+        RDS Proxy does multiplexing.( smaller no of DB connections can be used to serve large number of client requests)
+        It is useful for smaller instances where the DB resources are not so large.
+
+        Proxies can be deployed in multiple AZs and we can make them point to the DB .
+        They get fixed connections from the DB primary instance and maintains them in the connection pool.
+        When application requests connection, RDS proxy returns a connection from the connection pool.
+        once application closes the connection, the connection is not closed and they are returned to the connection pool and becomes avaialable for other clients.
+        When DB failover happens or if the DB fails, the application remains connected and wait. RDS Proxy initiates connection to active node .User will not get any interruptions.
+
+        Use it when:
+                we have too many requests error
+                for smaller size DBs having fixed resources
+                For Lambda Functions.
+                For Long running apps like SAAS where low latency is prefered.
+                When Resilience to DB is a priority and app cant tolerate connection failures/failover disruption times.
+				It can be used with Aurora and RDS.
+				It gives much lower admin overhead.
+				It is scalable ,HA by Default.
+				it is accessible only from inside a VPC.
+				Accesses to RDS proxy is via RDS procy endpoint.
+				we can enforce SSL via RDS endpoint.
+				we can reduce failover by around 60 percent
+				App connected to RDS proxy will wait when there is DB node failure avoiding connection disruptions.
+				
+
+Database Migration Service(DMS):
+------------------------------
+            If we want to migrate DBs we use this.
+            Manual migration scripts and toolings are available but they are complex.
+            AWS Managed DB MIgration Service called DMS is used for this.
+			In this we use Replication instances running on EC2 instances . EC2 instance will have migration software and can communicate with the DMS service.
+			These  Replication instances run one or more replication tasks.
+			we need to define source and destination.
+			we need to define source and destination endpoints.
+			A Task moves data from source to destination using the source endpoint and destination endpoints.
+			ONE OF THE ENDPOINTS MUST BE AN AWS DB. we cant use this for onprem to onprem migration.
+			AWS to onprem , on prem to AWS is possible.
+			
+			DBs can be SQL,MySQL,PostgreSQL,AZureSQL,Oracle etc.
+			
+			Full Load Migration: Afford an outage and migrate all the data at once from source to destination.
+			Full Load+Change Data capture(CDC): It performs a full load migration and then replicates any changes occuring on the source after the initial migration to the target database.
+			                                    once the transfer reach a steady state, we can shutdown the application and restart the application and point to new target.
+			
+			CDC only: It will be required incases where we need to migrate data using DBs own import export command 
+			          we then use this CDC to just replicate the incremental changes.
+			
+            DMS doesnt support schema conversion.
+			DMS is used for migrating data from on premise to AWS.
+			Database migration where one of the DB is on AWS and there are DBS which are supported by this product, use DMS
+			NO DOWNTIME MIGRATION IS achieved by DMS
+
+Schema Conversion Tool: It is used to perform schema conversion between various DB engines.
+                        Source and destination cant be of same DB engine type.------VVVIMP
+						SQL to Oracle is possible but oracle to oracle is not possible.
+						This is used for larger migration and when we want to change DB engine as part of migration we need to use SCT.
+						SCT works with OLTP DBs and OLAP DBs (terradata,vertica,greenplum)
+						when we need to move on prem MS SQl to AWS RDS or such scenarios we need to use SCT.
+						DMS +SCT can be used together for large scale DB Migrations (multi TB size DBs)
+						
+For 100s of TBs of Database , we need to use snowball+SCT+DMs to achieve Migration. Dont transfer it over network as it will be time consuming.
+
+ Step1: Use SCT and extract the data and store in file format in a snowball device( here we aer moving data from source DB to a snowball not to any same type DB , so SCT is allowed.)
+ Step2: Ship it to AWS and ask them to load it onto S3.
+ Step3: Use DMS to migrate the Data from S3 to the target DB.
+ Step4: Use CDC to capture the incremental changes that happened to the DB after we moved the initial DUMP.
+			

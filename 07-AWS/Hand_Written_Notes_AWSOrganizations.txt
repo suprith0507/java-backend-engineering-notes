@@ -1,0 +1,286 @@
+AWS Organizations:
+
+   1.Having 1000's of individual accounts is not feasible and cost effective for larger firms.We need to have individual IAM users per account and we need to have seperate billing account per account.
+   2.To avoid this we group all the accounts under AWS organization Service.
+   3.Normal AWS account is called a Standard AWS Account.
+   4.we use this AWS standard account to create an AWS Organization.
+   5.This account is now called a Mangement Account/Master Account.
+     we use this AWS Master account and send invite to other existing standard aws accounts to join the organization.Once they accept the invite they become member accounts of this Organization.
+     we can also create a new account in the organization from the master account by just passing a unique emailID.AWS handles the rest of the setup.
+     There is a Parent of this tree structure called Root Organization. It is not an AWS account. It is just a container. It holds a list of member accounts and management account.
+	 This root is not to be confused with AWS individual account root user.It is just a container . It is the top most entity of this tree.
+     AWS Organization also contain Organization Units called OUs.
+     OUs can contain a list of member AWS accounts.
+    
+      Root Organization------->OU----(nestedOUs)-->Member accounts.
+	  
+	  The biggest advantage of AWS Organization is that individual billings of member accounts are removed. They pass their billing to the Mangement account.
+	  This is called consolidated billing. The Master account will pay the consolidated bills of all the Members.
+	  AWS offers volume discounts for bulk usage. AWS organization will be elgible for savings through this volume discounts hence providing significant savings.
+	  It also removes significant financial administration overhead and manage finance centrally.
+	  
+	  Service Control Policy is a feature of the AWS Organizations which can enable some rules at organization level for all the member accounts.
+	  
+	  Usually,we dont have IAM users in all the AWS member accounts. we maintain one account to hold all the IAM users. we then create role to login to other accounts.
+	  This will help us to use Identity Federation concept and connect to this single IAM users AWS account and then use role switch to other AWS accounts to access other accounts.
+	  
+	  Role Switch: We can do a role switch from this IAM user account to other AWS accounts for accessing the AWS resources from other member accounts.
+	  
+	  
+	  
+	  You can create a new account within an Organization or you can invite an account to join the organization.
+	  
+	  When we create a new account, then a role is created in that account which can be role switched into from other accounts. 
+	  Infact it will ask for the name of the switch role to be used while creating the account from the AWS organization service UI.
+	  But when we invite existing accounts, this role is not created by default. 
+	  we need to create this role  on the member account and use this role from other accounts for a role switch into this account.
+	  
+	  Role Switching helps us to manage multiple AWS accounts from one given AWS account and help for better management.
+	  
+	  Every AWS account created from the organization service should have a unique emailID during creation.
+	  
+	  There is no limit on the number of accounts that can be present in an organization. we need to raise SR to increase the limit if we get error while creating or linking account to an AWS Organization.
+	  
+	  
+Service Control Policies:
+
+      It is a feature of AWS Organizations which can be used to restrict/control individual AWS accounts/OUs part of the Organization.
+	  
+	  Generally we have root container on the top followed by OUs . OUs are a group of individual AWS accounts.
+	  
+	  SCP can be attached to the root container or OUs or individual AWS account.
+	  If applied to root, the SCP reflects to all the accounts and OUs in the organization.
+	  If applied to OU , all accounts in the OU will get impacted.
+	  If applied to an individual AWS account , then only that account will be impacted.
+	  
+	  Mangement account or the Master account WILL NOT BE IMPACTED BY SCP though the SCP is attached to itself or even to the root container of the organization.
+	  Mangement account can't be restricted using SCP.
+	  so,avoid using this account for actual AWS work like creating EC2/S3/
+	  Use it just for managing the OUs or accounts.
+	  
+	  
+	  SCPs are account level boundaries. They tell what an AWS account can do including the Root user of the AWS account.
+	  Individually, we can't restrict anything on the individual root user.
+	  But we can impose SCP to that account.
+	  SCP will impact the root user access also.
+	  This is an indirect way of restricting an account Root user.
+	  
+	  
+	  SCP can be applied like allowing an account to only certain type of instance types or to be operated on certain resources for example
+	  They dont grant any permisson
+	  they define a boundary on what is allowed and what is not allowed at an account level.
+	  we still need IAM policies to provide access to individual users of the account
+	  
+	  
+	  
+	  ALLOW LIST
+	  DENY LIST
+	  
+	  we can allow everything and block few things. ( It is called Deny list architecture) because here we need to explicitly specify a list of deny. by defailt is allow all.
+	  we can block everything and allow only few things.( It is called Allow list Architecture)because here we need to explicitly specify a list of allow. by defailt is deny all.
+	  
+	  By default, AWS applies allow everything ( full aws access) to all the OUs and accounts in the organization. so SCP dont have any impact to organization.
+	  ( so default is Deny list Architecture)
+	  If we override this behaviour and remove this full aws access then it will be deny everything behaviour.then we need to add our custom policy.
+	  
+	  
+	  summary( SCP,individual account IAM permissions)---> will be the final permission.  explicit deny> explicit allow> implict deny
+	  
+	  
+	  Lets say there are some permissions defined by SCP
+	           there are some permissions defined by the account's IAM
+			   
+			   then only those which are common to both of these will be considered.
+			   Anything defined in SCP and not defined in IAM then it means that the account is allowed to do this but the account chose not to do it.
+			   Anything not defined in SCP but defined in IAM then it means that you as an organization member are not supposed to do this, but u added to via IAM. so this also will be ignored.
+			   Anything defined in the SCP and also allowed by the account's IAM will be allowed to be implemented.
+	  
+	  
+	  
+	  Cloud Watch logs:
+	  
+	       It is a public service. It is hosted in AWS public zone. It can be invoked from within AWS and from outside AWS provided it has proper access permissions.
+		   It is a regional service.
+		   Log is a timestamp and data.
+		   It is integrated by default to many AWS services like EC2,lambda,R53.
+		   To access it from outside, we need to install unified cloud watch agent to inject the data from outside AWS into our AWS account.
+		   These logs are capable of observing the data and generating metrics.
+		   This metric can now be used to configure alarms to do some reactive measures.
+		   
+		   Logs can be collected from AWS services, external apps/APIs/Database etc.
+		   They inject data into cloud watch in the form of Log Events.
+		   Log Events are grouped together into Log Streams.
+		   Log Stream is an order set of log events from a specific logging source.
+		   Log Groups are containers for all the Log Streams from a specific logging source
+		   
+		   
+		   Logs--->log Event---->Log Stream---->Log Group
+		   Log Group also stores configurations like retiontion policy and permissions.Once configured, the rules will be applicable to all the log streams and log events in the log group.
+		   Metric filters are defined at Log Group level.
+		   Cloud Trails use Cloud watch logs
+		   Lambda/EC2/VPC Flow logs use Cloud watch logs.
+		   
+	  
+	  
+	 Cloud Trail :
+
+         Every single activity done on the AWs account is logged onto Cloud Trail.
+         It logs the information about of all the API calls on your AWS account.
+         It is a free service for last 90 days of data.This data is stored in Event history section of the Cloud Trail.
+         It is enabled by default.
+         if we want more than 90 days of data, we need to create a Trail.
+		 It can generate data about management events like creating/deleting resources on AWS.
+		 It can also generate data events like data uploaded on S3,data deleted on S3 etc.
+		 By default only Management events are enabled on a Trail.
+		 We need to configure or opt in explicitly for Data events. As Data events are so frequent and fills up the logs so quickly. we need to configure only if required.
+		 
+		 We need to create a trail if we want custom configuration and more than 90 days of data.
+		 A Trail is an unit of configuration in Cloud Trail product. 
+		 A trail logs events of the region that it belogngs to.
+		 Trail is a regional service.
+		 But it can be configured to operate for one region or for all regions.  So it can Regional Trail or All Regions Trail.
+		 Regional Trail logs only the activity of that particular region.
+		 All Region trail logs the events of the activity on all the AWS regions.
+		 All Region trail will get auto updated to read the activity automatically when AWS adds more new regions.
+		 
+		 We need to specifically configure on a Trail that it has to log the events from regional services or also from global services like R53.
+		 Regional services data will be logged into that particular region.
+		 Global services like IAM STS CloudFront log their events to US North Virginia EAST 1 region by default.
+		 The events from these services are called global service events.
+		 A trail needs to be enabled to capture global service events >otherwise the trail will only capture the data from regional services like EC2 but not from global services.
+		 
+		 
+		 
+		 AWS services are Regional services and Global Services.
+		 
+		 Regional services data will be logged into that particular region.
+		 We need to configure for logging global services.
+		 Global services activity will be logged into the North Virgina East1 Region.
+		 
+		 Cloud Trail Event History will be limited to only 90 days.
+		 But we can create a Trail to store more than 90 days of data.
+		 The log data can be stored on to S3 bucket indefintelyin the form of compressed Json formatted logs occupying less space. 
+		 we are charged only for the S3 storage that we use.since Trail logs are in standard json format , it can be easily read and undestood
+		 
+		 Cloud Trails data can also be ingested into Cloud Watch Logs. we can then create metric on the CWLogs to monitor events and generate logs.
+		 
+		 Organizational Trails can be created for an AWS Organization and all the organization  account activity can be logged onto this Trail.
+		 It is much helpful for multi account management.
+		 it needs to enabled on the management account of the AWS organization
+		 
+		 
+		 Cloud Trail is enabled by default on an AWS account. 
+		 only 90 days event history is enabled by default.
+		 Storing onto S3 is not enabled by default.
+		 Only Mangement Events are tracked and captured by AWS CloudTrail by default.
+		 Data events must be explicilty enabled for an extra cost.
+		 Most AWS services log data to the same regions CloudTrail that they are running on.
+		 Few Specific global services log their data as global service events onto US EAST 1
+		 we need to enable that Trail to capture that global services logs
+		 
+		 CLOUD TRAILS are not real time. They generate logs 15 minutes after the event happened and they genereate multiple logs in a given hour.
+		 So it cant be used for real time application logging.
+		 
+		 A trail created in the console is a multi-region trail  VVVIMP
+		 By default it stores in S3 bucket.
+		 AWS CloudTrail assumes a role to send CloudTrail events to your CloudWatch Logs log group.
+		 One Service interacts with other service only with a role
+		 
+		 
+		 CLOUD TRAIL PRICING:
+		 
+		 90 days event history is free and enabled by default.
+		 one Trail ( configured for management event only) free per region in each AWS account.
+		 Additional Trails(configured for management event only) are charged 2 dollars per 100,000 management events.
+		 
+		 Irrespective of 1 or more trails present, if we opt for Data Events 0.1 Dollar for 100,000 data events delivered.
+		 we will be charged for any S3 storage if we use.
+		 if we dont cross the default S3 free tier storage, then we wont be charged.
+		 
+		 we also have Insights events  for Identify unusual activity, errors, or user behavior in your account.
+		              Network activity events for Network activity events provide information about resource operations performed on a resource within a virtual private cloud endpoint.
+		 
+		 
+		 
+		 
+AWS Control Tower:
+
+        This is used if we want to use AWS in real world.
+        it is used to setup Multi account Environment.
+        Control Tower is much advanced version of AWS Organization. 
+        Control Tower internally contains AWS Organization,AWS SSO( provided by IAM identity centre),CloudFormation,AWS Config,Account Factory,Cloudwatch,CloudTrail,SNS,Service Catalog etc.
+		it is created from the management account.
+		It contains an AWS Organization with 2 OUs.
+		Control tower creates 2 OUs.
+		Foundational OU called security OU
+		Custom OU called sandbox OU which is used for testing
+		
+		Security OU contains 2 accounts
+		
+	          Audit Account         : this contains the audit information of the control tower. 
+			                          SNS is used here for notification.
+ 									  Cloudwatch for monitoring control tower wise metrics.
+			  Log Archive Account  : this contains AWS config,Cloud Trials of the entire control tower.
+        
+
+         Landing Zone: 
+                This is the well architected multi account environment part of the control tower.
+                It is same like AWS Organization with super powers.
+                It has sso, identity federation features.
+                It also provides centralised logging and auditing( using Trail,CloudWatch and SNS)
+				Home region is the region on which the control tower is created.
+				Home region is always enabled for control tower. other regions can be enabled or disabled.
+				we can have many more OUs and Accounts as part of this control tower.
+				It uses IAM identity centre (AWS SSO) to provide SSO services across multiple AWS accounts in the control tower.
+				It also provides ID federation.
+				It allows end users to provide new accounts using service catolog.
+				
+        Gaurd Rails	:
+                These are designed to mandate rules across the AWS control tower.
+				These are the rules for multi account governance and also for security.
+				Control tower uses AWS config and also AWS Organization SCP to enforce rules.
+				
+				   Mandatory Gaurd Rails: always mandatroy
+				   Strongly Recommmended Gaurd Rails:
+				   Elective Guard Rails: completely optional.
+				   
+				   Preventive Gaurd Rails: These stop us from doing things, and implemented using AWS Organization SCPs. These are enforced or not enforced.
+				                          eg: allow or deny AWS regions inside the control tower.
+										  
+                   Detective Guard Rails: It is for compliance management and best practices enforced using AWS config.
+				                         eg: to check if any EC2 instance has a public V4 address
+
+        Account Factory:
+
+                For Automated Account creation and management.
+				It is a team of robotic scripts performing,modifying or deleting AWS accounts.
+				It can be accessed from control tower console or from service catalog.
+				It has Account Baseline Template and Network Baseline Template.
+				It uses CloudFormation to achieve this automation.
+				
+				It allows account provisioning by cloud admins or end users with appropriate permissions.
+				Certain Gaurd rails can be automatically enforced during the account creation.
+				It allows us to have a self serve automatic account creation.
+				Accounts can be running ones or short term accounts.
+				we can configure Account level and network level settings.
+				we can configure the set of IPs that these accounts can use allowing us to control the IPs used within the organization.
+				This can be integrated into SDLC.
+				we can use equivalent APIs of control tower so that we need not even use the management account web console.
+				
+
+
+        Dashboard: 
+               Single page view of the entire control tower features.
+			   
+		 
+		 
+		 
+		 
+		
+		 
+		 
+		 
+
+	  
+    
+   

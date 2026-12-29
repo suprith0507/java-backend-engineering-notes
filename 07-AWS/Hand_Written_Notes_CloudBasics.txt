@@ -1,0 +1,316 @@
+
+
+cloud: which offers services like elasiticity,scalability,on demand pricing,fault tolerance etc.
+
+public cloud: A cloud accessible by everyone in the world. eg: AWS,Azure,GCP
+on prem data centre: custom managed datacentre. doesnt quality to be a cloud as it doesnt offer all the services of a cloud.
+private cloud: it is still a cloud. not a on prem datacentre. but is not gloablly accessible eg: Anthos
+Hybrid cloud: combination of public cloud and private cloud
+Multi cloud: using cloud from multiple vendors like AWS,Azure 
+Hybrid enviorment: On prem datacentre +public/private cloud.
+
+
+Region: A physically isolated AWS location where it sets up its cloud services.It provides geographical seperation. geopolitical seperation.
+AZ: It is a single datacentre or sometimes a group of datacentres also together form an AZ.
+Edge Locations: the AWS datacentre/light weight datacentre located in many ares of the world to deploy the content across the world for a faster delivery without latency.
+
+From a Network perspective
+Public services offered by cloud:services which are accessed anywhere from the world like S3
+private services offere by cloud:services which are specific to some networks and cant be accessed from anywhere in the world. eg: VPC
+
+
+
+Architecture wise:
+
+OpenInternet------>AWS public Zone------->AWS private Zone-------
+
+AWS public zone has services like AWS running
+AWS private zone has services like VPC running
+Access to the private zone is always via AAWS public Zone.
+
+
+Resilience:
+
+Globally Resilient: Service runs from multiple regions.             Means if a particular region breaks, still our service works from other region.
+Regionally Resilient:Service runs from multiple AZs within a region.Means if a particular AZ breaks, still our service works from other AZs in that region.
+AZ Resilient: Service runs on multiple buildings in the same AZ. Means if a particular building breaks, still our service works from other buildings in that AZ.
+
+
+
+VPC: virtual private cloud
+1 default VPC per region
+many custom VPCs per region
+VPC is regional. it can have multiple AZs but belign to one specific region.So it is regionally resilient.
+Default VPC is always running on 172.31.0.0/16
+Default VPC creates by default one subnet per Az in the region where the VPC exists.
+VPC is a private service. It cant be accessed directly via open internet by default.
+
+
+EC:
+
+when machine is running, CPU RAM storage network all are in use and hence chargeable
+when machine is stopped(shtudown),there is no usage of CPU RAM Network. only storage is still attached to the machine. hence only storage is charageable.
+when machine is terminated(killed), all resources are deallocated. so no chargeable
+EC is confined to one particualr VPC subnet and hence it is limited to one AZ
+EC is private service by default as it is not accessible directly from the open internet.
+
+
+AMI: OS snapshot. it can be created out of an exisitng EC instance. AMI also can be restored onto another EC2 instance.
+     AMI always contains root volume( c or /) linked to it as it is required to boot the AMI OS.It can also have extra volumes.
+	 AMI can be set to be accessed by everyone or only by its owners or specific AWS accounts.
+	 It has the block device mapping which is a config which tells which is root volume and what is data volume.
+	 
+S3: It is a simple storage service by AWS. it is confined to one region. 
+    It is regionally resilient. Means it is available on multiple Azs within the region.
+    On UI it shows global, but while creating it will ask for a specific region.   ____VVVVVVVIMP. It belongs to one region.
+	It shows global because the S3 name should be gloabally unique and not bound to any region specfic name.
+	bucket name for s3 also should be choosen by default globally unique. u dont have option. so they dont explicitly mention the Region AZ details in the ARN to make it unique. 
+	arn:aws:s3::bucketname this doesntmean that it is independent of region . it means that we need not specify the region and AZ as already bucket name is unique,
+	bucket is creaetd on a particaulr region.
+	It doesnt mean that the bucket is created worldwide. it is still created in one particular region. we have to choose the region name while creating the bucket.
+    Data in S3 will not leave that particular region unless configured.
+    S3 is a public service. It means it is accessible from across the world via internet.
+    It is unlimited storage.
+    It runs from the AWS public zone.
+    Millions of users can access parallely.
+    Useful for storing videos, HD images etc
+    It is economical and variety of S3 options are available like standard,IA access, galcier, deep galcier. IA one zone etc.
+	even public servers dont have access permissions by default. we need to enable access on IAM.
+	Data is stored in the form of objects in S3.
+	object can be from 0 to 5TB size.
+	S3 bucket name should be globally unique across all AWS regions and all AWS accounts.
+	Each bucket can hold unlimited objects.
+	It is infintely scable storage system.
+	S3 storage is stored in flat sturecutre all at same level. not a ladder /hierarchial level.
+	S3 stores all the objects in the form of key and value. key points to the name of the file. value is the file.
+	S3 doesnt internally store the files subfiles level.it stores all of them at same level as key and value
+	file1---->o file1.jpg
+	folder
+	  file2--->o stored as folder/file1.jpg
+	we can have upto 100 bukets per account. you can request for more and go upto 1000 buckets per account via SR.
+    u can have unlimited objects in each bucket. 
+	s3 is object based storage. it doesnt have file system kind of storage. you cant mount s3.
+	s3 cant support network file systems. use EBS for that.
+	EBS can be accessed one instance at a time
+	S3 support concurrent access
+	It should be used as input or ouput to many AWS services.
+	All s3 buckets by default are private. only account root users have permission to access the bucket. 
+	we need to explicitly grant access to other users.
+	s3 doesnt have folders concept. everything is object and all are stored in same level.
+	we have option called create folder to emulate folder like sturcutre on the UI.
+	it is stored internally as fodler/filename as key and the file as the object.
+	
+	
+	
+CloudFormation:
+
+CloudFormation is an Infrastructure as Code (IaC) product in AWS which allows automation infrastructure creation, update and deletion.
+Templates created in YAML or JSON can be used to automate infrastructure operations
+Templates are used to create stacks, which are used to interact with resources in an AWS account.	
+
+
+
+Cloud Watch:
+
+It collects metrics from many products of AWS by default.
+Cloud watch agent needs to installed on  outside AWS products to get a detailed metrics logged on to AWS.
+
+Cloud watch logs: collects logs like windows event logs, network logs,firewall logs 
+                    outside AWS like on premise servers , we need to install cloud watch agent to get the logs onto AWS.
+
+
+Cloud watch events:  all the events on the AWS will be registered on cloud watch events.
+                     we can use it to run schedules.
+					 
+
+Cloud watch Alarms: to configure alarms for events.
+
+Namespace :AWS/EC2 is the namespace for collecting all the EC2 related data. like wise we have namespaces specific to each service. we can create custom namespaces also.
+metrics: collection of time ordered data eg:CPU RAM error rate etc
+Dimensions: filters applied on the metrics 
+
+
+so if u want to look at the cpu utilisation of a particular ec2 instance,
+we need to go to AWS/EC2 namespace. inside that refer metric called CPU and dimension u need select as Instanceid to filter that one particular host data.
+
+we can configure alarm on a particular metric based on certain rules that we can configure.
+
+Alarm states: ok
+              alarm
+			  insufficient data
+			  
+			  
+
+HIGH AVAILABILITY:  It doesn't mean that system never fails/ o ouutage
+                    Customers will still face outages on an HA system. It is how much less possible time the system takes to recover from a failure.
+                    It is maximising the system's online time and minimising the downtime.
+                    system availability is measured in terms of percentage.
+                    99.9%(Three 9s)===>8.77 hours per year downtime 
+					99.999%(5 (s)====>5.26 minutes per year downtime
+					This can be achieved by having an active passive system.
+					so there could be user disruption during active to passive switchover. it is not 0 downtime. It is minimal downtime.
+					It needs certain level of automation. it also has some redudant server resources to achieve this.
+					
+					
+					HA means maximising uptime. Doesnt mean 0 downtime.slight and small disruptions can be there in an HA system.
+					Generally Active passive setup is a HA system setup.
+					Best example is a car carrying a spare tyre. incase of a tyre failure, we can replace the new tyre in very less time.( not 0 time)
+					
+FAULT TOLERANCE : The ability of a system to work continiously with absolutely zero disruption incase of a failure in one of its legs.
+	
+                  Imagine a patient connected to a ventilator system for breathe. the ventilator system cant go down for even milliseconds time.
+                  So the ventilator system ,if only HA system, is not enough.
+                  It should be a fault tolerant system. It should have some active active setup running 24*7
+				  Fault tolerant system will be HA(minimal disruption here in FT system also) . but it is much more than HA system.(almost 0 downtime)
+				  
+				 Aeroplane also cant be a HA system alone. If aeroplane engine/tyre breaks we cant park it aside and repair. it should be able to run on one more active stephey.
+				 
+				 
+				 
+				 so in simple terms:  Active passive system is Highly Available system
+				                      Active Active system is  Fault tolerant system
+									  
+									  FT is costly ,harder than HA systems.
+									  so we need to really decide if we need to go for a HA system(active-passive) or a FT system(actie-active) based on the criticality of an application.
+									  
+									  
+Disaster Recovery:  The set of rules/procedures	documented to recover a system incase of a major natural/human induced diaster.(like building catching a fire)
+                    when fire catches, then HA or FT systems also will burn out completely right.
+                    Then we need to have some document which can tell us how to setup the application /hardware asap.
+					our brain wont work properly on stress during the DR. so we need a pre defined document.
+					Storing backups off the server sites,having backup infra on a different region other than that of your servers can be examples of DR
+					
+					
+					Having a parachute tied to you when jumping off from a space is the best example for a DR system.
+					parachute we will turn on when we are about to touch earth and kill ourselves . parachute will save us.
+					
+					Having extra water bottle for drinking during jumping is example of FT.
+					having parachute and using it when about to die is an example of DR.
+					
+					
+									  
+  		Route53: It is DNS as a service.
+		         AWS registers a domain if available with its associated TLD.(Domain Registar company)
+				 it also creates and manages the DNS server(DNS Hosting provider)
+				 It plays both the roles
+				 R53 is globally resilient service.It is a global service.
+				 R53 allows you to register your domain with the TLD/registries.
+				 It creates the zone file for our domain and stores it on the 4 name servers(DNS servers).These servers are created globally across multiple regions..
+				 Combination of these 4 DNS Name servers is also called hosted zone.
+				 It liases with the TLD and registers the named servers on the TLD .
+				 These 4 DNs servers can be public servers or private servers.
+				 we use private DNS servers for our internal DNS domains.
+				 U can register a domain and AWS automatically creates a cluster of 4 DNs servers called(hosted zones).
+				 we can create hosted zones and explicitly attach it to our domain.
+				 
+					
+				DNS Record Types:
+                    Name server records(DS records): These records are generated on the dns servers and we pass it to the the immediate TLD for linking.
+                    Using NS/DS record only the TLD(for eg .com) knows about the child domain(suprith.com)
+					
+				A records and AAAA records: (Host to IP Mapping)
+				in www.suprith.com zone server, 
+				   www is stored as A record with IPV4 address
+				   www is stored as AAAA record with IPV6 adress
+				   to reach www the DNS resolver will use either A record or AAAA record based on its capacity.
+				
+               				
+ 				CNAME Records:(Host to Host Mapping)
+				
+				Lets say an A record is created on the zone server.
+				CNAME is the canonical name or an alias name pointing to to another record.
+				we can have CNAMes suppu sups suppy creaated and pointing to this A record.
+				CNames cant point to an IP. They always point to a host.
+				if we change the A record IP in this case, the change reflects across all the CNames.
+                   				
+	            MX record:
+				This is very important record . It is the record used by your latptop for sending email over the internet.
+                
+                Lets say u want to send an email to x@google.com, your server uses MX records to find out where to send this email.
+
+
+                Google.com zone server(situation):
+
+                    A record for mail---->10.13.234.24
+					
+					A mail 10.13.23.24
+					
+					syntax: MX priority pointer
+					        MX 10 mail
+							MX 20 mail.other.domain
+							MX 30 mail.otherdomain2.
+							
+							
+							here mail has got no suffix so it assumes mail.googl.com by default
+							mail.other.domain it is the pointer to A record(IP address) of some other domain stored on google.com DNS server
+							mail.otherdomain2. it is the Fully Qualified Name representation of an MX record.
+							
+							
+					Now, ur latop sends a MX lookup query to find out where is the destination for X@google.com( 
+					the query hierarcy is same like before. It will first query the root zone server. then that gives the address of .com TLD
+					then the DNS resolver asks TLD , then that TLD returns the address of our google.com DNS server. That is always BAU for DNS resolution)
+					
+					now once it finds the address of google.com DNS server, it then asks it to share the MX record corresponsing to google.com email domain.
+					so the DNS server checks the list 
+					it has 3 records
+					it picks up matching record. in this case it is 10
+					if there are multiple matching MX records then it picks up the one with least priority number.
+					
+					
+				TXT RECORD:
+                    It holds random text value.
+                    
+                    syntax :  TXT texthere
+                              TXT cats are the best
+                    
+                       	TXT record is used to prove the ownership of the domain in common.
+                        Admin adds a text record to the DNS name server.
+                        The immediate TLD server queries for this TXT record of suprith.com server. if the text is mathching with their expectations, then knows that this DNS server can by managed by this TLD.					
+						TXT is also used to fight SPAM , to store authorised entities who can send email for your domain
+						
+				TTL( Time to Live)
+				It is a numeric value in seconds that can be set against a record inside a DNS server.
+				It is time that will be sent to the DNS resolver in reponse to a query that is sent by the DNS resolver to resolve a DNS.
+				if the MX record TTL is stored as 3600 it means that the DNS server is telling the DNS resolver that u can trust this result until 1 hour and store in ur local and no need to query me again until 1 hour.
+			    same applies for any kind of record. TTL is storeda against each type of record in the DNS name space server.
+				the DNS server admin can update the TTL values when need arises like when a migration happened to force a cache reset across the world .
+
+
+Amazon Resource Name (ARN):
+
+ARN is used a naming given to an AWS resource/entity to make it uniquely identifiable within any AWS accounts.
+
+syntax:  ARN  : PARTITION  : SERVICENAME : REGION  : ACCOUNTID:  RESOURCE-ID
+         ARN  : PARTITION  : SERVICENAME : REGION  : ACCOUNTID:  RESOURCE-TYPE/RESOURCE-ID 
+         ARN  : PARTITION  : SERVICENAME : REGION  : ACCOUNTID:  RESOURCE-TYPE:RESOURCE-ID	
+         
+		 PSRA
+
+        ARN : static text
+        PARTITION: aws or aws-cn
+        SERVICENAME : s3 /ec2 etc
+        REGION: the region it belongs to
+        AccountID: accountiD using which the resource is created.
+        ResourceID: Unique ID of the resource
+
+
+
+eg:  arn:aws:s3::catgifs      ---> refers to the bucket
+     arn:aws:s3::catgifs/*   ----->refers to the objects in the bucket
+	 
+	 
+	 arn:aws:EC2:*:1234567:VMID12345
+	 
+	 here * for region means that it includes all the regions .
+	 having nothing and having * are different.
+	 having a blank means that the region value is not required for that resource. It is unique already independent of the region.so region not required.
+	 Having * means that it is including all the regions.
+	 
+	 
+	 S3 bucket is bound to a region. It doesnt come out of a region unless specified by the policy.
+	 But still we dont mention region name in the ARN. This is because name of the S3 bucket should be globally unique like a website DNS name.
+	 AWS wont allow you to create a S3 bucket with a name that exists anywhere on the globe.
+	 so we dont need to add region accountid to make the bucketname unique. it is already unique. hence it is left blank.
+	 That doesnt mean that S3 is deployed across the regions. it is still bound to a single region.
+	 
+		

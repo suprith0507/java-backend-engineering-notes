@@ -1,0 +1,324 @@
+Recollect,
+
+There will be root servers at world wide . these root server ip addreses are hardcoded in all the DNS resolvers.
+when we hit a DNS(www.suppumama.org), the latop invokes dns resolver service. This first asks the root server which will give the reference of the .org TLD
+the resolver then queries the .org TLD which will then give the ip address of the server hosting suppumama DNS.
+This is called walking  the DNS Tree.
+
+This server is called DNS server in general terms and in AWS terms it is called a Hosted Zone. 
+This Hosted Zone contains the records corresponding to the DNS.
+A Hosted Zone is a DNS Database.
+
+To avoid spoofing. the resolver uses DNS Sec . There is a ZSK and KSK hierarchy to ensure that no attacker can spoof the DNS and provide a malicious IP address.
+
+
+The company which registers a domain is called Domain Registrar and a company which hosts the DNS servers is called DNS hosting provider.
+
+AWS can do both. we can register a domain on AWS. That will automatically create the domain servers also(called hosted Zones)
+It creates 4 Hosted Zones across regions. R53 is a global service.
+we can also created hosted zones seperately.
+Monthly fee will be charged for hosting Hosted Zones and running queries to this Hosted Zones
+Hosted Zones can contain A record ,AAAA record, RR records,NS records, MX records,TXT records www records.
+NS records point to the adress of its bottom level TLD.
+Hosted Zone is an authoritative source for the domain.
+we can use R53 to created hosted Zones for the domains registered outside of AWS(eg:godaddy.com)
+
+
+we can create public hosted Zones and private hosted Zones in AWS. 
+Public Hosted Zones are accessible from open internet and also from the VPC.
+In every VPC, the second address is resolved for DNS resolver service.
+ VPC uses this IP address to the DNS resolver to resolve the DNS from any resource in AWS.
+
+
+
+private Hosted Zones:
+--------------------
+These also contains all the records like A,AAAA,MX,TXT,RR,NS. But these hosted zones are private and not accessible from open internet.
+These Hosted zones are accessible only from the VPCs which are associated to these hosted zones.( same account and from cross account using CLI/API/UI)
+These hosted zones are not accessible from the VPC which are not assocaited to them.
+These hosted zones are not accessible by default from the public internet.
+
+
+From the associated VPCs, any AWS resource can access the DNS. They use the +2 address of the VPC as the DNS resolver service and be able to resolve the DNS within the VPC.
+From unassociated VPCs, we will not be able to resolve the DNS.
+
+
+Split View Hosted Zones:(Mixture of both public and private hosted zones)
+-----------------------
+Few sensitive DNs records are hosted on the private  Hosted Zone nd hence accessible from the VPCs assocaited to the domain.
+Few DNS records are maintained in the public Hosted Zone and hence accessible from the open internet.
+
+VPCs( which are associated to the DNS) can access both the private and public hosted zones.
+
+
+CNAMEs Vs ALIAS Names:
+------------------------
+
+A records maps a name  to an ip address
+
+A  catagram.io   12.24.25.15
+---------------------------------------
+CNAME record maps a name(usually a DNS standard name) to another name
+
+CNAME  www.catagram.io   catagram.io      www.catagram.io is the proper DNS name    and catagram.io is the naked domain
+-----------------------------------------
+we can't have a cname map a naked domain/apex of the domain ( like catagram.io) to another name.
+
+CNAME catagram.io  suppu.xyz(  this is not allowed. the name should be a proper DNS format name. It cant be a naked DNS name)
+
+-----------------------------------------
+
+To address this problem we use ALIAS RECORD. 
+This is AWS Native functionality. it is outside of the DNS standards.
+This cant be used on Domains registered outside of AWS.
+
+usually we use ALIAS record to make a name point to an AWS resource.Using ALIAS records is free of cost. 
+Use this as default in DNS where u want to point to AWS resource. 
+ALIAS is AWS encourages solution.
+
+Name can be a normal DNS record or a naked domain
+
+ALIAS www.catagram.io  AWSresourceDNS    allowed
+ALIAS catagram.io  AWSresourceDNS also allowed
+
+
+
+we can have an ALIAS for A record and also for a CNAME record.
+
+--------------------------------------------------
+
+
+Simple Routing:
+
+WE CAN CREATE RECORDS ON A HOSTED ZONE.
+
+
+eg:
+
+www  A     10.11.12.14
+           10.11.12.15
+		   10.11.12.16
+		   
+In this type of routing, inside a hosted zone, we can have one record points to one name and one name can point to one or more addresses.
+when this record is queried by a DNS resolver, all the values are returned. The client then uses any one value to connect to the  server.
+This Routing type doesnt support health checks(whether the IP address is active or not) which is a critical feature of DNS routing.		   
+		   
+Use Simple Routing , when we want me to route requests towards one service such as webserver	( where there is no active passive or active active setup)
+
+
+
+
+=============================
+
+Health Checks:
+--------------
+    These are seperate and these are used by the resource records. We configure them seperately and they can be used by the records within R53.
+    Health checks are perfomed by a fleet of health checkers deployed globally. If more than 18 percent of the checkers report ok then the health is ok otherwise unhealthy.
+	An unhealthy record wont be returned in the DNS queries.
+    we can health check anything accessible over internet. it not be an AWS resource or applications. 
+	we just need to specify the DNS or the IP address which we want to poll.
+	Checks occur at 30 seconds or every 10 serconds.it polls at this interval on the specified endpoint.
+	checks can be TCP checks(tcp connection made by the checker should be successful in 10 seconds)
+	checks can be http checks(tcp connection made by the checker should be successful in 4 seconds)
+	or http checks or https checks.
+	the endpoint should respond with a proper error code in range of 200-300 in 4 seconds.
+	we can also do string matching. the endpoint must respond in 2 seconds. R53 health check must receive the expected string in the response body in the first 5125 bytes of the response body.
+	Check can be an endpoint check(ip or dns). it checks the health check on all the resolved IPs from the DNS.
+	                state of cloud watch alarm checks( health checks on cloudwatch alarms's state)
+					checks of checks(calculated health check) this checks the status of other health checks. or the health checks of individual applications.
+	we can configure an SNS topic when a health check fails.	
+
+
+
+FailOver Routing:
+-----------------
+
+     In this , we have 2 records for a same type 
+	 
+	 eg: www  record pointing to 1 IP address
+	     www  record pointing to an S3 bucket URl
+		 
+		 Primary record will be used as long as the primary IP address is healthy. Secondary IP address will be used when primary fails.
+		 Use this for an active passive type of application setup.
+		 
+		 
+	
+Multi Value Routing:
+-------------------
+
+    It is a combination of simple and failover routing.
+    Here, we can have many records of the same type and all with same name and pointing to different IPs
+	Simple Routing has one name pointing to muliple rows.It doesnt have health checks. use it when u have only one server. 
+	Failover is used when we have active passive setuup.multi value routing is used when we have active acitve setup
+
+        www   A 10.12.14.15
+        www  A  10.12.14.16
+        www  A  10.14.15.60
+
+        we can associate health checks with this type of route record.
+        If we have many records, 8 records are returned. if we have more than 8, random 8 are returned.
+        we send 8. client picks anyone to connect.
+
+        Since we can associate health checks, unhealthy records will not be sent to the client when queried by the client.
+
+        USE THIS FOR ACTIVE ACTIVE TYPE OF APPLICAION SETUP.	
+
+		This is not a replacement for load balancing.
+		
+					
+Weighted Routing:
+----------------
+      Multi value Routing, we have mentioned many IP address with same name. so random 8 IPs are picked up and sent to the client.
+      However, if we want a kind of load balancing and want to return records based on the weight assigned to the record, we use weighted routing
+      This is also used when we want to test new software versions.
+	  This also supports health checks.
+
+      	www    A    40  10.12.14.15
+        www    A    40  10.12.14.16
+        www    A    20  10.14.15.60  
+		
+		Total weight= 40+40+20=100
+		
+		its weight/total weight is the formula will be used to decide the priority. sum can be non 100 also. but the formula is individual weight/total weight
+		
+		so 40/100 = 40 percent
+		
+		so, first one will be returned 40 times out of 100 calls. second one also same. third one will be retruned 20 times for every 100 calls made to the DNS from the client.
+		
+		Record weight 0 means it is never returned. Use this to temporarily skip a particular record to be skipped.
+		All Record weigt 0 means all are returned.
+		
+		
+		When a record is unhealthy, then it picks the nexxt healthy record. This process repeats until a healthy record is found.
+		
+		Use case: if we want to route 5 percent of requests to a server which is running new version of a software then add it weight 5 and then u can test if the server is all OK.
+		
+
+Latency Based Routing:
+----------------------
+
+        www    A    useast1        10.12.14.15
+        www    A    useast2         10.12.14.16
+        www    A    apsoutheast2   10.14.15.60  
+		
+		In this we define the region to which that IP address belongs.
+		we use this for performance and latency optimisation.
+		
+		R53 internally maintains a database which contains the regions and the latencies assocaite with that region.
+		
+		
+Source		Destination          Latency
+India		useast1          30
+India		useast2          60
+India		apsoutheast2     10
+
+R53 picks up the region that will offer the lowest possible latency to the request originating from the source region.
+
+if the picked up record is unhealthy, then the next record with the lowest latency is returned.
+
+It is used for global applications and offers lowest latency.
+
+
+This database is not a realtime database and doesnt really account for any networking issues.
+
+
+
+Geolocation Routing:
+-------------------
+
+This is similar to latency but here we tag Country(ISO standard country code)/Continent(ISO standard continent code)/State/Default to a record.
+
+When a client queries the DNS system, R53 tries to find from where  the user/DNS resolver server is invoking this request.
+
+This Routing DOESNT RETURN CLOSEST RECORDS. IT RETURNS RECORDS RELEVANT/MATCHING TO THE LOCATION FROM WHICH CLIENT IS INVOKING.
+
+It first tries to match the state 
+                        then country
+						then continent
+						finally default( if configured)
+
+If state matches it will stop there , otherwsie it will go and match the country , if that also doesnt match then it goes to continent then default.
+
+If no default record is present, then IT DOESNT RETURN ANY IP ADDRESS .
+
+This is ideal if we want to restrict content to the user based on the location( eg showing US market data to the people quering from the US region)
+This is also used for Language specific content rendition 
+This is also useful for cross world load balancing.
+
+THIS IS NOT FOR CLOSEST LOCATION. THIS IS FOR RELEVANT RECORDS MATCHING THE LOCATION.
+This is about location based records. This is not about proximity.
+
+
+Geoproximity Routing:
+---------------------
+
+Here we link the Region(for AWS servers) or latitude and longitude for non AWS resources in the DNS record.
+
+Here the records with the lowest distance from the client will be returned.
+
+This is based on the lowest possible distance from the source to the destination.
+
+we can configure also bias( + or - limits) to the configured distance. 
+
+eg: there are some countries where there are no AWS regions. eg saudi arabia. It is 10k kms from UK and 7K kms from Austrilia.
+
+    so we can add + bias  .This will increase the scope of the region.
+	   we can add - bias.This will decrease the scope of the region that the record serves.
+
+      When the request comes , R53 tries to match lowest possible distance record( by adding bias if required) and returns the matching record.
+
+
+
+R53 Interoperability:
+--------------------
+
+DNS creation has two parts  Domain Registering and DNS hosting.
+
+we can use R53 to do both the tasks Domain Registrar role and DNS hosting Role.
+
+we can use third party like HOver to register the Domain and then use R53 to perform the DNS hosting.
+
+we can alsouse R53 for domain registration and use third party products like HOver to perform the DNS hosting.
+
+
+
+DNSSEC using R53:
+-----------------
+
+
+DNSSEC strengthens authentication in DNS using digital signatures based on public key cryptography. With DNSSEC, it's not DNS queries and responses themselves that are cryptographically signed, but rather DNS data itself is signed by the owner of the data. This video steps though how DNSSEC is implemented in AWS Route53 and demos DNSSEC signing enabling on a hosted zone, including trust chain establishment.
+
+
+As we know , to establish a chain of trust between a hosted zone and its TLD    and also between TLD and root zone we use KSK and ZSK.
+
+there will be KSK public key and private key. we create an NS record on the TLD that points to the hash of the public KSK.
+
+This will be used to verify the authenticity of the hosted zone and avoid spoofing and intruding.
+
+we need to use KMS to create KSK and these SHOULD BE in US EAST 1 REGION ONLY
+R53 creates ZSK internally. KMS is not involved.
+
+R53 adds KSK and ZSK public part into an record on the hosted zone. private KSK is used to sign this record and creates an RRSIG record.
+R53 has to establish the DS record. R53 will liase with appropriate TLD and adds the DS record.
+we need to create alarms for DNSSECinternalfailure or DNSSECKSKNeedingAction
+DNSSec validation can be enabled for VPCs.Invalid results on DNSSec enabled zones wont be returned.
+
+To enable that on the R53, first we need to go to hosted Zone and enable DNSSEc and generaate a KSK . AWS will take care of creating public private KSK and its corresponding ZSK.
+
+we can then go and enable DNSSEC on the registered domaind and point to the the public hash of the KSK and request for chain registration. AWS then goes and registries an NS record on the TLD.
+
+
+
+	  
+
+
+
+		
+	
+	
+	
+		  
+
+
+
+

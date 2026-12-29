@@ -1,0 +1,879 @@
+Monolithic Systems:
+-------------------
+   They run all the components of the application in one server.
+   If one component of the application fails the entire application fails.
+   Usually application contents many independent functional modules.
+   if we need to scale up, we need to scale up all the components vertically.
+   we cant scale one component seperately.
+   we need to keep fixed resources allocated though no one is using the application.
+   They are all billed Together.
+   
+   
+ Tiered Architecture:
+---------------------
+  we host these components seperatly on same server or different servers.
+  we can scale only sepecific component now. we dont have to scale all the components.
+  we can add LBs between each components. so each component will become neutral and they can scale horizontally.
+  each component will now become abstracted and controlled by the loadbalancers.
+  
+  But this still is not a great one because the tiers are still coupled. 
+  component 1 expects component 2 to be present and responding. otherwise overall the request fail.
+  Even here we need to have some components running all the time.
+  we cant scale down the system to zero under no load conditions.
+  THE COMMUNICATION HERE IS SYNCHRONOUS. once message reach component 1 it will push it to component 2 and component 2 should be always available to pick this request.
+  
+  
+  we can improvise this architecture and try to decouple the components.
+  we can add Asynchronous Queues between the two components.
+  component 1 puts the message into the Q and its task is done. it need not worry if component 2 is up and running.
+  component 2 can be attached a LB and ASG. ASG scales the component 2 servers depending on the no of messages in the Q.
+  when there is no message in the Q, we can configure the ASG to ramp down the server to 0 . This saves so much of cost.
+  
+  
+  
+  MicroService Architecture:
+  -------------------------
+  A microservice is a smaller independent component having its own resource and input outputs.
+  we can deploy the microservices on same server or can be tagged to a LB and scaled at runtime.
+  
+  we have producers consumers and both in this architecture.
+  Microservices produce and consume Events.
+  we use Queues to handle these events but they become complex at times.
+  
+  
+  Event Driven Architecture:
+  -------------------------
+  Events can be user actions or system actions.
+  customer clicking submit, error during uploading data etc can be events.
+  Consumers take action when an event occurs.
+  Actions could be like retrying the upload, accepting the request and processing it etc.
+  
+  Consumers and producers they dont run continuously.
+  They react to an event. under no event situation they scale down to zero.
+  
+  Adding Q between every component will be complex.
+  If there are 10 components and all need to interact with each other, adding Qs will end us in a complex non maintanable acrchitecture.
+  Qs are helpful when we have bare minumum components.
+  For situations where we have 100s of microservices, adding Q between each to the other possible nodes could create a mesh of Qs.
+  
+  we can use Event Bus to address this.
+  
+  Event Bus router delivers the data to the appriopriate target component and can manage the transfer between multiple microservices.
+  
+  Producers/consumers dont run anything constantly.
+  Producers generate events .
+  Event bridge or Event Router manange the event diversion.
+  Consumers react to an event.
+  There are no resources running when there are no events.
+  System scales down to low/no servers when there is no load.
+  
+  
+  
+ AWS Lambda:
+ ----------
+          It is Function as a service product.
+		  Lambda runs a piece of  short ruuning code on a supported runtime.
+		  we need to define the runtime on which the code needs to be run.(eg JRE 1.8)
+		  Run time Environment is created to run the code . This is specific to run the specific language code.
+		  we need to directly define certain amount of memory during the lambda creation.( 128 MB to 10240 MB is allowed)
+		  based on the memory choosen, in background AWS allocates corresponding VCPU is allocated
+		  1769MB of memory choosen by the user will lead to 1 VCPU allocation by AWS.
+		  Default, 512MB of disk space is allocated to the Lambda and available as /tmp ( we can extend it from 512MB to 10240 MB)
+		  Lambda function can run only up to 900 seconds(15 minutes). we can't run lambda function beyond that.
+		  we can use step functions to create longer running workflows.
+		  one invocation of lambda can run only upto 900 seconds.
+		  security for lambda functions are controlled using execution roles. these are IAM roles which will be assumed by the lambda function to interact with other AWS resources
+		  we are billed for a duration that the function runs per invocation and also for the memory choosen.
+		  LAMBDA IS A KEY PART FOR SERVER LESS OR EVENT DRIVEN ARCHITECTURE.
+		  
+		  we define a lambda function. It can be described as a unit of configuration.
+		  It is code+configurations.
+		  It is a deployment package which lambda executes.
+		  we define the programming language and the memory.
+		  Deployment package is downloaded and run on this environment everytime lambda is executed.
+		  Lambda supports python,java,C#,nodejs,Go,Ruby.
+		  we can create our own custom runtimes such as Rust using the Lambda layers.
+		  
+		  Docker uses Docker Image to spin up containers and run on docker.
+		  we can define docker images with extra configurations to make them run on lambda.
+		  
+		  Custom Runtimes like RUST are supported on AWS LAMBDA.
+		  many languages are added by community developers on Lambda.
+		  
+		  
+		  Inside a Lambda Runtime, we have the certain programming language and its dependencies.
+		  Code loads ,executed and terminated.
+		  New Environment is created for every invocation.
+		  Lambda functions are stateless. we cant transfer data from one execution to another execution.
+		  
+		  A Function can be invoked multiple times within the environment.
+		  
+		  Lambda can be used with S3,API gateway.
+		  
+		  S3+APIGEE+Lambda used together to deliver serverless architecture.
+		  
+		  
+		  we can upload image onto S3, generate an S3 event to invoke lambda function to watermark the image.
+		  we can use Lambda with Dynamo DB whenever data is inserted or deleted using DB streams.
+		  we can implement serverless CRON. we can configure CWEvents /Event bridges to run a certain piece of code when a certain event happens.
+		  we can use lambda with kinesis for data streaming
+		  
+		 
+		  
+AWS Lambda Networking:
+---------------------
+     lambda operates in public(default) and VPC mode(private mode)
+
+     Public Mode:
+	 -----------
+     By default, lambda is created in AWS public zone and not tied to any VPC.
+     because lambda neeeds resources at a scale on runtime and ur VPC might not have that capacity to handle that.
+     so,AWS runs it on its own managed infra.
+
+      Lambda in this mode can access public AWS services like DynamoDB or SQS or open internet apps like youtube etc.
+	  It can access these public AWS services if it has proper authentication and authorization.
+      Lamdba operates at a best performance in this mode as it is not using any resource of a particular customer.	 
+      IT WILL NOT BE ABLE TO CONNECT TO A VPC BY DEFAULT IN THIS MODE.WE NEED TO CONFIGURE THE VPC TO ALLOW THE CONNECTIVITY TO THE LAMBDA SITTING OUTSIDE THE VPC.
+      
+      
+     VPC Mode:
+     ---------
+
+         we can configure the lambda to run from a VPC.
+         it runs inside a subnet of the VPC.
+         THEY WILL WORK LIKE ANY OTHER NORMAL SERVICE INSIDE A VPC. ALL THE RULES APPLIED TO OTHER RESOURCES APPLY to LAMBDA.
+         If they have proper authentication and authorization, they will be able to access other VPC based resources.
+         THEY CANT ACCESS RESOURCES OUtSIDE VPC. WE NEED TO CONFIGURE THE NETWORK OF VPC TO ALLOW IT TO CONNECT TO OUTSIDE VPC( just like making an EC2 instance public)
+        we need to configure gateway endpoint to make it access outside AWS resource.
+            or we need to configure NAT gateway AND IGW to allow internet access( just like any other VPC resources like EC2)
+
+
+        It doesnt mean here that the lambda is running in your VPC using your resources.
+        Actually, it is running in a seperate VPC(managed by AWS) and they create an elastic network interface in the subnet in your VPC and they use this ENI to give u an effect that it is running from your VPC.
+        This is bad architecture because every invocation will create one ENI in your VPC and adds delay to the lambda execution.
+        If 1000 executions happen then it needs 1000 ENIs to be created inyour VPC creating performance issues and unnecessarily exhausing your resource.
+
+        AWS analysed and addressed this problem. AWS identifies all the lambda functions running from a group of subnets using same security groups they all use a single ENI.
+        This removes the ENI creation overhead.
+        This architecture is created when u created lambda function one time( it takes 90 seconds)
+        This operation(mapping ENI) doesnt happen everytime when lambda is invoked and therby it reduces the delay and ENI mapping overhead.
+
+
+		LAMBDA RUNNING INSIDE A VPC RUNS LIKE ANY OTHER AWS VPC RESOURCE  ( VVVIMP For Exam Question)
+		
+		
+		
+		Lambda Security:
+		---------------
+		
+		   Lambda uses Execution Roles to interact with other AWS resources.
+		   It is an IAM role that defines what permissions are provided to AWS to interact with other resources like cloudwatch ( for logging)
+		   IAM role trust policy trust lambda and permission policy with rules to connect to other AWS resources like DynamoDB/S3/CloudWatch
+		   
+		   Lambda has got its Resource Policy. It is used to control who can access AWS. This is used to provide access to external AWS acccounts to the lambda function.
+		   Resource Policy of Lambda cant be changed using AWS Management console UI. It can be changed only by CLI or API.
+		   
+		Lambda Logging:
+       -----------------
+            Any logs from lambda will go to CloudWatch Logs( like app print statements in the app, app logs)
+            No of invocations,success,failures and metrics go to CLOUD WATCH  ( logs to CW logs and metrics to CW)
+            X Ray is used for distributed tracing for Lambda.
+            Lambda should have proper permissions in the IAM role attached to it to be able to access CWLogs
+
+        
+        Lambda Invocation Modes:
+        -----------------------
+         
+            Synchronous Invocation mode:
+            ----------------------------
+				In this mode, Lambda function is invoked over a connection and the response is expected over the same connection
+				lambda can be invoked from AWS CLI or AWS API gateway  or AWS API using this mode.
+				Client sends the requests and the result success or fail is returned over the same connection.
+				Errors or retries should be handled by the client. Lambda is not responsbile for the retry mechanism.
+				
+			Asynchronous Invocation mode:
+            -----------------------------
+				This mode is used by AWS services to invoke Lambda.
+				Eg: S3 uploads data to a bucket and then generate an event and invoke S3. S3 doesnt expect any response back.
+				Lambda works on this event and goes and updates some data on DB or somewhere.
+				Lambda function is responsible for retry here. we can configure retry value as 0/1/2
+				Lambda SHOULD BE IDEMPOTENT always. It should be stateless and should not be additive or subtractive.
+				Eg: i want to add 10 dollars to a bank account . It already has 10 dollars
+				    we can do it in 2 ways. add 10 to existing 10.  or make the balance directly 20.
+					if we use add 10 logic and if lambda is run multiple times for retry(during failure) then it adds 10+10+10 every time.
+					if we use logic to set balance to 20 directly then how many every times it runs it sets the balance to 20.
+					This is called Idempotency.
+				we can configure dead letter queue (DLQ)for those things which failed after retry. this is used for debugging.
+				Events processed by lambda can be delivered to another destinations like SQS,SNS,Event bridge or another lambda function.
+				Seperate destinations can be configured based on success and fail statuses.
+				
+				
+			Event Source Mapping:
+            --------------------
+                It is used with sources which dont generate events.
+				Kenesis is a stream based product. It doesnt generates events when data is added to kenesis.
+				we use Event Source Mapping which polls streams or queues and looking for changes.
+				It gets the source batch of changes and send this as an event batch to Lambda function.
+				we need to carefully control the batch size that the lambda function will not be able to executed in 15 min time.
+				Lambda doesnt need access to the source(kenesis here) . it just needs access to Event Source Mapping.
+				Source Service is not delivering an event. Event Source Mapping is reading the source.
+				VVVVIMP: Event Source Mapping uses the permissions of the Lambda function to read the source(S3/Kenesis) data.
+				
+				
+	Lambda versions:
+    ---------------
+		we can have version to a lambda function.Actually lambda is code+config. when we publish a new version it is immutable. it has its own ARN.
+		we need to create new verison.
+		$Latest points at the latest version of a lambda function.
+		we can create aliases to point to a particular version of lambda function.
+		we can change these aliases to point to different lambda versions.
+		
+	Lambda Startup Time:
+    --------------------
+
+        Lambda codes inside a runtime environment. It is called Execution context.
+        Very first time, an Execution Content is created. this involves creation of resources like RAM,CPU, setting up runtime,downloading and setting up deployment package.etc.
+		This process takes time and it is called a cold start.
+		This extra time is not accepted for synchronous requests.
+		Lambda will use same execution context if it is invoked immediately .This is called warm start.
+		Code runs fastly now as there is no extra time for lambda setup.
+		Execution context will not be resused if there is so much time gap between executions.
+		if we make 20 invocations at once after a long gap, then it will result in 20 cold starts.
+		we can configure a feature on AWS to reserver certain number of execution contexts in advance .This is called Provisioned Concurrency.
+		If the same execution context got picked up, then the resources present in the lambda function storage(/tmp) can remain and be resued.
+		But we need to be careful and write app in such a way that it doesnt expect any session state or data from previous execution.
+		we can also minimise lambda function setup by creating resources like DB connections outside the lambda function definition and just refer to that connection inside the definition.
+		we need to make sure that the lambda function works as an idependent and default assume that the function will operate on a freshly created Execution Context.
+		
+	Cloud Watch Events and Logs:
+	-----------------------------
+		Cloud Watch Events generates events when the configured services undergo a change or generate some output.
+		Event bridge is also another service which does a similar work.
+		AWS is recommending to use Events Bridge.
+		They allow us to implement an architecture when something happens on a service at a certain time then do something.
+		
+		Event Bridge is cloud watch events V2. It is similar to CW events but some extra features.
+		Both of these events operate on something called a DEFAULT EVENT BUS.
+		CW Event has only one EVENT BUS AVAILABLE PER ACCOUNT. IT IS NOT EXPOSED AS A VISIBLE THING.
+		Event Bridge allows us to create multiple event buses and rules or patterns and actions and routings and schedules.
+		Schedules are similar to UNIX CRON SYSTEMS.
+		Target could be a lambda function.
+		
+Serverless Architecture:
+------------------------
+The Serverless architecture is a evolution/combination of other popular architectures such as event-driven and microservices.
+
+It aims to use 3rd party services where possible and FAAS products for any on-demand computing needs.
+
+Using a serverless architecture means little to no base costs for an environment - and any cost incurred during operations scale in a way with matches the incoming load.
+
+Serverless starts to feature more and more on the AWS exams - so its a critical architecture to understand.
+
+
+
+Simple Notification Service:
+----------------------------
+		It is a HA,durable,secure,pub sub messaging system.
+		It is a public AWS service. It is accessible from open internet also.
+		It is regional service.
+		It can sent messages up to the SIZE of 256 KB.
+		They can't send large messages.
+		SNS has a publisher. A publisher sends messages to an SNS Topic.
+		Each SNS Topic can have a subscriber.
+		we can have http/https endpoints, emailIDs.mobile SMs,lambda functions can be subscribers.
+		AWS services like CW,CFN,ASG,EC2,S3 can use this SNS.
+		
+		
+		SNS operates from AWS public zone .accessible from open internet and also from VPC assuming they have proper authentication and authorization.
+		we can have topics created on SNS.
+		Many AWS services like S3 can publish messages to a topic.
+		Subscribers receive messages from the topic.
+		we can filter the messages sent to the subscriber.
+		we can configure multiple SQS queues to a single topic.
+		if a message is sent to a topic it can then be sent to multiple SQS Queues by adding them as subscribers. This is called FANOUT Architecture.
+		This helps to process the messages by multiple SQS queues. helps for complex processing applciations.
+		
+		SNS offers delivery status of the messages sent to topic.
+		we can get deliver status of http/https endpoints,SQS and lambda.
+		SNS also supports retries for failed messages.
+		It is also HA. If one AZ fails it will still work.
+		we can add Server Side Encryption.
+		we can use SNS across cross AWS accounts using the resource policy (called topic policy) attached to an SNS.
+		
+
+Step Functions:
+--------------
+			
+			Lambda runs only for 15 minutes maximum.
+			Lambda is a Function as a service product.
+			we cant run a complete application in one lambda function.
+			we should use it for running smaller tasks .
+			we can chain lambda functions. we can make one lambda invoke another lambda. we get another 15 min extra time.
+			But it creates a mess when we have 100s of such invocations.
+			Lambda is designed to be stateless. we cant hold the state between differnt lambda functions.
+			
+			For example, uploading a video to an app that process it, the app can take more and more smaller tasks and may take more than 15min,
+			And there may be dependency between each layer.
+			
+			
+			we use Step functions to address this.
+			--------------------------------------
+			Step functions create state machines.
+			A state machine is a flow diagram or a work flow. it has start, states and end.
+			State machines do things, decide things, modify data, output data.
+			State machines are designed to perform a series of individual actions and maintain the state of the data from one execution to another execution.
+			we may take hours or minutes of time to complete a workflow depending on the type of workflow performed.
+			
+			we use standard workflow or express workflow when we create state machines.
+			
+			Standard workflow is the default and it has one year execution limit.
+			Express is used for heavy processing like IOTs,Streaming data processing and transformation, Mobile data processing.
+			we can use express workflow when we need more time.
+			
+			we use Step functions in conjuction with API Gateway or Lambda functions.
+			
+			we create templates and export it.
+			This template is called AMAZON State Language(ASL). It is  JSON Template.
+			we create IAM roles to enable interact with other AWS resources.
+			
+			
+			Type of states:
+			---------------
+				states are the things that occur inside a workflow.
+				
+				Succeed/Fail:     If a process reaches this state,then it is marked as pass or fail.
+				Wait:             A process on this state will wait for a specified period of time. The state machine workflow waits when it is on wait state.
+				Choice:           This instructs state machine to take different decisions based on a given input.It is like an if condition.
+				Parallel:         This state allows us to create parallel branches within a state machine.it is like a thread.
+				Map state:        This state accepts a list of things and for each thing in the list, the state machine performs an action. It is like a for loop.
+				Task state:       When the state machine is in task state, it does a task. This state is linked with AWS services like S3,SNS,SQS,DynamoDB,Lamdba functions,
+				
+				{
+			  "Comment": "Pet Cuddle-o-Tron - using Lambda for email.",
+			  "StartAt": "Timer",
+			  "States": {
+				"Timer": {
+				  "Type": "Wait",
+				  "SecondsPath": "$.waitSeconds",
+				  "Next": "Email"
+				},
+				"Email": {
+				  "Type" : "Task",
+				  "Resource": "arn:aws:states:::lambda:invoke",
+				  "Parameters": {
+					"FunctionName": "EMAIL_LAMBDA_ARN",
+					"Payload": {
+					  "Input.$": "$"
+					}
+				  },
+				  "Next": "NextState"
+				},
+				"NextState": {
+				  "Type": "Pass",
+				  "End": true
+				}
+			  }
+			}
+				
+ 
+  EXAMPLE SCENARIO:
+   ---------------
+         we have an S3 hosting a static website. this static website contains html and Javascript content.
+		 This static website when invoked from browser, then the content is downloaded onto the client laptop.
+		 The web html and json sample website will give 3 options (email/sms/both)to the user when they load it. when they click something then this flow will be invoked.
+		 The javascript code invokes an AWS API Gateway service.
+		 API Gateway invokes a lambda function.
+		 This lambda function invokes a step function.
+		 This step function works on a state machine.
+		 
+		 Inside state machine, we define a wait state called timer. the statemachine waits for this much time
+		                       we have a choice state. we define three paths here. each path is connected a corresponding lambda service.
+							   one lambda service to send email. one lambda service to send SMS.
+							   we have three choices defined. email only,sms only ,email and SMS.
+							   when email only is selected, then the lambda service corresponding to this path is executed.
+							   when sms only is selected, then the lambda service corresponding to this path is executed.
+							   when email and sms is selected, then both the lambda services corresponding to this path are executed.
+							   
+							   Email lambda service connects to Simple Email Service(SES)  to send a custom email.  SES is used for custom emails.
+							   SMS lambda service connects to SQS service to send an SMS.
+							   
+							   
+							   
+							   user--->S3--->static website-->presented with 3 options---->click any one option---> APIGeEE-->Lambda--->state machine---> timer---> choice-->invoke the corresponding lambda.
+
+
+
+API Gateway:
+------------
+            It lets us create and manage APIs.
+			API is Application Programming Interface.
+			API GW acts as a gateway or entry point for applications.
+			It sits between applications and integraion services
+			API GW is highly available and scable. It is managed by AWS. It handles authorization .It can handle throttling.
+			It can perform caching to reduce the amount of backend calls.
+			It supports CORS.
+			IT supports requests and response transformations.
+			It supports OpenAPI spec making it easy to create request and response Jsons modelling.
+			APIs can be imported into API GW.
+			It supports integration with AWS Services.
+			It is capable of directly integrating with AWS services like DYnamo DB without needing any backend server.
+			It can connect to endpoints on AWS and on premise.
+			It can be used as a migration service for monolithic to microservices/serverless using Lambda.
+			It supports http/https/REST/web socket based APIs.
+			
+			
+			API GW can be invoked from open internet or a mobile app or website hosted by an S3 bucket.
+			API GW can connect to http/https endpoints running on AWS/on premise or can connect to lambda or directly integrate with SNS/Dynamo DB/step functions.
+			
+			APIGW works on authorization,validation and transformation of the input request
+			APIGW works on transformation,preparation and return the response.
+			
+			APIGW integrates with CW for logging and metric based data.
+			API GW provides caches to improve performance and reduce number of backend calls.
+			
+			
+			APIGW Authentication:
+			---------------------
+				we can make an API completely authentication less. This is allowed on APIGEE.
+			1.	Usually, API GW uses conginto user pulls based authentication.
+				         In this method, user invoke AWS COGNITO service and fetch a token, user then passes this token to the API GW.
+						 APIGW then checks internally with COGNITO and verifies the correctness of the token.
+						 
+					2.	 APIGW also uses Lambda based authorization(custom Authorization)
+							user passes the token in the request directly to APIGEE.
+							API GW then calls a backend lambda service which performs authentication.THIS IS CALLED LAMBDA AUTHORIZER.
+							This lambda does some custom authentication or invokes a third party identity provider tool to authenticate the token.
+							If all this is success, Lambda returns an IAM policy and a principal identifier to the API GEE.
+							API GW then futher checks this policy and allow the request if all ok or return 403 unauthorised.
+							
+							
+						3.	Also API GW can directly interact with IAM to authenticate by passing credentials in the headers.
+						
+			API GW Endpoints:
+			----------------
+				Edge optimized endpoints: incoming requests are routed to the nearest cloudfront or point of presence servers.
+				Regional Endpoints: requests are passed to the endpoints inside a particular region.
+				Private Endpoints: Accessible only from VPC via an Interface Endpoint. this will be a private API hosting.
+				
+			API GW stages:
+			--------------
+                    prod environment we call a stage. dev we call a stage and test we call a stage.
+					Each stages have their own endpoint URL and settings.
+					we can deploy V1 of an API on prod stage and V2 on test stage.
+					we can roll back deployments on a stage.
+					we can enable CANARY deployments on stages.canary is a portion of a stage. it is not a complete stage.
+					when we deploy new APIs on a stage as canary deployment, traffic distribution happens. we can send 5 percent traffic to canary and 95 percent to the actual stage.
+					we can use this to trail out new API versions.
+					we can make the canary as a main stage if all the testing is successful.
+					if testing is not successful, we can remove canary and keep the main stage alone.
+					
+					
+			Error Codes:
+			-----------
+			    4XX error suggests that something is wrong with the client. request/authentication/url/headers are wrong.
+				5XX error suggests that something is wrong on the server.
+				400 is bad request error. It is generic and can happen due to various reasons.
+				403 is access denied error. 
+				429 is too many requests error.
+				500 is internal server error.
+				502 is a bad gateway error indicating that a bad output is returned by the backend server.
+				503 is service unavailable error indicating that the backend server is down.
+				504 is integration failure /timeout error.
+				
+				Request timeout is 29 seconds for APIGEE though the lambda timeout is 900 seconds.
+				
+				
+			API GW Caching:
+			--------------	
+				Caching is configured per APIGW stage.(prod/dev/test stage)
+				when client makes request to the APIGW stage, APIGW calls backend everytime without caching.
+				with caching, we define Cache TTL as a value between 0 and 300
+				                        cache memory between 500MB and 237GB
+										This cache can be encrypted.
+				until cache miss happens calls are not made to backend server. cached response is served to the client improving performance and reducing load on the backend server.						
+						 
+						 
+			
+
+			Simple Email Service:
+			--------------------
+				This is an AWS managed service used for sending emails from our custom application.
+				To avoid spam, it starts in a sandbox mode. In this mode ,we need to verify and whitelist every email address that we want to use.
+				
+				arn:aws:lambda:us-east-1:877314708926:function:emailreminderlambda
+				arn:aws:states:us-east-1:877314708926:stateMachine:PetCuddleOTron
+				arn:aws:lambda:us-east-1:877314708926:function:apilambda
+				
+				https://1djm8r8ixb.execute-api.us-east-1.amazonaws.com/prod
+				
+
+
+
+
+
+Simple Queue Service(SQS):
+------------------------
+			This provides managed message queues. It is public service and accessible from internet and also from VPC.
+			It is fully managed by AWs. we need not worry about HA and performance.
+			AWS replicates Queues across AZs in a region and takes care of resilience.
+			
+			
+			Standard Queue: Order of messages is not maintained. it may or may not come in the order in which they are sent.
+			
+			FIFO Queue: Messages are received in the order in which they are sent.
+			            This wont deliver a super fast performance.
+						This is like a single lane road  . Standard Queue is like multi lane highway.
+						So performance is less here compared to standard queue.They dont offer exceptional level of scaling
+						
+						FIFO queue gaurantees exactly once delivery and the order of delivery is maintained as FIFO.
+						Standard Queues gaurantees atleast once delivery.
+						
+						FIFO queues performance will be 3k messages per second with batching and 300 messages per second without batching.
+						Batching is grouping 10 messages as a bundle.
+						
+						
+						SQS ,we are billed based on the requests made to the SQS. It is not based on the number of messages pulled from the Q in one request.
+						so we should architect it in such a way that we make less often calls and pull more data to optimise cost.
+						we can pull up to 10 messages and upto 64KB total per message.
+						
+						Ways of polling:
+						----------------
+								Short Polling: one request is made and receive 0 or more messages. Request is made immediately.
+								Long Polling: we can specify a wait time of around 20 seconds (WaitTimeSeconds).
+								              It will wait until 20 seconds until messages arrive in the Q.
+											  It consides 10 messages in the Q as one request.
+											  Messages live in SQS upto 14 days.
+											  SQS supports Server Side Encryption using KMS . Data is encrypted at rest when stored on the Q for sometime.
+											  Data is also encrypted on transit.
+											  we can use identity policies or Q Policy(Resource Policy) to control access to SQS
+											  Q policy is mainly for controlling access to external people.
+			
+			SQS can send only messages of size 256KB in Size.
+			If you want to send bigger data,put it on S3 and send the S3 URL on the SQS instead of the message itself.
+			
+			we shouldnt send big data on queues to avoid performance issues.
+			Clients send message to SQS and other clients poll onto the queue.
+			
+			When clients poll and receive the message, the message is not actually deleted.
+			The message is still hidden on the QUeue for some amount of time called( VISIBILITY TIMEOUT)
+			This helps us to recover the message incase if there was an error in processing by the receiver.
+			Message reappears in the queue after the visibility timeout if they are not deleted by the client explicitly.
+			
+			SQS has a concept of Dead letter Queue
+			If a message is received 5 or more times and never successfully dequeued then they are sent to Dead Letter Queues.
+			
+			One component adds the message to the Q and other components read the message. Each wont wait for the other. This helps in decoupling apps and enables them to scale independently.
+			
+			ASGs can scale based on the Q length or we can invoke lambdas based on Queue length.
+			
+			
+			FANOUT USING SQS:(VVVVVVIMP FOR EXAM)
+			----------------
+			 Generally , we can push the message into an SNS instead of SQS.
+			 we can add SNS topic and add many SQS queues as subscribers.
+			 When message is pushed into SNS topic, then it will be read by these many SQS Queues and picked up for parallel processing.
+			 
+			 
+			 S3 bucket can only generate one event when the message is uploaded onto S3 bucket
+			 so we use SNS here and do that one to many mapping.
+			 
+			 
+			Differences between Visibility Timeout and SQS Delay:
+            -----------------------------------------------------
+
+				Visibility Timeout:
+				------------------	
+				     Message is sent on SQS using sendMessage operation.
+					 Message is polled by receiver using receivemessage operation.
+					 
+					 once the message is processed by the receiver, VisibilityTimeout Counter will start and the message will disappear from the Queue.
+					 If anyone invokes receivemessage operation, this message wont be returned to them in the output.
+					 Receiver processes the message and expected to delete the message from the SQS after processing.
+					 If by any reason, they dont delete the message, it is assumed that the processing failed .
+					 The message will reappear in the SQS after the VISIBILITY TIMEOUT SECONDS.
+					 This helps us to build fault tolerant Queues.
+					 It is the responsibility of the receiver to delete the message from the Queue before the VISIBILITY TIMEOUT.
+					 If by any reason, they are not able to do that message reappears in the Q.
+					 VISIBILITY TIMEOUT IS CONFIGURABLE (DEFAULT IS 30 seconds and valid range is 0 -12 hours)
+					 we can set this value on the SQS level or per message level.
+					 This is used for error correction and automatic reprocessing.
+					 
+					 
+				SQS Delay:
+				----------
+				Message is sent on SQS using SendMessage operation.
+				Message is polled by receiver using receivemessage operation.I
+				Message will be invisible until the DelayTime configured on the Q.
+				It returns no output until the delaytime is expired.
+				DEFAULT IS 0 and we need set this value to make an SQS a delay SQS queue.
+				Maximum is 15 minutes.
+				we can use message timers to configure delay on per message level. ( o to 15 min)
+				we can't use per message setting on FIFO queue.
+				we intentionally delay the message processing for a certain amount of time .
+				
+				Message is hidden before processing in delay queue and it is hidden after processing using visibility timeout.
+				
+				
+				SQS Dead Letter Queues:
+				-----------------------
+					Lets say that a message is picked up by the receiver for processing.It is unable to process for some reason.
+					After VISIBILITY TIMEOUT period, the message reappears.
+					Lets say that the receiver picked it up again and failed to process.
+					The message reappears again after visbilityTimeout.
+					This creates infinite loop.
+					To address this  problem, SQS Dead letter Queues are introduced.
+					we define maxreceivecount on the SQS. everytime a message reappears, receivecount is incremented.
+					once this receive count crosses the maxreceivecount then the message is not further allowed to reappear.
+					It is moved to dead letter Queue.
+					we can configure SNS notifications whenever a message is moved to dead letter Queue for operations team to look into it.
+					A single dead letter queue can be used for multiple source queues.
+					Dead letter Queues are for problematic messages processing and debugging.
+					
+				SQS Message Retention Period:
+				------------------------------
+					This is the time for which a message is kept in the queue before any receiver reads the message.
+					IF no one else consumes the message, then after the configured retention period the message is permanently deleted.
+					
+					This timer wont get reset when a message stays in the Q for sometime and then moved to dead letter Q.
+					If we dont act on the configured retention time, then the message gets deleted even after moving to the dead letter queue.
+					If the retention period is 2 days and the message is processed after a day and then it moved to dead letter queue. now only 1 day is left .
+					The retention period is not reset to 2 days. so we need to act on it in the left over time.
+					
+			
+
+Amazon Kinesis:
+----------------
+		Kinesis is a scalable streaming service.
+		It is designed to ingest lots and lots of data from many producers.
+		producers can be sensors/open internet streams/EC2 instances/IOT devices/mobile applications/S3.
+		consumers can be on prem servers/EC2 instances/lambda functions which can be configured to invoke when data is ingested.
+		Producers send data. this data can scale to infinity.
+		Kinesis is a public service and it is completely managed by AWS for resilience and replication.
+		They provide a level of persistence.
+		Default is 24 hours. Data is held for 24 hours and next second it is deleted.
+		This window can be increased up to 365 days.
+		
+		Data is ingested into Kinesis stream. This stream uses SHAD architecture.SHADs are added based on load.
+		Ingestion capacity of 1MBPS and consumption of 2MBPs is there for a SHAD.
+		Data retention window is 24 hours by default and can be increased up to 365 days.
+		this window is persistent. Data is stored by kinesis for all this window.
+		
+		Kinesis data records : they have a size of 1 MB. they are stored in the SHADs.
+		Kinesis data stream---> contains SHADs----> contain data records.
+		
+		
+		If we want to analyse data from sensors using EMR ( AWS bigdata service) we can use Kinesis.
+		
+		Kinesis Vs SQS:
+		---------------
+			Larger data ingestion from multiple sources like sensors will be via Kinesis.
+			Worker pools decoupling, Async communication, will be via SQS.
+			SQS is inside AWS services like between web tier and app tier. or between SNS and one app server.
+			SQS is used for asynchtonous communication between components.
+			SQS doesnt really provide persistance. The messages are deleted after processing. There is no time window like Kinesis.
+			Kinesis is for huge scale data ingestion via a stream at a super high data rate.
+			Kinesis is for ingestion,analytics,mobile data processing etc.
+			Kinesis supports multiple consumers to consume the data at different bit rates.
+			
+		Kinesis Data Firehose:
+		----------------------
+			Kinesis data stream is for producers to send huge data, storing it for a certain time and multiple consumers to consume that at a different bit rates.
+			Data is gone after the retention period expires.
+			Kinesis Data firehose can store the data beyond the data retention period offered by Kinesis.
+			It scales automatically and managed completely by AWS.
+			THIS OFFERS NEAR REAL TIME EXPERIENCE. DATA DELAY IS AROUND 60 seconds.
+			KINESIS OFFERS REAL TIME DATA EXPERIENCE KINESIS FIREHOSE DOESNT.
+			Firehose can use lambdas to transform the data before it moves it to the consumers.
+			It is pay as you go service.
+			It is cost effective service.
+			
+			Important: The consumers are VVVVIMP. the consumers are http endpoints
+																	S3 buckets
+																	Splunk
+																	RedShift
+																	Elastic Search
+                      The producers can be open internet or a kinesis data stream
+                      The producers put data into kinesis data stream and then that stream is put into Kinesis Data fireHose.
+					  This integration of Kinesis and fireshose addresses the lesser retention period offered by Kinesis.
+					  FireHose can accept data directly from producers.
+					  Firehose is not a real time service. There is a lag of 60 seconds. up to 200 ms is considered a real time.
+					  Data is buffered. FireHose waits for 1MB or 60seconds before delivering the data.
+					  Firehose gets the data in realtime(from Kinesis Data streams) but it doesnt deliver this data in realtime. It holds the data upto 60 seconds before delivering.
+					  
+					  Fireshose can perform data transformation using lambda before delivering them to destination.This could add latency.
+					  Unmodified data could be backedup in an S3 bucket.
+					  Data to Redshift is not sent directly. http s3 elastic search we send data directly.
+					  For redshift, the transformed data is stored first in one more intermediate s3 bucket and then we copy the data from this temp location to redshift.
+					  
+					  Use FireHose for persistence (larger than Kinesis)
+					  Real time data processing use Kinesis
+					  Non real time more persistent storage use Kinesis Data FireHose.
+			                                                        
+		
+		Kinesis Data Analytics:
+		----------------------
+					This is for real time data processing using SQL.
+					Data inputs are used and queries are run and the outputs are sent to consumers.
+					Ingest data from Kinesis or FireHose.
+					Supported Destinations are Firehose and its supported destinations(http,redshit,splunk,s3,elastic search) or lambda or kinesis data stream
+					
+					Input can be kinesis streams or kinesis data firehose or s3
+					Kinesis Analytics application processes the data
+					outputs are sent to destinations like kinesis streams or kinesis data firehose.
+					Inside the analytics applications we define source and destinatoin as input and output.
+					In application input streams are created based on the inputs.
+					it contains a reference table and a static data to support the input stream.
+					
+					Application code processes the inputs from the inapplication input streams table and produces outputs using SQL.
+					output from the SQL query into inapplication output streams table.
+					Data from this table will be sent to the destinations.
+					Any errors during processing will be stored in inapplication error table.
+					It is not cheap. It is used only when we need processing.
+					
+					Kinesis data is used for the below:
+					-----------------------------------
+					Where we need real time SQL based processing: time series analytics, real time game dashboards, leader boards, real time metrics
+					we can create complex SQL queries and perform manipulation. data firehose performs manipulation using lambda. but that is simple transformation.
+					Here it can do complex transformation of the input data.
+					
+		Kinesis Video Streams:
+		----------------------
+		This allows us to ingest live video data streams.
+		producers can be security cameras,smartphones,cars etc.
+		consumers can access the data frame by frame as needed.
+		They can persist and encrypt data intransit and at rest
+		We cant access the data here directly.
+		Data is indexed and stored in a structured way in the product.
+		we cant get the data directly.
+		Kinesis Video streams integrate with REKONIGTION AND CONNECT
+		
+		
+	
+
+Amazon Cognito:
+--------------
+		Cognito provides authentication,Authorization,user management for web/mobile applications.
+		Cognito UserPools and Identity Pools are two services under Cognito.
+		
+		UserPool: It allows users to sign and we get a JWT token on successful sign in.
+		          This JWT can be used for authentication for only few AWS services like API GW.
+				  This JWT can't be accepted directly for most AWS services.
+				  We need Actual AWS credentials to access AWS services.
+				  UserPool doesnt give access to AWS services. They validate signup,signin and give JWT.
+				  They enable MFA and check comprised credentials.
+				  They allow signin from AWS users and social users with gmail,apple,facebook etc.
+				  UserPool cant be used directly AWS resources except APIGW.
+				  UserPool is a group of users (external and internal). They sign in and they get a JWT.
+				  This is about login and user management.
+				  
+				  Architecture:
+				  -------------
+				    web/mobile application will invoke cognito userpool.
+					userpool has internal and external user base in Cognito.
+					this gives cognito userpool token or also called a JWT token if the authentication is successful.
+					Authenticated Identity will get JWT and this will be useful to access AWS resources like APIGEE or Dynamo DB(self managed resources).
+					API GW accepts user pool JWt token directly.
+					This tokens cant be used to access AWS resources which are not self managed and managed only via IAM.
+					
+				  
+		Identity Pool: This provides temporary AWS credentials which will be used to access AWS resources.
+					   IF we want external users access to few AWS services like dynamo DB without creating an AWS account ,we use Identity Pool.
+					   Identity pool can be identities from google,facebook,twitter etc.
+					   If another identity provider, when trusted, identity pool will give temp credentials to access AWS resources.
+					   Identity Pool assumes an IAM role to get temp credentials to an AWS resource and share this temp credentials to  the external user.
+					   we define the permissions to the AWS resources in this IAM role and the external user will get this defined access to the resource.
+					   
+					   User Pool and Identity can be used together to perform user management and also provide access to AWS resources.
+					   
+					   Architecture:
+					   -------------
+						
+						we have a set of external identitites like facebook users, gmail users. twitter users etc.They are not congured in AWS.
+						when user login using google on thier login page, they will be directed to their own signin page(eg: google signin page)
+						once they validate their google credentials, they get a google token/fb token/twitter token.
+						This token is passed to an Identity Pool.
+						we need to configure each Identity provider in Congnito.
+						This google token/fb token/twitter token is passed to Congnito. Cognito exchanges this for AWS temp credentials.
+						Congnito Identity pool assumes IAM roles to get this temporary credentials to provide them to the external user.
+						Once the temp credentials expire, they will be renewed by the application. application code should handle this.
+						In this approach, we need to configure identity pool for each external identity provider.
+						If we have 100 such Identity Providers, we need to configure all of those in the Identity Pool in Congnito.
+						This is not a good solution. To address this we can use UserPools and Identity Pools Together.
+					   
+					   
+		we can use User Pools and Identity Pools Together.This is called WEB Identity Federation.
+		
+		
+		UserPool we configure with all the external identities. These are registed on congnito. all at once.
+		All these will now generate only one token called JWT. (It was generating its own token google token/fb token/twitter token in Identity pool architecture)
+		Now it will generate only one token for all kind of external users.
+		
+		This JWT token can now be passed into one single Identity Pool which will now return temp aws credentials to access AWS resources as per the permisssion defined in the IAM role assumed by the Identity pool
+		In this , we configure only one Identity Pool instead of creating 100s of Identity Pools.
+		This will allow infinite number of internal and external users to use AWS resources and unaffected by the 5000 IAM users limit per account and avoid us to create 100s of AWS accounts.
+		
+		
+		
+AWS Glue:
+--------
+		 It is a serverlesss  Export Transform and Load(ETL) service by AWS and completely managed by AWS,
+		 This is similar to AWS Datapipeline. But this uses compute from our account resources.
+		 
+		 Glue is used to move data from various sources to various destinations.
+		 Glue transforms the data ,enrich/restructure it before moving.
+		 source can be s3,RDS,DynamoDB,streams like kinesis, apache kafka,JDBC compatible DBs.
+		 Destinations can be s3,RDS,DynamoDB,streams like kinesis, apache kafka,JDBC compatible DBs.
+		 Glue CRAWLS datasources and generates an AWS resource catalog.
+		 
+		 Architecture:
+		 -------------
+		 
+		 we have sources generating the data.
+		 we configure data crawlers and they connect to the sources determine schemas and generate an AWS Data Catlogue.
+
+		 It has persistent metadata about data sources in region.
+		 GLue provides one unique AWS catalog per account and visible to all the members of the organization.
+		 This Catalog will be used by Athena,EMR etc for data analysis.
+		 
+		 This catalog can also be used by AWS GLue JObs ( ETL Jobs which are serverless) . they can perform transformation before loading them onto destination.
+		 AWS maintains a pool of Glue JObs used to perform the transform tasks.
+		 we need not manage infra and billed only for the usage.
+		 Glue JObs can be started manually or can be event driven using Event Bridge.
+		 
+		 Glue is more cost efficient then the Data Pipeline as Data pipeline needs resources managed by the user.
+		 Glue is serverless,adhoc and cost effective compared to Data Pipleine.
+		 Data pipeline has some extra features but it is costly and needs an admin overrhead and not serverless.
+		 
+		 
+Amazon MQ:
+---------
+		It is a merge between SQS and SNS using open standards.
+		SNS and SQS are public AWS services which uses AWS API.
+		SNs can have topics pub subs.
+		SQS used for decoupling applications and allow async communication.
+		SNS and SQS are accessed from OPEN INTERNET.THEY ARE PUBLIC Services.
+		we can put SNS and add multiple SQS queues as consumers of a topic to achieve FANOUT or one to many processing.
+		SNS and SQS can be integrated with AWS products.
+		
+		on prem messaging systems might use some industry standards and they want to move to AWS.
+		Then SQS and SNS wont work as they need to make code chagnes to use SQS and SNS.
+		Use Amazon MQ for this.It is an open source message broker.
+		This is based on Apache MQ open system.
+		if we want protocols like JMS API, AMQP,MQTT,openwire or stomp.
+		Amazon MQ has inside queues and topics.
+		it supports one to one and one to many routing.
+		It can be single instance or an active-active active passive pair.
+		
+		AMAZON MQ IS NOT A PUBLIC SERVICE. IT RUNS IN VPC. IT CANT BE INTEGRATED WITH OTHER AWS Services.  imp for exam
+		we need to use VPN or AWS direct connect to access it from an on premise network.VVVVVVVIMP for exam.
+		
+		Use SNS or SQS for new implementations where we need topics or queues and AWS integration of other AWS services like logging,permissions and encryption.
+		Use Amazon MQ if we want to migrate an on premise Mq into AWS without any code changes and we wnat to use JMS API or JMS related protocols.
+		
+		
+		
+Amazon AppFlow:
+--------------
+		
+
+        		

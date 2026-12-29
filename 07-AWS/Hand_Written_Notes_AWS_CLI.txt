@@ -1,0 +1,25 @@
+Access keys are how the AWS Command Line Tools (CLI Tools) interact with AWS accounts.
+
+i am user will have one username and one password . password being optional.
+iam user can have 0 or 1 or 2 Accesskeys.
+acess key will be shown only once . we need to note it for future use. accesskeyid can be known to others.
+secret access key should be kept private and not shared to anyone.
+root users are not recommended to have access keys
+
+
+aws configure command to configure default configuration on AWS CLI V2 console. 
+it asks the accesskey and secret so that it can connnect to the aws user/
+this command can be rerun to reconfigure the details if incase we enetered anything wrong
+we can install aws cli in our local machine and then connect to our aws user using the keys from our laptop
+we can also use the aws console cloudshell also to connect to our aws user from the aws management console
+
+aws configure 
+
+aws configure --profile iamusername for specific user configuration
+
+after confgiruing run 
+
+aws s3 ls to list buckets from default profile
+
+aws s3 ls --profile iamadmin to list buckets if any from the iamadmin user profile
+

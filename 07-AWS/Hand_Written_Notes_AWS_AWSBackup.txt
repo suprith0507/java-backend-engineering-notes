@@ -1,0 +1,26 @@
+AWS Backup:
+         It is an AWS fully managed backup and restore product.
+		 we can manage and store the backup of various AWS services at one place.
+		 we can configure to copy the data across regions and across accounts.
+		 
+		 Backups of services like EBs,EFS,S3,RDS,EC2,Vmware,DynamoDB,Aurora,Netpune,GraphDB  can be taken and managed at one place.
+		 
+		 
+		Key components:
+		
+		     Backup plans:  Frequency of backups
+			                continuous backups on certain supported services
+							Backup window
+							life cycle of the backup (when to transition to cold storage or when to expire)
+							Cross region copy
+							vault
+			Resources: what to backup	
+                       Backups of services like EBs,EFS,S3,RDS,EC2,Vmware,DynamoDB,Aurora,Netpune,GraphDB  can be taken and managed at one place.
+            
+            Vault: Backup destination. enable Vault lock to make the vault read write. 
+                   vault lock allows write once read many (WORM)
+
+            On demand backups
+
+            Point in time Recovery			
+			                

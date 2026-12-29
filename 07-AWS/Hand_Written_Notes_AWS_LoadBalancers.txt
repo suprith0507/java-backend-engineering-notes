@@ -1,0 +1,427 @@
+
+
+Elastic LoadBalancers(ELB):
+
+ Version1 LB    : Classic LoadBalancer (CLB)
+ Version2 LBs   : Application Loadbalancer(ALB), Network LoadBalancer (NLB)
+ 
+ Classic Load Balancer: This supports http/https
+                        They is not really a layer 7 devices
+						They lack much of advanced features 
+						expensive to use
+						They support only one SSL certificates per loadbalancer. This is a serious limitation.
+						V1 LB should not be used at all
+
+ Application Loadbalancer(ALB): They support http/https/websockets	
+
+Network LoadBalancer (NLB): They support TCP/UDP/TLS
+
+V2 Lbs are faster ,supports target groups  and rules which V2 doesnt support. 
+
+
+Architecture of Elastic Load Balancers:
+=======================================
+    
+	      Loadbalancer receives the requests from the client and distributes those requests to the backend servers.
+		  User is abstracted away from the backend infra. backend infra can be EC2/Lambda
+		  we can scale up and down the backed infra.
+		  Failovers are handled internally and client doesnt know if any backend server failed.
+		  
+		  we need to decide IPV4 or dual stack(IPV4 and IPV6) while creating the ELB.
+		  we need to decide the AZs which the ELB will use.
+		  we need to decide the subnets which we want to use to deploy the ELB nodes.
+		  
+		  
+		  ELB places one LB node per subnet choosen during the setup.
+		  if we choose 3 subnets. ELB deploys 3 ELB nodes  one in each subnet.
+		  
+		  Loadbalancer gets created with an A record and points to all the nodes of the ELB.
+		  Requests to the ELB DNS will be pointing equally to all the ELB nodes.
+		  Each Node is sitting in one subnet in one particular AZ.
+		  
+		  IF LB load increases , LB adds extra nodes within the subnets choosen in that Az.
+		  
+		  ELB can be public/private.
+		  If we choose it internet facing, then the nodes of the ELB are given both public and private IPV4 address.
+		  if we choose internal, then the nodes of the ELB are given only the private IPV4 address.
+		  
+		  
+		  we need to confgure listners on the ELB nodes to add what ports on which the nodes should listen and where it should route the incoming request.
+		  
+		  LB CAN POINT TO BACKEND PUBLIC OR PRIVATE EC2 INSTANCES. VVVVIMP for Exam.
+		  
+		  INTERNET FACING ELB CAN ALSO POINT TO AN INTERNAL PRIVATE EC2 SERVER.
+		  
+		  ELBS need a minimum of 8 or more IPs to function. because they scale up and create extra ELB nodes when load increases.
+		  
+		  we need to use /28( 16-5=11 available IPS) or /27 subnet for a loadbalancer.
+		  
+		  if /28 is there and /27 is there, choose /27 as teh correct answer.
+		  
+		  private ELBs are similar to public ELBs architecture wise. just they are not accessible from the outside world.
+		  
+		  Cross AZ LB is possible.
+		  
+		  we can configure the backend server from the other AZ in our current loadbalancer node running in a subnet in one particular AZ.
+		
+		 when we have 2 servers in one AZ and 6 in one AZ to make even distribution of load we can add all the 8 nodes under the ELB nodes though 6 are from other AZ.
+		 
+		 
+		 WE START IT WITH ONE NODE PER SUBNET . but when load increases ELB adds more nodes in that subnet. so only we need to choose minimum /27 or /28 subnet for it to give scaling space.
+		 
+		 
+		 
+		 
+		 ========================================
+		 
+		 Types of Loadbalancers:
+		 
+		 
+		 
+		 1.Classic Loadbalancer:  we connect app nodes and Auto scaling group to the Loadbalancer. It LBs the requests over these nodes.
+		                          They dont support multiple SSL requests 
+								  we need to have seperate LBs for every seperate domain names.
+								  
+	     2.Application Loadbalancers: we can configure multiple domains in one LB. we can have multiple SSL certificates.one each for one https domain.
+                                      we can configure rules to divert incoming traffic to the intended backend servers.
+                                      ALB is a true Layer7 LB. It listens on http and https.
+                                      ALB cant understand any other Layer 7 protocols like SMTP,SSH,custom layer7 protocols.
+                                      It cant listen to TCP/UDP traffic.
+                                      It can understand Layer7 content like headers,cookies,userlocation,content type.
+                                      we need to configure ssl certificates on ALB to accept https requests.
+                                      https requests will come and terminate on the ALB.
+                                      A new http connection will be made to the backend server.
+                                      WE CAN'T ACHIEVE UNBROKEN SSL CONNECTION FROM CLIENT TO THE BACKEND SERVERS.
+                                      ALB are slower than NLB as they operate at https level.
+                                      They can evaluate the application health by making a request to the application and performing polling.
+
+                                      RULES: Processed in priority order to evaluate the destination.
+                                             default is catch all.
+                                             Rules can be defined on sourceIPs, 
+											                         headers, 
+																	 URL pattern,
+																	 path pattern,
+																	 query-string.
+											 
+		                             Actions: Actions will be executed once the rules attached to them match.
+                      								   They can forwardd the traffic to backend server
+									                   redirect the traffic to one more node.
+													   send fixed response
+													   perform authentication using OIDC
+													   perform authentication using conginto
+		  
+		2.network Loadbalancers  : They work at layer 4.
+		                           they can understand TCP,TLS,UDP,TCP_UDP
+								   They cant understand http or https request.
+								   They cant understand headers cookies
+								   They cant undertand session stickiness.
+								   THEY ARE REALLY REALLY REALLY FAST.
+								   They can handle millions of requests per second.
+								   They have latency which is only 25 percent to that of an ALB.
+								   They can understand non http/https protocols like SMTP,SSH,Game servers.
+								   They can not perform the backend application health check
+								   they can do a TCP handshake with the backend application.
+								   THEY CAN BE ALLOCATED WITH STATIC IPs which can be whitelisted by your other customers.
+								   THEY FORWARD TCP DATA TO THE BACKEND SERVER AND APPLICATION. This will ensure UN BROKEN SSL ENCRYPTION FROM CLIENT TO THE APPLICATION.
+								   They are used to create private link to provide services to other VPCs
+		  
+		  Use NLB for unbroken SSL encryption, for static IPs, for whitelisting, millions of rps, low latency, non http/https protocols ,private links.
+		  For anything other than these use ALB.
+		
+
+
+Launch Configurations and Launch templates:
+-------------------------------------------
+               Both are used for same purpose.They allow us to define the configuration of the EC2 instance in advance and used to launch an EC2 instance runtime.
+               LCs came first and LTs came later with advanced features.	
+               we can define the AMI, instance type,storage,network,security groups.userdata and IAM roles in the LC and LT.
+              LC cant have versions.
+              LT can have versions.
+              Both are not editable.
+              LT are recommended to be used to by AWS over LC.
+              LC are used as part of Auto scaling Groups.
+              LT are used as part of ASGS. Along with this, they can direclty be used to launch an EC2 instance from the AWS Console or AWS CLI.
+
+			  
+Auto Scaling Groups:
+--------------------
+            we use this to scale up and down the servers based on the load.
+            They implement auto scaling and Auto healing.
+            ASGs use LC/LT. using this they know what to provision.
+            A specific version of LT or an LC will be used.
+
+            ASG have minimum desired and maximum capacities.
+            It keeps the no of running instances same as desired capacity always by adding or removing servers.
+            minimum>desired>maximum.
+
+            ASG can be entirely manual and they act based on min and max.
+            we can make ASG act to incidents/metric changes.
+
+           There will be atleast minimum number of servers 
+           There will be desired capacity maintained always.
+           They will be moved to maximum capacity incase of some triggers called Scaling policies..
+
+
+           ASGs define where to provision and when to provision a resource.
+		   ASG provides equal number of resources in each subnet linked to the ASG ( depends not always)
+		   
+		   
+		   Scaling Policy:
+		   ---------------
+		        Manual Scaling: Manually adjust min max desired values then ASG acts according to that
+				
+				Scheduled Scaling:Adjust the resources on a defined schedule like a sales period we need more servers.
+				
+				Dynamic Scaling: Based on rules.
+				                 Simple scaling: based on metric trend(like CPU utilization) we can define rules to add or remove resources.
+								                 eg: if cpu is more than 50 percent add 2 servers or remove 2 servers if CPU drops to 40 percent
+												 
+												                 Intially  Min 1  Desired 1 max 4
+												when CPU reaches 50 pecent Min 1  Desired 3 Max 4 
+												when CPU reaches 20 pecent Min 1  Desired 1 Max 4
+												
+												Threshold is fixed. if it increases very little say 51 percent then also it will add unnecessarily 2 servers more.
+								 
+												 
+				                 stepped scaling: more defined rules. based on a delta change trigger the ASG.
+								                 we define cpu at 50 percent. and define CPU going upto 60 percent or 40 percent is allowed. if it crosses this boundary then take action.
+												 
+												 Eg we define:     Min 1  Desired 1 max 4
+												       Rules:  CPU between 10-20 percent do nothing
+													          CPU between  40-50 percent add 1 server
+															  CPU between  60-70 percent add 2 servers
+															  CPU between  70-80 percent add 3 servers
+															  CPU between  20-30 percent remove 1 server
+															  
+															  while adding removing, boundaries are never crossed. it always remain on minimum 1 and maximum 4
+															  adding removing extra depends on the no of servers already present.
+															  
+															  
+								 Target Tracking: we define an ideal amount of metrics( like CPU) ASG act to maintain that target always.
+								 
+				Scaling based on SQS: Based on the number of messages added in the SQS queue we add or remove app servers.
+				
+				
+         		Cool Down period: How long to wait before completing a scaling action and starting next scaling action.
+
+		ASG uses EC2 instance checks to determine the health checks of the EC2 instance. ASG terminates and provides new isntance incase of health check failures
+		( This is called Self Healing)
+
+        If we create a LT,create an ASG using that LT, set it to use multiple subnets in that AZ and set
+        set min max desired as 1
+        This will ensure that the simple instance recovery. ASGs work across Azs, this will provide one more instance in that place.
+
+
+
+        ASG with Loadbalancers:
+        ------------------------
+            LB points to target group and we can attach an ASG.
+            If instances are terminated they are removed from the target group and if ASG provides new instnace they are automatically added to the target group.
+            ASG can be configured to use LB health checks rather than the EC2 instance checks.
+            LB can perform complex health checks compared to the simple EC2 instance checks.
+            
+            But we have to careful when setting up the health checks.If an LB health check fails because of a DB issue then the ASG attached to it can react and create a new instance when the problem is at the DB.
+            we need to accurately define the error messages to be looked into as part of our ASG or LB health check to mark it as fail.			 
+			
+		
+        Scaling Processes:( they can bse set to on or off)
+        ------------------
+		Launch or Terminate : we can turn this to on and off
+		AddtoLoadbalancer
+		Alarm notification this controls whether ASg can react to a cloud watch alarm
+		AZRebalance: redistribute instances across AZs.
+		Health checks
+		Replace Unhealthy
+		Scheduled Actions
+		Standby
+		
+		
+		ASGs are free to use. only cost for the resources created.
+		use cool down period to avoid exponential scaling
+		smaller instances more granularity and more cost effective.
+		ASG used with LBs for elasitc architecture
+		ASG controls when and where part
+		LT controls the what part
+		
+		
+		
+
+
+ASG LifeCycle Hooks:
+--------------------		
+
+    WE will be able to configure life cycle hooks for ASG.
+	we can make them to run during instance launch or terminate time.
+	Usually when an instance is launched using ASG it will be in first pending state and then it moves to Inservice State.
+	we cant control the states between by default.
+	if we add life cycle hook then the instance moves from pending state to pending: wait  and wait for sometime
+	                                    it then moves from pending:wait state to pending: proceed state
+										it then moves from pending:proceed state to Inservice state
+										
+    when an instance is scaled down , it moves from running state to terminating state
+                                   it then moves from terminating state to terminated state
+    if we configure life cycle hook, it moves from running to terminating
+                                                   terminating to terminate:wait
+                                                   terminating:wait to terminating proceed
+                                                   terminataing:proceed to terminated.
+
+   we can make use of this to make an instance wait and we can run our own custom scripts like data loading before the instance actually starts running or terminated.												   
+   They dont wait indefinitely. they timeout after 3600 seconds and they abondon or proceed next
+   
+   we can explicitly resume the process using CompleteLiffeCycleAction.
+   we can integrate them with SQS/SNS and do an event driven life cycle hooks.
+   
+   
+   
+   Health checks for ASGs:
+   ----------------------
+   
+   ASGs replace instances if health check fails. This is called self healing.
+   
+   we have default health checks using EC2 instance checks.  : Any state other than running is viewed as unhealthy.
+                                                               stopping,stopped,terminated,shutttingdown,impaired
+   
+   we have ELB based health checks which needs to be enabled: Here, an instance needs to be both running and needs to be passing LB health checks to consider it as healthy.
+                                                              LB health checks will usually check application health checks.
+                                          Custom Health checks : use external systems to mark a system healthy or unhealthy.
+										  
+    HEALTH CHECK GRACE PERIOD: 300 seconds . configurable.
+                               ASG waits for this much before it starts performing the health checks.
+                               If this time is less and if the system is taking more than this time to provision,once this passes ,ASG thinks instance is unhealthy. it will terminate the instance and provide new instance.
+                               This creates infinite loop.
+                               we need to set this value to a value greater than the time taken by your instance to complete all the boot process and comeup otherwise it will create infinite loop ASG provision.							   
+  
+   
+   
+SSL types:
+---------
+       There are 3 ways to host SSL certificates on ELB.
+	   
+	   
+	   Bridging:
+	   --------
+	       In this we configure SSL certificates on the ELB.
+		   This is the default mode of Application Load balancer.
+		   Its listener uses https. SSL connections occur between the client and the LB. SSL connection from client terminates on the Loadbalancer.
+		   AWS knows about the certificate belonging to your domain.
+		   LB has access to the http data as https from client terminated on the ELB. ELB can interpret the plain text data from the client.
+		   ALB will makes one more new https connection to the backend server.
+		   EC2 instances SSL certificates to be installed on each of them.
+		   EC2 instances should be able to perform cryptographic operations.
+		   SSL certificates of our website domain should be configured on LB and backend servers.
+		   
+		   ELB gets to see unencrypted http data and can take action on that data.
+		   Certificate needs to be stored on AWS resource which could not be accepted by some organizations considering the security aspects
+		   
+	
+     PassThrough:
+    -------------
+          ELB passes the client request directly to the backend server.
+          SSL certificates needs to be installed on the EC2 instance.
+          ELB doesnt need to have the SSL certificates.
+          NLB works on this mode by default.
+          ELB listens to the TCP traffic from the client.
+         One single encrypted connection is initiaated between client and the backend server.
+          AWS doesnt know about your certificates.
+          Certificates are required on EC2 instances.
+          we cant use http/https based loadbalancing here.
+
+     
+     SSL Offload:
+     ------------
+         Clients make https requests to the LB. LB needs SSL certificates matching the domain names
+         LB then makes http connection to the backend server.
+        From client to LB data is in encrypted form. Between LB and backend server, data is in plain text format.
+        we dont certificates on EC2 instances. this reduces per instance overhead.
+        Data is in plain text across AWS network. This could be a security constraint to some companies.
+
+
+
+Session Stickiness:
+------------------
+    when we have an ELB, a single customer opens an application website and that website could make 100s of request as part of his same current sesssion.
+    ELB distributes these same session client requests to various backend servers uniformly.
+    If the session state is not handled at application level, this may give a bad experience to the customer who has the session open.	
+
+    we can enable session stickiness on an ELB. we enable this on an target group.
+    If enabled, when a user generates a request, AWS ELB generates a cookie tied to the user session with some expiry time( os to 7 days configurable)
+    This cookie is tagged to the requests coming from this user and this will make ELB send all the requests from this user to the same backend server.
+    This will ensure the state is maintained.
+    This will be disabled when the backend EC2 instance serving the user fails or when the cookie timer expires.
+
+    Session Stickiness is actually bypassing the functioning of the ELB. This may create uneven load on a single backend server.
+    Applications should handle sessions. session stickiness is not recommended.
+
+
+
+Launch template is linked to an ASG
+
+ASG is linked to a LB.
+
+Launch template we can create an EC2 instance.
+Lt we link to an Auto scaling group.(if we have to scale what is the formula of the server to be created)
+we link an ASg to a load balancer.( what to scale and how to scale)
+load balancer we define the target group where to create the server	
+
+
+
+Gateway Loadbalancers:
+----------------------
+  These are designed for cases where we have sensitive data on the application and any data entering and leaving the application needs to be reviewed.
+  
+  
+  Usually we add third party security appliances between the server and the client to evaluate the security of the data entering and leaving the application.
+  
+  when we grow or shrinks application servers due handling the variable load, we also need to scale up this third party security appliances.
+  
+  This could be challenging. It becomes more complex when the scaling is in 100s of servers.
+  
+  
+  We use a Gateway Loadbalancer for this kind of situation.
+  
+  It runs third party security appliances like firewalls,intrusion detection and prevention systems, data analysis applications.
+  
+  These third party tools may offer special security and recommended by your business to use them in their applications.
+  
+  Gateway Loadbalancers have third party security applications as backend nodes. it can scale up and scale down these security applications.
+  IT OFFERS NETWORK SECURITY AT SCALE.
+  
+  
+  Gateway Loadbalancer Endpoints: They run in a VPC and divert the traffic .
+                                  They have a route table attached to them 
+				
+   Gateway Loadbalancer: These LBs run across multiple EC2 instances . these run security software. 
+                         GWLB send the data to the third party tools configured under them.
+                         these third party tools review the data and respond.
+                         GWLB uses a protocol called GENEVE. A tunnel is created between GWLB and Third party appliances.
+                         Packets reaching the GWLB are encapsulated using GENEVE.
+                 
+                         Traffic reach Internet gateway.
+                         IGW routes this to GW LB endpoint.
+						 These run in a VPC same as that of the application server.
+                         GW LB End point sends the traffic to GWLB.
+						 GWLB is hosted in a seperate VPC.
+                         GWLB are also layer 3 /4 devices.
+                         GWLB encapuslates the packets using GENEVE.
+                         Packets are unaltered .(source IP destination IP ports etc are not altered) they are extra encapsulated. 
+						 they are sent to the third party securty appliances over an encapuslated GENEVE TUNNEL.
+                         The third party security appliances assess the traffic and send them back or block them as required.
+                         GWLB removes the GENEVE encapsulation and sends the data back to GWLB endpoint(sitting in another VPC same as that of the application server).
+                         GWLB endpoint forwards the data to backend actual application server to process the request.	
+						 
+						 Data from the application server reaches the GW LB endpoint.
+						 GW LB endpoint sends the data to the GWLB for security assesment.
+						 GWLB encapsulates the data using GENEVE. It doesnt alter anything on the traffic. it adds extra encapsulation.
+						 GWLB then sends this data to the backend security appliance applications.
+						 After assessment pass, traffic arrive back to GWLB.
+						 GWLB removes the GENEVE encapsulation and sends the data to GWLB endpoint.
+						 GWLB endpoint sends the data to the IGW 
+						 IGW sends it back to the client laptop.
+
+                         GWLB loadbalances traffic across security appliances and enable horizontal scaling of security appliances.
+                         It provides abstraction of the backend security appliances.
+                         GWLB supports FLOW STICKINESS. one flow of data is always sent to one particular backend security appliance.
+
+
+						 
+   
