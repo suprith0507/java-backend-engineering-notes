@@ -1,0 +1,801 @@
+Suprith, now that you've successfully deployed your Spring Boot microservices to GKE manually, GitHub Actions is the natural next step. Instead of repeatedly building images, pushing them to Docker Hub and running kubectl yourself, we'll automate those steps.
+
+GitHub Actions is GitHub's built-in CI/CD automation platform. It runs YAML-defined workflows when events such as pushes, pull requests or manual triggers occur.
+
+I'll use your actual eCommerce architecture and the Jib Maven plugin you've already practised.
+
+🚀 Complete GitHub Actions and CI/CD notes
+╔══════════════════════════════════════════════════════════════════════════╗
+║ 🚀 GITHUB ACTIONS + CI/CD FOR OUR ECOMMERCE MICROSERVICES PROJECT        ║
+║ Java 25 | Spring Boot | Maven | Jib | Docker Hub | Kubernetes | GKE      ║
+╚══════════════════════════════════════════════════════════════════════════╝
+🟦 1. WHAT IS GITHUB ACTIONS?
+GitHub Actions is an automation platform integrated into GitHub.
+It executes workflows when configured events occur.
+Examples:
+✅ Developer pushes Java code.
+✅ Someone opens a pull request.
+✅ A pull request is merged into main.
+✅ Developer manually starts a deployment.
+✅ A scheduled maintenance task needs to run.
+For our project:
+Code pushed → GitHub Actions → Build → Test → Image → GKE Deployment
+Think of GitHub Actions as an automated DevOps engineer executing
+a predefined sequence of commands.
+
+🟩 2. WHAT IS CI/CD?
+CI = Continuous Integration.
+CD = Continuous Delivery or Continuous Deployment.
+These are related but different practices.
+
+🔵 CONTINUOUS INTEGRATION (CI)
+Developer writes code → Git push → Compile → Unit tests → Build validation
+Goal: Detect integration and build problems early.
+Example:
+We modify ProductsOpenFeignClient.java.
+GitHub Actions automatically compiles Order Service and runs tests.
+If compilation or tests fail, the workflow fails.
+The faulty change should not proceed to deployment.
+
+🟢 CONTINUOUS DELIVERY
+Code → Build → Test → Package → Publish artifact → Ready to deploy
+Deployment requires a deliberate approval or manual trigger.
+Example:
+Build and publish order-service:v5.
+Wait for approval before updating GKE.
+
+🟣 CONTINUOUS DEPLOYMENT
+Code → Build → Test → Package → Publish → Deploy automatically
+No manual approval is required after all automated checks succeed.
+
+🎯 RECOMMENDATION FOR OUR PROJECT:
+Pull request → CI only.
+Push to main → CI and image publishing.
+Manual approval/trigger → Deploy to GKE.
+This is safer for your testing account and avoids unnecessary GKE usage.
+
+🟨 3. BEFORE GITHUB ACTIONS: OUR MANUAL PROCESS
+Previously, we performed these operations ourselves:
+1. Modify Java code in IntelliJ.
+2. Run Maven.
+3. Build a container image.
+4. Push image to Docker Hub.
+5. Modify Kubernetes Deployment image.
+6. Apply Kubernetes YAML.
+7. Restart or monitor the Deployment.
+8. Check Pods and logs.
+9. Test the application.
+
+MANUAL FLOW:
+IntelliJ → Maven → Jib → Docker Hub → kubectl → GKE → Test
+
+AUTOMATED FLOW:
+Git push → GitHub Runner → Maven → Jib → Docker Hub → GKE → Verify
+
+✅ GitHub Actions automates repetitive commands.
+✅ It creates a repeatable build and deployment process.
+✅ It records workflow results and logs.
+✅ It can stop deployment when tests fail.
+✅ It reduces manual mistakes.
+
+🟦 4. GITHUB ACTIONS TERMINOLOGY
+Understand these concepts before writing YAML.
+
+📌 WORKFLOW
+An automated process defined in a YAML file.
+Example: ecommerce-cicd.yml
+
+📌 EVENT / TRIGGER
+The activity that starts a workflow.
+Examples: push, pull_request, workflow_dispatch.
+
+📌 JOB
+A group of steps executed on a runner.
+Examples: build, test, publish, deploy.
+
+📌 RUNNER
+A machine that executes the job.
+Example: ubuntu-latest.
+This is a temporary GitHub-hosted Linux environment.
+It is NOT your Windows computer or a GKE Pod.
+
+📌 STEP
+One operation inside a job.
+Examples: checkout code, install Java, run Maven.
+
+📌 ACTION
+A reusable automation component.
+Examples:
+actions/checkout
+actions/setup-java
+google-github-actions/auth
+google-github-actions/get-gke-credentials
+
+📌 SECRET
+A protected value supplied to a workflow.
+Examples:
+DOCKERHUB_TOKEN
+GCP authentication credentials, if using key-based authentication.
+
+📌 ENVIRONMENT
+A deployment target with optional approvals and restrictions.
+Examples: development, staging, production.
+
+📌 ARTIFACT
+An output produced by a build.
+Examples: JAR file, test report, container image.
+
+📌 WORKFLOW RUN
+One execution of a workflow.
+
+HIERARCHY:
+Repository → Workflow → Jobs → Steps → Commands/Actions
+
+🟩 5. WHERE DO WE CREATE GITHUB ACTIONS?
+Inside the application Git repository:
+
+eCommerce/
+├── .github/
+│   └── workflows/
+│       └── ecommerce-cicd.yml
+├── APIGateWayService/
+│   └── pom.xml
+├── order-service/
+│   └── pom.xml
+├── inventory-service/
+│   └── pom.xml
+├── config-server/
+│   └── pom.xml
+└── k8s/
+    ├── api-gateway.yaml
+    ├── order-service.yaml
+    ├── inventory-service.yaml
+    └── config-server.yaml
+
+⚠️ This is an illustrative repository layout.
+Adjust paths to your actual Git repository.
+If your services are separate repositories, each can have its own workflow.
+
+IMPORTANT:
+.github/workflows/ is the special directory GitHub scans for workflows.
+
+🟧 6. OUR TARGET ECOMMERCE CI/CD ARCHITECTURE
+Developer → GitHub Repository → GitHub Actions Runner
+                                      |
+                                      v
+                             Maven Build + Tests
+                                      |
+                                      v
+                               Google Jib
+                                      |
+                                      v
+                                 Docker Hub
+                                      |
+                                      v
+                           Deployment Approval
+                                      |
+                                      v
+                              GKE Kubernetes
+                                      |
+                                      v
+                           Spring Boot Microservices
+
+GKE COMPONENTS:
+Ingress → API Gateway → Order Service → Inventory Service
+                         |                   |
+                         v                   v
+                      ordersdb           inventorydb
+
+SUPPORTING COMPONENTS:
+Config Server → Git configuration repository
+Kafka         → Messaging
+Zipkin        → Distributed tracing
+MySQL         → StatefulSet + PVC
+
+💡 GitHub Actions deploys the application.
+It does not replace Kubernetes, Docker Hub, Maven or Config Server.
+
+🟦 7. WHAT HAPPENS INTERNALLY AFTER A GIT PUSH?
+Suppose we modify:
+order-service/src/main/java/.../ProductsOpenFeignClient.java
+
+STEP 1:
+Developer commits and pushes code.
+
+STEP 2:
+GitHub detects a push event.
+
+STEP 3:
+GitHub checks .github/workflows/ for matching workflows.
+
+STEP 4:
+GitHub schedules a workflow run.
+
+STEP 5:
+A runner is allocated.
+
+STEP 6:
+The checkout action downloads the repository into the runner.
+
+STEP 7:
+Java and Maven are prepared.
+
+STEP 8:
+Maven compiles the application and runs tests.
+
+STEP 9:
+If tests pass, Jib creates a container image.
+
+STEP 10:
+Jib pushes the image to Docker Hub.
+
+STEP 11:
+An approved deployment job authenticates to Google Cloud.
+
+STEP 12:
+kubectl updates the Kubernetes Deployment.
+
+STEP 13:
+Kubernetes creates new Pods using the updated image.
+
+STEP 14:
+Readiness probes determine when the new Pods are ready.
+
+STEP 15:
+The workflow checks rollout status.
+
+COMPLETE FLOW:
+Push → Runner → Checkout → Java → Maven → Tests → Jib → Registry
+     → Approval → GKE Auth → kubectl → New Pods → Rollout Verification
+
+🔴 If tests fail, publishing/deployment should stop.
+🔴 If image publishing fails, deployment should stop.
+🔴 If rollout fails, the deployment job should report failure.
+
+🟨 8. WHY WE WILL USE JIB IN OUR PIPELINE
+We already learned three container-image approaches:
+1. Dockerfile + docker build + docker push
+2. Google Jib Maven plugin
+3. Spring Boot Buildpacks
+
+For our project, Jib is convenient because it can build and push
+Java container images without requiring a Docker daemon.
+
+Example:
+mvn -B -ntp clean verify
+mvn -B -ntp jib:build -Dimage=suprith0507/order-service:v5
+
+The first command validates the Maven project.
+The second creates and publishes the container image.
+
+IMPORTANT:
+If Jib is bound to Maven's package phase, the first command might
+already execute Jib.
+For a CI pipeline, configure Jib deliberately to avoid duplicate pushes.
+
+🔐 9. REQUIRED CREDENTIALS AND PERMISSIONS
+We need two independent authentication mechanisms.
+
+A. GITHUB ACTIONS → DOCKER HUB
+Used to publish container images.
+Create a Docker Hub access token.
+Store it in GitHub Actions secrets.
+
+Example repository secrets:
+DOCKERHUB_USERNAME = Docker Hub username
+DOCKERHUB_TOKEN    = Docker Hub access token
+
+Never commit passwords or tokens into YAML.
+
+B. GITHUB ACTIONS → GOOGLE CLOUD
+Used to deploy applications to GKE.
+
+Recommended:
+GitHub OIDC → Google Workload Identity Federation → Google Service Account
+
+WHY?
+It avoids storing a long-lived Google service-account JSON key in GitHub.
+
+GOOGLE CLOUD AUTHENTICATION FLOW:
+GitHub Runner → OIDC Identity → Google Trust Verification
+              → Short-Lived Credentials → GKE API
+
+ONE-TIME SETUP REQUIRED:
+1. Create a Google Cloud service account for deployment.
+2. Configure a Workload Identity Pool and Provider.
+3. Restrict trust to the intended GitHub repository/branch.
+4. Allow the GitHub identity to impersonate the service account.
+5. Grant only the required GKE access.
+6. Configure Kubernetes RBAC for the required namespace/resources.
+7. Store the provider resource name and service-account email
+   in GitHub repository variables.
+
+IMPORTANT:
+Google IAM access and Kubernetes RBAC are separate authorization layers.
+Successful Google authentication does not automatically permit
+modifying every Kubernetes Deployment.
+
+🟩 10. RECOMMENDED FIRST PIPELINE: ORDER SERVICE ONLY
+Do not automate every microservice immediately.
+Start with Order Service because we already debugged its Feign connection.
+
+OUR FIRST AUTOMATION:
+GitHub → Maven Tests → Jib → Docker Hub → Manual GKE Deployment
+
+WHY START SMALL?
+✅ Easier debugging.
+✅ Lower risk.
+✅ Fewer credentials and deployment changes.
+✅ We can verify the complete process before scaling it.
+
+🟦 11. EXAMPLE GITHUB ACTIONS WORKFLOW
+File: .github/workflows/order-service-cicd.yml
+
+This example assumes:
+- The repository contains an order-service/ Maven project.
+- The project already configures the Jib Maven plugin.
+- The Docker Hub repository exists.
+- GitHub Actions secrets/variables have been configured.
+- GKE authentication and namespace permissions are ready.
+- The Deployment order-service already exists.
+- The cluster is accessible to the GitHub-hosted runner.
+
+------------------- BEGIN WORKFLOW YAML -------------------
+name: Order Service CI-CD
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "order-service/**"
+      - ".github/workflows/order-service-cicd.yml"
+  push:
+    branches: [main]
+    paths:
+      - "order-service/**"
+      - ".github/workflows/order-service-cicd.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: Build and Test
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: order-service
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: order-service/pom.xml
+
+      - name: Compile and run tests
+        run: mvn -B -ntp clean verify
+
+  publish-image:
+    name: Publish Docker Image
+    needs: build-test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: order-service
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: order-service/pom.xml
+
+      - name: Build and push image using Jib
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          mvn -B -ntp compile jib:build \
+            -Dimage=suprith0507/order-service:${{ github.sha }} \
+            -Djib.to.auth.username="$DOCKERHUB_USERNAME" \
+            -Djib.to.auth.password="$DOCKERHUB_TOKEN"
+
+  deploy-gke:
+    name: Deploy to GKE
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: development
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: kubernetes-project-519016
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - name: Configure GKE credentials
+        uses: google-github-actions/get-gke-credentials@v3
+        with:
+          project_id: kubernetes-project-519016
+          cluster_name: ecommercecluster
+          location: europe-west2
+
+      - name: Deploy Order Service
+        run: |
+          kubectl -n default set image deployment/order-service \
+            order-service=suprith0507/order-service:${{ github.sha }}
+
+          kubectl -n default rollout status \
+            deployment/order-service --timeout=300s
+
+      - name: Verify Deployment
+        run: |
+          kubectl get pods -n default -l app=order-service
+-------------------- END WORKFLOW YAML --------------------
+
+⚠️ IMPORTANT CORRECTION BEFORE USING THIS WORKFLOW:
+The build-test and publish jobs above illustrate the stages.
+However, deploy-gke is a separate manual workflow invocation.
+On that invocation, github.sha refers to the selected workflow ref,
+which might not have a matching published image.
+
+For a reliable real pipeline, choose ONE of these approaches:
+A. Publish and deploy the same image within one approved workflow run.
+B. Supply a previously published image tag as a workflow_dispatch input.
+C. Promote an immutable image digest from a successful build artifact.
+
+Our recommended implementation is option B for your learning account.
+
+🟧 12. IMPROVED MANUAL DEPLOYMENT INPUT
+Instead of assuming an image exists for github.sha,
+configure a manual workflow input:
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Existing Docker Hub image tag to deploy"
+        required: true
+        type: string
+
+Then deploy:
+kubectl -n default set image deployment/order-service \
+  order-service=suprith0507/order-service:${{ inputs.image_tag }}
+
+Example:
+image_tag = 8c7d2f... (actual Git commit SHA used during publishing)
+
+This allows:
+1. CI publishes a specific image.
+2. You choose the image to deploy.
+3. GitHub Actions updates GKE.
+4. Kubernetes performs the rollout.
+
+⚠️ Treat the earlier full YAML as a teaching template.
+When implementing, use the corrected workflow_dispatch input
+and validate the final YAML before enabling deployment.
+
+🟪 13. WHAT DOES EACH IMPORTANT YAML PROPERTY MEAN?
+name:
+Display name of the workflow.
+
+on:
+Defines when the workflow runs.
+
+pull_request:
+Run CI when a pull request targets main.
+
+push:
+Run after code is pushed to main.
+
+workflow_dispatch:
+Allow manual execution from GitHub's Actions page.
+
+jobs:
+Defines independent units of work.
+
+runs-on: ubuntu-latest
+Runs the job on a GitHub-hosted Ubuntu runner.
+
+needs: build-test
+Publish job waits for successful build-test completion.
+
+uses: actions/checkout@v4
+Downloads repository source code.
+
+uses: actions/setup-java@v4
+Installs/configures the requested Java distribution.
+
+run:
+Executes shell commands.
+
+secrets:
+References protected GitHub Actions secrets.
+
+vars:
+References GitHub Actions configuration variables.
+
+environment: development
+Associates the deployment with the development environment.
+Approval protection must be configured separately.
+
+permissions:
+Controls permissions granted to the GitHub workflow token.
+
+github.sha:
+Commit SHA associated with the workflow run.
+
+🟦 14. HOW KUBERNETES DEPLOYMENT WORKS
+Suppose our current Deployment runs:
+suprith0507/order-service:v4
+
+GitHub Actions publishes:
+suprith0507/order-service:<commit-sha>
+
+Then executes:
+kubectl set image deployment/order-service ...
+
+Kubernetes Deployment controller:
+1. Detects Pod template image change.
+2. Creates a new ReplicaSet.
+3. Starts replacement Pods.
+4. Evaluates readiness.
+5. Gradually replaces old Pods.
+6. Reports rollout completion or failure.
+
+FLOW:
+GitHub Actions → Kubernetes API → Deployment → ReplicaSet → New Pods
+
+IMPORTANT:
+kubectl rollout status only monitors the rollout.
+kubectl set image actually changes the Deployment image.
+
+Useful verification commands:
+kubectl get deployments -n default
+kubectl get pods -n default
+kubectl describe deployment order-service -n default
+kubectl rollout status deployment/order-service -n default
+kubectl rollout history deployment/order-service -n default
+
+If a deployment fails, investigate before rolling back:
+kubectl describe pod <pod-name> -n default
+kubectl logs deployment/order-service -n default --tail=100
+
+🟩 15. HOW TO EXPAND TO ALL OUR MICROSERVICES
+After Order Service works, create separate workflows for:
+1. API Gateway
+2. Order Service
+3. Inventory Service
+4. Config Server
+
+Possible workflow names:
+.github/workflows/api-gateway-cicd.yml
+.github/workflows/order-service-cicd.yml
+.github/workflows/inventory-service-cicd.yml
+.github/workflows/config-server-cicd.yml
+
+Use path filters so unrelated changes do not rebuild every service.
+
+EXAMPLE:
+Change in inventory-service/ → Build Inventory Service only.
+Change in order-service/     → Build Order Service only.
+Change in APIGateWayService/ → Build API Gateway only.
+
+For a multi-module Maven repository, we can later use:
+mvn -pl order-service -am verify
+provided the parent Maven project defines the modules correctly.
+
+ADVANCED OPTION:
+Use a matrix build to build multiple services.
+But start with separate workflows while learning.
+
+🟨 16. WHAT ABOUT MYSQL, KAFKA AND ZIPKIN?
+These are infrastructure dependencies, not ordinary Java source builds.
+
+Recommended separation:
+APPLICATION PIPELINE:
+Java source → Tests → Container image → Deployment
+
+INFRASTRUCTURE PIPELINE:
+Kubernetes YAML / Helm → Validate → Approval → Apply
+
+MySQL:
+StatefulSet + Service + PVC + Secret
+
+Kafka:
+StatefulSet + Service + Persistent Storage
+
+Zipkin:
+Deployment + Service
+
+Config Server:
+Deployment + Service + Git-backed configuration
+
+IMPORTANT:
+Do not recreate databases or delete PVCs on every application deployment.
+Do not run destructive cleanup commands inside routine CI/CD workflows.
+
+🟪 17. WHAT ABOUT OUR CONFIG SERVER REPOSITORY?
+We already have centralized configuration stored in Git.
+
+Configuration changes and Java code changes are different.
+
+JAVA CODE CHANGE:
+Java → Maven → Jib → New Image → GKE Deployment
+
+CONFIGURATION CHANGE:
+Git Config Repository → Config Server → Config Client
+
+Some configuration changes require an application restart or refresh.
+They do not necessarily require rebuilding the Java image.
+
+EXAMPLE:
+Changing a Kubernetes Service hostname in Git configuration
+may require restarting the consuming application,
+but not rebuilding its Java source.
+
+This separation is one of the benefits of centralized configuration.
+
+🟥 18. SECURITY BEST PRACTICES
+✅ Store Docker Hub credentials in GitHub secrets.
+✅ Prefer Google Workload Identity Federation.
+✅ Restrict Google IAM permissions.
+✅ Restrict Kubernetes RBAC to required resources.
+✅ Protect the main branch.
+✅ Require tests before merging.
+✅ Require approval before GKE deployment.
+✅ Never print tokens or passwords in workflow logs.
+✅ Do not commit service-account JSON files.
+✅ Use versioned or commit-SHA image tags.
+✅ Avoid deploying arbitrary untrusted pull-request code.
+✅ Pin third-party actions to reviewed commit SHAs in production.
+✅ Keep JWT signing secrets outside Git.
+✅ Separate application deployment credentials from database secrets.
+
+🟧 19. COMMON CI/CD ERRORS AND THEIR CAUSES
+❌ Maven compilation failed
+→ Java compilation error or incompatible dependencies.
+
+❌ Tests failed
+→ Application behavior differs from test expectations.
+
+❌ Docker Hub authentication failed
+→ Invalid username, token or registry configuration.
+
+❌ Invalid image reference
+→ Repository name contains uppercase letters.
+We already experienced this with APIGateWayService.
+
+❌ ImagePullBackOff
+→ Missing image tag, private image or registry issue.
+
+❌ CrashLoopBackOff
+→ Application starts and repeatedly exits.
+
+❌ OOMKilled
+→ Container exceeds its memory limit.
+
+❌ GKE authentication denied
+→ Incorrect Workload Identity Federation or IAM configuration.
+
+❌ kubectl Forbidden
+→ Kubernetes RBAC does not permit the requested operation.
+
+❌ Rollout timed out
+→ New Pods did not become ready.
+
+❌ Ingress backend UNHEALTHY
+→ Load-balancer health check cannot successfully reach its endpoint.
+We already encountered this with the API Gateway.
+
+💡 CI/CD does not eliminate these errors.
+It makes them visible earlier and helps enforce consistent checks.
+
+🟩 20. COST CONTROL FOR OUR GKE TESTING ACCOUNT
+Our goal is to keep Google Cloud resources minimal.
+
+Recommended:
+✅ Run CI on GitHub without starting GKE workloads unnecessarily.
+✅ Publish images independently of deployment.
+✅ Deploy manually only when testing.
+✅ Delete test workloads and external LoadBalancers afterward.
+✅ Check persistent disks and PVCs.
+✅ Monitor Google Cloud billing.
+✅ Remember that keeping a GKE cluster may still incur charges.
+✅ Remember that GitHub-hosted Actions usage also has billing limits.
+
+IMPORTANT:
+A GitHub Actions runner is not a permanent GKE server.
+The workflow finishes after completing its jobs.
+
+🟦 21. HOW WE WILL IMPLEMENT THIS STEP BY STEP
+PHASE 1: CI FOUNDATION
+1. Confirm the eCommerce Git repository layout.
+2. Create .github/workflows/order-service-ci.yml.
+3. Configure Java 25.
+4. Run Maven compilation and tests.
+5. Push a test commit.
+6. Inspect the workflow logs.
+
+PHASE 2: IMAGE PUBLISHING
+7. Create Docker Hub access token.
+8. Add GitHub repository secrets.
+9. Configure Jib.
+10. Publish image tagged with commit SHA.
+11. Verify image exists in Docker Hub.
+
+PHASE 3: GKE DEPLOYMENT
+12. Create a Google Cloud deployment service account.
+13. Configure Workload Identity Federation.
+14. Grant required IAM and Kubernetes permissions.
+15. Configure GitHub development environment.
+16. Add manual deployment workflow.
+17. Select a previously published image tag.
+18. Update the Kubernetes Deployment.
+19. Verify rollout and readiness.
+
+PHASE 4: COMPLETE MICROSERVICES CI/CD
+20. Add Inventory Service workflow.
+21. Add API Gateway workflow.
+22. Add Config Server workflow.
+23. Introduce reusable workflows.
+24. Add deployment approvals and rollback procedures.
+25. Add automated smoke tests.
+
+══════════════════════════════════════════════════════════════════════════
+🏆 FINAL UNDERSTANDING
+══════════════════════════════════════════════════════════════════════════
+WITHOUT CI/CD:
+Developer manually builds, tests, pushes and deploys every change.
+
+WITH GITHUB ACTIONS:
+GitHub automatically runs the predefined build, test and publish jobs.
+Approved deployment workflows update GKE using controlled credentials.
+
+OUR TARGET:
+IntelliJ → GitHub → GitHub Actions → Maven → Jib → Docker Hub
+        → Approval → GKE → Kubernetes Pods → Verified Application
+
+🎯 THE BIGGEST LESSON:
+GitHub Actions is the automation engine.
+Maven builds and tests Java.
+Jib builds container images.
+Docker Hub stores images.
+Google Cloud authentication grants access.
+kubectl updates Kubernetes resources.
+GKE runs the application.
+Readiness probes and rollout checks help verify deployment health.
+
+Together, these tools form our CI/CD pipeline.
+══════════════════════════════════════════════════════════════════════════
+
+📚 Official references
+GitHub Actions fundamentals
+Google Cloud authentication for GitHub Actions
+GKE credentials action
+Google Jib Maven plugin
+
+My recommendation: Start with a CI-only workflow for Order Service, verify it works, then add Docker Hub publishing and finally GKE deployment. This keeps the learning process clear and avoids unnecessary cloud costs.

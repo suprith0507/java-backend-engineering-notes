@@ -1,0 +1,56 @@
+:: ==========================================
+:: ECOMMERCE GKE COMPLETE CLEANUP
+:: Project: kubernetes-project-519016
+:: Cluster: ecommercecluster
+:: Region: europe-west2
+:: Namespace: default
+:: ==========================================
+
+:: 1. Select GKE context
+kubectl config use-context gke_kubernetes-project-519016_europe-west2_ecommercecluster
+
+:: 2. Verify context
+kubectl config current-context
+
+:: 3. Delete Ingress / Load Balancer
+kubectl delete ingress myingress -n default --ignore-not-found --wait=true
+
+:: 4. Delete application Deployments
+kubectl delete deployment config-server api-gateway-service order-service inventory-service zipkin -n default --ignore-not-found
+
+:: 5. Delete MySQL and Kafka StatefulSets
+kubectl delete statefulset mystatefulset kafka -n default --ignore-not-found --wait=true
+
+:: 4. Delete MySQL and Kafka StatefulSets
+kubectl delete statefulset mystatefulset kafka -n default --ignore-not-found
+
+:: 5. Wait for MySQL and Kafka Pods to terminate
+kubectl wait --for=delete pod/mystatefulset-0 -n default --timeout=180s
+kubectl wait --for=delete pod/kafka-0 -n default --timeout=180s
+
+:: 6. Delete application Services
+kubectl delete service config-server api-gateway-service order-service inventory-service zipkin ecommerceheadlessservice -n default --ignore-not-found
+
+
+
+:: 7. Delete Kafka Service if present
+kubectl delete service kafka -n default --ignore-not-found
+
+:: 8. Delete ConfigMap
+kubectl delete configmap myconfigmap -n default --ignore-not-found
+
+:: 9. Delete Config Server Git Secret
+kubectl delete secret config-server-git-auth -n default --ignore-not-found
+
+:: 10. Delete MySQL and Kafka PVCs
+:: WARNING: STORED DATA WILL BE LOST
+kubectl delete pvc mysqldata-mystatefulset-0 kafka-data-kafka-0 -n default --ignore-not-found --wait=true
+
+:: 11. Verify remaining workloads
+kubectl get deployments,statefulsets,pods,services,ingresses,pvc -n default
+
+:: 12. Verify remaining PersistentVolumes
+kubectl get pv
+
+:: 13. Final resource check
+kubectl get all -n default

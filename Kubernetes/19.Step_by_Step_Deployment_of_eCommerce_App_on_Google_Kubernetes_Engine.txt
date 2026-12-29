@@ -919,4 +919,77 @@ API Gateway routing, JWT security and OpenFeign communication.
 
 The most important achievement was understanding WHY each problem
 occurred, not simply copying commands until the application worked.
+
+
+asas
 ══════════════════════════════════════════════════════════════════════════════
+# ============================================================
+# 🗑️ COMPLETE GKE ECOMMERCE RESOURCE CLEANUP
+# ============================================================
+# Project   : kubernetes-project-519016
+# Cluster   : ecommercecluster
+# Region    : europe-west2
+# Namespace : default
+# Cluster will NOT be deleted.
+# ============================================================
+
+# 🔵 1. SELECT THE CORRECT GKE CLUSTER
+kubectl config use-context gke_kubernetes-project-519016_europe-west2_ecommercecluster
+
+# 🔴 2. DELETE EXTERNAL LOADBALANCER SERVICE FIRST
+kubectl delete svc api-gateway-service -n default --ignore-not-found
+
+# 🟠 3. DELETE ALL APPLICATION DEPLOYMENTS
+kubectl delete deployment api-gateway-service order-service inventory-service config-server zipkin -n default --ignore-not-found
+
+# 🟡 4. DELETE ALL APPLICATION STATEFULSETS
+kubectl delete statefulset mystatefulset kafka -n default --ignore-not-found
+
+# 🟢 5. DELETE ALL INTERNAL APPLICATION SERVICES
+kubectl delete svc order-service inventory-service config-server zipkin ecommerceheadlessservice kafka -n default --ignore-not-found
+
+# 🔵 6. DELETE DIAGNOSTIC PODS
+kubectl delete pod dns-test -n default --ignore-not-found
+
+# 🔴 7. DELETE MYSQL AND KAFKA PERSISTENT VOLUME CLAIMS
+# WARNING: Permanent database/message data loss is possible.
+kubectl delete pvc kafka-data-kafka-0 mysqldata-mystatefulset-0 -n default --ignore-not-found
+
+# 🟣 8. VERIFY ALL APPLICATION WORKLOADS ARE REMOVED
+kubectl get all -n default
+
+# 🟣 9. VERIFY PERSISTENT VOLUME CLAIMS
+kubectl get pvc -n default
+
+# 🟣 10. VERIFY PERSISTENT VOLUMES
+kubectl get pv
+
+# 🟣 11. VERIFY NO EXTERNAL LOADBALANCERS REMAIN
+kubectl get svc -A
+
+# 🟣 12. CHECK FOR LEFTOVER GOOGLE CLOUD DISKS
+gcloud compute disks list --project=kubernetes-project-519016
+
+# 🟣 13. CHECK FOR LEFTOVER RESERVED EXTERNAL IP ADDRESSES
+gcloud compute addresses list --project=kubernetes-project-519016
+
+# 🟣 14. CHECK FOR LEFTOVER LOADBALANCER FORWARDING RULES
+gcloud compute forwarding-rules list --project=kubernetes-project-519016
+
+# ✅ 15. VERIFY GKE CLUSTER STILL EXISTS
+gcloud container clusters list --project=kubernetes-project-519016
+
+# ============================================================
+# ✅ EXPECTED FINAL STATE
+# ============================================================
+# GKE Cluster             : EXISTS
+# Application Deployments : DELETED
+# MySQL StatefulSet       : DELETED
+# Kafka StatefulSet       : DELETED
+# Application Services    : DELETED
+# External LoadBalancer   : DELETED
+# Diagnostic Pod          : DELETED
+# MySQL PVC               : DELETED
+# Kafka PVC               : DELETED
+# Kubernetes System Pods  : PRESERVED
+# ============================================================
