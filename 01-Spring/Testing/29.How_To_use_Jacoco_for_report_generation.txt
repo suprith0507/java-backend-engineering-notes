@@ -1,0 +1,627 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║ 🎯 JaCoCo (Java Code Coverage) COMPLETE GUIDE                             ║
+║ Java Code Coverage Library                                                ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+🔥 WHAT IS JACOCO?
+
+JaCoCo = Java Code Coverage
+
+Official Purpose:
+
+Measures how much of your source code is executed by your test cases.
+
+Without JaCoCo:
+
+Tests Run
+   ↓
+Pass ✅
+
+But
+
+Did they actually execute your code?
+Unknown ❌
+
+──────────────────────────────────────────────────────────────────────────────
+
+With JaCoCo:
+
+Tests Run
+   ↓
+Tracks Executed Code
+   ↓
+Calculates Coverage
+   ↓
+Generates Report
+
+════════════════════════════════════════════════════════════════════════════════
+🎯 WHY DO WE NEED JACOCO?
+════════════════════════════════════════════════════════════════════════════════
+
+Suppose:
+
+public int add(int a,int b){
+    return a+b;
+}
+
+public int divide(int a,int b){
+    return a/b;
+}
+
+Test:
+
+@Test
+void testAdd(){
+    add(10,20);
+}
+
+Result:
+
+add() covered ✅
+
+divide() not covered ❌
+
+JaCoCo tells us this.
+
+Without JaCoCo:
+
+You would never know.
+
+════════════════════════════════════════════════════════════════════════════════
+🏗️ WHAT DOES JACOCO MEASURE?
+════════════════════════════════════════════════════════════════════════════════
+
+1. Instruction Coverage
+
+2. Line Coverage
+
+3. Branch Coverage
+
+4. Method Coverage
+
+5. Class Coverage
+
+6. Complexity Coverage
+
+════════════════════════════════════════════════════════════════════════════════
+✅ 1. INSTRUCTION COVERAGE
+════════════════════════════════════════════════════════════════════════════════
+
+Checks:
+
+How many JVM instructions executed?
+
+Example
+
+public int add(int a,int b){
+    return a+b;
+}
+
+Result:
+
+100%
+
+if executed once.
+
+════════════════════════════════════════════════════════════════════════════════
+✅ 2. LINE COVERAGE
+════════════════════════════════════════════════════════════════════════════════
+
+Checks:
+
+How many source lines executed?
+
+Code:
+
+public int add(int a,int b){
+    return a+b;
+}
+
+Both lines executed
+
+Coverage:
+
+100%
+
+════════════════════════════════════════════════════════════════════════════════
+✅ 3. BRANCH COVERAGE
+════════════════════════════════════════════════════════════════════════════════
+
+Most Important Coverage
+
+Code:
+
+public String check(int age){
+
+    if(age>=18)
+        return "Adult";
+
+    return "Minor";
+}
+
+Paths:
+
+Branch 1
+
+age >=18
+
+Branch 2
+
+age <18
+
+Tests:
+
+check(20)
+
+Coverage
+
+50%
+
+because only one branch executed.
+
+Need:
+
+check(20)
+check(10)
+
+Coverage
+
+100%
+
+════════════════════════════════════════════════════════════════════════════════
+✅ 4. METHOD COVERAGE
+════════════════════════════════════════════════════════════════════════════════
+
+Code:
+
+save()
+update()
+delete()
+
+If only:
+
+save()
+
+executed
+
+Coverage:
+
+1/3 methods
+
+33%
+
+════════════════════════════════════════════════════════════════════════════════
+✅ 5. CLASS COVERAGE
+════════════════════════════════════════════════════════════════════════════════
+
+Classes
+
+CustomerService
+AccountService
+TransactionService
+
+Only CustomerService tested
+
+Coverage
+
+1/3
+
+33%
+
+════════════════════════════════════════════════════════════════════════════════
+🏦 BANKING APPLICATION EXAMPLE
+════════════════════════════════════════════════════════════════════════════════
+
+CustomerController
+      ✅
+
+CustomerService
+      ✅
+
+TransactionService
+      ❌
+
+AccountService
+      ❌
+
+Coverage Report:
+
+Controller ........ 100%
+CustomerService ... 90%
+AccountService .... 0%
+TransactionService. 0%
+
+════════════════════════════════════════════════════════════════════════════════
+🎨 COLOURS IN JACOCO REPORT
+════════════════════════════════════════════════════════════════════════════════
+
+🟩 Green
+
+Covered
+
+──────────────────────────────────────────────────────────────────────────────
+
+🟥 Red
+
+Not Covered
+
+──────────────────────────────────────────────────────────────────────────────
+
+🟨 Yellow
+
+Partially Covered
+(Missing Branches)
+
+════════════════════════════════════════════════════════════════════════════════
+🔥 HOW JACOCO WORKS INTERNALLY
+════════════════════════════════════════════════════════════════════════════════
+
+Source Code
+      ↓
+Compile
+      ↓
+JaCoCo Agent Injected
+      ↓
+Tracks Execution
+      ↓
+Exec File Created
+      ↓
+HTML/XML Report Generated
+
+════════════════════════════════════════════════════════════════════════════════
+🏗️ USING JACOCO IN INTELLIJ
+════════════════════════════════════════════════════════════════════════════════
+
+Method 1
+
+Run With Coverage
+
+Right Click Test Class
+       ↓
+Run 'CustomerServiceTest'
+       ↓
+Run With Coverage
+
+OR
+
+Ctrl + Shift + F10
+       ↓
+Run With Coverage
+
+════════════════════════════════════════════════════════════════════════════════
+✅ WHAT HAPPENS?
+════════════════════════════════════════════════════════════════════════════════
+
+Tests Run
+      ↓
+Coverage Collected
+      ↓
+Coverage Window Opens
+      ↓
+Source Code Highlighted
+
+Green
+
+Executed
+
+Red
+
+Not Executed
+
+Yellow
+
+Partial Branch Coverage
+
+════════════════════════════════════════════════════════════════════════════════
+🎯 INTELLIJ COVERAGE VIEW
+════════════════════════════════════════════════════════════════════════════════
+
+CustomerService
+
+85%
+
+CustomerController
+
+100%
+
+AccountService
+
+45%
+
+TransactionService
+
+0%
+
+Very useful during development.
+
+════════════════════════════════════════════════════════════════════════════════
+🏗️ PORTABLE JACOCO REPORT GENERATION
+════════════════════════════════════════════════════════════════════════════════
+
+Problem:
+
+IntelliJ Coverage
+
+❌ Local Only
+
+Cannot share.
+
+Need:
+
+✅ HTML Report
+✅ XML Report
+✅ CI/CD Integration
+
+════════════════════════════════════════════════════════════════════════════════
+🔥 MAVEN JACOCO PLUGIN
+════════════════════════════════════════════════════════════════════════════════
+
+Add
+
+<plugin>
+    <groupId>org.jacoco</groupId>
+    <artifactId>jacoco-maven-plugin</artifactId>
+    <version>0.8.13</version>
+
+    <executions>
+
+        <execution>
+            <goals>
+                <goal>prepare-agent</goal>
+            </goals>
+        </execution>
+
+        <execution>
+            <id>report</id>
+
+            <phase>test</phase>
+
+            <goals>
+                <goal>report</goal>
+            </goals>
+        </execution>
+
+    </executions>
+
+</plugin>
+
+════════════════════════════════════════════════════════════════════════════════
+🔥 GENERATE REPORT
+════════════════════════════════════════════════════════════════════════════════
+
+mvn clean test
+
+Flow
+
+Tests
+   ↓
+Coverage Collected
+   ↓
+HTML Report
+   ↓
+target/site/jacoco
+
+════════════════════════════════════════════════════════════════════════════════
+📁 GENERATED FILES
+════════════════════════════════════════════════════════════════════════════════
+
+target
+
+ └── site
+
+      └── jacoco
+
+           ├── index.html
+           ├── jacoco.xml
+           ├── jacoco.csv
+           └── package reports
+
+════════════════════════════════════════════════════════════════════════════════
+🔥 OPEN REPORT
+════════════════════════════════════════════════════════════════════════════════
+
+Open
+
+target/site/jacoco/index.html
+
+Browser Opens
+
+Coverage Dashboard
+
+──────────────────────────────────────────────────────────────────────────────
+
+Package
+
+Class
+
+Method
+
+Line
+
+Branch
+
+Coverage %
+
+════════════════════════════════════════════════════════════════════════════════
+🎯 EXAMPLE REPORT
+════════════════════════════════════════════════════════════════════════════════
+
+Class                    Coverage
+
+CustomerController        100%
+
+CustomerService            92%
+
+SecurityConfig             88%
+
+JWTAuthenticationFilter    73%
+
+CustomerRepository         95%
+
+════════════════════════════════════════════════════════════════════════════════
+🔥 FAIL BUILD WHEN COVERAGE LOW
+════════════════════════════════════════════════════════════════════════════════
+
+<execution>
+
+    <id>check</id>
+
+    <goals>
+        <goal>check</goal>
+    </goals>
+
+    <configuration>
+
+        <rules>
+
+            <rule>
+
+                <element>BUNDLE</element>
+
+                <limits>
+
+                    <limit>
+
+                        <counter>LINE</counter>
+
+                        <value>COVEREDRATIO</value>
+
+                        <minimum>0.80</minimum>
+
+                    </limit>
+
+                </limits>
+
+            </rule>
+
+        </rules>
+
+    </configuration>
+
+</execution>
+
+Meaning:
+
+Coverage < 80%
+
+Build Fails ❌
+
+Coverage ≥ 80%
+
+Build Passes ✅
+
+════════════════════════════════════════════════════════════════════════════════
+🚀 JACOCO IN CICD
+════════════════════════════════════════════════════════════════════════════════
+
+Developer
+      ↓
+Git Push
+      ↓
+Jenkins/GitHub Actions
+      ↓
+mvn clean test
+      ↓
+JaCoCo Report
+      ↓
+Coverage Published
+      ↓
+Quality Gate
+
+════════════════════════════════════════════════════════════════════════════════
+🎯 WHAT SHOULD BE TESTED FOR GOOD COVERAGE?
+════════════════════════════════════════════════════════════════════════════════
+
+Controllers ✅
+
+Services ✅
+
+Repositories ✅
+
+Security ✅
+
+JWT Filters ✅
+
+Exceptions ✅
+
+Validation ✅
+
+Branch Logic ✅
+
+──────────────────────────────────────────────────────────────────────────────
+
+Avoid Chasing 100%
+
+Bad Example
+
+DTO Coverage
+Entity Coverage
+Getter Coverage
+Setter Coverage
+
+Not useful.
+
+════════════════════════════════════════════════════════════════════════════════
+🏆 INDUSTRY TARGETS
+════════════════════════════════════════════════════════════════════════════════
+
+Line Coverage
+
+70%-80%
+    Good
+
+80%-90%
+    Very Good
+
+90%+
+    Excellent
+
+──────────────────────────────────────────────────────────────────────────────
+
+Branch Coverage
+
+70%+
+    Good
+
+80%+
+    Excellent
+
+════════════════════════════════════════════════════════════════════════════════
+🏆 INTERVIEW ANSWER
+════════════════════════════════════════════════════════════════════════════════
+
+JaCoCo is a Java Code Coverage tool that measures how much of the
+application code is executed by automated tests.
+
+It provides:
+
+✅ Line Coverage
+✅ Branch Coverage
+✅ Method Coverage
+✅ Class Coverage
+✅ Complexity Metrics
+
+It can be used:
+
+1. Directly inside IntelliJ via "Run With Coverage"
+2. Via Maven JaCoCo Plugin
+3. In Jenkins/GitHub Actions/SonarQube CI Pipelines
+
+Most teams use JaCoCo together with JUnit, Mockito and SonarQube
+to ensure important business logic, security flows, exception paths and
+controller/service/repository code are properly tested.
+
+Flow:
+
+JUnit Tests
+      ↓
+JaCoCo Agent
+      ↓
+Coverage Collection
+      ↓
+HTML/XML Report
+      ↓
+SonarQube / Jenkins / GitHub Actions
+      ↓
+Coverage Dashboard
+════════════════════════════════════════════════════════════════════════════════

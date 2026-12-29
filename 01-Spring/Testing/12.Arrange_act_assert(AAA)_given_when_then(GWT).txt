@@ -1,0 +1,187 @@
+🟦 ARRANGE - ACT - ASSERT (AAA PATTERN)
+═══════════════════════════════════════
+
+Most common structure used in Unit Testing.
+
+FLOW
+
+ARRANGE
+   │
+   ▼
+ACT
+   │
+   ▼
+ASSERT
+
+Meaning
+
+🟩 ARRANGE
+-----------
+Prepare test data and test objects.
+
+🟨 ACT
+-------
+Execute the functionality being tested.
+
+🟥 ASSERT
+----------
+Verify the result.
+
+Example
+
+@Test
+void shouldAddNumbers() {
+
+    // ARRANGE
+    int a = 2;
+    int b = 4;
+    Calculator calculator = new Calculator();
+
+    // ACT
+    int result = calculator.add(a,b);
+
+    // ASSERT
+    assertThat(result).isEqualTo(6);
+}
+
+Diagram
+
+Test
+ │
+ ▼
+Arrange Input
+ │
+ ▼
+Execute Method
+ │
+ ▼
+Validate Output
+
+═══════════════════════════════════════
+
+🟪 GIVEN - WHEN - THEN (BDD STYLE)
+═══════════════════════════════════════
+
+Same concept but expressed in business language.
+
+FLOW
+
+GIVEN
+   │
+   ▼
+WHEN
+   │
+   ▼
+THEN
+
+Meaning
+
+🟩 GIVEN
+----------
+Initial conditions.
+
+🟨 WHEN
+---------
+Action performed.
+
+🟥 THEN
+---------
+Expected outcome.
+
+Example
+
+@Test
+void shouldAddNumbers() {
+
+    // GIVEN
+    int a = 2;
+    int b = 4;
+    Calculator calculator = new Calculator();
+
+    // WHEN
+    int result = calculator.add(a,b);
+
+    // THEN
+    assertThat(result).isEqualTo(6);
+}
+
+Business Example
+
+Given Customer Has ₹10000
+When Customer Transfers ₹2000
+Then Balance Should Become ₹8000
+
+═══════════════════════════════════════
+
+AAA vs GWT MAPPING
+═══════════════════════════════════════
+
+┌─────────────────────┬─────────────────────┐
+│ AAA                 │ BDD                 │
+├─────────────────────┼─────────────────────┤
+│ Arrange             │ Given               │
+│ Act                 │ When                │
+│ Assert              │ Then                │
+└─────────────────────┴─────────────────────┘
+
+Mapping
+
+Arrange  = Given
+Act      = When
+Assert   = Then
+
+═══════════════════════════════════════
+
+SPRING BOOT SERVICE EXAMPLE
+═══════════════════════════════════════
+
+@Test
+void shouldWithdrawMoney() {
+
+    // GIVEN (ARRANGE)
+
+    Account account =
+            new Account(10000);
+
+    WithdrawalService service =
+            new WithdrawalService();
+
+    // WHEN (ACT)
+
+    int balance =
+        service.withdraw(account,2000);
+
+    // THEN (ASSERT)
+
+    assertThat(balance)
+           .isEqualTo(8000);
+
+    assertThat(balance)
+           .isPositive();
+}
+
+═══════════════════════════════════════
+
+INTERVIEW ANSWER
+═══════════════════════════════════════
+
+AAA Pattern
+
+Arrange → Prepare Inputs
+Act     → Execute Logic
+Assert  → Verify Result
+
+BDD Pattern
+
+Given → Initial State
+When  → Action
+Then  → Expected Behaviour
+
+Both are conceptually identical.
+
+Arrange = Given
+Act     = When
+Assert  = Then
+
+AAA is commonly used in Unit Testing.
+Given-When-Then is commonly used in BDD/Cucumber and business-readable tests.

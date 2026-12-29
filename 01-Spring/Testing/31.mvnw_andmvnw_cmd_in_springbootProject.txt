@@ -1,0 +1,284 @@
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩
+🔷 MAVEN WRAPPER (mvnw / mvnw.cmd) - COMPLETE EXPLANATION
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩
+
+📌 WHAT ARE mvnw AND mvnw.cmd ?
+
+They are Maven Wrapper scripts.
+
+Instead of requiring Maven to be installed globally on every machine,
+the project carries its own Maven launcher.
+
+Project Structure:
+
+SpringSecurity/
+│
+├── pom.xml
+│
+├── mvnw          🟢 Linux / Mac Shell Script
+│
+├── mvnw.cmd      🟢 Windows Batch Script
+│
+└── .mvn/
+    │
+    └── wrapper/
+        │
+        ├── maven-wrapper.properties
+        ├── maven-wrapper.jar
+        └── ...
+
+────────────────────────────────────────────────────────────────────
+
+🔷 NORMAL MAVEN APPROACH
+
+Developer Machine
+      │
+      ▼
+Maven Installed Manually
+      │
+      ▼
+mvn clean install
+
+Requirements:
+
+✅ Install Maven
+✅ Configure MAVEN_HOME
+✅ Add Maven to PATH
+✅ Same Maven Version Everywhere
+
+Problems:
+
+❌ Developer A → Maven 3.9.8
+❌ Developer B → Maven 3.8.6
+❌ CI/CD      → Maven 3.9.10
+
+Different versions may produce different results.
+
+────────────────────────────────────────────────────────────────────
+
+🔷 MAVEN WRAPPER APPROACH
+
+Developer Machine
+      │
+      ▼
+mvnw.cmd
+      │
+      ▼
+Wrapper Downloads Correct Maven
+      │
+      ▼
+Runs Build
+
+Requirements:
+
+✅ Java Installed
+✅ Project Contains Wrapper Files
+
+No Maven Installation Needed
+
+────────────────────────────────────────────────────────────────────
+
+🔷 INTERNAL FLOW
+
+When you run:
+
+.\mvnw.cmd clean install
+
+the following happens:
+
+┌──────────────────────┐
+│ .\mvnw.cmd           │
+└──────────┬───────────┘
+           │
+           ▼
+┌──────────────────────┐
+│ Read Wrapper Config  │
+│ (.mvn/wrapper/)      │
+└──────────┬───────────┘
+           │
+           ▼
+┌──────────────────────┐
+│ Required Maven       │
+│ Version Identified   │
+└──────────┬───────────┘
+           │
+           ▼
+┌──────────────────────┐
+│ Maven Present ?      │
+└───────┬───────┬──────┘
+        │Yes    │No
+        │       │
+        ▼       ▼
+     Run      Download
+     Maven    Maven
+        │       │
+        └───┬───┘
+            ▼
+┌──────────────────────┐
+│ Execute Build Goal   │
+└──────────────────────┘
+
+────────────────────────────────────────────────────────────────────
+
+🔷 WHAT VERSION DOES IT DOWNLOAD ?
+
+Check:
+
+.mvn/wrapper/maven-wrapper.properties
+
+Example:
+
+distributionUrl=https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.11/apache-maven-3.9.11-bin.zip
+
+This means:
+
+✅ Every developer uses Maven 3.9.11
+✅ Jenkins uses Maven 3.9.11
+✅ Azure DevOps uses Maven 3.9.11
+✅ GitHub Actions uses Maven 3.9.11
+
+Exactly the same version everywhere.
+
+────────────────────────────────────────────────────────────────────
+
+🔷 WHICH FILE SHOULD I USE ?
+
+WINDOWS
+
+Use:
+
+.\mvnw.cmd clean install
+.\mvnw.cmd test
+.\mvnw.cmd spring-boot:run
+.\mvnw.cmd dependency:tree
+
+LINUX / MAC
+
+Use:
+
+./mvnw clean install
+./mvnw test
+./mvnw spring-boot:run
+
+────────────────────────────────────────────────────────────────────
+
+🔷 COMMON COMMANDS
+
+Build Project
+
+.\mvnw.cmd clean install
+
+Only Compile
+
+.\mvnw.cmd compile
+
+Run Tests
+
+.\mvnw.cmd test
+
+Run Spring Boot Application
+
+.\mvnw.cmd spring-boot:run
+
+Dependency Tree
+
+.\mvnw.cmd dependency:tree
+
+Show Maven Version
+
+.\mvnw.cmd -version
+
+────────────────────────────────────────────────────────────────────
+
+🔷 WHY DID YOUR PROJECT WORK EARLIER ?
+
+Earlier you got:
+
+mvn : The term 'mvn' is not recognized
+
+Meaning:
+
+❌ Maven not installed globally
+OR
+❌ Maven not added to PATH
+
+But your project contains:
+
+✅ mvnw
+✅ mvnw.cmd
+
+Therefore:
+
+You DO NOT need to install Maven separately.
+
+Just use:
+
+.\mvnw.cmd clean install
+
+instead of
+
+mvn clean install
+
+────────────────────────────────────────────────────────────────────
+
+🔷 REAL WORLD TEAM EXAMPLE
+
+Developer A
+     │
+     ▼
+.\mvnw.cmd clean install
+     │
+     ▼
+Maven 3.9.11
+
+Developer B
+     │
+     ▼
+.\mvnw.cmd clean install
+     │
+     ▼
+Maven 3.9.11
+
+Jenkins Pipeline
+     │
+     ▼
+./mvnw clean install
+     │
+     ▼
+Maven 3.9.11
+
+GitHub Actions
+     │
+     ▼
+./mvnw clean install
+     │
+     ▼
+Maven 3.9.11
+
+Result:
+
+✅ Same Build
+✅ Same Plugins
+✅ Same Dependencies
+✅ No "Works on My Machine" Problems
+
+────────────────────────────────────────────────────────────────────
+
+🎯 INTERVIEW ANSWER
+
+"What is mvnw/mvnw.cmd?"
+
+mvnw and mvnw.cmd are Maven Wrapper scripts provided with a project.
+They automatically download and use the Maven version specified by
+the project, ensuring that all developers, CI/CD pipelines, and
+environments use the same Maven version without requiring Maven to be
+installed globally on the machine.
+
+mvnw      → Linux/Mac
+mvnw.cmd  → Windows
+
+Recommended command for your Spring Boot project:
+
+.\mvnw.cmd clean install
+.\mvnw.cmd test
+.\mvnw.cmd spring-boot:run

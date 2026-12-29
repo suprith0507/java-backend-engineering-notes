@@ -1,0 +1,594 @@
+╔══════════════════════════════════════════════════════════════════════════════════════════════╗
+║                     🚀 TESTCONTAINERS - COMPLETE STEP BY STEP GUIDE 🚀                     ║
+║               Spring Boot + JUnit + PostgreSQL + TestContainers                           ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════╝
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟦 WHY TESTCONTAINERS EXIST?
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Problem
+
+Developer Machine
+        │
+        ▼
+@DataJpaTest
+        │
+        ▼
+H2 Database
+        │
+        ▼
+Tests Pass ✅
+
+Production
+        │
+        ▼
+PostgreSQL
+        │
+        ▼
+Application Fails ❌
+
+Reason
+
+H2
+ ≠
+PostgreSQL
+
+H2
+ ≠
+MySQL
+
+H2
+ ≠
+Oracle
+
+Solution
+
+Test Against Real Database
+
+        │
+        ▼
+
+TestContainers
+
+        │
+        ▼
+
+Real PostgreSQL Running Inside Docker
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟩 WHAT ACTUALLY IS A TESTCONTAINER?
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+JUnit Test
+     │
+     ▼
+TestContainer
+     │
+     ▼
+Docker
+     │
+     ▼
+PostgreSQL Container
+     │
+     ▼
+Hibernate
+     │
+     ▼
+Repository
+
+Real Database Testing ✅
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟨 STEP-1 INSTALL DOCKER
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+TestContainers Requires:
+
+✅ Docker Desktop
+
+Verify
+
+docker --version
+
+Output
+
+Docker version 28.x.x
+
+Verify Docker Running
+
+docker ps
+
+If Docker Is Not Running
+
+❌ TestContainers Cannot Start
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟪 STEP-2 ADD DEPENDENCIES
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Spring Boot 3+
+
+<dependency>
+    <groupId>org.testcontainers</groupId>
+    <artifactId>junit-jupiter</artifactId>
+    <scope>test</scope>
+</dependency>
+
+<dependency>
+    <groupId>org.testcontainers</groupId>
+    <artifactId>postgresql</artifactId>
+    <scope>test</scope>
+</dependency>
+
+For MySQL
+
+<dependency>
+    <groupId>org.testcontainers</groupId>
+    <artifactId>mysql</artifactId>
+    <scope>test</scope>
+</dependency>
+
+For Oracle
+
+<dependency>
+    <groupId>org.testcontainers</groupId>
+    <artifactId>oracle-xe</artifactId>
+    <scope>test</scope>
+</dependency>
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟥 STEP-3 CREATE ENTITY
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+@Entity
+public class Customer {
+
+    @Id
+    @GeneratedValue
+    private Long id;
+
+    private String name;
+
+}
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟦 STEP-4 CREATE REPOSITORY
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+@Repository
+public interface CustomerRepository
+       extends JpaRepository<Customer,Long> {
+
+}
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟩 STEP-5 SIMPLE TESTCONTAINER (CLASSIC APPROACH)
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+@Testcontainers
+@DataJpaTest
+class CustomerRepositoryTest {
+
+    @Container
+    static PostgreSQLContainer<?> postgres =
+              new PostgreSQLContainer<>("postgres:17")
+                    .withDatabaseName("testdb")
+                    .withUsername("postgres")
+                    .withPassword("password");
+
+}
+
+What Happens?
+
+JUnit Starts
+      │
+      ▼
+Start Docker
+      │
+      ▼
+Pull postgres:17
+      │
+      ▼
+Start PostgreSQL
+      │
+      ▼
+Run Tests
+      │
+      ▼
+Destroy Container
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟨 STEP-6 CONNECT SPRING TO CONTAINER
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Before Spring Boot 3.1
+
+Need Dynamic Properties
+
+@Testcontainers
+@DataJpaTest
+class CustomerRepositoryTest {
+
+    @Container
+    static PostgreSQLContainer<?> postgres =
+          new PostgreSQLContainer<>("postgres:17");
+
+    @DynamicPropertySource
+    static void configureProperties(
+                DynamicPropertyRegistry registry){
+
+        registry.add(
+           "spring.datasource.url",
+           postgres::getJdbcUrl);
+
+        registry.add(
+           "spring.datasource.username",
+           postgres::getUsername);
+
+        registry.add(
+           "spring.datasource.password",
+           postgres::getPassword);
+    }
+}
+
+JUnit
+   │
+   ▼
+PostgreSQL Starts
+   │
+   ▼
+JDBC URL Generated
+   │
+   ▼
+Spring Datasource Created
+   │
+   ▼
+Repository Ready
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟪 STEP-7 MODERN SPRING BOOT 3.1+ WAY (BEST)
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Use @ServiceConnection
+
+@Testcontainers
+@DataJpaTest
+class CustomerRepositoryTest {
+
+    @Container
+
+    @ServiceConnection
+    static PostgreSQLContainer<?> postgres =
+           new PostgreSQLContainer<>("postgres:17");
+
+}
+
+That's It ✅
+
+No DynamicPropertySource
+
+No Manual URL Setup
+
+No Username Setup
+
+No Password Setup
+
+Spring Detects Container Automatically
+
+Diagram
+
+@Testcontainers
+       │
+       ▼
+Container Starts
+       │
+       ▼
+@ServiceConnection
+       │
+       ▼
+Auto Datasource
+       │
+       ▼
+Hibernate
+       │
+       ▼
+Repository
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟥 STEP-8 WRITE REPOSITORY TEST
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+@Testcontainers
+@DataJpaTest
+class CustomerRepositoryTest {
+
+    @Container
+
+    @ServiceConnection
+    static PostgreSQLContainer<?> postgres =
+            new PostgreSQLContainer<>("postgres:17");
+
+    @Autowired
+    CustomerRepository repository;
+
+    @Test
+    void shouldSaveCustomer() {
+
+        Customer customer =
+                 new Customer();
+
+        customer.setName("Suprith");
+
+        Customer saved =
+                repository.save(customer);
+
+        assertThat(saved.getId())
+                .isNotNull();
+    }
+}
+
+Flow
+
+JUnit
+   │
+   ▼
+Start PostgreSQL
+   │
+   ▼
+Start Spring Context
+   │
+   ▼
+Create Repository
+   │
+   ▼
+Save Entity
+   │
+   ▼
+Verify Data
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟦 STEP-9 USE WITH @SpringBootTest
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+When Full Application Testing Needed
+
+@Testcontainers
+@SpringBootTest
+class CustomerIntegrationTest {
+
+    @Container
+
+    @ServiceConnection
+    static PostgreSQLContainer<?> postgres =
+          new PostgreSQLContainer<>("postgres:17");
+
+}
+
+Execution
+
+Controller
+     │
+     ▼
+Service
+     │
+     ▼
+Repository
+     │
+     ▼
+PostgreSQL Container
+
+Entire Application Tested.
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟩 TESTCONTAINERS LIFECYCLE
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+JUnit Starts
+      │
+      ▼
+
+Create Container Object
+      │
+      ▼
+
+Pull Docker Image
+      │
+      ▼
+
+Start Container
+      │
+      ▼
+
+Create Database
+      │
+      ▼
+
+Spring Connects
+      │
+      ▼
+
+Run Tests
+      │
+      ▼
+
+Shutdown Container
+      │
+      ▼
+
+Cleanup
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟨 @DataJpaTest + TestContainer
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Best For
+
+✅ Repository Tests
+
+Loads
+
+Repository
+EntityManager
+Hibernate
+Datasource
+
+Only
+
+Fast ✅
+
+Diagram
+
+@DataJpaTest
+      │
+      ▼
+Repository
+      │
+      ▼
+PostgreSQL Container
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟥 @SpringBootTest + TestContainer
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Best For
+
+✅ Integration Tests
+
+Loads
+
+Controller
+Service
+Repository
+Security
+Cache
+Datasource
+
+Everything
+
+Diagram
+
+@SpringBootTest
+      │
+      ▼
+Full Spring Context
+      │
+      ▼
+PostgreSQL Container
+
+Slower But Complete
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟪 WHAT IS @AutoConfigureTestDatabase DOING HERE?
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Without
+
+@DataJpaTest
+      │
+      ▼
+Spring Replaces DB
+      │
+      ▼
+H2
+
+With
+
+@AutoConfigureTestDatabase(
+     replace = NONE
+)
+
+@DataJpaTest
+
+      │
+      ▼
+Do NOT Replace DB
+      │
+      ▼
+Use Container Database
+
+Example
+
+@DataJpaTest
+
+@AutoConfigureTestDatabase(
+    replace =
+    AutoConfigureTestDatabase.Replace.NONE
+)
+
+@Testcontainers
+
+class CustomerRepositoryTest {
+
+}
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🏆 ENTERPRISE RECOMMENDED APPROACH
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Repository Testing
+
+@DataJpaTest
++
+TestContainers
++
+PostgreSQL
+
+Controller Testing
+
+@WebMvcTest
+
+Service Testing
+
+Mockito
++
+JUnit
+
+Integration Testing
+
+@SpringBootTest
++
+TestContainers
+
+Production DB
+
+PostgreSQL
+
+Testing DB
+
+PostgreSQL Container
+
+Result
+
+✅ Same SQL Dialect
+✅ Same Constraints
+✅ Same Data Types
+✅ Same Index Behaviour
+✅ Same Production Behaviour
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🎯 MOST COMMON INTERVIEW QUESTION
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Q. Why use TestContainers instead of H2?
+
+A.
+
+H2 is NOT PostgreSQL/MySQL/Oracle.
+
+Many SQL features behave differently in H2.
+
+TestContainers starts a REAL PostgreSQL/MySQL/Oracle Docker container,
+allowing tests to run against the same database engine used in production,
+thereby increasing confidence and eliminating environment-specific bugs.
+
+Q. Best annotation for repository testing?
+
+A.
+
+@DataJpaTest +
+TestContainers +
+PostgreSQL
+
+This is currently considered the best practice for Spring Boot repository
+testing in modern enterprise applications.

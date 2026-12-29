@@ -1,0 +1,683 @@
+╔══════════════════════════════════════════════════════════════════════════════════════════════╗
+║                    🚀 SPRING BOOT TESTING DEEP DIVE GUIDE 🚀                               ║
+║         @SpringBootTest • @DataJpaTest • TestContainers • AutoConfigureDB                 ║
+╚══════════════════════════════════════════════════════════════════════════════════════════════╝
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟦 WHAT IS @SpringBootTest ?
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+@SpringBootTest is Spring Boot's MOST POWERFUL testing annotation.
+
+Purpose:
+────────
+
+Load the ENTIRE Spring Boot Application Context exactly like production.
+
+Example:
+
+@SpringBootTest
+class CustomerServiceTest {
+
+}
+
+When JUnit Starts
+        │
+        ▼
+SpringBootTest Starts
+        │
+        ▼
+Locate @SpringBootApplication
+        │
+        ▼
+Bootstraps Entire Spring Container
+        │
+        ▼
+Performs Component Scan
+        │
+        ▼
+Creates Beans
+        │
+        ▼
+Loads Configurations
+        │
+        ▼
+Loads Security
+        │
+        ▼
+Loads DataSource
+        │
+        ▼
+Loads Repositories
+        │
+        ▼
+Loads Services
+        │
+        ▼
+Loads Controllers
+        │
+        ▼
+Ready For Testing
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟩 WHAT ACTUALLY HAPPENS INTERNALLY?
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+@SpringBootTest
+       │
+       ▼
+Spring TestContext Framework
+       │
+       ▼
+SpringBootTestContextBootstrapper
+       │
+       ▼
+SpringApplication.run()
+       │
+       ▼
+Auto Configuration
+       │
+       ▼
+Bean Creation
+       │
+       ▼
+Dependency Injection
+       │
+       ▼
+Application Context Ready
+
+Spring creates almost everything:
+
+✅ Controllers
+✅ Services
+✅ Repositories
+✅ DataSource
+✅ Security Filters
+✅ Transaction Manager
+✅ Jackson
+✅ ModelMapper
+✅ Cache
+✅ Event Listeners
+✅ BeanPostProcessors
+✅ AutoConfigurations
+
+Essentially:
+
+Production Application
+          ≈
+@SpringBootTest Environment
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟨 EXAMPLE
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+@SpringBootTest
+class CustomerServiceTest {
+
+    @Autowired
+    CustomerService service;
+
+    @Test
+    void shouldGetCustomer(){
+
+        Customer customer =
+                service.getCustomer(1L);
+
+        assertThat(customer)
+               .isNotNull();
+    }
+}
+
+Real Service
+     │
+     ▼
+Real Repository
+     │
+     ▼
+Real Database
+
+Everything is real.
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟥 ADVANTAGES OF @SpringBootTest
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+✅ Tests complete application
+
+✅ Real dependency injection
+
+✅ Real transactional behavior
+
+✅ Real security configuration
+
+✅ High confidence
+
+✅ Production-like environment
+
+✅ End-to-end integration testing
+
+Diagram
+
+Controller
+    │
+    ▼
+Service
+    │
+    ▼
+Repository
+    │
+    ▼
+Database
+
+Entire flow tested.
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟪 DISADVANTAGES OF @SpringBootTest
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+❌ Slow Startup
+
+❌ Memory Heavy
+
+❌ Loads unused beans
+
+❌ Harder debugging
+
+❌ Slower CI/CD
+
+Example
+
+Repository Test
+
+Using:
+
+@SpringBootTest
+
+Loads:
+
+Controller ❌
+Security ❌
+Cache ❌
+Scheduler ❌
+
+Not Needed
+
+But Still Loaded
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🎯 WHEN TO USE @SpringBootTest
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Use For:
+
+✅ Integration Testing
+
+✅ Full Workflow Testing
+
+✅ Security Testing
+
+✅ Transaction Testing
+
+✅ End To End Components
+
+✅ Real Bean Validation
+
+Example:
+
+Login
+   ↓
+Security
+   ↓
+Service
+   ↓
+Repository
+   ↓
+Database
+
+Test Whole Flow
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+❌ WHEN NOT TO USE @SpringBootTest
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Not Recommended For:
+
+❌ Repository-Only Testing
+
+❌ Controller-Only Testing
+
+❌ Unit Testing
+
+❌ JSON Testing
+
+❌ Fast CI Pipeline Tests
+
+Because:
+
+Loads Entire Context
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🏆 BEST ANNOTATION FOR REPOSITORY TESTING
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Answer:
+
+✅ @DataJpaTest
+
+Not
+
+❌ @SpringBootTest
+
+Reason:
+
+Repository Testing Needs:
+
+Entity
+Repository
+EntityManager
+
+Only
+
+@DataJpaTest loads ONLY JPA-related beans.
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟦 WHAT IS @DataJpaTest ?
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+
+Test JPA Layer Only.
+
+Example:
+
+@DataJpaTest
+class CustomerRepositoryTest {
+
+}
+
+Loads:
+
+EntityManager
+Repositories
+Hibernate
+DataSource
+TransactionManager
+
+Does NOT Load:
+
+Controller ❌
+Service ❌
+Security ❌
+Cache ❌
+RestTemplate ❌
+
+Diagram
+
+@DataJpaTest
+
+          │
+          ▼
+
+     Repository
+          │
+          ▼
+
+      Hibernate
+          │
+          ▼
+
+       Database
+
+Only JPA Layer
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟩 WHAT HAPPENS INTERNALLY?
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+@DataJpaTest
+        │
+        ▼
+DataJpaTestContextBootstrapper
+        │
+        ▼
+Entity Scan
+        │
+        ▼
+Enable Repositories
+        │
+        ▼
+Configure DataSource
+        │
+        ▼
+Configure Hibernate
+        │
+        ▼
+Transactional Test
+
+Every Test:
+
+Begin Transaction
+       │
+       ▼
+Execute Test
+       │
+       ▼
+Rollback
+
+Automatically
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟨 DEFAULT DATABASE BEHAVIOUR
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+By Default:
+
+@DataJpaTest
+
+replaces:
+
+MySQL
+Postgres
+Oracle
+
+with
+
+H2 In Memory Database
+
+Diagram
+
+Production
+
+Repository
+   │
+   ▼
+MySQL
+
+Testing
+
+Repository
+   │
+   ▼
+H2
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟥 WHAT IS @AutoConfigureTestDatabase ?
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+
+Controls Database Replacement.
+
+Default:
+
+@DataJpaTest
+       │
+       ▼
+Database Replaced
+       │
+       ▼
+H2
+
+To Stop Replacement:
+
+@AutoConfigureTestDatabase(
+    replace = Replace.NONE
+)
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟪 WITH @DataJpaTest
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+@DataJpaTest
+@AutoConfigureTestDatabase(
+    replace = Replace.NONE
+)
+
+class CustomerRepositoryTest {
+}
+
+Result:
+
+Repository
+     │
+     ▼
+Real Hibernate
+     │
+     ▼
+Real MySQL
+
+Instead of H2
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟦 WITH @SpringBootTest
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+@SpringBootTest
+@AutoConfigureTestDatabase(
+    replace = Replace.NONE
+)
+
+class CustomerIntegrationTest{
+}
+
+Result:
+
+Entire Spring Context
+       │
+       ▼
+Uses Actual Database
+
+Useful With:
+
+MySQL
+Postgres
+Oracle
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🚀 WHAT ARE TESTCONTAINERS?
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Major Problem:
+
+H2 Database
+     ≠
+PostgreSQL
+
+H2 Database
+     ≠
+MySQL
+
+Production Bugs Appear
+
+Solution:
+
+✅ TestContainers
+
+Definition:
+
+TestContainers starts REAL Docker Containers for testing.
+
+Diagram
+
+JUnit
+   │
+   ▼
+TestContainers
+   │
+   ▼
+Docker Container
+   │
+   ▼
+PostgreSQL
+
+Real PostgreSQL!!!!
+
+Not H2
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟩 WHY TESTCONTAINERS?
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Without TestContainers
+
+Developer
+      │
+      ▼
+H2 Test Passes
+      │
+      ▼
+Deploy
+      │
+      ▼
+MySQL Error 😭
+
+With TestContainers
+
+Developer
+      │
+      ▼
+PostgreSQL Container
+      │
+      ▼
+Same As Production
+      │
+      ▼
+Reliable Tests ✅
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟨 TESTCONTAINER DEPENDENCIES
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+<dependency>
+    <groupId>org.testcontainers</groupId>
+    <artifactId>junit-jupiter</artifactId>
+</dependency>
+
+<dependency>
+    <groupId>org.testcontainers</groupId>
+    <artifactId>postgresql</artifactId>
+</dependency>
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟪 TESTCONTAINER CONFIGURATION
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+@Testcontainers
+@DataJpaTest
+@AutoConfigureTestDatabase(
+    replace = Replace.NONE
+)
+class CustomerRepositoryTest {
+
+    @Container
+    static PostgreSQLContainer<?> postgres =
+      new PostgreSQLContainer<>("postgres:17");
+
+}
+
+Execution
+
+JUnit
+   │
+   ▼
+Start Docker
+   │
+   ▼
+Start PostgreSQL
+   │
+   ▼
+Run Tests
+   │
+   ▼
+Stop PostgreSQL
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🟥 MODERN SPRING BOOT 3 WAY
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+@Testcontainers
+@DataJpaTest
+class CustomerRepositoryTest {
+
+    @ServiceConnection
+    @Container
+    static PostgreSQLContainer<?> postgres =
+        new PostgreSQLContainer<>("postgres:17");
+}
+
+Spring Boot Automatically:
+
+✅ Detects Container
+
+✅ Creates Datasource
+
+✅ Configures Hibernate
+
+✅ Connects Repository
+
+Very Little Configuration.
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🏆 WHICH ANNOTATION SHOULD I USE?
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Unit Testing
+────────────
+JUnit + Mockito
+
+Controller Testing
+──────────────────
+@WebMvcTest
+
+Repository Testing
+──────────────────
+@DataJpaTest ✅ BEST
+
+JSON Testing
+────────────
+@JsonTest
+
+REST Client Testing
+───────────────────
+@RestClientTest
+
+Full Application Testing
+────────────────────────
+@SpringBootTest
+
+Repository + Real Database
+──────────────────────────
+@DataJpaTest
++ TestContainers ✅ BEST
+
+══════════════════════════════════════════════════════════════════════════════════════════════
+🎯 ENTERPRISE RECOMMENDED APPROACH
+══════════════════════════════════════════════════════════════════════════════════════════════
+
+Unit Tests
+     │
+     ▼
+Mockito + JUnit
+
+Repository Tests
+     │
+     ▼
+@DataJpaTest
+     +
+TestContainers
+     +
+PostgreSQL
+
+Controller Tests
+     │
+     ▼
+@WebMvcTest
+
+Integration Tests
+     │
+     ▼
+@SpringBootTest
+
+This is the testing strategy used in most modern Spring Boot microservices and
+enterprise applications because it gives FAST tests, HIGH confidence, and REAL
+database validation without loading unnecessary Spring components.

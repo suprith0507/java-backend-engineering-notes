@@ -1,0 +1,481 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║ ⚔️ RestClient vs RestTestClient (Spring Boot 4.x)                         ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+Many developers get confused because the APIs look similar.
+
+RestClient
+    = Used by APPLICATION CODE
+
+RestTestClient
+    = Used by TEST CODE
+
+═══════════════════════════════════════════════════════════════════════════════
+🏗️ HIGH LEVEL DIFFERENCE
+═══════════════════════════════════════════════════════════════════════════════
+
+RestClient
+
+Your Service
+     ↓
+RestClient
+     ↓
+External API
+     ↓
+Receive Response
+     ↓
+Business Logic
+
+Example:
+    Calling Payment API
+    Calling Google API
+    Calling Internal Microservice
+
+──────────────────────────────────────────────────────────────────────────────
+
+RestTestClient
+
+Test Method
+      ↓
+RestTestClient
+      ↓
+Your Controller
+      ↓
+Your Service
+      ↓
+Your Repository
+      ↓
+Your Database
+      ↓
+Assertions
+
+Example:
+    Testing CustomerController
+
+═══════════════════════════════════════════════════════════════════════════════
+🔥 RESTCLIENT
+═══════════════════════════════════════════════════════════════════════════════
+
+Package:
+
+org.springframework.web.client.RestClient
+
+Purpose:
+
+✅ Production Code
+✅ Calling External APIs
+✅ Calling Internal Microservices
+
+Example:
+
+@Service
+class CustomerService {
+
+    private final RestClient restClient;
+
+    CustomerService(RestClient.Builder builder) {
+        this.restClient = builder.build();
+    }
+
+    public CustomerResponseDTO getCustomer() {
+
+        return restClient.get()
+                .uri("http://localhost:8080/api/customers/1")
+                .retrieve()
+                .body(CustomerResponseDTO.class);
+
+    }
+}
+
+Flow:
+
+CustomerService
+      ↓
+RestClient
+      ↓
+HTTP Request
+      ↓
+Another Application
+      ↓
+Response DTO
+
+═══════════════════════════════════════════════════════════════════════════════
+🔥 RESTTESTCLIENT
+═══════════════════════════════════════════════════════════════════════════════
+
+Package:
+
+org.springframework.test.web.servlet.client.RestTestClient
+
+Purpose:
+
+✅ Controller Testing
+✅ Integration Testing
+✅ Security Testing
+✅ Validation Testing
+✅ Exception Testing
+
+Example:
+
+@SpringBootTest
+@AutoConfigureRestTestClient
+
+class CustomerControllerTestIT {
+
+    @Autowired
+    RestTestClient restTestClient;
+
+}
+
+Flow:
+
+JUnit
+  ↓
+RestTestClient
+  ↓
+HTTP Request
+  ↓
+Controller
+  ↓
+Service
+  ↓
+Repository
+  ↓
+Database
+  ↓
+Assertions
+
+═══════════════════════════════════════════════════════════════════════════════
+⚡ GET REQUEST COMPARISON
+═══════════════════════════════════════════════════════════════════════════════
+
+🔵 RestClient
+
+CustomerResponseDTO customer =
+
+    restClient.get()
+            .uri("/customers/1")
+            .retrieve()
+            .body(CustomerResponseDTO.class);
+
+assert customer != null;
+
+──────────────────────────────────────────────────────────────────────────────
+
+🟢 RestTestClient
+
+restTestClient.get()
+        .uri("/customers/1")
+        .exchange()
+        .expectStatus().isOk()
+        .expectBody(CustomerResponseDTO.class)
+        .value(customer -> {
+
+            assertThat(customer.getCustomerId())
+                    .isEqualTo(1L);
+
+        });
+
+═══════════════════════════════════════════════════════════════════════════════
+⚡ RESPONSE PROCESSING
+═══════════════════════════════════════════════════════════════════════════════
+
+🔵 RestClient
+
+CustomerResponseDTO response =
+
+        restClient.get()
+                .uri("/customers/1")
+                .retrieve()
+                .body(CustomerResponseDTO.class);
+
+System.out.println(response.getUsername());
+
+Purpose:
+    Consume response
+
+──────────────────────────────────────────────────────────────────────────────
+
+🟢 RestTestClient
+
+restTestClient.get()
+        .uri("/customers/1")
+        .exchange()
+        .expectBody(CustomerResponseDTO.class)
+        .value(response -> {
+
+            assertThat(response.getUsername())
+                    .isEqualTo("suprith");
+
+        });
+
+Purpose:
+    Validate response
+
+═══════════════════════════════════════════════════════════════════════════════
+⚡ ERROR HANDLING
+═══════════════════════════════════════════════════════════════════════════════
+
+🔵 RestClient
+
+try {
+
+    CustomerResponseDTO customer =
+            restClient.get()
+            .uri("/customers/999")
+            .retrieve()
+            .body(CustomerResponseDTO.class);
+
+}
+catch(Exception ex) {
+
+    log.error("External API failed");
+
+}
+
+Purpose:
+    Handle failures
+
+──────────────────────────────────────────────────────────────────────────────
+
+🟢 RestTestClient
+
+restTestClient.get()
+        .uri("/customers/999")
+        .exchange()
+        .expectStatus()
+        .isNotFound();
+
+Purpose:
+    Verify failures
+
+═══════════════════════════════════════════════════════════════════════════════
+⚡ JSON PATH SUPPORT
+═══════════════════════════════════════════════════════════════════════════════
+
+🔵 RestClient
+
+❌ No built-in testing assertions
+
+Must manually deserialize
+
+──────────────────────────────────────────────────────────────────────────────
+
+🟢 RestTestClient
+
+✅ Built-in JsonPath Support
+
+.expectBody()
+.jsonPath("$.data[0].customerNumber")
+.isEqualTo("C123");
+
+═══════════════════════════════════════════════════════════════════════════════
+⚡ STATUS CODE ASSERTIONS
+═══════════════════════════════════════════════════════════════════════════════
+
+🔵 RestClient
+
+ResponseEntity<CustomerResponseDTO> response =
+
+        restClient.get()
+                .uri("/customers/1")
+                .retrieve()
+                .toEntity(CustomerResponseDTO.class);
+
+assertThat(response.getStatusCode().value())
+        .isEqualTo(200);
+
+──────────────────────────────────────────────────────────────────────────────
+
+🟢 RestTestClient
+
+.exchange()
+.expectStatus()
+.isOk();
+
+Cleaner 👍
+
+═══════════════════════════════════════════════════════════════════════════════
+⚡ HEADER ASSERTIONS
+═══════════════════════════════════════════════════════════════════════════════
+
+🔵 RestClient
+
+ResponseEntity<CustomerResponseDTO> response =
+        restClient.get()
+                .uri("/customers")
+                .retrieve()
+                .toEntity(CustomerResponseDTO.class);
+
+response.getHeaders();
+
+Manual verification
+
+──────────────────────────────────────────────────────────────────────────────
+
+🟢 RestTestClient
+
+.exchange()
+.expectHeader()
+.contentType("application/json");
+
+.exchange()
+.expectHeader()
+.exists("Authorization");
+
+═══════════════════════════════════════════════════════════════════════════════
+⚡ SECURITY TESTING
+═══════════════════════════════════════════════════════════════════════════════
+
+🔵 RestClient
+
+Possible
+
+But cumbersome
+
+Not intended for testing
+
+──────────────────────────────────────────────────────────────────────────────
+
+🟢 RestTestClient
+
+Designed for Security Testing
+
+.exchange()
+.expectStatus()
+.isUnauthorized();
+
+.exchange()
+.expectStatus()
+.isForbidden();
+
+═══════════════════════════════════════════════════════════════════════════════
+⚡ VALIDATION TESTING
+═══════════════════════════════════════════════════════════════════════════════
+
+🔵 RestClient
+
+Need manual parsing
+
+──────────────────────────────────────────────────────────────────────────────
+
+🟢 RestTestClient
+
+.exchange()
+.expectStatus()
+.isBadRequest()
+.expectBody()
+.jsonPath("$.error")
+.exists();
+
+═══════════════════════════════════════════════════════════════════════════════
+⚡ RETURN RESULT
+═══════════════════════════════════════════════════════════════════════════════
+
+🔵 RestClient
+
+CustomerResponseDTO response =
+        restClient.get()
+                .uri("/customers")
+                .retrieve()
+                .body(CustomerResponseDTO.class);
+
+──────────────────────────────────────────────────────────────────────────────
+
+🟢 RestTestClient
+
+CustomerResponseDTO response =
+
+        restTestClient.get()
+                .uri("/customers")
+                .exchange()
+                .expectBody(CustomerResponseDTO.class)
+                .returnResult()
+                .getResponseBody();
+
+═══════════════════════════════════════════════════════════════════════════════
+⚡ ASSERTION DSL
+═══════════════════════════════════════════════════════════════════════════════
+
+RestClient
+
+❌ No Assertion DSL
+
+Must write assertions separately
+
+──────────────────────────────────────────────────────────────────────────────
+
+RestTestClient
+
+✅ Fluent Assertion DSL
+
+.exchange()
+.expectStatus().isOk()
+.expectHeader().exists("Content-Type")
+.expectBody()
+.jsonPath("$.username")
+.isEqualTo("suprith");
+
+═══════════════════════════════════════════════════════════════════════════════
+🎯 REAL WORLD USAGE
+═══════════════════════════════════════════════════════════════════════════════
+
+Inside Service Layer
+
+@Service
+class PaymentService {
+
+    private RestClient restClient;
+
+}
+
+✅ Use RestClient
+
+──────────────────────────────────────────────────────────────────────────────
+
+Inside Controller Integration Tests
+
+@SpringBootTest
+@AutoConfigureRestTestClient
+
+class CustomerControllerTestIT {
+
+    @Autowired
+    RestTestClient restTestClient;
+
+}
+
+✅ Use RestTestClient
+
+═══════════════════════════════════════════════════════════════════════════════
+🏆 INTERVIEW ANSWER
+═══════════════════════════════════════════════════════════════════════════════
+
+RestClient
+----------
+Used by application code to call external/internal HTTP services.
+It consumes APIs.
+
+RestTestClient
+--------------
+Used by test code to test controllers and REST endpoints.
+It validates APIs.
+
+Simple Memory Trick:
+
+RestClient
+     ↓
+PRODUCTION
+     ↓
+Consume APIs
+
+RestTestClient
+     ↓
+TESTING
+     ↓
+Verify APIs
+
+RestClient = "Call Someone Else's API"
+
+RestTestClient = "Test My API"
+═══════════════════════════════════════════════════════════════════════════════

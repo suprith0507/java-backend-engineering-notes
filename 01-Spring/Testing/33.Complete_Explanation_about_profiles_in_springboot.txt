@@ -1,0 +1,579 @@
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩
+🔷 SPRING PROFILES - COMPLETE VISUAL GUIDE
+🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩
+
+══════════════════════════════════════════════════════════════════════
+🟦 WHAT IS A SPRING PROFILE?
+══════════════════════════════════════════════════════════════════════
+
+A Profile is an environment-specific configuration mechanism.
+
+Instead of creating:
+
+❌ Separate Application for DEV
+❌ Separate Application for TEST
+❌ Separate Application for PROD
+
+We create:
+
+✅ One Application
+✅ Multiple Configurations
+
+                           ┌──────────────┐
+                           │ DEV PROFILE  │
+                           └──────┬───────┘
+                                  │
+                                  ▼
+
+┌────────────────────────────────────────────────────────────┐
+│                  SPRING BOOT APPLICATION                   │
+└────────────────────────────────────────────────────────────┘
+
+                                  ▲
+                                  │
+                           ┌──────┴───────┐
+                           │ TEST PROFILE │
+                           └──────┬───────┘
+                                  │
+                                  ▼
+
+                           ┌──────────────┐
+                           │ PROD PROFILE │
+                           └──────────────┘
+
+══════════════════════════════════════════════════════════════════════
+🟦 WHY DO WE NEED PROFILES?
+══════════════════════════════════════════════════════════════════════
+
+DEV Environment
+
+🟢 Local Database
+🟢 DEBUG Logging
+🟢 Mock APIs
+
+TEST Environment
+
+🟡 Test Database
+🟡 INFO Logging
+🟡 Integration Testing APIs
+
+PROD Environment
+
+🔴 Production Database
+🔴 ERROR Logging
+🔴 Real APIs
+
+Without Profiles:
+
+┌─────────────────────────┐
+│ Manual Configuration    │
+│ Changes Before Deploy   │
+└─────────────┬───────────┘
+              │
+              ▼
+
+❌ Human Errors
+❌ Wrong Database Connection
+❌ Deploy Failures
+
+With Profiles:
+
+✅ Zero Code Changes
+✅ Environment Isolation
+✅ Safe Deployment
+
+══════════════════════════════════════════════════════════════════════
+🟦 WHAT IS @Profile?
+══════════════════════════════════════════════════════════════════════
+
+@Profile allows Spring to load a Bean only when a specific Profile
+is active.
+
+Example:
+
+```java
+@Service
+@Profile("dev")
+public class MockPaymentService implements PaymentService {
+}
+```
+
+```java
+@Service
+@Profile("prod")
+public class RealPaymentService implements PaymentService {
+}
+```
+
+When Active Profile = dev
+
+        Spring Boot
+              │
+              ▼
+
+      MockPaymentService
+
+              ✅ Loaded
+
+
+When Active Profile = prod
+
+        Spring Boot
+              │
+              ▼
+
+      RealPaymentService
+
+              ✅ Loaded
+
+══════════════════════════════════════════════════════════════════════
+🟦 COMMON @Profile EXPRESSIONS
+══════════════════════════════════════════════════════════════════════
+
+Only DEV
+
+```java
+@Profile("dev")
+```
+
+Only TEST
+
+```java
+@Profile("test")
+```
+
+Only PROD
+
+```java
+@Profile("prod")
+```
+
+DEV OR TEST
+
+```java
+@Profile({"dev","test"})
+```
+
+NOT PROD
+
+```java
+@Profile("!prod")
+```
+
+Meaning:
+
+DEV ✅
+TEST ✅
+UAT ✅
+PROD ❌
+
+══════════════════════════════════════════════════════════════════════
+🟦 PROFILE ACTIVATION METHODS
+══════════════════════════════════════════════════════════════════════
+
+METHOD 1
+application.properties
+
+```properties
+spring.profiles.active=dev
+```
+
+────────────────────────────────────────────────────────────────────
+
+METHOD 2
+JVM Argument
+
+```bash
+java -Dspring.profiles.active=dev -jar app.jar
+```
+
+────────────────────────────────────────────────────────────────────
+
+METHOD 3
+Command Line Argument
+
+```bash
+java -jar app.jar --spring.profiles.active=dev
+```
+
+────────────────────────────────────────────────────────────────────
+
+METHOD 4
+Maven
+
+```bash
+mvn spring-boot:run -Dspring-boot.run.profiles=dev
+```
+
+Using Maven Wrapper
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+```
+
+Windows
+
+```powershell
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
+```
+
+────────────────────────────────────────────────────────────────────
+
+METHOD 5
+Environment Variable
+
+Windows
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE="dev"
+```
+
+Linux
+
+```bash
+export SPRING_PROFILES_ACTIVE=dev
+```
+
+────────────────────────────────────────────────────────────────────
+
+METHOD 6
+IntelliJ IDEA
+
+Run Configurations
+
+VM Options
+
+```text
+-Dspring.profiles.active=dev
+```
+
+Program Arguments
+
+```text
+--spring.profiles.active=dev
+```
+
+══════════════════════════════════════════════════════════════════════
+🟦 WHAT IS application.properties?
+══════════════════════════════════════════════════════════════════════
+
+Default Spring Boot Configuration File
+
+Location:
+
+```text
+src/main/resources/
+        │
+        ▼
+application.properties
+```
+
+Example:
+
+```properties
+server.port=8080
+
+spring.datasource.url=jdbc:mysql://localhost:3306/db
+
+logging.level.root=INFO
+```
+
+Spring automatically loads it during startup.
+
+══════════════════════════════════════════════════════════════════════
+🟦 PROFILE SPECIFIC FILES
+══════════════════════════════════════════════════════════════════════
+
+```text
+src/main/resources
+
+│
+├── application.properties
+│
+├── application-dev.properties
+│
+├── application-test.properties
+│
+├── application-uat.properties
+│
+└── application-prod.properties
+```
+
+Purpose:
+
+application.properties
+      │
+      ▼
+Common Configuration
+
+application-dev.properties
+      │
+      ▼
+DEV Overrides
+
+application-test.properties
+      │
+      ▼
+TEST Overrides
+
+application-prod.properties
+      │
+      ▼
+PROD Overrides
+
+══════════════════════════════════════════════════════════════════════
+🟦 WHICH FILE LOADS FIRST?
+══════════════════════════════════════════════════════════════════════
+
+Suppose:
+
+```properties
+spring.profiles.active=dev
+```
+
+Loading Sequence:
+
+┌──────────────────────────────┐
+│ application.properties       │
+└───────────────┬──────────────┘
+                │
+                ▼
+
+┌──────────────────────────────┐
+│ application-dev.properties   │
+└───────────────┬──────────────┘
+                │
+                ▼
+
+┌──────────────────────────────┐
+│ Final Spring Environment     │
+└──────────────────────────────┘
+
+Important Rule:
+
+🟢 application.properties ALWAYS loads first
+
+🟢 application-{profile}.properties loads second
+
+══════════════════════════════════════════════════════════════════════
+🟦 PROPERTY OVERRIDE EXAMPLE
+══════════════════════════════════════════════════════════════════════
+
+application.properties
+
+```properties
+server.port=8080
+
+logging.level.root=INFO
+
+app.name=DefaultName
+```
+
+application-dev.properties
+
+```properties
+server.port=9090
+
+app.name=DevName
+```
+
+Spring Boot creates:
+
+```properties
+server.port=9090
+
+logging.level.root=INFO
+
+app.name=DevName
+```
+
+Explanation:
+
+server.port
+
+8080 ❌
+
+9090 ✅
+
+because DEV overrides DEFAULT
+
+────────────────────────────────────────────────────────────────────
+
+app.name
+
+DefaultName ❌
+
+DevName ✅
+
+because DEV overrides DEFAULT
+
+────────────────────────────────────────────────────────────────────
+
+logging.level.root
+
+INFO ✅
+
+because DEV does not define it
+
+══════════════════════════════════════════════════════════════════════
+🟦 MULTIPLE ACTIVE PROFILES
+══════════════════════════════════════════════════════════════════════
+
+```properties
+spring.profiles.active=dev,test
+```
+
+Loading Flow:
+
+┌──────────────────────────────┐
+│ application.properties       │
+└───────────────┬──────────────┘
+                │
+                ▼
+
+┌──────────────────────────────┐
+│ application-dev.properties   │
+└───────────────┬──────────────┘
+                │
+                ▼
+
+┌──────────────────────────────┐
+│ application-test.properties  │
+└───────────────┬──────────────┘
+                │
+                ▼
+
+┌──────────────────────────────┐
+│ Final Environment            │
+└──────────────────────────────┘
+
+LAST PROFILE WINS
+
+Example:
+
+application-dev.properties
+
+```properties
+server.port=9090
+```
+
+application-test.properties
+
+```properties
+server.port=7070
+```
+
+Final Value:
+
+```properties
+server.port=7070
+```
+
+✅ TEST loaded last
+
+✅ TEST overrides DEV
+
+══════════════════════════════════════════════════════════════════════
+🟦 PROPERTY PRIORITY (INTERVIEW FAVOURITE)
+══════════════════════════════════════════════════════════════════════
+
+Highest Priority
+      ▲
+      │
+      │ 🟢 Command Line Arguments
+      │
+      │ 🟢 JVM Arguments
+      │
+      │ 🟢 Environment Variables
+      │
+      │ 🟢 application-profile.properties
+      │
+      │ 🟢 application.properties
+      │
+      ▼
+
+Lowest Priority
+
+Example:
+
+application.properties
+
+```properties
+server.port=8080
+```
+
+Environment Variable
+
+```text
+SERVER_PORT=9090
+```
+
+Command Line
+
+```bash
+--server.port=7070
+```
+
+Final:
+
+```text
+7070
+```
+
+Reason:
+
+Command Line > Environment Variable > Properties File
+
+══════════════════════════════════════════════════════════════════════
+🟦 COMPLETE STARTUP FLOW
+══════════════════════════════════════════════════════════════════════
+
+Application Startup
+        │
+        ▼
+╔════════════════════════════╗
+║ application.properties    ║
+╚══════════════╤═════════════╝
+               │
+               ▼
+
+╔════════════════════════════╗
+║ Active Profile Found?     ║
+╚═══════╤══════════════╤═════╝
+        │ NO           │ YES
+        ▼              ▼
+
+Use Default      Load Profile File
+Properties             │
+                        ▼
+
+             ╔══════════════════════╗
+             ║ application-dev.prop ║
+             ╚══════════╤═══════════╝
+                        │
+                        ▼
+
+             Merge Properties
+                        │
+                        ▼
+
+                Create Beans
+                        │
+                        ▼
+
+              Start Application
+
+══════════════════════════════════════════════════════════════════════
+🟦 30 SECOND INTERVIEW ANSWER
+══════════════════════════════════════════════════════════════════════
+
+A Spring Profile is a mechanism for managing environment-specific
+configuration and bean definitions. It allows the same application
+to run in different environments such as DEV, TEST, UAT and PROD
+without changing code. Spring first loads application.properties and
+then loads application-{profile}.properties for the active profile.
+Properties in the profile-specific file override those in the default
+file. Profiles can be activated using application.properties,
+environment variables, JVM arguments, Maven commands, command-line
+arguments, or IDE run configurations. @Profile is used to load
+specific beans only when matching profiles are active.

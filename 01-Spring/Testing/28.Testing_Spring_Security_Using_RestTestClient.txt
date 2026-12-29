@@ -1,0 +1,561 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║ 🔐 SPRING SECURITY TESTING COMPLETE GUIDE                                 ║
+║ AUTHENTICATION + AUTHORIZATION + JWT + FILTERS + EXCEPTIONS              ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+🎯 GOAL
+
+Verify:
+
+✅ Authentication
+✅ Authorization
+✅ JWT Validation
+✅ Security Filter Chain
+✅ AuthenticationEntryPoint
+✅ AccessDeniedHandler
+✅ @PreAuthorize
+✅ Public Endpoints
+✅ Protected Endpoints
+
+──────────────────────────────────────────────────────────────────────────────
+🏗️ SECURITY FLOW
+──────────────────────────────────────────────────────────────────────────────
+
+HTTP Request
+      ↓
+JWTAuthenticationFilter
+      ↓
+Authentication
+      ↓
+SecurityContext
+      ↓
+AuthorizationFilter
+      ↓
+@PreAuthorize
+      ↓
+Controller
+
+What we test:
+
+      ↑
+      │
+      └────── Security Tests
+
+════════════════════════════════════════════════════════════════════════════════
+🔥 TEST #1 PUBLIC ENDPOINT
+════════════════════════════════════════════════════════════════════════════════
+
+Security Config
+
+.requestMatchers("/auth/**")
+.permitAll()
+
+Test
+
+@Test
+void shouldAccessPublicEndpoint() {
+
+    restTestClient.get()
+            .uri("/auth/login")
+            .exchange()
+            .expectStatus()
+            .isOk();
+
+}
+
+Verify:
+
+✅ permitAll()
+works
+
+──────────────────────────────────────────────────────────────────────────────
+
+Flow
+
+Request
+   ↓
+Authentication Skipped
+   ↓
+Controller
+   ↓
+200 OK
+
+════════════════════════════════════════════════════════════════════════════════
+🔥 TEST #2 PROTECTED ENDPOINT WITHOUT JWT
+════════════════════════════════════════════════════════════════════════════════
+
+Security Config
+
+.anyRequest()
+.authenticated()
+
+Test
+
+@Test
+void shouldReturn401WithoutJwt() {
+
+    restTestClient.get()
+            .uri("/customers")
+            .exchange()
+            .expectStatus()
+            .isUnauthorized();
+
+}
+
+Verify
+
+✅ Authentication Required
+
+──────────────────────────────────────────────────────────────────────────────
+
+Flow
+
+No JWT
+   ↓
+JWT Filter
+   ↓
+Authentication Failed
+   ↓
+AuthenticationEntryPoint
+   ↓
+401
+
+════════════════════════════════════════════════════════════════════════════════
+🔥 TEST #3 VALID JWT
+════════════════════════════════════════════════════════════════════════════════
+
+@Test
+void shouldAllowAuthenticatedUser() {
+
+    String token = generateValidJwt();
+
+    restTestClient.get()
+            .uri("/customers")
+            .header(
+                    HttpHeaders.AUTHORIZATION,
+                    "Bearer " + token
+            )
+            .exchange()
+            .expectStatus()
+            .isOk();
+
+}
+
+Verify
+
+✅ Authentication Success
+
+──────────────────────────────────────────────────────────────────────────────
+
+Flow
+
+JWT
+ ↓
+JWT Filter
+ ↓
+Authentication
+ ↓
+SecurityContext
+ ↓
+Controller
+ ↓
+200
+
+════════════════════════════════════════════════════════════════════════════════
+🔥 TEST #4 INVALID JWT
+════════════════════════════════════════════════════════════════════════════════
+
+@Test
+void shouldRejectInvalidJwt() {
+
+    restTestClient.get()
+            .uri("/customers")
+            .header(
+                    HttpHeaders.AUTHORIZATION,
+                    "Bearer INVALID_TOKEN"
+            )
+            .exchange()
+            .expectStatus()
+            .isUnauthorized();
+
+}
+
+Verify
+
+✅ Invalid Token Handling
+
+════════════════════════════════════════════════════════════════════════════════
+🔥 TEST #5 EXPIRED JWT
+════════════════════════════════════════════════════════════════════════════════
+
+@Test
+void shouldRejectExpiredJwt() {
+
+    String expiredToken = createExpiredToken();
+
+    restTestClient.get()
+            .uri("/customers")
+            .header(
+                    HttpHeaders.AUTHORIZATION,
+                    "Bearer " + expiredToken
+            )
+            .exchange()
+            .expectStatus()
+            .isUnauthorized();
+
+}
+
+Verify
+
+✅ JwtExpiredException Handling
+✅ AuthenticationEntryPoint
+
+════════════════════════════════════════════════════════════════════════════════
+🔥 TEST #6 ROLE BASED ACCESS
+════════════════════════════════════════════════════════════════════════════════
+
+Security Config
+
+.requestMatchers("/admin/**")
+.hasRole("ADMIN")
+
+──────────────────────────────────────────────────────────────────────────────
+
+ADMIN TOKEN
+
+@Test
+void adminShouldAccessAdminEndpoint() {
+
+    String adminToken = generateAdminToken();
+
+    restTestClient.get()
+            .uri("/admin/customers")
+            .header(
+                    HttpHeaders.AUTHORIZATION,
+                    "Bearer " + adminToken
+            )
+            .exchange()
+            .expectStatus()
+            .isOk();
+
+}
+
+Verify
+
+✅ Role Access Granted
+
+════════════════════════════════════════════════════════════════════════════════
+🔥 TEST #7 USER ACCESSING ADMIN API
+════════════════════════════════════════════════════════════════════════════════
+
+@Test
+void userShouldNotAccessAdminEndpoint() {
+
+    String userToken = generateUserToken();
+
+    restTestClient.get()
+            .uri("/admin/customers")
+            .header(
+                    HttpHeaders.AUTHORIZATION,
+                    "Bearer " + userToken
+            )
+            .exchange()
+            .expectStatus()
+            .isForbidden();
+
+}
+
+Verify
+
+✅ AccessDeniedHandler
+
+──────────────────────────────────────────────────────────────────────────────
+
+Flow
+
+USER
+ ↓
+AuthorizationFilter
+ ↓
+ROLE_ADMIN Required
+ ↓
+AccessDeniedHandler
+ ↓
+403
+
+════════════════════════════════════════════════════════════════════════════════
+🔥 TEST #8 AUTHORITY TESTING
+════════════════════════════════════════════════════════════════════════════════
+
+Security Config
+
+.requestMatchers("/transactions")
+.hasAuthority("CAN_VIEW_TRANSACTION")
+
+Test
+
+@Test
+void shouldAllowAuthority() {
+
+    String token = generateTokenWithAuthority();
+
+    restTestClient.get()
+            .uri("/transactions")
+            .header(
+                    HttpHeaders.AUTHORIZATION,
+                    "Bearer " + token
+            )
+            .exchange()
+            .expectStatus()
+            .isOk();
+
+}
+
+════════════════════════════════════════════════════════════════════════════════
+🔥 TEST #9 @PreAuthorize TESTING
+════════════════════════════════════════════════════════════════════════════════
+
+Method
+
+@PreAuthorize("hasRole('ADMIN')")
+public CustomerResponseDTO getById(Long id)
+
+──────────────────────────────────────────────────────────────────────────────
+
+TEST SUCCESS
+
+@Test
+void shouldAllowAdmin() {
+
+    String token = generateAdminToken();
+
+    restTestClient.get()
+            .uri("/customers/1")
+            .header(
+                    HttpHeaders.AUTHORIZATION,
+                    "Bearer " + token
+            )
+            .exchange()
+            .expectStatus()
+            .isOk();
+
+}
+
+──────────────────────────────────────────────────────────────────────────────
+
+TEST FAILURE
+
+@Test
+void shouldRejectUserRole() {
+
+    String token = generateUserToken();
+
+    restTestClient.get()
+            .uri("/customers/1")
+            .header(
+                    HttpHeaders.AUTHORIZATION,
+                    "Bearer " + token
+            )
+            .exchange()
+            .expectStatus()
+            .isForbidden();
+
+}
+
+════════════════════════════════════════════════════════════════════════════════
+🔥 TEST #10 ACCESS DENIED RESPONSE BODY
+════════════════════════════════════════════════════════════════════════════════
+
+if CustomAccessDeniedHandler returns:
+
+{
+  "message":"Access Denied"
+}
+
+Test
+
+.exchange()
+.expectStatus()
+.isForbidden()
+.expectBody()
+.jsonPath("$.message")
+.isEqualTo("Access Denied");
+
+════════════════════════════════════════════════════════════════════════════════
+🔥 TEST #11 AUTHENTICATION ENTRY POINT
+════════════════════════════════════════════════════════════════════════════════
+
+Custom Entry Point
+
+{
+  "message":"Authentication Required"
+}
+
+Test
+
+.exchange()
+.expectStatus()
+.isUnauthorized()
+.expectBody()
+.jsonPath("$.message")
+.isEqualTo(
+        "Authentication Required"
+);
+
+════════════════════════════════════════════════════════════════════════════════
+🔥 TEST #12 SECURITY HEADERS
+════════════════════════════════════════════════════════════════════════════════
+
+.exchange()
+.expectHeader()
+.exists("X-Content-Type-Options");
+
+──────────────────────────────────────────────────────────────────────────────
+
+.exchange()
+.expectHeader()
+.exists("X-Frame-Options");
+
+──────────────────────────────────────────────────────────────────────────────
+
+.exchange()
+.expectHeader()
+.exists("Cache-Control");
+
+════════════════════════════════════════════════════════════════════════════════
+🔥 TEST #13 VERIFY SECURITY CONTEXT CREATED
+════════════════════════════════════════════════════════════════════════════════
+
+JWT
+ ↓
+Filter
+ ↓
+SecurityContextHolder
+ ↓
+Authorization
+
+Indirect Verification:
+
+Authenticated User
+      ↓
+Protected Endpoint
+      ↓
+200
+
+means SecurityContext exists.
+
+════════════════════════════════════════════════════════════════════════════════
+🔥 TEST #14 JWT FILTER UNIT TEST
+════════════════════════════════════════════════════════════════════════════════
+
+@ExtendWith(MockitoExtension.class)
+
+class JWTAuthenticationFilterTest {
+
+    @InjectMocks
+    JWTAuthenticationFilter filter;
+
+    @Mock
+    JWTService jwtService;
+
+}
+
+Verify:
+
+✅ token extraction
+✅ token validation
+✅ user loading
+✅ security context population
+
+════════════════════════════════════════════════════════════════════════════════
+🔥 TEST #15 SECURITY CONFIG TESTING
+════════════════════════════════════════════════════════════════════════════════
+
+DON'T TEST
+
+@Bean
+SecurityFilterChain securityFilterChain()
+
+Directly
+
+❌
+
+Instead Test
+
+✅ Public APIs
+✅ Protected APIs
+✅ Roles
+✅ Authorities
+✅ JWT
+✅ Exception Handling
+
+Because:
+
+If these work
+
+SecurityFilterChain works
+
+════════════════════════════════════════════════════════════════════════════════
+🏦 BANK APPLICATION EXAMPLE
+════════════════════════════════════════════════════════════════════════════════
+
+Endpoint                          Expected
+
+/auth/login                       200
+
+/customers                        401
+
+/customers + JWT                  200
+
+/admin/customers + USER           403
+
+/admin/customers + ADMIN          200
+
+/transactions + VIEW_AUTHORITY    200
+
+/transactions no authority        403
+
+invalid token                     401
+
+expired token                     401
+
+════════════════════════════════════════════════════════════════════════════════
+🎯 COMPLETE SECURITY TEST COVERAGE
+════════════════════════════════════════════════════════════════════════════════
+
+JWTAuthenticationFilter          ✅
+AuthenticationManager            ✅
+UserDetailsService               ✅
+AuthenticationEntryPoint         ✅
+AccessDeniedHandler              ✅
+SecurityFilterChain              ✅
+Role Based Security              ✅
+Authority Based Security         ✅
+@RequestMatchers                 ✅
+@PreAuthorize                    ✅
+@RolesAllowed                    ✅
+@Secured                         ✅
+JWT Validation                   ✅
+JWT Expiration                   ✅
+JWT Signature Validation         ✅
+Public Endpoints                 ✅
+Protected Endpoints              ✅
+
+🏆 INTERVIEW ANSWER
+
+Spring Security is NOT tested by directly testing SecurityConfig.
+Instead we test the behaviour produced by the configuration:
+
+✅ Authentication
+✅ Authorization
+✅ Roles
+✅ Authorities
+✅ JWT
+✅ 401 Responses
+✅ 403 Responses
+✅ Method Security
+✅ Security Filters
+
+These are usually implemented as Integration Tests using
+@SpringBootTest + RestTestClient (or MockMvc) and Unit Tests
+for custom JWT filters and security utilities.

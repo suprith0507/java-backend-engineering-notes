@@ -1,0 +1,596 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║                    COMPLETE AWS CI/CD + ELASTIC BEANSTALK GUIDE                    ║
+║               SPRING BOOT + GITHUB + CODEPIPELINE + TESTCONTAINERS                 ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+🟩 FINAL ARCHITECTURE
+
+                     ┌─────────────────┐
+                     │     GitHub      │
+                     │ Spring Boot App │
+                     └────────┬────────┘
+                              │
+                              ▼
+                  ┌──────────────────────┐
+                  │     CodePipeline     │
+                  │       SOURCE         │
+                  └────────┬─────────────┘
+                           │
+                           ▼
+                  ┌──────────────────────┐
+                  │      CodeBuild       │
+                  │ Build + Unit Tests   │
+                  │ Testcontainers       │
+                  └────────┬─────────────┘
+                           │
+                     JAR Generated
+                           │
+                           ▼
+                  ┌──────────────────────┐
+                  │ Elastic Beanstalk    │
+                  │       Deploy         │
+                  └────────┬─────────────┘
+                           │
+                           ▼
+                  ┌──────────────────────┐
+                  │       EC2 VM         │
+                  │ Spring Boot Running  │
+                  └────────┬─────────────┘
+                           │
+                           ▼
+                    Public Application URL
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟩 PART 1 : CREATE SPRING BOOT PROJECT
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Requirements
+
+✅ Java 21 or Java 25
+✅ Spring Boot
+✅ Maven
+✅ MySQL Driver
+✅ JPA
+✅ Spring Security
+✅ Actuator (Optional)
+
+Verify locally:
+
+mvn clean package
+
+Must generate:
+
+target/app.jar
+
+Verify:
+
+java -jar target/*.jar
+
+Application should start successfully.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟩 PART 2 : CONFIGURE TESTCONTAINERS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Purpose:
+
+Instead of AWS connecting to real MySQL:
+
+AWS Build
+    │
+    ▼
+Creates Docker Container
+    │
+    ▼
+MySQL 8 Container
+    │
+    ▼
+Runs Repository Tests
+
+No external DB required.
+
+Dependency:
+
+<dependency>
+    <groupId>org.testcontainers</groupId>
+    <artifactId>mysql</artifactId>
+    <scope>test</scope>
+</dependency>
+
+<dependency>
+    <groupId>org.testcontainers</groupId>
+    <artifactId>junit-jupiter</artifactId>
+    <scope>test</scope>
+</dependency>
+
+Example:
+
+@Testcontainers
+@SpringBootTest
+
+class CustomerRepositoryTest {
+
+    @Container
+    static MySQLContainer<?> mysql =
+        new MySQLContainer<>("mysql:8.0.46")
+            .withDatabaseName("testdb")
+            .withUsername("user")
+            .withPassword("password");
+}
+
+When tests start:
+
+Maven
+ │
+ ▼
+JUnit
+ │
+ ▼
+Testcontainers
+ │
+ ▼
+Docker Pull mysql:8.0.46
+ │
+ ▼
+Docker Run Container
+ │
+ ▼
+Spring Connects
+ │
+ ▼
+Tests Execute
+ │
+ ▼
+Container Removed
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟩 PART 3 : CREATE ELASTIC BEANSTALK APPLICATION
+═══════════════════════════════════════════════════════════════════════════════════════
+
+AWS Console
+
+Elastic Beanstalk
+ └── Create Application
+
+Application Name:
+
+customer-app
+
+Platform:
+
+Java
+
+Platform Version:
+
+Corretto 21
+
+Application Code:
+
+Sample Application
+
+Create Environment
+
+Within few minutes AWS creates:
+
+✅ EC2
+✅ Security Group
+✅ Load Balancer
+✅ Auto Scaling Group
+✅ CloudFormation Stack
+✅ S3 ElasticBeanstalk Bucket
+
+Result:
+
+http://customer-app-env.eba-xxxx.us-east-1.elasticbeanstalk.com
+
+Open browser.
+
+Verify sample application loads.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟩 PART 4 : PREPARE GITHUB REPOSITORY
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Repository:
+
+customer-service
+
+Required files:
+
+pom.xml
+src/
+buildspec.yml
+
+Push:
+
+git add .
+git commit -m "Initial Commit"
+git push origin main
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟩 PART 5 : CREATE buildspec.yml
+═══════════════════════════════════════════════════════════════════════════════════════
+
+version: 0.2
+
+phases:
+
+  install:
+    runtime-versions:
+      java: corretto21
+
+  pre_build:
+    commands:
+      - echo Logging into DockerHub...
+      - echo $DOCKER_PASSWORD | docker login -u $DOCKER_USERNAME --password-stdin
+
+  build:
+    commands:
+      - echo Running Tests...
+      - mvn clean package
+
+  post_build:
+    commands:
+      - echo Build Complete
+
+artifacts:
+  files:
+    - target/*.jar
+
+cache:
+  paths:
+    - '/root/.m2/**/*'
+
+What happens?
+
+CodeBuild
+   │
+   ▼
+Docker Login
+   │
+   ▼
+mvn test
+   │
+   ▼
+Testcontainers pulls mysql:8.0.46
+   │
+   ▼
+Tests Run
+   │
+   ▼
+JAR Produced
+   │
+   ▼
+Artifact Uploaded
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟩 PART 6 : CREATE CODEBUILD PROJECT
+═══════════════════════════════════════════════════════════════════════════════════════
+
+AWS Console
+
+CodeBuild
+ └── Create Project
+
+Project Name:
+
+customer-build
+
+Environment:
+
+Managed Image
+
+Operating System:
+
+Amazon Linux
+
+Runtime:
+
+Standard
+
+Image:
+
+aws/codebuild/amazonlinux-x86_64-standard
+
+Enable:
+
+✅ Privileged Mode
+
+VERY IMPORTANT
+
+Without Privileged Mode:
+
+❌ Docker unavailable
+❌ Testcontainers fail
+
+With Privileged Mode:
+
+✅ Docker daemon available
+✅ Containers start successfully
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟩 PART 7 : CONFIGURE DOCKER HUB CREDENTIALS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+CodeBuild
+ └── Environment Variables
+
+Add:
+
+DOCKER_USERNAME
+
+Value:
+
+yourDockerUsername
+
+Add:
+
+DOCKER_PASSWORD
+
+Value:
+
+PersonalAccessToken
+
+Recommended:
+
+Store password in Secrets Manager.
+
+Why?
+
+DockerHub Anonymous User:
+
+100 pulls
+
+DockerHub Authenticated User:
+
+Much higher limits
+
+When build starts:
+
+docker login
+
+successful
+
+Testcontainers uses authenticated user.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟩 PART 8 : CREATE CODEPIPELINE
+═══════════════════════════════════════════════════════════════════════════════════════
+
+AWS Console
+
+CodePipeline
+ └── Create Pipeline
+
+Pipeline Name:
+
+customerspipeline
+
+Execution Mode:
+
+Queued
+
+══════════════════════════════
+SOURCE STAGE
+══════════════════════════════
+
+Provider:
+
+GitHub
+
+Authenticate GitHub.
+
+Repository:
+
+customer-service
+
+Branch:
+
+main
+
+Output:
+
+Source Artifact
+
+══════════════════════════════
+BUILD STAGE
+══════════════════════════════
+
+Provider:
+
+AWS CodeBuild
+
+Project:
+
+customer-build
+
+Input:
+
+Source Artifact
+
+Output:
+
+Build Artifact
+
+══════════════════════════════
+DEPLOY STAGE
+══════════════════════════════
+
+Provider:
+
+Elastic Beanstalk
+
+Application:
+
+customer-app
+
+Environment:
+
+customer-app-env
+
+Save Pipeline.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟩 PART 9 : IAM PERMISSIONS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+For Pipeline Role:
+
+AWSCodePipelineServiceRole-xxxx
+
+Attach:
+
+AdministratorAccess-AWSElasticBeanstalk
+
+AWSCloudFormationFullAccess
+
+AmazonS3FullAccess
+
+Without these:
+
+❌ CreateApplicationVersion error
+❌ S3 CreateBucket error
+❌ CloudFormation GetTemplate error
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟩 PART 10 : PIPELINE EXECUTION FLOW
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Developer Pushes Code
+          │
+          ▼
+      GitHub
+          │
+          ▼
+CodePipeline Triggered
+          │
+          ▼
+Source Downloaded
+          │
+          ▼
+CodeBuild Started
+          │
+          ▼
+Docker Login
+          │
+          ▼
+Testcontainers Pull MySQL
+          │
+          ▼
+MySQL Container Started
+          │
+          ▼
+Repository Tests Run
+          │
+          ▼
+JAR Generated
+          │
+          ▼
+Artifact Uploaded
+          │
+          ▼
+ElasticBeanstalk CreateApplicationVersion
+          │
+          ▼
+ElasticBeanstalk Deploys JAR
+          │
+          ▼
+EC2 Restarts
+          │
+          ▼
+New Version Live
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟩 PART 11 : VERIFY DEPLOYMENT
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Elastic Beanstalk
+ └── Environment
+
+Look for:
+
+Health:
+    Green
+
+Status:
+    Ok
+
+Open:
+
+Environment URL
+
+Example:
+
+http://customer-app-env.eba-xxxxx.us-east-1.elasticbeanstalk.com
+
+Verify:
+
+GET /actuator/health
+
+Response:
+
+{
+   "status":"UP"
+}
+
+Verify Customer Endpoint:
+
+GET /customers/getAllCustomers
+
+Expected:
+
+200 OK
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🟩 PART 12 : REAL INTERVIEW EXPLANATION
+═══════════════════════════════════════════════════════════════════════════════════════
+
+GitHub:
+Stores source code.
+
+CodePipeline:
+Orchestrates complete CI/CD process.
+
+CodeBuild:
+Compiles code, executes tests and generates deployable JAR.
+
+Testcontainers:
+Creates temporary MySQL Docker containers during testing.
+
+DockerHub:
+Stores MySQL image used by Testcontainers.
+
+Elastic Beanstalk:
+PaaS service that provisions EC2, ALB, AutoScaling and deployment infrastructure automatically.
+
+EC2:
+Actually runs the Spring Boot application.
+
+CloudFormation:
+Creates AWS infrastructure behind Elastic Beanstalk.
+
+S3:
+Stores application versions and deployment artifacts.
+
+Deployment Flow:
+
+Developer
+  ↓
+GitHub
+  ↓
+CodePipeline
+  ↓
+CodeBuild
+  ↓
+Testcontainers(MySQL)
+  ↓
+Build Success
+  ↓
+ElasticBeanstalk
+  ↓
+EC2
+  ↓
+Application URL
+  ↓
+End Users
+═══════════════════════════════════════════════════════════════════════════════════════

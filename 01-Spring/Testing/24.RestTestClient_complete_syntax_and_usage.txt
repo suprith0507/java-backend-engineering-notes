@@ -1,0 +1,848 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║ 🚀 RESTTESTCLIENT (SPRING BOOT 4.x) COMPLETE CHEAT SHEET                  ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+🎯 PURPOSE
+
+RestTestClient is used for Integration Testing REST APIs.
+
+Controller
+    ↓
+Security Filters
+    ↓
+Service
+    ↓
+Repository
+    ↓
+Database
+    ↓
+JSON Response
+    ↓
+Assertions
+
+Unlike MockMvc:
+
+✅ Real HTTP Calls
+✅ Real Tomcat
+✅ Real Security
+✅ Real Database
+✅ Real Serialization/Deserialization
+
+──────────────────────────────────────────────────────────────────────────────
+🔥 BASIC SETUP
+──────────────────────────────────────────────────────────────────────────────
+
+@SpringBootTest(
+    webEnvironment =
+        SpringBootTest.WebEnvironment.RANDOM_PORT
+)
+@AutoConfigureRestTestClient
+class CustomerControllerTestIT {
+
+    @Autowired
+    RestTestClient restTestClient;
+
+}
+
+Flow:
+
+Test
+ ↓
+RestTestClient
+ ↓
+HTTP Request
+ ↓
+DispatcherServlet
+ ↓
+Controller
+ ↓
+Response
+ ↓
+Assertion
+
+═══════════════════════════════════════════════════════════════════════════════
+🌟 GET REQUEST
+═══════════════════════════════════════════════════════════════════════════════
+
+restTestClient.get()
+        .uri("/customers/1")
+        .exchange()
+        .expectStatus().isOk()
+        .expectBody(CustomerResponseDTO.class)
+        .value(customer -> {
+            assertThat(customer.getCustomerId())
+                    .isEqualTo(1L);
+        });
+
+──────────────────────────────────────────────────────────────────────────────
+🌟 GET REQUEST WITH PATH VARIABLE
+──────────────────────────────────────────────────────────────────────────────
+
+restTestClient.get()
+        .uri("/customers/{id}",1)
+        .exchange()
+        .expectStatus().isOk();
+
+═══════════════════════════════════════════════════════════════════════════════
+🌟 GET REQUEST WITH QUERY PARAMS
+═══════════════════════════════════════════════════════════════════════════════
+
+restTestClient.get()
+        .uri("/customers/search?name=suprith")
+        .exchange()
+        .expectStatus().isOk();
+
+═══════════════════════════════════════════════════════════════════════════════
+🌟 POST REQUEST
+═══════════════════════════════════════════════════════════════════════════════
+
+CustomerRequestDTO request =
+        CustomerRequestDTO.builder()
+                .customerNumber("C123")
+                .username("suprith")
+                .build();
+
+restTestClient.post()
+        .uri("/customers")
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(request)
+        .exchange()
+        .expectStatus().isCreated()
+        .expectBody(CustomerResponseDTO.class)
+        .value(response -> {
+            assertThat(response.getUsername())
+                    .isEqualTo("suprith");
+        });
+
+═══════════════════════════════════════════════════════════════════════════════
+🌟 PUT REQUEST
+═══════════════════════════════════════════════════════════════════════════════
+
+restTestClient.put()
+        .uri("/customers/1")
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(request)
+        .exchange()
+        .expectStatus().isOk();
+
+═══════════════════════════════════════════════════════════════════════════════
+🌟 PATCH REQUEST
+═══════════════════════════════════════════════════════════════════════════════
+
+restTestClient.patch()
+        .uri("/customers/1")
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(request)
+        .exchange()
+        .expectStatus().isOk();
+
+═══════════════════════════════════════════════════════════════════════════════
+🌟 DELETE REQUEST
+═══════════════════════════════════════════════════════════════════════════════
+
+restTestClient.delete()
+        .uri("/customers/1")
+        .exchange()
+        .expectStatus().isNoContent();
+
+═══════════════════════════════════════════════════════════════════════════════
+🔐 JWT AUTHENTICATION
+═══════════════════════════════════════════════════════════════════════════════
+
+restTestClient.get()
+        .uri("/customers")
+        .header(
+            HttpHeaders.AUTHORIZATION,
+            "Bearer " + jwtToken
+        )
+        .exchange()
+        .expectStatus().isOk();
+
+Flow:
+
+JWT
+ ↓
+Authorization Header
+ ↓
+BearerTokenAuthenticationFilter
+ ↓
+Authentication
+ ↓
+Authorization
+ ↓
+Controller
+
+═══════════════════════════════════════════════════════════════════════════════
+✅ STATUS CODE ASSERTIONS
+═══════════════════════════════════════════════════════════════════════════════
+
+.expectStatus().isOk();                    //200
+.expectStatus().isCreated();               //201
+.expectStatus().isAccepted();              //202
+.expectStatus().isNoContent();             //204
+.expectStatus().isBadRequest();            //400
+.expectStatus().isUnauthorized();          //401
+.expectStatus().isForbidden();             //403
+.expectStatus().isNotFound();              //404
+.expectStatus().isConflict();              //409
+.expectStatus().isInternalServerError();   //500
+
+═══════════════════════════════════════════════════════════════════════════════
+✅ RESPONSE BODY ASSERTIONS
+═══════════════════════════════════════════════════════════════════════════════
+
+.expectBody(CustomerResponseDTO.class)
+.value(response -> {
+
+    assertThat(response.getCustomerNumber())
+            .isEqualTo("C123");
+
+    assertThat(response.isEnabled())
+            .isTrue();
+
+});
+
+═══════════════════════════════════════════════════════════════════════════════
+✅ ASSERT LIST RESPONSE
+═══════════════════════════════════════════════════════════════════════════════
+
+.expectBodyList(CustomerResponseDTO.class)
+.value(customers -> {
+
+    assertThat(customers)
+            .hasSize(1);
+
+    assertThat(customers.getFirst()
+            .getCustomerNumber())
+            .isEqualTo("C123");
+
+});
+
+═══════════════════════════════════════════════════════════════════════════════
+✅ ASSERT JSON STRING
+═══════════════════════════════════════════════════════════════════════════════
+
+.expectBody(String.class)
+.value(json -> {
+
+    assertThat(json)
+            .contains("C123");
+
+});
+
+═══════════════════════════════════════════════════════════════════════════════
+✅ ASSERT MULTIPLE FIELDS
+═══════════════════════════════════════════════════════════════════════════════
+
+.expectBody(CustomerResponseDTO.class)
+.value(customer -> {
+
+    assertThat(customer.getCustomerNumber())
+            .isEqualTo("C123");
+
+    assertThat(customer.getUsername())
+            .isEqualTo("suprith");
+
+    assertThat(customer.isEnabled())
+            .isTrue();
+
+});
+
+═══════════════════════════════════════════════════════════════════════════════
+✅ ASSERT USING EXTRACTING
+═══════════════════════════════════════════════════════════════════════════════
+
+.expectBody(CustomerResponseDTO.class)
+.value(customer -> {
+
+    assertThat(customer)
+            .extracting(
+                    CustomerResponseDTO::getCustomerNumber,
+                    CustomerResponseDTO::getUsername)
+            .containsExactly(
+                    "C123",
+                    "suprith");
+
+});
+
+═══════════════════════════════════════════════════════════════════════════════
+⚠️ VALIDATION EXCEPTION TESTING
+═══════════════════════════════════════════════════════════════════════════════
+
+restTestClient.post()
+        .uri("/customers")
+        .body(invalidRequest)
+        .exchange()
+        .expectStatus().isBadRequest();
+
+Flow:
+
+Invalid DTO
+     ↓
+@Valid
+     ↓
+MethodArgumentNotValidException
+     ↓
+GlobalExceptionHandler
+     ↓
+400 BAD REQUEST
+
+═══════════════════════════════════════════════════════════════════════════════
+⚠️ NOT FOUND EXCEPTION
+═══════════════════════════════════════════════════════════════════════════════
+
+restTestClient.get()
+        .uri("/customers/99999")
+        .exchange()
+        .expectStatus().isNotFound();
+
+═══════════════════════════════════════════════════════════════════════════════
+⚠️ FORBIDDEN TESTING (AUTHORIZATION)
+═══════════════════════════════════════════════════════════════════════════════
+
+restTestClient.get()
+        .uri("/admin/customers")
+        .header(
+            HttpHeaders.AUTHORIZATION,
+            "Bearer USER_JWT")
+        .exchange()
+        .expectStatus().isForbidden();
+
+Flow:
+
+USER Role
+     ↓
+Admin Endpoint
+     ↓
+AuthorizationFilter
+     ↓
+AccessDeniedException
+     ↓
+403 Forbidden
+
+═══════════════════════════════════════════════════════════════════════════════
+⚠️ UNAUTHORIZED TESTING (AUTHENTICATION)
+═══════════════════════════════════════════════════════════════════════════════
+
+restTestClient.get()
+        .uri("/customers")
+        .exchange()
+        .expectStatus().isUnauthorized();
+
+Flow:
+
+No JWT
+   ↓
+Authentication Failure
+   ↓
+AuthenticationEntryPoint
+   ↓
+401 Unauthorized
+
+═══════════════════════════════════════════════════════════════════════════════
+✅ RESPONSE HEADER ASSERTIONS
+═══════════════════════════════════════════════════════════════════════════════
+
+restTestClient.get()
+        .uri("/customers")
+        .exchange()
+        .expectHeader()
+        .exists("Content-Type");
+
+restTestClient.get()
+        .uri("/customers")
+        .exchange()
+        .expectHeader()
+        .valueEquals(
+                "Content-Type",
+                "application/json");
+
+═══════════════════════════════════════════════════════════════════════════════
+✅ YOUR CURRENT INTEGRATION TEST FLOW
+═══════════════════════════════════════════════════════════════════════════════
+
+@Test
+void getAllCustomers() {
+
+    customerRepository.save(customerEntityMock);
+
+    restTestClient.get()
+            .uri("/customers/getAllCustomers")
+            .exchange()
+            .expectStatus().isOk()
+            .expectBody(String.class)
+            .value(System.out::println);
+
+}
+
+customerRepository.save()
+                ↓
+MySQL TestContainer
+                ↓
+RestTestClient
+                ↓
+GET /customers/getAllCustomers
+                ↓
+Security Filter Chain
+                ↓
+Controller
+                ↓
+Service
+                ↓
+Repository
+                ↓
+MySQL
+                ↓
+JSON Response
+                ↓
+Assertion
+
+🎯 THIS IS A TRUE FULL INTEGRATION TEST
+(Unit Test ❌ Controller Slice Test ❌ Integration Test ✅)
+
+
+════════════════════════════════════════════════════════════════════════════════
+🔥 ADVANCED RESTTESTCLIENT RESPONSE VALIDATION & PROCESSING
+════════════════════════════════════════════════════════════════════════════════
+
+Response Returned:
+
+{
+  "data": [
+    {
+      "customerId": 1,
+      "customerNumber": "C123",
+      "username": "suprith",
+      "enabled": true
+    }
+  ],
+  "error": null,
+  "timestamp": "2026-12-04T22:56:42"
+}
+
+════════════════════════════════════════════════════════════════════════════════
+✅ 1. OBJECT MAPPING ASSERTION (MOST COMMON)
+════════════════════════════════════════════════════════════════════════════════
+
+restTestClient.get()
+        .uri("/customers/1")
+        .exchange()
+        .expectStatus().isOk()
+        .expectBody(CustomerResponseDTO.class)
+        .value(customer -> {
+
+            assertThat(customer.getCustomerNumber())
+                    .isEqualTo("C123");
+
+            assertThat(customer.getUsername())
+                    .isEqualTo("suprith");
+
+        });
+
+Flow:
+
+JSON
+ ↓
+Jackson
+ ↓
+CustomerResponseDTO
+ ↓
+AssertJ
+
+════════════════════════════════════════════════════════════════════════════════
+✅ 2. LIST RESPONSE ASSERTION
+════════════════════════════════════════════════════════════════════════════════
+
+restTestClient.get()
+        .uri("/customers")
+        .exchange()
+        .expectStatus().isOk()
+        .expectBodyList(CustomerResponseDTO.class)
+        .value(customers -> {
+
+            assertThat(customers)
+                    .hasSize(1);
+
+            assertThat(customers.getFirst()
+                    .getCustomerNumber())
+                    .isEqualTo("C123");
+
+        });
+
+════════════════════════════════════════════════════════════════════════════════
+✅ 3. RAW STRING RESPONSE
+════════════════════════════════════════════════════════════════════════════════
+
+restTestClient.get()
+        .uri("/customers")
+        .exchange()
+        .expectBody(String.class)
+        .value(System.out::println);
+
+Output:
+
+{
+  "data":[...]
+}
+
+Useful For:
+
+✅ Debugging
+✅ JSON Inspection
+✅ Quick Validation
+
+════════════════════════════════════════════════════════════════════════════════
+✅ 4. JSON PATH ASSERTIONS (VERY IMPORTANT)
+════════════════════════════════════════════════════════════════════════════════
+
+restTestClient.get()
+        .uri("/customers")
+        .exchange()
+        .expectStatus().isOk()
+        .expectBody()
+        .jsonPath("$.data[0].customerNumber")
+        .isEqualTo("C123");
+
+Flow:
+
+JSON
+ ↓
+JsonPath
+ ↓
+Specific Field
+ ↓
+Assertion
+
+──────────────────────────────────────────────────────────────────────────────
+
+Verify Username
+
+.expectBody()
+.jsonPath("$.data[0].username")
+.isEqualTo("suprith");
+
+──────────────────────────────────────────────────────────────────────────────
+
+Verify Boolean Field
+
+.expectBody()
+.jsonPath("$.data[0].enabled")
+.isEqualTo(true);
+
+──────────────────────────────────────────────────────────────────────────────
+
+Verify Collection Size
+
+.expectBody()
+.jsonPath("$.data.length()")
+.isEqualTo(1);
+
+════════════════════════════════════════════════════════════════════════════════
+✅ 5. MULTIPLE JSON PATH ASSERTIONS
+════════════════════════════════════════════════════════════════════════════════
+
+restTestClient.get()
+        .uri("/customers")
+        .exchange()
+        .expectBody()
+        .jsonPath("$.data[0].customerNumber")
+            .isEqualTo("C123")
+        .jsonPath("$.data[0].username")
+            .isEqualTo("suprith")
+        .jsonPath("$.data[0].enabled")
+            .isEqualTo(true);
+
+════════════════════════════════════════════════════════════════════════════════
+✅ 6. VERIFY FIELD EXISTS
+════════════════════════════════════════════════════════════════════════════════
+
+.expectBody()
+.jsonPath("$.data[0].customerNumber")
+.exists();
+
+════════════════════════════════════════════════════════════════════════════════
+✅ 7. VERIFY FIELD DOES NOT EXIST
+════════════════════════════════════════════════════════════════════════════════
+
+.expectBody()
+.jsonPath("$.password")
+.doesNotExist();
+
+Very Useful For:
+
+✅ Sensitive Data
+✅ Password Checks
+✅ Token Checks
+
+════════════════════════════════════════════════════════════════════════════════
+✅ 8. VERIFY FIELD IS EMPTY
+════════════════════════════════════════════════════════════════════════════════
+
+.expectBody()
+.jsonPath("$.error")
+.isEmpty();
+
+════════════════════════════════════════════════════════════════════════════════
+✅ 9. VERIFY FIELD IS NOT EMPTY
+════════════════════════════════════════════════════════════════════════════════
+
+.expectBody()
+.jsonPath("$.data")
+.isNotEmpty();
+
+════════════════════════════════════════════════════════════════════════════════
+✅ 10. VERIFY ARRAY SIZE
+════════════════════════════════════════════════════════════════════════════════
+
+.expectBody()
+.jsonPath("$.data.length()")
+.isEqualTo(5);
+
+════════════════════════════════════════════════════════════════════════════════
+✅ 11. ASSERT JSON DIRECTLY
+════════════════════════════════════════════════════════════════════════════════
+
+.expectBody()
+.json("""
+{
+   "customerNumber":"C123",
+   "username":"suprith"
+}
+""");
+
+Useful For:
+
+✅ Partial JSON Validation
+✅ Fixed Response Validation
+
+════════════════════════════════════════════════════════════════════════════════
+✅ 12. ASSERT COMPLETE JSON STRICTLY
+════════════════════════════════════════════════════════════════════════════════
+
+.expectBody()
+.json("""
+{
+   "customerId":1,
+   "customerNumber":"C123",
+   "username":"suprith"
+}
+""",true);
+
+true = strict matching
+
+Must match:
+
+✅ structure
+✅ order
+✅ values
+
+════════════════════════════════════════════════════════════════════════════════
+✅ 13. ASSERT JSON PARTIALLY
+════════════════════════════════════════════════════════════════════════════════
+
+.expectBody()
+.json("""
+{
+   "username":"suprith"
+}
+""",false);
+
+false = partial matching
+
+Extra fields allowed.
+
+════════════════════════════════════════════════════════════════════════════════
+✅ 14. CUSTOM ASSERTJ ASSERTIONS
+════════════════════════════════════════════════════════════════════════════════
+
+.expectBody(CustomerResponseDTO.class)
+.value(customer -> {
+
+    assertThat(customer.getCustomerNumber())
+            .startsWith("C");
+
+    assertThat(customer.getUsername())
+            .contains("pri");
+
+    assertThat(customer.getCustomerId())
+            .isPositive();
+
+    assertThat(customer.isEnabled())
+            .isTrue();
+
+});
+
+════════════════════════════════════════════════════════════════════════════════
+✅ 15. EXTRACTING MULTIPLE VALUES
+════════════════════════════════════════════════════════════════════════════════
+
+.expectBody(CustomerResponseDTO.class)
+.value(customer -> {
+
+    assertThat(customer)
+            .extracting(
+                CustomerResponseDTO::getCustomerNumber,
+                CustomerResponseDTO::getUsername
+            )
+            .containsExactly(
+                "C123",
+                "suprith"
+            );
+
+});
+
+════════════════════════════════════════════════════════════════════════════════
+✅ 16. CAPTURE RESPONSE FOR FURTHER PROCESSING
+════════════════════════════════════════════════════════════════════════════════
+
+CustomerResponseDTO response =
+        restTestClient.get()
+                .uri("/customers/1")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(CustomerResponseDTO.class)
+                .returnResult()
+                .getResponseBody();
+
+assertThat(response.getCustomerNumber())
+        .isEqualTo("C123");
+
+Useful When:
+
+✅ Multiple Assertions
+✅ Complex Logic
+✅ Reuse Response
+
+════════════════════════════════════════════════════════════════════════════════
+✅ 17. RESPONSE ENTITY STYLE
+════════════════════════════════════════════════════════════════════════════════
+
+var result =
+        restTestClient.get()
+                .uri("/customers/1")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(CustomerResponseDTO.class)
+                .returnResult();
+
+CustomerResponseDTO response =
+        result.getResponseBody();
+
+assertThat(response.getUsername())
+        .isEqualTo("suprith");
+
+════════════════════════════════════════════════════════════════════════════════
+✅ 18. VERIFY RESPONSE HEADERS
+════════════════════════════════════════════════════════════════════════════════
+
+.exchange()
+.expectHeader()
+.contentType("application/json");
+
+──────────────────────────────────────────────────────────────────────────────
+
+.exchange()
+.expectHeader()
+.exists("Authorization");
+
+──────────────────────────────────────────────────────────────────────────────
+
+.exchange()
+.expectHeader()
+.valueEquals(
+    "X-Correlation-Id",
+    "123"
+);
+
+════════════════════════════════════════════════════════════════════════════════
+✅ 19. VERIFY COOKIES
+════════════════════════════════════════════════════════════════════════════════
+
+.exchange()
+.expectCookie()
+.exists("JSESSIONID");
+
+════════════════════════════════════════════════════════════════════════════════
+✅ 20. VERIFY EXCEPTION RESPONSES
+════════════════════════════════════════════════════════════════════════════════
+
+404 Response
+
+{
+   "error":"Customer Not Found"
+}
+
+Test:
+
+.exchange()
+.expectStatus()
+.isNotFound()
+.expectBody()
+.jsonPath("$.error")
+.isEqualTo("Customer Not Found");
+
+──────────────────────────────────────────────────────────────────────────────
+
+400 Validation Error
+
+.exchange()
+.expectStatus()
+.isBadRequest()
+.expectBody()
+.jsonPath("$.error")
+.exists();
+
+──────────────────────────────────────────────────────────────────────────────
+
+403 Access Denied
+
+.exchange()
+.expectStatus()
+.isForbidden();
+
+──────────────────────────────────────────────────────────────────────────────
+
+401 Unauthorized
+
+.exchange()
+.expectStatus()
+.isUnauthorized();
+
+════════════════════════════════════════════════════════════════════════════════
+🎯 MOST COMMON APPROACHES USED IN REAL PROJECTS
+════════════════════════════════════════════════════════════════════════════════
+
+1️⃣ DTO Mapping
+    .expectBody(CustomerResponseDTO.class)
+
+2️⃣ List Mapping
+    .expectBodyList(CustomerResponseDTO.class)
+
+3️⃣ JsonPath
+    .jsonPath("$.data[0].customerNumber")
+
+4️⃣ Raw JSON
+    .expectBody(String.class)
+
+5️⃣ Return Result
+    .returnResult()
+
+6️⃣ Header Validation
+    .expectHeader()
+
+7️⃣ Error Response Validation
+    .expectStatus().isBadRequest()
+
+8️⃣ Security Validation
+    .expectStatus().isForbidden()
+    .expectStatus().isUnauthorized()
+
+⭐⭐⭐ If you ask an experienced Spring Boot developer which response validation
+style is used most often in Integration Tests, the answer is:
+
+1. DTO Mapping + AssertJ ✅
+2. JsonPath ✅
+3. Header Assertions ✅
+4. Error Response Assertions ✅
+
+These four cover roughly 90% of real-world RestTestClient testing.

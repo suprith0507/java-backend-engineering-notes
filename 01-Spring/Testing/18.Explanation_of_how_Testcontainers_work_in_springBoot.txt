@@ -1,0 +1,765 @@
+═══════════════════════════════════════════════════════════════════════════════════════
+🐳 HOW TESTCONTAINERS FINDS DOCKER, STARTS MYSQL, CONNECTS SPRING BOOT
+═══════════════════════════════════════════════════════════════════════════════════════
+
+You Write:
+
+@Testcontainers
+class UserSessionRepositoryTest {
+
+    @Container
+    static MySQLContainer<?> mysql =
+            new MySQLContainer<>("mysql:8.0.46");
+
+}
+
+and run:
+
+mvn test
+
+or click Run Test in IntelliJ
+
+═══════════════════════════════════════════════════════════════════════════════════════
+🎯 COMPLETE FLOW
+═══════════════════════════════════════════════════════════════════════════════════════
+
+         JUNIT
+           │
+           ▼
+   UserSessionRepositoryTest
+           │
+           ▼
+    @Testcontainers
+           │
+           ▼
+   Detect Docker Engine
+           │
+           ▼
+     Pull Image?
+           │
+           ▼
+  Create MySQL Container
+           │
+           ▼
+   Start MySQL Server
+           │
+           ▼
+ Generate JDBC Details
+           │
+           ▼
+ DynamicPropertySource
+           │
+           ▼
+ Spring DataSource
+           │
+           ▼
+ Hibernate
+           │
+           ▼
+ Create Tables
+           │
+           ▼
+ Run Repository Tests
+           │
+           ▼
+ Destroy Container
+
+═══════════════════════════════════════════════════════════════════════════════════════
+STEP-1 JUNIT STARTS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+IntelliJ executes
+
+JUnit Platform
+     │
+     ▼
+UserSessionRepositoryTest
+
+JUnit discovers:
+
+@DataJpaTest
+@Testcontainers
+
+before any test method runs.
+
+Your code has not executed yet.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+STEP-2 TESTCONTAINERS EXTENSION ACTIVATES
+═══════════════════════════════════════════════════════════════════════════════════════
+
+@Testcontainers
+
+registers
+
+TestcontainersExtension
+
+with JUnit.
+
+Think:
+
+JUnit
+    │
+    ▼
+Testcontainers Plugin
+    │
+    ▼
+Looks for @Container Fields
+
+Finds:
+
+@Container
+static MySQLContainer<?> mysql;
+
+═══════════════════════════════════════════════════════════════════════════════════════
+STEP-3 HOW DOES TESTCONTAINERS FIND DOCKER?
+═══════════════════════════════════════════════════════════════════════════════════════
+
+This is exactly what happened in your logs:
+
+INFO Found Docker environment
+
+Testcontainers tries multiple strategies.
+
+────────────────────────────────────────────
+
+Strategy 1
+
+Check Environment Variables
+
+DOCKER_HOST
+
+────────────────────────────────────────────
+
+Strategy 2
+
+Check Unix Socket
+
+/var/run/docker.sock
+
+(Linux)
+
+────────────────────────────────────────────
+
+Strategy 3
+
+Check Docker Desktop Pipe
+
+Windows
+
+npipe:////./pipe/docker_engine
+
+Your logs:
+
+Found Docker environment with local
+Npipe socket
+
+npipe:////./pipe/docker_engine
+
+════════════════════════════════════════════
+
+That means:
+
+Testcontainers opened connection to
+
+Docker Engine
+
+using:
+
+Windows Named Pipe
+
+════════════════════════════════════════════
+
+Similar to:
+
+new Socket(...)
+new HttpClient(...)
+new TcpConnection(...)
+
+but here:
+
+new DockerClient(...)
+
+════════════════════════════════════════════
+
+Actual Internal Classes
+
+DockerClientFactory
+        │
+        ▼
+DockerClientProviderStrategy
+        │
+        ▼
+NpipeSocketClientProviderStrategy
+        │
+        ▼
+Docker API
+
+════════════════════════════════════════════
+
+Your Logs Prove It
+
+Found Docker environment
+Docker host IP address is localhost
+Connected to docker
+Server Version: 29.10.1
+
+════════════════════════════════════════════
+
+At this moment:
+
+Spring has not started MySQL.
+
+It only proved:
+
+✅ Docker Installed
+✅ Docker Running
+✅ Docker Reachable
+
+═══════════════════════════════════════════════════════════════════════════════════════
+STEP-4 CREATE MYSQL CONTAINER OBJECT
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Your code:
+
+new MySQLContainer<>("mysql:8.0.46")
+
+creates:
+
+Java Object
+
+ONLY
+
+No container yet.
+
+Think:
+
+MySQLContainer
+      │
+      ▼
+Configuration Object
+
+like:
+
+new ArrayList<>()
+
+does not insert values
+
+new MySQLContainer<>()
+
+does not start Docker
+
+yet.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+STEP-5 START CONTAINER
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Testcontainers executes:
+
+mysql.start()
+
+internally.
+
+Now it calls Docker API.
+
+Equivalent Docker Command:
+
+docker run \
+    -e MYSQL_DATABASE=testdb \
+    -e MYSQL_USER=testuser \
+    -e MYSQL_PASSWORD=testpwd \
+    mysql:8.0.46
+
+Nobody wrote this command.
+
+Testcontainers generated it.
+
+════════════════════════════════════════════
+
+Your Logs
+
+Creating container for image:
+mysql:8.0.46
+
+Container mysql:8.0.46 is starting
+
+════════════════════════════════════════════
+
+Actual Internals
+
+JUnit
+   │
+   ▼
+TestcontainersExtension
+   │
+   ▼
+MySQLContainer.start()
+   │
+   ▼
+DockerClient.createContainer()
+   │
+   ▼
+Docker Engine
+   │
+   ▼
+Container Created
+
+════════════════════════════════════════════
+
+Docker Creates:
+
+┌─────────────────────────┐
+│ mysql:8.0.46 IMAGE      │
+└────────────┬────────────┘
+             │
+             ▼
+┌─────────────────────────┐
+│ Running Container       │
+│ Container ID            │
+│ 89b8e6c00d31....        │
+└─────────────────────────┘
+
+Exactly what your logs show.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+STEP-6 MYSQL BOOTS INSIDE CONTAINER
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Inside Container:
+
+mysqld
+
+starts.
+
+Container executes:
+
+mysqld
+
+exactly like:
+
+MySQL Service
+
+on your laptop.
+
+════════════════════════════════════════════
+
+Inside container:
+
+┌─────────────────────────┐
+│ Linux                   │
+│    │                    │
+│    ▼                    │
+│ mysqld                  │
+│ MySQL Server            │
+└─────────────────────────┘
+
+════════════════════════════════════════════
+
+Actual MySQL
+
+Not Mock
+
+Not Fake
+
+Not H2
+
+Real MySQL 8.0.46
+
+════════════════════════════════════════════
+
+Your Logs
+
+Database version: 8.0.46
+
+════════════════════════════════════════════
+
+This proves:
+
+Spring connected to real MySQL.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+STEP-7 WAIT STRATEGY
+═══════════════════════════════════════════════════════════════════════════════════════
+
+MySQL takes time.
+
+So Testcontainers waits.
+
+Internally:
+
+while(not_ready){
+    retry_connection();
+}
+
+Your Logs:
+
+Waiting for database connection
+SELECT 1
+
+════════════════════════════════════════════
+
+Testcontainers repeatedly does:
+
+SELECT 1
+
+until success.
+
+════════════════════════════════════════════
+
+Success:
+
+Container mysql:8.0.46 started
+
+════════════════════════════════════════════
+
+At this point
+
+MySQL is fully ready.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+STEP-8 GENERATE JDBC URL
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Docker chooses random port.
+
+Maybe:
+
+3306 inside container
+
+mapped to
+
+59260 outside
+
+Your logs:
+
+jdbc:mysql://localhost:59260/testdb
+
+════════════════════════════════════════════
+
+Internally:
+
+mysql.getJdbcUrl()
+
+returns:
+
+jdbc:mysql://localhost:59260/testdb
+
+mysql.getUsername()
+
+returns:
+
+testuser
+
+mysql.getPassword()
+
+returns:
+
+testpwd
+
+════════════════════════════════════════════
+
+Spring receives these values.
+
+════════════════════════════════════════════
+
+Like:
+
+application.properties
+
+but generated dynamically.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+STEP-9 SPRING BOOT CREATES DATASOURCE
+═══════════════════════════════════════════════════════════════════════════════════════
+
+DataSourceAutoConfiguration
+
+starts.
+
+Uses:
+
+jdbc:mysql://localhost:59260/testdb
+
+Creates:
+
+HikariDataSource
+
+════════════════════════════════════════════
+
+Your Logs
+
+HikariPool-1 Starting
+
+Added connection
+
+Start completed
+
+════════════════════════════════════════════
+
+Now:
+
+Spring
+   │
+   ▼
+DataSource
+   │
+   ▼
+MySQL Container
+
+════════════════════════════════════════════
+
+Connection Active
+
+═══════════════════════════════════════════════════════════════════════════════════════
+STEP-10 HIBERNATE STARTS
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Hibernate scans:
+
+@Entity
+
+Customer
+
+Transaction
+
+UserSession
+
+Aadhaar
+
+etc.
+
+════════════════════════════════════════════
+
+Your Logs
+
+Processing PersistenceUnitInfo
+
+Hibernate ORM core version
+
+════════════════════════════════════════════
+
+Hibernate now knows:
+
+table structures
+
+relationships
+
+constraints
+
+indexes
+
+════════════════════════════════════════════
+
+Builds Metadata Model.
+
+════════════════════════════════════════════
+
+Memory Representation
+
+UserSession.class
+        │
+        ▼
+Hibernate Metadata
+        │
+        ▼
+SQL Statements
+
+════════════════════════════════════════════
+
+Generated SQL:
+
+CREATE TABLE user_session
+
+CREATE TABLE customer
+
+...
+
+════════════════════════════════════════════
+
+Exactly visible in logs.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+STEP-11 TABLES CREATED
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Hibernate executes:
+
+CREATE TABLE ...
+
+against:
+
+Docker MySQL
+
+════════════════════════════════════════════
+
+Flow
+
+Hibernate
+     │
+     ▼
+JDBC Driver
+     │
+     ▼
+TCP Socket
+     │
+     ▼
+Docker Port
+     │
+     ▼
+Container
+     │
+     ▼
+MySQL
+
+════════════════════════════════════════════
+
+Tables are now physically present
+inside container database.
+
+════════════════════════════════════════════
+
+You can actually see them:
+
+docker ps
+
+docker exec -it <containerId> mysql -u testuser -p
+
+show tables;
+
+═══════════════════════════════════════════════════════════════════════════════════════
+STEP-12 TEST EXECUTION
+═══════════════════════════════════════════════════════════════════════════════════════
+
+Now your test executes:
+
+userSessionRepository.save(userSession);
+
+════════════════════════════════════════════
+
+Repository
+      │
+      ▼
+Hibernate
+      │
+      ▼
+Insert SQL
+      │
+      ▼
+MySQL Container
+
+════════════════════════════════════════════
+
+Result stored physically inside:
+
+Container Database
+
+════════════════════════════════════════════
+
+Exactly same code path
+used in Production.
+
+════════════════════════════════════════════
+
+No mocking.
+
+No fake DB.
+
+Real SQL.
+
+════════════════════════════════════════════
+
+That's why Testcontainers are trusted.
+
+═══════════════════════════════════════════════════════════════════════════════════════
+STEP-13 TEST FINISHES
+═══════════════════════════════════════════════════════════════════════════════════════
+
+JUnit ends.
+
+Testcontainers receives:
+
+AfterAll()
+
+════════════════════════════════════════════
+
+calls:
+
+container.stop()
+
+════════════════════════════════════════════
+
+Equivalent Docker Command:
+
+docker stop <container>
+
+docker rm <container>
+
+════════════════════════════════════════════
+
+Database disappears.
+
+No cleanup required.
+
+════════════════════════════════════════════
+
+Tomorrow test starts again:
+
+Fresh MySQL
+Fresh Tables
+Fresh Data
+Zero Pollution
+
+════════════════════════════════════════════
+
+PRODUCTION-LIKE FLOW
+
+JUnit
+ │
+ ▼
+@Testcontainers
+ │
+ ▼
+Find Docker Engine
+ │
+ ▼
+Pull mysql:8.0.46
+ │
+ ▼
+Create Container
+ │
+ ▼
+Start mysqld
+ │
+ ▼
+Generate JDBC URL
+ │
+ ▼
+Spring DataSource
+ │
+ ▼
+Hibernate
+ │
+ ▼
+Create Tables
+ │
+ ▼
+Repository.save()
+ │
+ ▼
+Real MySQL Execution
+ │
+ ▼
+Assertions
+ │
+ ▼
+Container Destroyed
+
+✅ Real Docker
+✅ Real MySQL
+✅ Real JDBC
+✅ Real Hibernate
+✅ Real SQL
+✅ No H2 Differences
+✅ Same Behaviour As Production
+═══════════════════════════════════════════════════════════════════════════════════════

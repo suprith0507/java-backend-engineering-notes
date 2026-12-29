@@ -1,0 +1,375 @@
+╔══════════════════════════════════════════════════════════════════════════════════════╗
+║      🚀 DOWNLOAD & USE JDK 25 DIRECTLY FROM INTELLIJ IDEA (NO MANUAL INSTALL)      ║
+╚══════════════════════════════════════════════════════════════════════════════════════╝
+
+
+🟢 GOOD NEWS
+════════════
+
+You DO NOT need to:
+
+❌ Download .exe manually
+❌ Install JDK from Oracle website
+❌ Configure JAVA_HOME manually
+❌ Add PATH entries manually
+
+IntelliJ can:
+
+✅ Download JDK 25 for you
+✅ Configure it automatically
+✅ Assign it to the project
+✅ Use it for compilation
+
+
+                    ┌─────────────────┐
+                    │ IntelliJ IDEA   │
+                    └────────┬────────┘
+                             │
+                             ▼
+                  Download JDK 25 Automatically
+                             │
+                             ▼
+                    Configure Project SDK
+                             │
+                             ▼
+                     Compile Spring Boot
+
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟦 STEP 1 : OPEN PROJECT STRUCTURE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+File
+ └── Project Structure
+
+Shortcut:
+
+Ctrl + Alt + Shift + S
+
+
+You will see:
+
+┌─────────────────────────┐
+│ Project SDK             │
+└─────────────────────────┘
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟦 STEP 2 : DOWNLOAD JDK DIRECTLY
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Project SDK Dropdown
+        │
+        ▼
+ Add SDK
+        │
+        ▼
+ Download JDK
+
+
+Visual Flow:
+
+┌─────────────┐
+│ Add SDK     │
+└──────┬──────┘
+       │
+       ▼
+┌─────────────┐
+│ Download JDK│
+└──────┬──────┘
+       │
+       ▼
+┌─────────────┐
+│ Version 25  │
+└──────┬──────┘
+       │
+       ▼
+┌─────────────┐
+│ Download    │
+└─────────────┘
+
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟦 STEP 3 : SELECT VENDOR
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Recommended:
+
+✅ Eclipse Temurin
+
+Alternative:
+
+✅ Oracle OpenJDK
+✅ Microsoft Build of OpenJDK
+✅ Amazon Corretto
+✅ BellSoft Liberica
+
+For Spring Boot:
+
+🌟 Eclipse Temurin is most commonly used.
+
+
+Example:
+
+Version : 25
+
+Vendor  : Eclipse Temurin
+
+Location:
+(IntelliJ will fill automatically)
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟦 STEP 4 : LET INTELLIJ DOWNLOAD
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+IntelliJ downloads automatically:
+
+┌──────────────────────┐
+│ JDK 25 Files         │
+├──────────────────────┤
+│ javac                │
+│ java                 │
+│ jlink                │
+│ jpackage             │
+└──────────────────────┘
+
+
+You simply wait.
+
+
+
+                 Internet
+                     │
+                     ▼
+         Eclipse Temurin Repository
+                     │
+                     ▼
+               IntelliJ Download
+                     │
+                     ▼
+                Local JDK Cache
+                     │
+                     ▼
+                 Project SDK
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟦 STEP 5 : ASSIGN DOWNLOADED JDK TO PROJECT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+After download:
+
+Project SDK
+
+Change:
+
+❌ JDK 26
+
+To:
+
+✅ JDK 25
+
+
+Then click:
+
+Apply
+OK
+
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟦 STEP 6 : ASSIGN TO MODULES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Project Structure
+ └── Modules
+      └── Dependencies
+
+Select:
+
+✅ Module SDK = Project SDK
+
+
+Diagram:
+
+              Project SDK
+                   │
+                   ▼
+                 JDK25
+                   │
+      ┌────────────┼────────────┐
+      ▼            ▼            ▼
+  Module A     Module B     Module C
+
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟦 STEP 7 : UPDATE pom.xml
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Change:
+
+<java.version>26</java.version>
+
+To:
+
+<java.version>25</java.version>
+
+
+Recommended:
+
+<properties>
+    <java.version>25</java.version>
+</properties>
+
+<build>
+    <plugins>
+        <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-compiler-plugin</artifactId>
+            <configuration>
+                <release>25</release>
+            </configuration>
+        </plugin>
+    </plugins>
+</build>
+
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟦 STEP 8 : MAKE MAVEN USE THE DOWNLOADED JDK
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Settings
+ └── Build Tools
+      └── Maven
+
+Runner:
+
+✅ JRE = Project SDK
+
+OR
+
+✅ JDK 25
+
+
+Diagram:
+
+              Maven
+                 │
+                 ▼
+          Project SDK
+                 │
+                 ▼
+               JDK25
+
+
+⚠️ If Maven still points to JDK26,
+builds may continue using Java 26.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟦 STEP 9 : RELOAD PROJECT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Maven Tool Window
+
+Click:
+
+🔄 Reload All Maven Projects
+
+
+
+        pom.xml Changed
+               │
+               ▼
+        Reload Maven
+               │
+               ▼
+        Dependencies
+               │
+               ▼
+         Recompile
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟦 STEP 10 : VERIFY EVERYTHING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Open IntelliJ Terminal:
+
+java -version
+
+Expected:
+
+java version "25"
+
+
+Open Maven Window:
+
+mvn -version
+
+Expected:
+
+Java version: 25
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟪 WHERE DOES INTELLIJ STORE THE DOWNLOADED JDK?
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Usually somewhere like:
+
+Windows:
+
+C:\Users\<user>\.jdks\
+
+Example:
+
+C:\Users\Suprith\.jdks\temurin-25
+
+⚠️ IntelliJ manages this automatically.
+You don't need to manually touch it.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🟩 EASIEST METHOD (RECOMMENDED)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+File
+ └── Project Structure
+       └── Project
+             └── SDK
+                   └── Download JDK
+                         ├── Version : 25
+                         ├── Vendor  : Eclipse Temurin
+                         └── Download
+
+Then:
+
+✅ Apply
+
+✅ Set Module SDK = Project SDK
+
+✅ Change pom.xml to 25
+
+✅ Reload Maven
+
+✅ Build Project
+
+
+
+╔══════════════════════════════════════════════════════════════════════════╗
+║ 🌟 BEST CHOICE FOR SPRING BOOT                                         ║
+╠══════════════════════════════════════════════════════════════════════════╣
+║ Vendor  : Eclipse Temurin                                              ║
+║ Version : 25                                                           ║
+║ Setup   : Download JDK from IntelliJ → Set as Project SDK → Reload     ║
+║ Benefit : No manual installation and IntelliJ manages everything       ║
+╚══════════════════════════════════════════════════════════════════════════╝
+
+
+⚠️ One thing to verify first: JDK 25 must actually appear in the IntelliJ "Download JDK" list. If you're using an older IntelliJ version, it may not offer JDK 25 and you may need to update IntelliJ IDEA before downloading it.
