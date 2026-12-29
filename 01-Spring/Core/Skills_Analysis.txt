@@ -1,0 +1,183 @@
+Java 11+
+Strong commercial experience with Java, ideally Java 17+.
+Develop, maintain, and enhance microservice applications using Java 21+ and Spring Boot.
+Demonstrate expertise in Java technologies and frameworks such as Spring/Spring Boot and REST-based services
+Spring Framework
+Proficiency in Java 11+ (or relevant version)
+Java Collections, Streams, concurrency
+OOP, data structures, algorithms
+Java and Spring: Advanced knowledge of Java Core technologies and the Spring framework
+Concurrency & Async programming: advanced understanding and hands-on experience in asynchronous programming methods
+Java 8+ knowledge
+You have experience with Spring boot
+Strong foundation in object-oriented design, development, and standard design patterns.
+Expert-level development experience using Java, Spring Boot and Web Services.
+Strong foundation in object-oriented design, development, and standard design patterns.
+Expert-level development experience using Java, Spring Boot and Web Services.
+Strong experience with Java 8+ (Java 11 and Java 17 preferred). 
+Solid hands-on experience with Spring Boot
+Java 8 / 11 / 17 
+Spring Boot 
+Strong expertise in Java (11, 17, 21+) and Spring Boot, with experience building enterprise-grade backend applications.
+5+ years of experience in Java or Kotlin 
+Strong experience with Spring framework
+Java, which makes up the majority of our backend codebase
+Strong foundation in object-oriented design, development, and standard design patterns.
+Expert-level development experience using Java, Spring Boot and Web Services.
+At least 4 years of hands-on experience with Java
+Knowledge of object-oriented programming, multi-threading
+Java 17, Spring Boot, Hibernate
+• 6+ years of work experience with Java
+
+
+A strong understanding of Core Java and its underlying fundamentals.
+Strong experience with Spring / Spring Boot and microservices.
+A basic understanding of core microservice components such as service discovery, API gateway and service monitoring.
+You have experience in designing, deploying and maintaining clean RESTful APIs
+Strong understanding of REST APIs, Spring Boot, Micro Services and SOA web services.
+Design, develop, and maintain APIs and services to enable seamless system integration.
+Strong understanding of Microservices Architecture.
+Experience developing RESTful APIs and distributed systems. 
+Microservices 
+REST APIs 
+Microservice based architecture
+Design, develop, and maintain APIs and services to enable seamless system integration.
+RESTful services, Client/Server Application
+ 5+ years of work experience with REST APIs
+
+
+
+Commercial experience with Kafka or similar messaging/event-driven technologies.
+Develop code to process complex data structures to / from Kafka.
+Experience with Kafka (experience with Avro is a plus but not required).
+Messaging Tools (e.g. Kafka/RabbitMQ)
+Exposure to cloud technologies, Splunk, Apache Kafka, Grafana
+Kafka
+Use event-driven architectures and modern messaging solutions (e.g. Kafka)
+Events streaming: Understanding of the event driven architecture (Kafka or similar solutions)
+Skills required: Kafka, Java/Spring Boot microservices, 
+Messaging Technologies (Kafka, Solace, TIBCO) 
+Exposure to cloud technologies, Splunk, Apache Kafka, and Grafana
+Observability Technologies (OpenTelemetry, Elastic Stack / ELK, Grafana) 
+Experience with Apache Kafka and event-driven integrations. 
+Apache Kafka
+Splunk / Kibana / Grafana 
+Kafka,
+distributed and concurrent systems (Kafka)
+Terraform and Grafana
+
+Linux and a familiarity with bash scripting
+Show proficiency in Unix/Linux environments, including system navigation and log investigation
+
+
+
+Experience with containerisation technologies such as Docker and Kubernetes
+Experience with a wide range of enterprise Java and Spring components, including Spring Data JPA.
+Docker & Containerisation
+Kubernetes
+Docker, Kubernetes,
+Cloud Technologies (Kubernetes, Open Shift) 
+Kubernetes (EKS)
+Experience with Docker, Kubernetes
+
+
+Experience with CI/CD pipelines, cloud platforms (AWS and/or Azure), and containerization technologies.
+Jenkins 
+GitHub 
+CI/CD Pipelines 
+Build tools: Gradle
+
+
+Cloud Technologies
+Familiarity with Infrastructure as Code (for example, CloudFormation),
+TeamCity for CI / CD (with multiple production releases per day)
+AWS & GCP - we're cloud-native
+
+
+Possess knowledge of agile methodologies including CI/CD, application resiliency, and security
+Maintain high code quality through testing, code reviews, and CI/CD practices
+Familiarity with cloud computing concepts and infrastructure technologies. 
+Proven experience with CI/CD pipelines
+CI/CD: Jenkins, AWS EKS
+
+
+
+
+Experience with AI code assistance tools such as Gemini and Claude, and a desire to work with an AI-first mindset.
+Exhibit knowledge of software applications and technical processes within disciplines such as cloud, artificial intelligence, machine learning, or mobile
+Leverage AI tools to accelerate development, testing, and delivery
+Experience using AI-enabled tools responsibly to improve engineering productivity while maintaining appropriate human oversight, governance, security, and software quality.
+
+
+Strong problem-solving skills and the ability to work in an agile environment.
+Solid understanding of algorithms, data structures
+
+
+Experience with MongoDB, another NoSQL database, or a strong wider database background.
+Work with relational and OLAP databases, writing efficient SQL queries in PostgreSQL and ClickHouse.
+MongoDB
+Data Mastery: Proficiency with SQL databases, ensuring optimal performance, structure, and replication
+Database / Data Store / Data Query Technologies (SQL Server, S3) 
+relational and non-relational databases, query optimisation and designing schemas
+Proficiency in SQL, including query writing, stored procedures, and basic data modeling.
+Experience with both SQL and NoSQL databases, including:
+Oracle 
+PostgreSQL 
+Couchbase 
+Cassandra 
+Oracle / PostgreSQL /Couchbase / Cassandra
+SQL and NoSQL databases
+relational databases
+Database: AWS Aurora (MySQL compatible)
+
+
+Front-End: React
+Familiarity with modern front-end technologies
+Angular
+Expertise with front-end technologies such as JavaScript, TypeScript, Angular, and/or ReactJS
+
+
+
+
+Experience designing and developing distributed, highly available systems.
+Strong experience with REST APIs and asynchronous/message-driven architectures.
+Building asynchronous, event-driven or distributed systems
+Designing scalable, high-availability applications
+Design and build scalable, low-latency, and high-performance backend services
+Develop distributed and asynchronous systems ensuring reliability and fault tolerance
+large scale distributed systems
+Design, develop, and deliver scalable, high-performance Java-based applications aligned with business objectives.
+Build scalable microservices and event-driven systems for high-availability environments.
+Optimize application performance and scalability based on business demand. 
+Experience developing RESTful APIs and distributed systems.  
+Knowledge of caching technologies and strategies. 
+distributed systems, secure application design, and scalable cloud deployments.
+deliver scalable, high-performance Java-based applications aligned with business objectives.
+
+
+Experience with modern CI/CD and engineering practices.
+CI/CD & Git
+resilient service design patterns, and continuous deployment practices.
+Experience with CI/CD pipelines, cloud platforms (AWS and/or Azure), and containerization technologies.
+Automate application deployments and CI/CD processes. 
+Knowledge of CI/CD and DevOps tools including:
+Jenkins 
+GitHub 
+Splunk 
+Kibana 
+Grafana 
+
+
+Test-Driven Development
+Good knowledge of automated testing, including TDD/BDD.
+You enjoy writing testable code and believe in Test Driven Development
+Experience with unit testing and Test-Driven Development (TDD). 
+Test Automation (JUnit, easyMock, jMock, Selenium)
+
+Kotlin 
+GoLang 
+5+ years of experience in Java or Kotlin 
+
+
+
+Technical certifications related to Java, Cloud, Microservices, or DevOp

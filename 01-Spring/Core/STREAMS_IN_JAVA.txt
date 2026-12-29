@@ -1,0 +1,1409 @@
+STREAMS IN JAVA - COMPLETE DETAILED EXPLANATION
+
+Streams are one of the most important features introduced in Java 8 and are heavily used in modern Spring Boot applications.
+
+Before understanding Streams, understand the problem they solve.
+
+The Problem Before Streams
+
+Suppose we have a list:
+
+List<Integer> numbers =
+        Arrays.asList(
+                1,2,3,4,5,6,7,8,9,10);
+
+Requirement:
+
+Get all even numbers.
+Multiply by 2.
+Store in another list.
+
+Traditional Approach:
+
+List<Integer> result =
+        new ArrayList<>();
+
+for(Integer num : numbers)
+{
+    if(num % 2 == 0)
+    {
+        result.add(num * 2);
+    }
+}
+
+Output:
+
+[4,8,12,16,20]
+
+Works perfectly.
+
+But as requirements increase:
+
+Filter
+Sort
+Group
+Map
+Count
+Reduce
+Aggregate
+Find Maximum
+Find Minimum
+
+the code becomes lengthy.
+
+Streams provide a declarative way of doing this.
+
+What is a Stream?
+
+A Stream is a sequence of elements supporting functional-style operations.
+
+Think of it as:
+
+A pipeline through which data flows.
+
+Example:
+
+numbers.stream()
+       .filter(n -> n % 2 == 0)
+       .map(n -> n * 2)
+       .collect(Collectors.toList());
+
+Flow:
+
+List
+ ↓
+Stream
+ ↓
+Filter
+ ↓
+Map
+ ↓
+Collect
+ ↓
+Result
+
+Important Point
+
+A Stream is NOT a Collection.
+
+Many beginners think:
+
+List = Stream
+
+Wrong.
+
+Collection:
+
+Stores data
+
+Stream:
+
+Processes data
+
+Example:
+
+List<String> names =
+        List.of("John",
+                "David",
+                "Alex");
+
+Collection stores:
+
+John
+David
+Alex
+
+Stream processes:
+
+names.stream()
+
+Real-Life Example
+
+Imagine a water pipeline:
+
+Water Tank
+      ↓
+Filter
+      ↓
+Purifier
+      ↓
+Output
+
+Similarly:
+
+List
+ ↓
+Filter
+ ↓
+Map
+ ↓
+Collect
+ ↓
+Result
+
+Data flows through the stream.
+
+Stream Creation
+
+From List
+
+List<String> names =
+        Arrays.asList(
+                "John",
+                "David",
+                "Alex");
+
+Stream<String> stream =
+        names.stream();
+
+From Array
+
+String[] names =
+        {"John","David","Alex"};
+
+Stream<String> stream =
+        Arrays.stream(names);
+
+Using Stream.of()
+
+Stream<String> stream =
+        Stream.of(
+                "John",
+                "David",
+                "Alex");
+
+Stream Operations
+
+Three categories:
+
+1. Source
+2. Intermediate Operations
+3. Terminal Operations
+
+Visual:
+
+Source
+  ↓
+Intermediate
+  ↓
+Intermediate
+  ↓
+Terminal
+
+Example:
+
+numbers.stream()
+        .filter(n -> n % 2 == 0)
+        .map(n -> n * 2)
+        .collect(Collectors.toList());
+
+Source:
+
+numbers.stream()
+
+Intermediate:
+
+filter()
+map()
+
+Terminal:
+
+collect()
+
+Intermediate Operations
+
+Intermediate operations return another stream.
+
+Example:
+
+.filter()
+.map()
+.sorted()
+.distinct()
+.limit()
+.skip()
+
+They are lazy.
+
+Meaning:
+
+Not executed immediately.
+
+Terminal Operations
+
+Produce final result.
+
+Example:
+
+collect()
+count()
+forEach()
+reduce()
+findFirst()
+findAny()
+max()
+min()
+
+Terminal operation triggers execution.
+
+filter()
+
+Used to select elements.
+
+Example:
+
+List<Integer> result =
+        numbers.stream()
+               .filter(
+                    n -> n % 2 == 0)
+               .collect(Collectors.toList());
+
+Output:
+
+[2,4,6,8,10]
+
+map()
+
+Transforms data.
+
+Example:
+
+List<Integer> result =
+        numbers.stream()
+               .map(
+                    n -> n * 2)
+               .collect(Collectors.toList());
+
+Output:
+
+[2,4,6,8,10,12,14,16,18,20]
+
+Combined Example
+
+List<Integer> result =
+        numbers.stream()
+               .filter(
+                    n -> n % 2 == 0)
+               .map(
+                    n -> n * 2)
+               .collect(Collectors.toList());
+
+Pipeline:
+
+1
+2
+3
+4
+5
+6
+8
+10
+ ↓
+Filter Even
+ ↓
+2
+4
+6
+8
+10
+ ↓
+Multiply by 2
+ ↓
+4
+8
+12
+16
+20
+
+sorted()
+
+Sort elements.
+
+List<Integer> numbers =
+        Arrays.asList(
+                5,2,9,1);
+
+numbers.stream()
+       .sorted()
+       .forEach(
+           System.out::println);
+
+Output:
+
+1
+2
+5
+9
+
+distinct()
+
+Removes duplicates.
+
+List<Integer> numbers =
+        Arrays.asList(
+                1,2,2,3,3,4);
+
+numbers.stream()
+       .distinct()
+       .forEach(
+           System.out::println);
+
+Output:
+
+1
+2
+3
+4
+
+limit()
+
+Take first N elements.
+
+numbers.stream()
+       .limit(3)
+       .forEach(
+           System.out::println);
+
+Output:
+
+1
+2
+3
+
+skip()
+
+Skip first N elements.
+
+numbers.stream()
+       .skip(3)
+       .forEach(
+           System.out::println);
+
+Output:
+
+4
+5
+6
+...
+
+count()
+
+Count elements.
+
+long count =
+        numbers.stream()
+               .count();
+
+Output:
+
+10
+
+findFirst()
+
+Returns first element.
+
+Optional<Integer> value =
+        numbers.stream()
+               .findFirst();
+
+Output:
+
+Optional[1]
+
+findAny()
+
+Returns any element.
+
+Mostly useful in parallel streams.
+
+Optional<Integer> value =
+        numbers.stream()
+               .findAny();
+
+max()
+
+Integer max =
+        numbers.stream()
+               .max(
+                    Integer::compareTo)
+               .get();
+
+Output:
+
+10
+
+min()
+
+Integer min =
+        numbers.stream()
+               .min(
+                    Integer::compareTo)
+               .get();
+
+Output:
+
+1
+
+reduce()
+
+Most important operation.
+
+Used for aggregation.
+
+Traditional Sum:
+
+int sum = 0;
+
+for(Integer num : numbers)
+{
+    sum += num;
+}
+
+Stream:
+
+int sum =
+        numbers.stream()
+               .reduce(
+                    0,
+                    (a,b) -> a+b);
+
+Output:
+
+55
+
+Understanding Reduce
+
+Input:
+
+1,2,3,4
+
+Reduce:
+
+(a,b) -> a+b
+
+Execution:
+
+0+1=1
+1+2=3
+3+3=6
+6+4=10
+
+Result:
+
+10
+
+forEach()
+
+Iterate elements.
+
+numbers.stream()
+       .forEach(
+            System.out::println);
+
+Equivalent to:
+
+for(Integer num : numbers)
+{
+    System.out.println(num);
+}
+
+Collectors
+
+Very important in Streams.
+
+Convert Stream back into a Collection.
+
+Example:
+
+List<Integer> result =
+        numbers.stream()
+               .filter(
+                    n -> n%2 == 0)
+               .collect(
+                    Collectors.toList());
+
+Employee Example
+
+Class:
+
+class Employee {
+
+    private int id;
+    private String name;
+    private double salary;
+
+}
+
+Data:
+
+List<Employee> employees =
+        employeeList;
+
+Get all names:
+
+List<String> names =
+        employees.stream()
+                 .map(Employee::getName)
+                 .collect(
+                     Collectors.toList());
+
+Get employees with salary > 50000
+
+employees.stream()
+         .filter(
+              emp ->
+              emp.getSalary() > 50000)
+         .forEach(
+              System.out::println);
+
+Count employees
+
+long count =
+        employees.stream()
+                 .count();
+
+Highest Salary
+
+Employee emp =
+        employees.stream()
+                 .max(
+                     Comparator.comparing(
+                          Employee::getSalary))
+                 .get();
+
+Lazy Evaluation
+
+Very Important Interview Question
+
+Suppose:
+
+numbers.stream()
+       .filter(
+           n -> {
+               System.out.println(n);
+               return n%2 == 0;
+           });
+
+Output:
+
+Nothing
+
+Why?
+
+Because:
+
+No terminal operation.
+
+Stream never executes.
+
+Add:
+
+.count();
+
+Now execution starts.
+
+Stream Characteristics
+
+Streams are:
+
+1. Functional
+2. Lazy
+3. Declarative
+4. Pipeline Based
+5. Can be Parallelized
+6. Do Not Store Data
+7. Do Not Modify Original Collection
+
+Parallel Stream
+
+Sequential:
+
+numbers.stream()
+
+Parallel:
+
+numbers.parallelStream()
+
+or
+
+numbers.stream()
+       .parallel()
+
+Uses multiple threads internally.
+
+Useful for large datasets.
+
+Stream Flow in Interview Terms
+
+Collection stores data.
+Stream processes data.
+
+Source
+ ↓
+Intermediate Operations
+(filter, map, sorted, distinct)
+ ↓
+Terminal Operation
+(collect, count, reduce, forEach)
+ ↓
+Result
+
+One-Line Notes
+
+Stream = A pipeline for processing data from a source.
+Collection stores data, Stream processes data.
+Intermediate Operations: filter, map, sorted, distinct, limit, skip.
+Terminal Operations: collect, count, reduce, forEach, findFirst, max, min.
+Streams are lazy and execute only when a terminal operation is called.
+Streams do not modify the original collection.
+map() transforms data.
+filter() selects data.
+reduce() aggregates data.
+collect() converts stream results into collections.
+Parallel streams use multiple threads for processing.
+Streams heavily rely on Functional Interfaces and Lambda Expressions.
+
+STREAMS IN JAVA - DEEP DIVE (INTERVIEW + PRACTICAL UNDERSTANDING)
+
+Most developers learn Streams as:
+
+list.stream()
+    .filter(...)
+    .map(...)
+    .collect(...)
+
+But to truly understand Streams, you must understand:
+
+Why Streams were introduced
+How Streams work internally
+What problem they solve
+How they use Functional Interfaces
+How Lambda Expressions fit in
+What lazy evaluation is
+How Stream Pipelines work
+How Parallel Streams work
+
+Why Were Streams Introduced?
+
+Before Java 8, collection processing was imperative.
+
+Suppose:
+
+List<String> names =
+        Arrays.asList(
+                "John",
+                "David",
+                "Alex",
+                "Bob");
+
+Requirement:
+
+1. Convert names to uppercase.
+2. Filter names containing O.
+3. Sort names.
+4. Store in another list.
+
+Traditional approach:
+
+List<String> result =
+        new ArrayList<>();
+
+for(String name : names)
+{
+    String upperCaseName =
+            name.toUpperCase();
+
+    if(upperCaseName.contains("O"))
+    {
+        result.add(upperCaseName);
+    }
+}
+
+Collections.sort(result);
+
+Works.
+
+But imagine 100 such requirements.
+
+Code becomes:
+
+Verbose
+Error-prone
+Hard to read
+Hard to parallelize
+
+Java wanted a more declarative approach.
+
+Instead of saying:
+
+HOW to do something
+
+we say:
+
+WHAT we want
+
+What is a Stream?
+
+Officially:
+
+A Stream is a sequence of elements supporting aggregate operations.
+
+Simple definition:
+
+A Stream is a pipeline that processes data.
+
+Important:
+
+Stream does NOT store data.
+Stream only processes data.
+
+Collection:
+
+Stores data.
+
+Stream:
+
+Processes data.
+
+Example:
+
+List<Integer> numbers =
+        List.of(1,2,3,4,5);
+
+Collection contains:
+
+1 2 3 4 5
+
+Create stream:
+
+numbers.stream()
+
+Now stream reads data from collection and processes it.
+
+Stream vs Collection
+
+Collection:
+
+List<Integer> numbers =
+        List.of(1,2,3,4,5);
+
+Purpose:
+
+Store data
+
+Stream:
+
+numbers.stream()
+
+Purpose:
+
+Transform data
+Filter data
+Aggregate data
+Sort data
+Group data
+
+Think of:
+
+Collection = Warehouse
+Stream = Conveyor Belt
+
+Warehouse stores products.
+
+Conveyor belt moves and processes products.
+
+Real Life Analogy
+
+Suppose Amazon warehouse.
+
+All Orders
+     ↓
+Filter Electronics
+     ↓
+Sort by Price
+     ↓
+Apply Discount
+     ↓
+Prepare Shipment
+
+Each stage processes incoming data.
+
+Stream works exactly like this.
+
+Source
+ ↓
+Filter
+ ↓
+Map
+ ↓
+Sort
+ ↓
+Collect
+
+Stream Pipeline
+
+Every stream has three components.
+
+1. Source
+2. Intermediate Operation
+3. Terminal Operation
+
+Example:
+
+numbers.stream()
+       .filter(n -> n % 2 == 0)
+       .map(n -> n * 10)
+       .collect(Collectors.toList());
+
+Breakdown:
+
+Source:
+
+numbers.stream()
+
+Intermediate:
+
+filter()
+map()
+
+Terminal:
+
+collect()
+
+Visual:
+
+Source
+  ↓
+Filter
+  ↓
+Map
+  ↓
+Collect
+
+How Stream Works Internally
+
+Consider:
+
+numbers.stream()
+       .filter(n -> n % 2 == 0)
+       .map(n -> n * 2)
+       .collect(Collectors.toList());
+
+Input:
+
+1 2 3 4 5
+
+Step 1:
+
+filter()
+
+Output:
+
+2 4
+
+Step 2:
+
+map()
+
+Output:
+
+4 8
+
+Step 3:
+
+collect()
+
+Output:
+
+[4,8]
+
+Streams Are Lazy
+
+One of the most important concepts.
+
+Look:
+
+numbers.stream()
+       .filter(n -> {
+           System.out.println(n);
+           return n % 2 == 0;
+       });
+
+Output:
+
+Nothing
+
+Why?
+
+Because:
+
+No terminal operation exists.
+
+Stream is lazy.
+
+It waits.
+
+Add:
+
+.count();
+
+Now:
+
+numbers.stream()
+       .filter(n -> {
+           System.out.println(n);
+           return n % 2 == 0;
+       })
+       .count();
+
+Output:
+
+1
+2
+3
+4
+5
+
+Now stream executes.
+
+Why Lazy Evaluation?
+
+Performance.
+
+Suppose:
+
+numbers.stream()
+       .filter(...)
+       .map(...)
+       .sorted(...)
+
+If Java executed immediately after every operation:
+
+Extra memory
+Extra CPU
+Extra temporary collections
+
+would be required.
+
+Instead Java builds the pipeline first.
+
+Executes only when needed.
+
+Internal Processing Model
+
+Most beginners think:
+
+Filter all elements
+Store result
+Map all elements
+Store result
+
+Wrong.
+
+Java processes element-by-element.
+
+Example:
+
+numbers.stream()
+       .filter(n -> n % 2 == 0)
+       .map(n -> n * 2)
+       .forEach(System.out::println);
+
+Input:
+
+1 2 3 4
+
+Actual processing:
+
+1 → filter → rejected
+
+2 → filter → accepted
+2 → map → 4
+4 → forEach
+
+3 → filter → rejected
+
+4 → filter → accepted
+4 → map → 8
+8 → forEach
+
+This improves performance dramatically.
+
+Intermediate Operations
+
+Intermediate operations produce another stream.
+
+Examples:
+
+filter()
+map()
+sorted()
+distinct()
+limit()
+skip()
+peek()
+
+They are lazy.
+
+filter()
+
+Used for selecting data.
+
+Example:
+
+numbers.stream()
+       .filter(n -> n % 2 == 0)
+       .forEach(System.out::println);
+
+Output:
+
+2
+4
+6
+8
+10
+
+Think:
+
+SQL WHERE Clause
+
+map()
+
+Transforms data.
+
+Input:
+
+John
+David
+Alex
+
+Example:
+
+names.stream()
+     .map(String::toUpperCase)
+     .forEach(System.out::println);
+
+Output:
+
+JOHN
+DAVID
+ALEX
+
+Think:
+
+Input → Transformation → Output
+
+sorted()
+
+Sort data.
+
+numbers.stream()
+       .sorted()
+       .forEach(System.out::println);
+
+distinct()
+
+Remove duplicates.
+
+List<Integer> numbers =
+        List.of(1,1,2,2,3,3);
+
+numbers.stream()
+       .distinct()
+       .forEach(System.out::println);
+
+Output:
+
+1
+2
+3
+
+limit()
+
+Take first n records.
+
+numbers.stream()
+       .limit(3)
+       .forEach(System.out::println);
+
+Output:
+
+1
+2
+3
+
+skip()
+
+Skip initial records.
+
+numbers.stream()
+       .skip(2)
+       .forEach(System.out::println);
+
+Output:
+
+3
+4
+5
+
+peek()
+
+Used mainly for debugging.
+
+numbers.stream()
+       .peek(System.out::println)
+       .collect(Collectors.toList());
+
+Allows looking at stream contents.
+
+Terminal Operations
+
+Terminal operations produce final result.
+
+Examples:
+
+collect()
+count()
+reduce()
+forEach()
+findFirst()
+findAny()
+max()
+min()
+
+Terminal operation starts actual execution.
+
+collect()
+
+Converts stream into collection.
+
+List<Integer> result =
+        numbers.stream()
+               .filter(n -> n % 2 == 0)
+               .collect(Collectors.toList());
+
+count()
+
+long count =
+        numbers.stream()
+               .count();
+
+forEach()
+
+numbers.stream()
+       .forEach(System.out::println);
+
+findFirst()
+
+Optional<Integer> result =
+        numbers.stream()
+               .findFirst();
+
+Output:
+
+Optional[1]
+
+max()
+
+Integer max =
+        numbers.stream()
+               .max(Integer::compareTo)
+               .get();
+
+reduce()
+
+Most powerful operation.
+
+Used for:
+
+Sum
+Product
+Aggregation
+Combining records
+
+Example:
+
+int sum =
+        numbers.stream()
+               .reduce(
+                     0,
+                     (a,b) -> a+b);
+
+Input:
+
+1 2 3 4
+
+Execution:
+
+0+1=1
+1+2=3
+3+3=6
+6+4=10
+
+Result:
+
+10
+
+Streams and Functional Interfaces
+
+Streams rely heavily on Functional Interfaces.
+
+Example:
+
+.filter(n -> n % 2 == 0)
+
+Internally expects:
+
+Predicate<Integer>
+
+Predicate:
+
+boolean test(Integer value);
+
+Your lambda:
+
+n -> n % 2 == 0
+
+becomes implementation of:
+
+Predicate<Integer>
+
+map() Uses Function
+
+.map(n -> n * 2)
+
+Internally:
+
+Function<Integer,Integer>
+
+Method:
+
+R apply(T t);
+
+forEach() Uses Consumer
+
+.forEach(System.out::println)
+
+Internally:
+
+Consumer<Integer>
+
+Method:
+
+void accept(T t);
+
+Employee Example (Spring Interview Favourite)
+
+class Employee {
+
+    private Long id;
+    private String name;
+    private Double salary;
+}
+
+List:
+
+List<Employee> employees;
+
+Get all employee names:
+
+employees.stream()
+         .map(Employee::getName)
+         .forEach(System.out::println);
+
+Employees earning > 50000
+
+employees.stream()
+         .filter(emp ->
+                 emp.getSalary()>50000)
+         .forEach(System.out::println);
+
+Highest salary employee
+
+Employee employee =
+        employees.stream()
+                 .max(
+                      Comparator.comparing(
+                              Employee::getSalary))
+                 .get();
+
+Parallel Streams
+
+Sequential:
+
+numbers.stream()
+
+Parallel:
+
+numbers.parallelStream()
+
+or
+
+numbers.stream()
+       .parallel()
+
+Uses ForkJoinPool internally.
+
+Work distributed among multiple CPU cores.
+
+Core1
+Core2
+Core3
+Core4
+
+Useful for:
+
+Large Data Processing
+CPU Intensive Tasks
+
+Not useful for small collections.
+
+Common Interview Questions
+
+Does Stream Store Data?
+
+No.
+
+Collections store data.
+Streams process data.
+
+Can a Stream Be Reused?
+
+No.
+
+Stream<Integer> stream =
+        list.stream();
+
+stream.count();
+
+stream.forEach(System.out::println);
+
+Exception:
+
+Stream has already been operated upon or closed
+
+Are Streams Lazy?
+
+Yes.
+
+Intermediate operations are lazy.
+
+Execution starts only after terminal operation.
+
+Does Stream Modify Original Collection?
+
+No.
+
+List<Integer> nums =
+        List.of(1,2,3,4);
+
+After:
+
+nums.stream()
+    .map(n -> n*2)
+
+Original list remains unchanged.
+
+Interview Definition
+
+A Stream is a Java 8 API that provides a functional and declarative way to process sequences of data. Streams do not store data themselves but operate on data from sources such as collections, arrays, or I/O channels. A Stream pipeline consists of a source, zero or more intermediate operations, and a terminal operation. Streams support lazy evaluation, functional programming constructs such as lambda expressions and functional interfaces, and can be executed sequentially or in parallel for efficient data processing.

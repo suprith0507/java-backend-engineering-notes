@@ -1,0 +1,70 @@
+@PutMapping (path="/explainReflectionConcept/{EmployeeId}")
+    public EmployeeDTO explainReflectionConcept(@PathVariable  Long EmployeeId, @RequestBody EmployeeDTO employee){
+
+        //standard Java API reflection method used by core Java
+        //Reflection is nothing but runtime scanning of classes,annotations,objects,methods,fields and updating/creating them runtime
+        //Reflection is the basis on which Spring scans components and creates beans
+        //Reflection is the concept on which Spring does Dependency Injection
+        //Reflection is the concept on which frameworks like Jackson, Hibernate creates certain features automatically
+        try {
+            Class<?> classname=Class.forName("com.company.firstspringproject.dto.EmployeeDTO");
+            System.out.println(classname);
+            Field[] field = classname.getDeclaredFields(); //get all Fields
+            for(Field obj :   field){
+                System.out.println(obj.getName());
+            }
+            Method[] method= classname.getDeclaredMethods();//get all Methods
+
+            for(Method obj: method){
+                System.out.println(obj.getName());
+            }
+
+            Object runtimeobject=classname.getDeclaredConstructor().newInstance(); //create a runtime object
+            System.out.println(runtimeobject);
+
+            Field onefield =classname.getDeclaredField("email"); //get anyone field.
+            onefield.setAccessible(true);// Private members cant be used  directly runtime. you will get "cannot access a member of class com.company.firstspringproject.dto.EmployeeDTO with modifiers "private"
+            onefield.set(runtimeobject,"new runtime emailvalue");
+            Method onemethod =classname.getDeclaredMethod("setEmail",String.class);
+            onemethod.invoke(runtimeobject,"new emailsetting via invoking setmethod runtime");
+
+            //Annotations scaning runtime
+            if(classname.isAnnotationPresent(Service.class)){
+                System.out.println("this class has a service Annotation");
+            }
+            else if(classname.isAnnotationPresent(Component.class)){
+                System.out.println("this class has a Component Annotation");
+            }
+            else if(classname.isAnnotationPresent(Component.class)){
+                System.out.println("this class has a Component Annotation");
+            }
+
+            if(classname.isAnnotationPresent(Service.class)) {
+
+                Object obj = classname.getDeclaredConstructor().newInstance(); //Bean creation by spring for service annoations example
+                //this is the same way it does for Components,services,Controlllers,RestControllers,Entity,Repository
+
+                //for example there is @Autowired serviceclass in controllerclass
+                Field Autowiredfield = classname.getDeclaredField("employeeService");
+                     //field.set(controllerObject, serviceObject);// Dependency Injection
+            }
+
+
+            return (EmployeeDTO) runtimeobject;
+
+        } catch (ClassNotFoundException e) {
+            throw new RuntimeException(e);
+        } catch (InvocationTargetException e) {
+            throw new RuntimeException(e);
+        } catch (InstantiationException e) {
+            throw new RuntimeException(e);
+        } catch (IllegalAccessException e) {
+            throw new RuntimeException(e);
+        } catch (NoSuchMethodException e) {
+            throw new RuntimeException(e);
+        } catch (NoSuchFieldException e) {
+            throw new RuntimeException(e);
+        }
+
+        //return employeeService.updateEmployeeDetailsById(employee,EmployeeId);
+    }

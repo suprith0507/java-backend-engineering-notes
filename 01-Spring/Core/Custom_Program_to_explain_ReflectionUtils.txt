@@ -1,0 +1,107 @@
+@PutMapping(path = "/explainReflectionUtils/{EmployeeId}")
+    public EmployeeDTO explainSpringReflectionUtilspackage(@PathVariable Long EmployeeId, @RequestBody EmployeeDTO employee) {
+
+        //Understand that Spring boot uses core reflection methods above to perform runtime component scan,dependency injection etc.
+        //There is a system built package called ReflectionUtils which can be used for performing reflection easily with less lines of code
+        try {
+            Class<?> classname = Class.forName("com.company.firstspringproject.dto.EmployeeDTO");
+
+            //System.out.println(classname);
+            ///Field[] field = classname.getDeclaredFields(); //get all Fields
+
+            //we dont have find all fields and find all methods in reflectionUtils.we have only findfield and findmethod
+
+            Field field = ReflectionUtils.findField(classname, "email");
+            Method method = ReflectionUtils.findMethod(classname, "setEmail", String.class);
+
+
+            //Object runtimeobject=classname.getDeclaredConstructor().newInstance(); //Not available in ReflectionUtils
+            //System.out.println(runtimeobject);
+            EmployeeDTO employeeobj = new EmployeeDTO();
+
+            ReflectionUtils.makeAccessible(field);// Private members cant be used  directly runtime. you will get "cannot access a member of class com.company.firstspringproject.dto.EmployeeDTO with modifiers "private"
+            ReflectionUtils.setField(field, employeeobj, "new runtime emailvalue");
+            ReflectionUtils.invokeMethod(method,employeeobj, "changedvalue");
+
+
+            return (EmployeeDTO) employee;
+
+        } catch (ClassNotFoundException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+}
+
+
+
+Example2:
+==================
+
+@PatchMapping(path = "/updateEmployeeDetailsPartiallyById/{EmployeeId}")
+    public EmployeeDTO updateEmployeeDetailsPartiallyById
+            (@PathVariable Long EmployeeId, @RequestBody Map<String,Object> inputMap) {
+
+        return employeeService.updateEmployeeDetailsPartiallyById(EmployeeId,inputMap);
+
+    }
+
+ public EmployeeDTO updateEmployeeDetailsPartiallyById(Long EmployeeId,  Map<String,Object> inputMap) {
+
+        boolean exists=findEmployeebyID(EmployeeId);
+        if (!exists) return null;
+        EmployeeEntity employeeEntity=employeeRepository.findById(EmployeeId).get();
+        inputMap.
+                forEach(
+                (field,value)-> {
+            Field fieldToBeUpdatedRunTime = ReflectionUtils.findField(EmployeeEntity.class,field);
+            fieldToBeUpdatedRunTime.setAccessible(true);
+            ReflectionUtils.setField(fieldToBeUpdatedRunTime,employeeEntity,value);
+        }
+
+        );
+        EmployeeEntity updatedEmployeeEntity=employeeRepository.save(employeeEntity);
+        return modmapper.map(updatedEmployeeEntity,EmployeeDTO.class);
+
+    }
+}
+
+Example3:
+=========
+
+combining both JAVA Relection API and Reflection Utils way in one method;
+
+public EmployeeDTO updateEmployeeDetailsPartiallyById(Long EmployeeId,  Map<String,Object> inputMap) {
+
+        boolean exists=findEmployeebyID(EmployeeId);
+        if (!exists) return null;
+        EmployeeEntity employeeEntity=employeeRepository.findById(EmployeeId).get();
+        inputMap.
+                forEach(
+                (field,value)-> {
+            Field fieldToBeUpdatedRunTime = ReflectionUtils.findField(EmployeeEntity.class,field);
+            fieldToBeUpdatedRunTime.setAccessible(true);
+            ReflectionUtils.setField(fieldToBeUpdatedRunTime,employeeEntity,value);
+
+            //we can also do it the conventional Reflection was as below. It does the same operation.
+                    try {
+                        Class<?> classname = Class.forName("com.company.firstspringproject.entities.EmployeeEntity");
+                        Field fieldd = classname.getDeclaredField(field);
+                        fieldd.setAccessible(true);
+                        fieldd.set(employeeEntity,value);
+                    } catch (ClassNotFoundException e) {
+                        throw new RuntimeException(e);
+                    } catch (NoSuchFieldException e) {
+                        throw new RuntimeException(e);
+                    } catch (IllegalAccessException e) {
+                        throw new RuntimeException(e);
+                    }
+
+                }
+
+        );
+        EmployeeEntity updatedEmployeeEntity=employeeRepository.save(employeeEntity);
+        return modmapper.map(updatedEmployeeEntity,EmployeeDTO.class);
+
+    }
+}

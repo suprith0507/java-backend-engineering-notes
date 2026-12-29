@@ -1,0 +1,617 @@
+RESTCONTROLLERADVICE + RESPONSEBODYADVICE IN SPRING BOOT
+
+Problem Statement
+
+Suppose you have multiple controllers:
+
+@RestController
+public class EmployeeController {
+
+    @GetMapping("/employee/1")
+    public Employee getEmployee() {
+        return employeeService.getEmployee();
+    }
+}
+
+Response:
+
+{
+  "id": 1,
+  "name": "John",
+  "email": "john@gmail.com"
+}
+
+Another API:
+
+@GetMapping("/department/1")
+public Department getDepartment() {
+    return departmentService.getDepartment();
+}
+
+Response:
+
+{
+  "id": 10,
+  "name": "IT"
+}
+
+Another API:
+
+@PostMapping("/employee")
+public String saveEmployee() {
+    return "Employee Saved";
+}
+
+Response:
+
+"Employee Saved"
+
+Notice the problem:
+
+Every endpoint is returning a different structure.
+
+This creates issues for:
+
+- Frontend developers
+- Mobile applications
+- API consumers
+- Logging
+- Monitoring
+
+Because they don't know the common response format.
+
+Enterprise Solution
+
+Create one standard response format.
+
+Example:
+
+{
+  "data": {
+      "id": 1,
+      "name": "John"
+  },
+  "error": null,
+  "timeStamp": "2026-11-03T21:00:00"
+}
+
+Error response:
+
+{
+  "data": null,
+  "error": {
+      "message": "Employee Not Found"
+  },
+  "timeStamp": "2026-11-03T21:00:00"
+}
+
+Now every API always returns:
+
+data
+error
+timeStamp
+
+Frontend never has to guess.
+
+Where does ResponseBodyAdvice help?
+
+Without ResponseBodyAdvice:
+
+Every controller method must manually wrap responses.
+
+@GetMapping("/{id}")
+public GenericAPIResponse<Employee> getEmployee(
+        @PathVariable Long id) {
+
+    Employee employee = service.getEmployee(id);
+
+    return new GenericAPIResponse<>(employee);
+}
+
+Every endpoint:
+
+return new GenericAPIResponse<>(data);
+
+Lots of repetition.
+
+Violates DRY.
+
+Enter ResponseBodyAdvice
+
+Spring provides:
+
+ResponseBodyAdvice<T>
+
+Its job:
+
+Intercept response
+Before returning to client
+Modify response
+Then send back
+
+Flow:
+
+Controller
+      ↓
+Object Returned
+      ↓
+ResponseBodyAdvice
+      ↓
+Modified Object
+      ↓
+JSON Conversion
+      ↓
+Client
+
+Example
+
+Controller:
+
+@GetMapping("/{id}")
+public Employee getEmployee() {
+
+    return new Employee(
+            1,
+            "John",
+            "john@gmail.com");
+}
+
+Controller returns:
+
+Employee
+
+before sending response Spring calls:
+
+beforeBodyWrite()
+
+ResponseBodyAdvice Implementation
+
+@RestControllerAdvice
+public class GlobalResponseHandler
+        implements ResponseBodyAdvice<Object> {
+
+    @Override
+    public boolean supports(
+            MethodParameter returnType,
+            Class converterType) {
+
+        return true;
+    }
+
+    @Override
+    public Object beforeBodyWrite(
+            Object body,
+            MethodParameter returnType,
+            MediaType selectedContentType,
+            Class selectedConverterType,
+            ServerHttpRequest request,
+            ServerHttpResponse response) {
+
+        return new GenericAPIResponse<>(body);
+    }
+}
+
+Controller:
+
+@GetMapping("/employee")
+public Employee getEmployee()
+{
+    return employee;
+}
+
+Internally Spring transforms:
+
+Employee
+
+to
+
+new GenericAPIResponse<>(employee);
+
+Automatically.
+
+Response becomes:
+
+{
+  "data": {
+    "id": 1,
+    "name": "John"
+  }
+}
+
+What is the use of supports()?
+
+Method:
+
+@Override
+public boolean supports(
+        MethodParameter returnType,
+        Class converterType) {
+
+    return true;
+}
+
+Meaning:
+
+Should beforeBodyWrite execute?
+
+If:
+
+return true;
+
+all responses are intercepted.
+
+If:
+
+return false;
+
+nothing is intercepted.
+
+Real Enterprise Usage
+
+Sometimes we don't want:
+
+GenericAPIResponse
+
+to be wrapped again.
+
+Imagine:
+
+@GetMapping("/employee")
+public GenericAPIResponse<Employee> getEmployee()
+{
+    return response;
+}
+
+Current advice:
+
+return new GenericAPIResponse<>(body);
+
+Result:
+
+{
+   "data":{
+      "data":{
+         "id":1
+      }
+   }
+}
+
+Double wrapping.
+
+Bad.
+
+Solution
+
+if(body instanceof GenericAPIResponse<?>)
+{
+    return body;
+}
+
+Full code:
+
+@Override
+public Object beforeBodyWrite(
+        Object body,
+        MethodParameter returnType,
+        MediaType selectedContentType,
+        Class selectedConverterType,
+        ServerHttpRequest request,
+        ServerHttpResponse response) {
+
+    if(body instanceof GenericAPIResponse<?>)
+    {
+        return body;
+    }
+
+    return new GenericAPIResponse<>(body);
+}
+
+What is @RestControllerAdvice?
+
+Many developers think:
+
+@RestControllerAdvice
+
+exists only for exception handling.
+
+Wrong.
+
+It is a global interceptor for all REST controllers.
+
+Think of it as:
+
+@RestController
++
+@ControllerAdvice
+
+combined.
+
+It can:
+
+1. Handle exceptions globally
+2. Transform request/response globally
+3. Add common logic globally
+4. Validate common API behavior
+
+Common Usage #1 - Exception Handling
+
+Normal way:
+
+try
+{
+}
+catch(Exception e)
+{
+}
+
+in every controller.
+
+Bad.
+
+Instead:
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+}
+
+Handle Not Found Exception
+
+@ExceptionHandler(EmployeeNotFoundException.class)
+public ResponseEntity<String> handleException(
+        EmployeeNotFoundException ex)
+{
+    return ResponseEntity
+            .status(HttpStatus.NOT_FOUND)
+            .body(ex.getMessage());
+}
+
+Works for the entire application.
+
+Common Usage #2 - Response Transformation
+
+@RestControllerAdvice
+public class GlobalResponseHandler
+        implements ResponseBodyAdvice<Object>
+{
+}
+
+Every response passes through:
+
+beforeBodyWrite()
+
+before reaching the client.
+
+Complete Flow
+
+Suppose API:
+
+@GetMapping("/{id}")
+public Employee getEmployee()
+{
+    return employee;
+}
+
+Execution:
+
+Client Request
+      ↓
+Controller
+      ↓
+Employee Object Returned
+      ↓
+ResponseBodyAdvice.beforeBodyWrite()
+      ↓
+Wrap into GenericAPIResponse
+      ↓
+Jackson converts to JSON
+      ↓
+Client receives JSON
+
+Error Scenario
+
+Controller:
+
+@GetMapping("/{id}")
+public Employee getEmployee()
+{
+    throw new EmployeeNotFoundException();
+}
+
+Flow:
+
+Controller
+      ↓
+Validation Error Occurs
+        ↓
+ExceptionHandler Executes
+        ↓
+ErrorResponse Created
+        ↓
+new GenericAPIResponse<>(errorResponse)
+        ↓
+Java selects constructor:
+GenericAPIResponse(ErrorResponse errorResponse)
+        ↓
+error field populated
+data remains null
+        ↓
+ResponseBodyAdvice sees GenericAPIResponse
+        ↓
+Returns as-is
+        ↓
+Jackson converts to JSON
+        ↓
+{
+  "data": null,
+  "error": {...},
+  "timeStamp": ...
+}
+
+
+Interview Definition
+
+@RestControllerAdvice is a global cross-cutting component used for exception handling, request/response interception, and common controller-level concerns across the entire Spring Boot application. ResponseBodyAdvice is an SPI provided by Spring that intercepts controller responses just before they are written to the HTTP response body, allowing us to transform or standardize API responses globally without modifying individual controllers.
+
+
+======================================================================================
+
+complete code:
+package com.company.firstspringproject.ModelBeans;
+
+import lombok.Data;
+
+import java.time.LocalDateTime;
+import java.util.Locale;
+
+@Data
+public class  GenericAPIResponse <T>{
+
+    private T data;
+    private ErrorResponse error;
+    private LocalDateTime timeStamp;
+
+    public GenericAPIResponse() {
+
+        this.timeStamp = LocalDateTime.now();
+    }
+
+    public GenericAPIResponse(T data) {
+        this();
+        this.data = data;
+    }
+    public GenericAPIResponse(ErrorResponse errorResponse) {
+        this();
+        this.error = errorResponse;
+    }
+}
+
+
+
+
+
+===
+
+package com.company.firstspringproject.Advices;
+
+import com.company.firstspringproject.ModelBeans.GenericAPIResponse;
+import org.jspecify.annotations.Nullable;
+import org.springframework.core.MethodParameter;
+import org.springframework.http.MediaType;
+import org.springframework.http.server.ServerHttpRequest;
+import org.springframework.http.server.ServerHttpResponse;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
+
+@RestControllerAdvice
+public class GlobalResponseHandler  implements ResponseBodyAdvice<Object> {
+    @Override
+    public boolean supports(MethodParameter returnType, Class converterType) {
+        return true;
+    }
+
+    @Override
+    public @Nullable Object beforeBodyWrite(@Nullable Object body, MethodParameter returnType, MediaType selectedContentType, Class selectedConverterType, ServerHttpRequest request, ServerHttpResponse response) {
+       if ( body instanceof GenericAPIResponse<?>)
+       {return body;} // this will ensure data is not double wrapped again if it is already an object of GenericAPIResponse
+       else return new GenericAPIResponse<>(body);
+    }
+}
+
+
+=================
+
+package com.company.firstspringproject.Advices;
+
+import com.company.firstspringproject.Exceptions.CustomUserNotFoundException;
+import com.company.firstspringproject.ModelBeans.ErrorResponse;
+import com.company.firstspringproject.ModelBeans.GenericAPIResponse;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+   /* @ExceptionHandler(CustomUserNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleCustomUserNotFoundException(CustomUserNotFoundException exp)
+    {
+       ErrorResponse errorresponse =
+            ErrorResponse.builder()
+                                  .message(exp.getMessage())
+                                   .statusCode(HttpStatus.NOT_FOUND)
+                                    .timeStamp(LocalDateTime.now()).
+                                     build();
+       return new ResponseEntity<>(errorresponse,HttpStatus.NOT_FOUND);
+    }*/
+
+    @ExceptionHandler(CustomUserNotFoundException.class)
+    public ResponseEntity<GenericAPIResponse<?>> handleCustomUserNotFoundException(CustomUserNotFoundException exp)
+    {
+        ErrorResponse errorresponse =
+                ErrorResponse.builder()
+                        .message(exp.getMessage())
+                        .statusCode(HttpStatus.NOT_FOUND)
+                        .timeStamp(LocalDateTime.now()).
+                        build();
+        return new ResponseEntity<>( new GenericAPIResponse<>(errorresponse),HttpStatus.NOT_FOUND);
+    }
+
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ErrorResponse> handleGenericExceptions(Exception exp)
+    {
+        ErrorResponse errorResponse= ErrorResponse.builder()
+                                                          .message(exp.getMessage())
+                                                           .statusCode(HttpStatus.INTERNAL_SERVER_ERROR)
+                                                           .timeStamp(LocalDateTime.now())
+                                                           .build();
+        return  new ResponseEntity<>(errorResponse,HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+
+   /* @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErrorResponse> handleMethodArgumentNotValidException (MethodArgumentNotValidException exp)
+    { Map<String,String> errors = new HashMap<>();
+        exp.getBindingResult()
+                .getFieldErrors()
+                .forEach(error ->
+                        errors.put(
+                                error.getField(),
+                                error.getDefaultMessage()
+                        )
+                );
+        ErrorResponse errorResponse= ErrorResponse.builder()
+                .message(errors.toString())
+                .statusCode(HttpStatus.BAD_REQUEST)
+                .timeStamp(LocalDateTime.now())
+                .build();
+        return  new ResponseEntity<>(errorResponse,HttpStatus.BAD_REQUEST);
+
+    }*/
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<GenericAPIResponse<?>> handleMethodArgumentNotValidException (MethodArgumentNotValidException exp)
+    { Map<String,String> errors = new HashMap<>();
+        exp.getBindingResult()
+                .getFieldErrors()
+                .forEach(error ->
+                        errors.put(
+                                error.getField(),
+                                error.getDefaultMessage()
+                        )
+                );
+        ErrorResponse errorResponse= ErrorResponse.builder()
+                .message(errors.toString())
+                .statusCode(HttpStatus.BAD_REQUEST)
+                .timeStamp(LocalDateTime.now())
+                .build();
+        return  new ResponseEntity<>( new GenericAPIResponse<>(errorResponse),HttpStatus.BAD_REQUEST);
+
+    }
+}

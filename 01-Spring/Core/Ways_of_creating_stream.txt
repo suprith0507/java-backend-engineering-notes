@@ -1,0 +1,258 @@
+WAYS OF CREATING STREAMS IN JAVA
+
+1. From a Collection (Most Common)
+
+Any Collection implementation provides:
+
+stream()
+
+Example:
+
+List<String> names =
+        Arrays.asList(
+                "John",
+                "David",
+                "Alex");
+
+Stream<String> stream =
+        names.stream();
+
+Flow:
+
+List
+ ↓
+stream()
+ ↓
+Stream<String>
+
+Parallel Stream:
+
+Stream<String> stream =
+        names.parallelStream();
+
+List Example
+
+List<String> names =
+        List.of(
+                "John",
+                "David",
+                "Alex");
+
+names.stream()
+     .forEach(System.out::println);
+
+✅ Valid
+
+Reason:
+
+List extends Collection
+
+and Collection provides:
+
+Stream<E> stream();
+
+Set Example
+
+Set<String> names =
+        Set.of(
+                "John",
+                "David",
+                "Alex");
+
+names.stream()
+     .forEach(System.out::println);
+
+✅ Valid
+
+Reason:
+
+Set extends Collection
+
+and Collection provides:
+
+stream()
+
+Queue Example
+
+Queue<String> queue =
+        new LinkedList<>();
+
+queue.stream()
+     .forEach(System.out::println);
+
+✅ Valid
+
+Reason:
+
+Queue extends Collection
+
+and Collection provides:
+
+stream()
+
+2. From an Array
+
+Using:
+
+Arrays.stream()
+
+Example:
+
+String[] names =
+        {"John","David","Alex"};
+
+Stream<String> stream =
+        Arrays.stream(names);
+
+Primitive Array:
+
+int[] numbers =
+        {1,2,3,4,5};
+
+IntStream stream =
+        Arrays.stream(numbers);
+
+3. Using Stream.of()
+
+Most commonly used when creating streams directly.
+
+Stream<String> stream =
+        Stream.of(
+                "John",
+                "David",
+                "Alex");
+
+Equivalent:
+
+Stream<Integer> stream =
+        Stream.of(
+                1,2,3,4,5);
+
+IMPORTANT NOTE ABOUT MAP
+
+Many beginners try:
+
+Map<Integer,String> map =
+        Map.of(
+             1,"John",
+             2,"David");
+
+map.stream();
+
+❌ Compilation Error
+
+Reason:
+
+Map does NOT implement Collection
+
+Therefore:
+
+Map has no stream() method
+
+How do we stream a Map then?
+
+We stream one of its views.
+
+Stream on Keys
+
+map.keySet()
+   .stream()
+   .forEach(System.out::println);
+
+Output:
+
+1
+2
+
+Flow:
+
+Map
+ ↓
+keySet()
+ ↓
+Set
+ ↓
+stream()
+
+Stream on Values
+
+map.values()
+   .stream()
+   .forEach(System.out::println);
+
+Output:
+
+John
+David
+
+Flow:
+
+Map
+ ↓
+values()
+ ↓
+Collection
+ ↓
+stream()
+
+Stream on Key-Value Pairs (Most Common)
+
+map.entrySet()
+   .stream()
+   .forEach(System.out::println);
+
+Output:
+
+1=John
+2=David
+
+Flow:
+
+Map
+ ↓
+entrySet()
+ ↓
+Set<Map.Entry<K,V>>
+ ↓
+stream()
+
+Real Spring Boot Example
+
+Suppose:
+
+Map<Long, EmployeeDTO> employeeMap;
+
+Get all employee names:
+
+employeeMap.values()
+           .stream()
+           .map(EmployeeDTO::getName)
+           .forEach(System.out::println);
+
+Interview Answer
+
+Collections such as List, Set, Queue, and other Collection implementations can directly use stream() because Collection interface provides the stream() method. Map cannot directly use stream() because it does not implement Collection. To create a stream from a Map, we use keySet().stream(), values().stream(), or entrySet().stream().
+
+Quick Notes
+
+List.stream()      ✅
+
+Set.stream()       ✅
+
+Queue.stream()     ✅
+
+Collection.stream()✅
+
+Map.stream()       ❌
+
+Map.keySet().stream()    ✅
+
+Map.values().stream()    ✅
+
+Map.entrySet().stream()  ✅
+
+Reason:
+
+Collection interface contains stream().
+
+Map does not implement Collection.

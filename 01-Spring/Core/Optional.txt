@@ -1,0 +1,243 @@
+Optional in Java/Spring Boot
+
+
+
+
+=================================================			
+
+Package:
+
+import java.util.Optional;
+
+Definition:
+
+Optional is a container object that may or may not contain a value. It was introduced to reduce NullPointerException and make null handling more explicit.
+
+Without Optional
+
+EmployeeEntity employee =
+        employeeRepository.findById(1L);
+
+if(employee != null){
+    System.out.println(employee.getName());
+}
+
+Problem:
+
+If employee is null:
+
+employee.getName();
+
+throws:
+
+NullPointerException
+
+--------------------------------------------------
+
+With Optional
+
+Optional<EmployeeEntity> employee =
+        employeeRepository.findById(1L);
+
+Now Java clearly tells us:
+
+"The object may or may not exist."
+
+==================================================
+Why Spring Data JPA Uses Optional
+==================================================
+
+Repository:
+
+public interface EmployeeRepository
+        extends JpaRepository<EmployeeEntity, Long> {
+}
+
+Method:
+
+employeeRepository.findById(1L);
+
+Return Type:
+
+Optional<EmployeeEntity>
+
+Not:
+
+EmployeeEntity
+
+Reason:
+
+Database row may not exist.
+
+==================================================
+Creating Optional
+==================================================
+
+Optional<String> value =
+        Optional.of("Suprith");
+
+Optional<String> value =
+        Optional.ofNullable(null);
+
+Optional<String> value =
+        Optional.empty();
+
+==================================================
+Checking Value
+==================================================
+
+Optional<EmployeeEntity> employee =
+        employeeRepository.findById(1L);
+
+if(employee.isPresent()) {
+
+    System.out.println(
+            employee.get().getName());
+}
+
+isPresent()
+-> Checks if value exists
+
+get()
+-> Retrieves value
+
+==================================================
+Common Methods
+==================================================
+
+1. isPresent()
+
+if(employee.isPresent()) {
+    System.out.println("Found");
+}
+
+Returns:
+
+true or false
+
+--------------------------------------------------
+
+2. get()
+
+employee.get();
+
+Returns actual object.
+
+Warning:
+
+Calling get() on empty Optional throws:
+
+NoSuchElementException
+
+--------------------------------------------------
+
+3. orElse()
+
+EmployeeEntity employee =
+        employeeRepository
+        .findById(1L)
+        .orElse(new EmployeeEntity());
+
+If record exists:
+    returns record
+
+If record doesn't exist:
+    returns new EmployeeEntity()
+
+--------------------------------------------------
+
+4. orElseThrow()
+
+EmployeeEntity employee =
+        employeeRepository
+        .findById(1L)
+        .orElseThrow(() ->
+                new RuntimeException(
+                    "Employee Not Found"));
+
+Most common usage in Spring Boot.
+
+--------------------------------------------------
+
+5. ifPresent()
+
+employeeRepository
+    .findById(1L)
+    .ifPresent(emp ->
+            System.out.println(
+                emp.getName()));
+
+Executes code only if value exists.
+
+--------------------------------------------------
+
+6. map()
+
+String name =
+        employeeRepository
+        .findById(1L)
+        .map(EmployeeEntity::getName)
+        .orElse("Unknown");
+
+If employee exists:
+    return name
+
+Else:
+    return "Unknown"
+
+==================================================
+Most Common Spring Boot Usage
+==================================================
+
+EmployeeEntity employee =
+        employeeRepository
+            .findById(id)
+            .orElseThrow(
+                () -> new RuntimeException(
+                        "Employee Not Found"));
+
+Flow:
+
+findById()
+↓
+Optional<EmployeeEntity>
+↓
+orElseThrow()
+↓
+EmployeeEntity
+
+This is the standard Spring Boot pattern.
+
+==================================================
+Bad Practice
+==================================================
+
+Optional<EmployeeEntity> employee =
+        employeeRepository.findById(id);
+
+EmployeeEntity emp =
+        employee.get();
+
+Bad because:
+
+If no record exists:
+
+NoSuchElementException
+
+==================================================
+Good Practice
+==================================================
+
+EmployeeEntity employee =
+        employeeRepository
+                .findById(id)
+                .orElseThrow(
+                  () ->
+                     new RuntimeException(
+                       "Employee Not Found"));
+
+==================================================
+Interview Answer
+==================================================
+
+Optional is a Java container object that may or may not contain a value. It is used to avoid NullPointerException by explicitly representing the presence or absence of data. In Spring Boot, methods such as findById() return Optional<T> because a database record may or may not exist. Common Optional methods include isPresent(), get(), ifPresent(), map(), orElse(), and orElseThrow(). The most commonly used pattern in Spring Boot is findById(id).orElseThrow(...) to safely retrieve an entity or throw an exception if it is not found. 

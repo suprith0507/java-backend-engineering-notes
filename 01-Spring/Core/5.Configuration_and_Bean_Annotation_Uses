@@ -1,0 +1,728 @@
+SPRING BOOT NOTES - @CONFIGURATION AND @BEAN
+
+WHAT IS A BEAN?
+A Bean is simply an object that is created, managed, and maintained by the Spring IoC Container.
+
+Normal Java Object:
+
+EmployeeService service = new EmployeeService();
+
+This is NOT a Spring Bean because Spring is not managing it.
+
+Spring Bean Example:
+
+@Service
+public class EmployeeService {
+}
+
+Since Spring creates and manages this object, it becomes a Spring Bean.
+
+Similarly:
+
+@Bean
+public ModelMapper modelMapper() {
+    return new ModelMapper();
+}
+
+The returned ModelMapper object also becomes a Spring Bean.
+
+----------------------------------------------------------------------------
+
+WHAT IS @BEAN?
+
+@Bean tells Spring:
+
+"Create this object, store it in the Application Context, and manage its lifecycle."
+
+Example:
+
+@Bean
+public ModelMapper modelMapper() {
+    return new ModelMapper();
+}
+
+Spring internally executes:
+
+ModelMapper mapper = new ModelMapper();
+
+and stores it in the Spring Container.
+
+Later, any class can use:
+
+@Autowired
+private ModelMapper modelMapper;
+
+and Spring injects the same object.
+
+----------------------------------------------------------------------------
+
+WHAT IS @CONFIGURATION?
+
+@Configuration tells Spring:
+
+"This class contains bean definitions."
+
+Example:
+
+@Configuration
+public class AppConfigs {
+
+    @Bean
+    public ModelMapper modelMapper() {
+        return new ModelMapper();
+    }
+}
+
+When the application starts, Spring scans this class, finds the @Bean methods, executes them, and stores the returned objects as Spring Beans.
+
+----------------------------------------------------------------------------
+
+APPLICATION STARTUP FLOW
+
+Application Starts
+      ↓
+Component Scan Starts
+      ↓
+@Configuration Class Found
+      ↓
+@Bean Method Found
+      ↓
+Method Executed
+      ↓
+Object Created
+      ↓
+Object Stored In Application Context
+      ↓
+@Autowired Requests Bean
+      ↓
+Spring Injects Bean
+
+----------------------------------------------------------------------------
+
+COMPLETE EXAMPLE
+
+@Configuration
+public class AppConfigs {
+
+    @Bean
+    public ModelMapper modelMapper() {
+        return new ModelMapper();
+    }
+}
+
+Spring Startup:
+
+ModelMapper mapper = new ModelMapper();
+
+Spring stores it in Application Context.
+
+Later:
+
+@Service
+public class EmployeeService {
+
+    @Autowired
+    private ModelMapper modelMapper;
+}
+
+Spring says:
+
+"I already have a ModelMapper bean. Injecting it."
+
+----------------------------------------------------------------------------
+
+WHY NOT JUST USE NEW?
+
+Without Spring:
+
+@Service
+public class ServiceA {
+    private ModelMapper mapper = new ModelMapper();
+}
+
+@Service
+public class ServiceB {
+    private ModelMapper mapper = new ModelMapper();
+}
+
+@Service
+public class ServiceC {
+    private ModelMapper mapper = new ModelMapper();
+}
+
+Result:
+
+ServiceA → new ModelMapper()
+ServiceB → new ModelMapper()
+ServiceC → new ModelMapper()
+
+Multiple objects get created.
+
+----------------------------------------------------------------------------
+
+WITH @BEAN
+
+@Configuration
+public class AppConfigs {
+
+    @Bean
+    public ModelMapper modelMapper() {
+        return new ModelMapper();
+    }
+}
+
+Result:
+
+Spring Container
+      |
+      └── One ModelMapper Bean
+
+ServiceA → Same Bean
+ServiceB → Same Bean
+ServiceC → Same Bean
+
+Benefits:
+
+✓ One shared object
+✓ Less memory usage
+✓ Centralized configuration
+✓ Easy dependency injection
+✓ Easy testing and mocking
+
+----------------------------------------------------------------------------
+
+WHY NOT ADD @COMPONENT TO MODELMAPPER?
+
+For your own classes:
+
+@Component
+public class EmailUtility {
+}
+
+Spring can create and manage this object.
+
+But ModelMapper belongs to a third-party library:
+
+org.modelmapper.ModelMapper
+
+You cannot modify its source code to add:
+
+@Component
+public class ModelMapper {
+}
+
+Therefore we use:
+
+@Configuration
+@Bean
+
+to tell Spring how to create and manage third-party objects.
+
+----------------------------------------------------------------------------
+
+COMMON REAL-WORLD USES OF @BEAN
+
+ModelMapper:
+
+@Bean
+public ModelMapper modelMapper() {
+    return new ModelMapper();
+}
+
+ObjectMapper:
+
+@Bean
+public ObjectMapper objectMapper() {
+    return new ObjectMapper();
+}
+
+RestTemplate:
+
+@Bean
+public RestTemplate restTemplate() {
+    return new RestTemplate();
+}
+
+Custom Utility:
+
+@Bean
+public EmailUtility emailUtility() {
+    return new EmailUtility();
+}
+
+----------------------------------------------------------------------------
+
+WHY IS THIS NOT RECOMMENDED?
+
+@Autowired
+private AppConfigs appConfigs;
+
+appConfigs.modelMapper();
+
+Although it works, you are asking for the configuration class rather than the actual bean you need.
+
+Recommended:
+
+@Autowired
+private ModelMapper modelMapper;
+
+This follows Dependency Injection principles.
+
+----------------------------------------------------------------------------
+
+BEST PRACTICE
+
+@Configuration
+public class AppConfigs {
+
+    @Bean
+    public ModelMapper modelMapper() {
+        return new ModelMapper();
+    }
+}
+
+Service:
+
+@Service
+public class EmployeeService {
+
+    @Autowired
+    private ModelMapper modelMapper;
+}
+
+----------------------------------------------------------------------------
+
+INTERVIEW ANSWER
+
+@Configuration marks a class as a source of Spring Bean definitions. During application startup, Spring scans this class and executes methods annotated with @Bean.
+
+@Bean tells Spring to create, manage, and store the returned object inside the Application Context.
+
+These annotations are commonly used to create and manage third-party objects like ModelMapper, ObjectMapper, RestTemplate, and DataSource so that they can be injected anywhere in the application using Dependency Injection.
+
+----------------------------------------------------------------------------
+
+MEMORY TRICK
+
+@Configuration
+      ↓
+Contains Bean Definitions
+
+@Bean
+      ↓
+Creates Object
+
+Spring Container
+      ↓
+Stores Object
+
+@Autowired
+      ↓
+Injects Object
+
+FLOW:
+
+@Configuration
+      ↓
+@Bean
+      ↓
+Object Created
+      ↓
+Stored In Spring Container
+      ↓
+@Autowired
+      ↓
+Injected Wherever Needed
+============================================================================
+
+
+Doubt :
+
+SPRING BOOT NOTES - WHY @BEAN IS NEEDED IF WE CAN USE @AUTOWIRED
+
+COMMON DOUBT
+
+If I write:
+
+@Autowired
+private ModelMapper modelMapper;
+
+without creating a @Bean, won't Spring automatically create and manage it?
+
+Answer:
+
+NO.
+
+@Autowired only injects an object that already exists as a Spring Bean.
+
+@Autowired DOES NOT create the object.
+
+----------------------------------------------------------------------------
+
+WHAT @AUTOWIRED ACTUALLY DOES
+
+When Spring sees:
+
+@Autowired
+private ModelMapper modelMapper;
+
+it asks:
+
+"Do I already have a ModelMapper Bean in my Application Context?"
+
+If YES:
+
+Inject it.
+
+If NO:
+
+Application startup fails.
+
+Error:
+
+No qualifying bean of type
+'org.modelmapper.ModelMapper'
+available
+
+----------------------------------------------------------------------------
+
+CASE 1: NO @BEAN, NO @COMPONENT
+
+@Service
+public class EmployeeService {
+
+    @Autowired
+    private ModelMapper modelMapper;
+}
+
+Application Startup:
+
+Spring looks for a ModelMapper Bean.
+        ↓
+Does not find one.
+        ↓
+Application fails to start.
+
+Because:
+
+@Autowired does not create objects.
+
+It only injects existing Spring Beans.
+
+----------------------------------------------------------------------------
+
+CASE 2: WITH @BEAN
+
+@Configuration
+public class AppConfigs {
+
+    @Bean
+    public ModelMapper modelMapper() {
+        return new ModelMapper();
+    }
+}
+
+Application Startup:
+
+Spring executes:
+
+new ModelMapper();
+
+Spring stores it in Application Context.
+        ↓
+@Autowired finds it.
+        ↓
+Injects it.
+
+Now this works:
+
+@Autowired
+private ModelMapper modelMapper;
+
+----------------------------------------------------------------------------
+
+WHY DOES SPRING AUTOMATICALLY CREATE SOME CLASSES?
+
+Example:
+
+@Service
+public class EmployeeService {
+}
+
+Spring automatically creates EmployeeService because:
+
+@Service
+
+is a stereotype annotation.
+
+Spring scans:
+
+@Component
+@Service
+@Repository
+@Controller
+@RestController
+
+and automatically creates beans for them.
+
+----------------------------------------------------------------------------
+
+WHY DOESN'T SPRING AUTOMATICALLY CREATE MODELMAPPER?
+
+ModelMapper belongs to an external library:
+
+org.modelmapper.ModelMapper
+
+You cannot modify its source code.
+
+You cannot add:
+
+@Component
+
+to ModelMapper.
+
+So Spring cannot automatically discover it.
+
+Therefore you must explicitly tell Spring:
+
+@Bean
+public ModelMapper modelMapper() {
+    return new ModelMapper();
+}
+
+----------------------------------------------------------------------------
+
+WHAT DOES @BEAN ACTUALLY MEAN?
+
+@Bean tells Spring:
+
+"Please create this object."
+"Please manage this object."
+"Please store this object in the IoC Container."
+"Please inject this object wherever it is required."
+
+Example:
+
+@Bean
+public ModelMapper modelMapper() {
+    return new ModelMapper();
+}
+
+Spring internally does:
+
+ModelMapper mapper =
+        new ModelMapper();
+
+applicationContext.put(
+        "modelMapper",
+        mapper
+);
+
+----------------------------------------------------------------------------
+
+WHAT DOES @CONFIGURATION DO?
+
+@Configuration tells Spring:
+
+"This class contains bean definitions."
+
+Example:
+
+@Configuration
+public class AppConfigs {
+
+    @Bean
+    public ModelMapper modelMapper() {
+        return new ModelMapper();
+    }
+}
+
+Spring Startup:
+
+Find @Configuration
+        ↓
+Find @Bean Methods
+        ↓
+Execute Methods
+        ↓
+Create Objects
+        ↓
+Store As Beans
+
+----------------------------------------------------------------------------
+
+WHAT IF I JUST USE NEW?
+
+Example:
+
+private ModelMapper modelMapper =
+        new ModelMapper();
+
+This works.
+
+But now Spring is not managing the object.
+
+Problems:
+
+• Cannot inject elsewhere
+• Multiple objects created
+• Harder to configure
+• Harder to test
+• Not using Dependency Injection
+
+----------------------------------------------------------------------------
+
+WITHOUT SPRING BEAN
+
+EmployeeService
+      |
+      └── new ModelMapper()
+
+DepartmentService
+      |
+      └── new ModelMapper()
+
+UserService
+      |
+      └── new ModelMapper()
+
+Result:
+
+3 ModelMapper objects.
+
+----------------------------------------------------------------------------
+
+WITH SPRING BEAN
+
+@Configuration
+public class AppConfigs {
+
+    @Bean
+    public ModelMapper modelMapper() {
+        return new ModelMapper();
+    }
+}
+
+Spring Container
+      |
+      └── ModelMapper Bean
+              |
+              ├── EmployeeService
+              ├── DepartmentService
+              └── UserService
+
+Result:
+
+One shared ModelMapper object.
+
+----------------------------------------------------------------------------
+
+WHY DO WE NEED @CONFIGURATION?
+
+Technically:
+
+@Component
+public class AppConfigs {
+
+    @Bean
+    public ModelMapper modelMapper() {
+        return new ModelMapper();
+    }
+}
+
+may work.
+
+But:
+
+@Configuration
+
+specifically tells Spring:
+
+"This class exists to define Beans."
+
+It provides additional Spring optimizations and guarantees.
+
+Therefore best practice is:
+
+@Configuration
+public class AppConfigs {
+
+    @Bean
+    public ModelMapper modelMapper() {
+        return new ModelMapper();
+    }
+}
+
+----------------------------------------------------------------------------
+
+DEPENDENCY INJECTION PRINCIPLE
+
+Wrong Style:
+
+@Autowired
+private AppConfigs appConfigs;
+
+appConfigs.modelMapper();
+
+You are asking for the configuration class and then calling the bean method.
+
+----------------------------------------------------------------------------
+
+Correct Style:
+
+@Autowired
+private ModelMapper modelMapper;
+
+You directly ask for the dependency you need.
+
+This is true Dependency Injection.
+
+----------------------------------------------------------------------------
+
+COMPLETE FLOW
+
+@Configuration
+      ↓
+@Bean
+      ↓
+Create Object
+      ↓
+Store In Spring Container
+      ↓
+@Autowired
+      ↓
+Inject Object
+
+----------------------------------------------------------------------------
+
+INTERVIEW ANSWER
+
+@Autowired can only inject objects that already exist as Spring Beans. ModelMapper is a third-party class and is not automatically discovered by Spring because it does not contain Spring annotations such as @Component or @Service. Therefore we create a ModelMapper Bean using @Bean inside a @Configuration class. Spring then manages this object in the Application Context and injects it wherever required using @Autowired.
+
+MEMORY TRICK
+
+@Autowired
+      ↓
+Uses A Bean
+
+@Bean
+      ↓
+Creates A Bean
+
+@Configuration
+      ↓
+Contains Bean Definitions
+
+Flow:
+
+@Configuration
+      ↓
+@Bean
+      ↓
+Bean Created
+      ↓
+Stored In Spring Container
+      ↓
+@Autowired
+      ↓
+Bean Injected

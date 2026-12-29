@@ -1,0 +1,1156 @@
+SPRING BOOT COMPLETE END-TO-END EXECUTION FLOW
+(From pom.xml → Build → Startup → Auto Configuration → Bean Creation →
+Dependency Injection → DispatcherServlet → Database → Response)
+
+================================================================================
+SECTION 1 : PROJECT COMPONENTS OVERVIEW
+================================================================================
+
+1. spring-boot-starter-parent
+--------------------------------
+
+Purpose:
+Acts as the parent POM for a Spring Boot project.
+
+Responsibilities:
+
+• Manages dependency versions.
+• Manages Maven plugin versions.
+• Provides default Maven build configuration.
+• Reduces the need to specify versions manually.
+• Ensures all Spring Boot libraries are compatible.
+
+Example:
+
+<parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>4.1.1</version>
+</parent>
+
+Key Point:
+
+• Does NOT add any JARs to classpath.
+• Only manages versions and configuration.
+
+================================================================================
+
+2. spring-boot-starter-webmvc
+--------------------------------
+
+Purpose:
+
+Provides everything required to build REST APIs and Web Applications.
+
+Adds:
+
+• Spring MVC
+• Spring Web
+• Spring Context
+• Spring Beans
+• Embedded Tomcat
+• Jackson
+• spring-boot-starter
+• spring-boot-autoconfigure
+
+Enables:
+
+@RestController
+@Controller
+@GetMapping
+@PostMapping
+@RequestMapping
+@RequestBody
+@PathVariable
+
+Example:
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-webmvc</artifactId>
+</dependency>
+
+Key Point:
+
+• ADDS web-related JARs to classpath.
+
+================================================================================
+
+3. spring-boot-starter-data-jpa
+--------------------------------
+
+Purpose:
+
+Provides database and ORM support.
+
+Adds:
+
+• Hibernate
+• Spring Data JPA
+• Spring JDBC
+• Spring Transactions
+• HikariCP
+• Jakarta Persistence API
+
+Enables:
+
+@Entity
+
+@Repository
+
+JpaRepository
+
+CrudRepository
+
+Example:
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-data-jpa</artifactId>
+</dependency>
+
+Key Point:
+
+• ADDS database-related JARs.
+
+================================================================================
+
+4. spring-boot-starter-webmvc-test
+--------------------------------
+
+Purpose:
+
+Provides testing support.
+
+Available only during testing.
+
+Adds:
+
+• JUnit
+• Mockito
+• MockMvc
+• Spring Test
+• AssertJ
+• Hamcrest
+• JSON Path
+
+Example:
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-webmvc-test</artifactId>
+    <scope>test</scope>
+</dependency>
+
+Key Point:
+
+• Available only during tests.
+• Not included in production JAR.
+
+================================================================================
+
+5. spring-boot-maven-plugin
+--------------------------------
+
+Purpose:
+
+Build and Run support.
+
+Provides:
+
+mvn spring-boot:run
+
+mvn package
+
+java -jar app.jar
+
+Creates:
+
+• Executable JAR
+• Fat JAR containing dependencies
+
+Example:
+
+<build>
+    <plugins>
+        <plugin>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-maven-plugin</artifactId>
+        </plugin>
+    </plugins>
+</build>
+
+Key Point:
+
+• DOES NOT add libraries.
+• Helps build and run application.
+
+================================================================================
+
+6. spring-boot-autoconfigure
+--------------------------------
+
+Purpose:
+
+Automatic configuration engine of Spring Boot.
+
+Arrives Through:
+
+spring-boot-starter-webmvc
+        |
+        +-- spring-boot-starter
+                |
+                +-- spring-boot-autoconfigure
+
+Purpose:
+
+Automatically configures Spring based on libraries present on classpath.
+
+Examples:
+
+• WebMvcAutoConfiguration
+• JacksonAutoConfiguration
+• DataSourceAutoConfiguration
+• HibernateJpaAutoConfiguration
+• TransactionAutoConfiguration
+
+================================================================================
+SECTION 2 : BUILD TIME LIFECYCLE
+================================================================================
+================================================================================
+POM.XML
+================================================================================
+
+<parent>
+    spring-boot-starter-parent
+</parent>
+
+<dependencies>
+    spring-boot-starter-webmvc
+    spring-boot-starter-data-jpa
+</dependencies>
+
+<build>
+    spring-boot-maven-plugin
+</build>
+
+================================================================================
+STAGE 1: MAVEN READS pom.xml
+================================================================================
+
+When you run:
+
+mvn clean install
+
+or start the application from IntelliJ,
+
+Maven first reads pom.xml.
+
+It finds:
+
+1. spring-boot-starter-parent
+2. spring-boot-starter-webmvc
+3. spring-boot-starter-data-jpa
+4. spring-boot-maven-plugin
+
+================================================================================
+STAGE 2: spring-boot-starter-parent STARTS WORKING
+================================================================================
+
+Purpose:
+Version Management
+
+spring-boot-starter-parent:
+
+• Decides compatible versions.
+• Decides plugin versions.
+• Decides default build settings.
+
+Example:
+
+Instead of writing:
+
+spring-webmvc 7.0.9
+hibernate-core 7.4.5
+jackson 3.1.5
+
+you simply write:
+
+spring-boot-starter-webmvc
+
+and parent decides which versions should be used.
+
+Result:
+
+No libraries added yet.
+Only dependency versions are finalized.
+
+================================================================================
+STAGE 3: MAVEN RESOLVES DEPENDENCIES
+================================================================================
+
+Maven now processes:
+
+spring-boot-starter-webmvc
+
+and discovers:
+
+spring-boot-starter-webmvc
+        |
+        +-- spring-boot-starter
+                |
+                +-- spring-boot
+                +-- spring-boot-autoconfigure
+                +-- logging
+        |
+        +-- spring-webmvc
+        +-- spring-web
+        +-- jackson
+        +-- embedded tomcat
+
+Similarly:
+
+spring-boot-starter-data-jpa
+        |
+        +-- spring-data-jpa
+        +-- hibernate-core
+        +-- spring-jdbc
+        +-- spring-tx
+        +-- hikaricp
+        +-- jakarta.persistence-api
+
+Result:
+
+All required jars are downloaded into:
+
+.m2/repository
+
+================================================================================
+STAGE 4: spring-boot-maven-plugin STARTS WORKING
+================================================================================
+
+Purpose:
+Build Tool
+
+During:
+
+mvn package
+
+or
+
+mvn install
+
+Spring Boot Maven Plugin:
+
+• Compiles code
+• Packages application
+• Creates executable jar
+• Bundles dependencies
+
+Without this plugin:
+
+Normal Java JAR
+
+With this plugin:
+
+Spring Boot Executable JAR
+
+Example:
+
+java -jar app.jar
+
+works because of this plugin.
+
+================================================================================
+SECTION 3: APPLICATION STARTS
+================================================================================
+
+JVM starts:
+
+public static void main(String[] args) {
+    SpringApplication.run(
+            FirstspringprojectApplication.class,
+            args);
+}
+
+================================================================================
+STAGE 1: @SpringBootApplication STARTS WORKING
+================================================================================
+
+@SpringBootApplication means:
+
+@Configuration
+@EnableAutoConfiguration
+@ComponentScan
+
+Most important:
+
+@EnableAutoConfiguration
+
+Spring Boot now says:
+
+"Let me inspect the classpath and configure everything automatically."
+
+================================================================================
+STAGE 2: spring-boot-autoconfigure STARTS WORKING
+================================================================================
+
+How did it arrive?
+
+spring-boot-starter-webmvc
+        |
+        +-- spring-boot-starter
+                |
+                +-- spring-boot-autoconfigure
+
+Purpose:
+
+Automatic Configuration Engine
+
+This is the brain of Spring Boot.
+
+================================================================================
+STAGE 3: AUTO-CONFIGURATION INSPECTS CLASSPATH
+================================================================================
+
+Spring Boot checks:
+
+Do I see Tomcat?
+
+Do I see Jackson?
+
+Do I see Hibernate?
+
+Do I see H2?
+
+Do I see Kafka?
+
+Do I see Redis?
+
+etc.
+
+Internally:
+
+@ConditionalOnClass(...)
+
+checks for specific classes.
+
+================================================================================
+STAGE 4: TOMCAT DETECTED
+================================================================================
+
+Spring Boot finds:
+
+tomcat-embed-core.jar
+
+Result:
+
+WebMvcAutoConfiguration activates.
+
+Automatically creates:
+
+• Embedded Tomcat
+• DispatcherServlet
+• MVC Infrastructure
+• Request Mapping Infrastructure
+
+Result:
+
+@GetMapping starts working.
+
+@PostMapping starts working.
+
+@RestController starts working.
+
+================================================================================
+STAGE 5: JACKSON DETECTED
+================================================================================
+
+Spring Boot finds:
+
+jackson-databind.jar
+
+Result:
+
+JacksonAutoConfiguration activates.
+
+Automatically creates:
+
+ObjectMapper
+
+JSON converters
+
+Result:
+
+@RequestBody works.
+
+Returning Java objects as JSON works.
+
+================================================================================
+STAGE 6: H2 DETECTED
+================================================================================
+
+Spring Boot finds:
+
+h2.jar
+
+Result:
+
+DataSourceAutoConfiguration activates.
+
+Automatically creates:
+
+• DataSource
+• HikariCP
+• Transaction Manager
+
+That's why your logs show:
+
+HikariPool-1 - Starting...
+
+You never created it manually.
+
+================================================================================
+STAGE 7: HIBERNATE DETECTED
+================================================================================
+
+Spring Boot finds:
+
+hibernate-core.jar
+
+How?
+
+Not by jar name.
+
+It looks for classes like:
+
+org.hibernate.Session
+
+org.hibernate.SessionFactory
+
+Classes exist.
+
+Therefore:
+
+HibernateJpaAutoConfiguration activates.
+
+================================================================================
+STAGE 8: JPA AUTO-CONFIGURATION
+================================================================================
+
+Spring Boot automatically creates:
+
+• EntityManagerFactory
+• EntityManager
+• Transaction Manager
+• Hibernate Integration
+
+You did NOT write:
+
+@Bean
+EntityManagerFactory
+
+Spring Boot created it.
+
+Logs prove it:
+
+Initialized JPA EntityManagerFactory
+
+================================================================================
+STAGE 9: ENTITY SCANNING
+================================================================================
+
+Spring Boot scans:
+
+@Entity
+
+Example:
+
+@Entity
+public class EmployeeEntity {
+}
+
+Hibernate registers it.
+
+Result:
+
+EmployeeEntity
+↔
+Employee Table
+
+================================================================================
+STAGE 10: REPOSITORY SCANNING
+================================================================================
+
+Spring Boot scans:
+
+public interface EmployeeRepository
+        extends JpaRepository<EmployeeEntity, Long>
+
+Automatically generates implementation.
+
+Result:
+
+save()
+
+findById()
+
+findAll()
+
+delete()
+
+become available.
+
+You never wrote these methods.
+
+================================================================================
+SECTION 4 : SPRING IOC CONTAINER
+================================================================================
+
+STAGE 1
+
+ApplicationContext Created.
+
+ApplicationContext =
+IoC Container
+
+Think:
+
+"Giant registry of Spring-managed objects"
+
+Example:
+
+ApplicationContext
+
+├── Controller Beans
+├── Service Beans
+├── Repository Beans
+├── EntityManagerFactory
+├── DataSource
+├── ObjectMapper
+└── DispatcherServlet
+
+================================================================================
+
+STAGE 2
+
+@ComponentScan starts.
+
+Scans package:
+
+com.company.firstspringproject
+
+and sub-packages.
+
+================================================================================
+
+STAGE 3
+
+Spring searches for:
+
+@Component
+
+@Service
+
+@Repository
+
+@Controller
+
+@RestController
+
+@Configuration
+
+================================================================================
+
+STAGE 4
+
+Bean Definitions Created.
+
+Example:
+
+@RestController
+public class EmployeesController {}
+
+Spring records:
+
+Bean Definition:
+
+Name:
+employeesController
+
+Type:
+EmployeesController
+
+================================================================================
+
+STAGE 5
+
+Actual Beans Created.
+
+Spring internally performs:
+
+new EmployeesController()
+
+new EmployeeService()
+
+etc.
+
+Objects become Spring Beans.
+
+================================================================================
+
+STAGE 6
+
+Beans stored in ApplicationContext.
+
+Example:
+
+ApplicationContext
+
+employeesController
+      |
+      +--> EmployeesController Object
+
+================================================================================
+
+STAGE 7
+
+Entity Scanning Starts.
+
+Spring finds:
+
+@Entity
+public class EmployeeEntity
+
+Hibernate registers it.
+
+Creates mapping:
+
+EmployeeEntity
+        ↔
+Employee Table
+
+================================================================================
+
+STAGE 8
+
+Repository Scanning Starts.
+
+Spring finds:
+
+public interface EmployeeRepository
+extends JpaRepository<EmployeeEntity, Long>
+
+No implementation exists.
+
+Spring generates implementation dynamically.
+
+Bean created:
+
+employeeRepository
+
+================================================================================
+SECTION 5 : DEPENDENCY INJECTION
+================================================================================
+
+STAGE 1
+
+Spring examines constructor:
+
+public EmployeesController(
+        EmployeeRepository repo)
+{
+    this.repo = repo;
+}
+
+Spring notices:
+
+EmployeesController depends on EmployeeRepository.
+
+================================================================================
+
+STAGE 2
+
+Spring searches ApplicationContext.
+
+Looks for:
+
+EmployeeRepository Bean
+
+Finds:
+
+employeeRepository
+
+================================================================================
+
+STAGE 3
+
+Dependency Injection Occurs.
+
+Internally equivalent to:
+
+EmployeeRepository repo =
+    applicationContext.getBean(
+        EmployeeRepository.class
+    );
+
+EmployeesController controller =
+    new EmployeesController(repo);
+
+Spring does this automatically.
+
+================================================================================
+
+STAGE 4
+
+Entire Dependency Graph Completed.
+
+EmployeesController
+        |
+        V
+EmployeeRepository
+        |
+        V
+EntityManager
+        |
+        V
+EntityManagerFactory
+        |
+        V
+DataSource
+        |
+        V
+HikariCP
+        |
+        V
+Database
+
+================================================================================
+SECTION 6 : SERVLET INITIALIZATION
+================================================================================
+
+STAGE 1
+
+Embedded Tomcat Starts.
+
+Log:
+
+Tomcat started on port 8080
+
+================================================================================
+
+STAGE 2
+
+DispatcherServlet Created.
+
+DispatcherServlet =
+Front Controller
+
+Every HTTP request enters here first.
+
+================================================================================
+
+STAGE 3
+
+DispatcherServlet Registered.
+
+Mapped To:
+
+/
+
+Meaning:
+
+Handle all requests.
+
+================================================================================
+
+STAGE 4
+
+Handler Mapping Created.
+
+Spring scans:
+
+@GetMapping
+
+@PostMapping
+
+@RequestMapping
+
+Example:
+
+@PostMapping("/saveEmployee")
+
+Stored in Handler Mapping Registry.
+
+================================================================================
+SECTION 7 : REQUEST EXECUTION FLOW
+================================================================================
+
+STAGE 1
+
+Browser/Postman sends:
+
+POST
+
+/EmployeeController/saveEmployee
+
+================================================================================
+
+STAGE 2
+
+Tomcat receives request.
+
+Flow:
+
+Browser
+    |
+    V
+Tomcat
+
+================================================================================
+
+STAGE 3
+
+Tomcat forwards request.
+
+Flow:
+
+Browser
+    |
+    V
+Tomcat
+    |
+    V
+DispatcherServlet
+
+================================================================================
+
+STAGE 4
+
+DispatcherServlet asks:
+
+Which controller handles this URL?
+
+HandlerMapping responds:
+
+EmployeesController.saveEmployee()
+
+================================================================================
+
+STAGE 5
+
+Jackson converts JSON.
+
+Incoming JSON:
+
+{
+ "name":"suprith"
+}
+
+Converted into:
+
+EmployeeEntity object
+
+================================================================================
+
+STAGE 6
+
+Controller Method Executes.
+
+@PostMapping("/saveEmployee")
+public EmployeeEntity saveEmployee(
+    @RequestBody EmployeeEntity emp)
+{
+    return repository.save(emp);
+}
+
+================================================================================
+
+STAGE 7
+
+Repository Executes.
+
+Flow:
+
+Controller
+    |
+    V
+Repository
+    |
+    V
+Hibernate
+    |
+    V
+Database
+
+================================================================================
+
+STAGE 8
+
+Data Saved.
+
+Hibernate generates SQL.
+
+SQL executed.
+
+Data stored.
+
+================================================================================
+
+STAGE 9
+
+Controller Returns Object.
+
+Example:
+
+EmployeeEntity
+
+================================================================================
+
+STAGE 10
+
+Jackson Converts Object To JSON.
+
+EmployeeEntity
+
+→
+
+{
+  "id":1,
+  "name":"suprith"
+}
+
+================================================================================
+
+STAGE 11
+
+Response Returned.
+
+Flow:
+
+Controller
+    |
+    V
+DispatcherServlet
+    |
+    V
+Tomcat
+    |
+    V
+Browser/Postman
+
+================================================================================
+COMPLETE FLOW SUMMARY
+================================================================================
+
+starter-parent
+        |
+        V
+Version Management
+        |
+        V
+starter-webmvc + starter-data-jpa
+        |
+        V
+Dependencies Downloaded
+        |
+        V
+spring-boot-maven-plugin
+        |
+        V
+Executable Jar Built and deployed and application start invoked
+        |
+        V
+Application Starts
+        |
+        V
+@SpringBootApplication
+        |
+        +---------------------+
+        |                     |
+        V                     V
+@EnableAutoConfiguration  @ComponentScan
+        |                     |
+        V                     V
+Auto Configuration     Bean Discovery
+        |                     |
+        +----------+----------+
+                   |
+                   V
+          ApplicationContext
+                   |
+                   V
+            Bean Creation
+                   |
+                   V
+         Dependency Injection
+                   |
+                   V
+        DispatcherServlet Init
+                   |
+                   V
+              Tomcat Starts
+                   |
+                   V
+            Request Arrives
+                   |
+                   V
+          DispatcherServlet
+                   |
+                   V
+              Controller
+                   |
+                   V
+              Repository
+                   |
+                   V
+              Hibernate
+                   |
+                   V
+               Database
+                   |
+                   V
+            JSON Response
+
+================================================================================
+ULTIMATE MEMORY TRICK
+================================================================================
+
+Parent
+    → Manages Versions
+
+Starter
+    → Brings Libraries
+
+AutoConfigure
+    → Configures Libraries
+
+ComponentScan
+    → Finds Components
+
+Bean
+    → Spring Managed Object
+
+Dependency Injection
+    → Connects Beans
+
+DispatcherServlet
+    → Handles Requests
+
+Tomcat
+    → Runs Web Server
+
+Hibernate
+    → Talks To Database
+
+Jackson
+    → Converts JSON
+
+Spring Boot
+    = Bring Libraries
+    + Detect Libraries
+    + Configure Libraries
+    + Create Beans
+    + Inject Dependencies
+    + Start Server
+    + Process Requests

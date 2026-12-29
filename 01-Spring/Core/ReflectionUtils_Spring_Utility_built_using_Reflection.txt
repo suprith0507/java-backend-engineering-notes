@@ -1,0 +1,275 @@
+ReflectionUtils vs Java Reflection API
+
+Both are correct. ReflectionUtils and Java Reflection API are not competitors. ReflectionUtils is actually built on top of the Java Reflection API.
+
+Relationship:
+
+ReflectionUtils
+        ↓
+Java Reflection API
+        ↓
+JVM
+
+Java Reflection API is the original reflection mechanism provided by Java. ReflectionUtils is a helper utility class provided by Spring that makes reflection code easier to write.
+
+Java Reflection API Example:
+
+Class<?> clazz = EmployeeService.class;
+
+boolean result =
+        clazz.isAnnotationPresent(Service.class);
+
+Object service =
+        clazz.getDeclaredConstructor()
+             .newInstance();
+
+Field field =
+        clazz.getDeclaredField("name");
+
+Method method =
+        clazz.getDeclaredMethod("display");
+
+field.set(employee,"Suprith");
+
+method.invoke(employee);
+
+Package:
+
+java.lang.reflect
+
+Core Classes:
+
+Class
+Field
+Method
+Constructor
+
+This is the real underlying reflection mechanism used by Java.
+
+ReflectionUtils Example:
+
+Field field =
+        ReflectionUtils.findField(
+                Employee.class,
+                "name");
+
+ReflectionUtils.makeAccessible(field);
+
+ReflectionUtils.setField(
+        field,
+        employee,
+        "Suprith");
+
+Method method =
+        ReflectionUtils.findMethod(
+                Employee.class,
+                "display");
+
+ReflectionUtils.invokeMethod(
+        method,
+        employee);
+
+ReflectionUtils provides simpler wrapper methods around the standard Reflection API.
+
+What Spring Internally Uses
+
+Even when you use ReflectionUtils, Spring ultimately calls:
+
+Class
+Field
+Method
+Constructor
+
+from the Java Reflection API behind the scenes.
+
+Therefore:
+
+ReflectionUtils
+        ↓
+findField()
+invokeMethod()
+setField()
+        ↓
+Java Reflection API
+        ↓
+getDeclaredField()
+getDeclaredMethod()
+invoke()
+set()
+        ↓
+JVM
+
+How Spring Creates Beans
+
+For bean creation:
+
+@Service
+public class EmployeeService {
+}
+
+Spring fundamentally relies on Java Reflection.
+
+Conceptually:
+
+Class<?> clazz =
+        EmployeeService.class;
+
+Object object =
+        clazz.getDeclaredConstructor()
+             .newInstance();
+
+This is how Spring eventually creates objects dynamically.
+
+ReflectionUtils is generally used for helper operations on existing classes, fields and methods, while bean creation itself relies on the Java Reflection API and Spring BeanFactory infrastructure.
+
+Real World Analogy
+
+Java Reflection API = Engine
+
+ReflectionUtils = Convenient Dashboard and Controls
+
+You can drive by interacting directly with the engine, but it is easier to use the dashboard. Both ultimately operate the same car.
+
+Interview Answer:
+
+Java Reflection is the core Java mechanism that allows runtime inspection and manipulation of classes, fields, methods, constructors, and annotations. ReflectionUtils is a Spring utility class built on top of the Java Reflection API that simplifies common reflection operations such as finding fields, invoking methods, and setting field values. Internally, ReflectionUtils still uses the standard reflection classes such as Class, Field, Method, and Constructor. Therefore both approaches are correct: ReflectionUtils is a convenience wrapper, while the Java Reflection API is the actual underlying reflection mechanism used by Spring.
+
+
+========================
+
+
+org.springframework.util.ReflectionUtils vs org.springframework.data.util
+
+org.springframework.util.ReflectionUtils:
+- Used for Reflection operations in Spring.
+- Built on top of Java Reflection API.
+- Used to find fields, find methods, invoke methods, and set field values.
+- Common methods:
+  ReflectionUtils.findField()
+  ReflectionUtils.findMethod()
+  ReflectionUtils.setField()
+  ReflectionUtils.invokeMethod()
+  ReflectionUtils.makeAccessible()
+
+Example:
+Field field = ReflectionUtils.findField(EmployeeDTO.class, "email");
+
+org.springframework.data.util:
+- Part of Spring Data framework.
+- Contains utility classes used by Spring Data JPA, MongoDB, Redis, etc.
+- Provides classes like:
+  Pair
+  Lazy
+  Streamable
+  TypeInformation
+- Not mainly used for Reflection operations.
+
+Interview Note:
+Use org.springframework.util.ReflectionUtils for Reflection-related work. Use org.springframework.data.util for Spring Data utility classes. ReflectionUtils is a wrapper around the core Java Reflection API and is the correct choice for runtime field and method inspection/manipulation.
+
+
+====================
+
+ReflectionUtils vs Java Reflection API (Fields & Methods)
+
+ReflectionUtils does NOT provide methods like:
+
+ReflectionUtils.findAllFields()
+ReflectionUtils.getDeclaredFields()
+ReflectionUtils.findAllMethods()
+
+To get ALL fields or ALL methods, use Java Reflection API:
+
+Field[] fields =
+        EmployeeDTO.class.getDeclaredFields();
+
+Method[] methods =
+        EmployeeDTO.class.getDeclaredMethods();
+
+Use ReflectionUtils when you want a specific field or method:
+
+Field field =
+        ReflectionUtils.findField(
+                EmployeeDTO.class,
+                "email");
+
+Method method =
+        ReflectionUtils.findMethod(
+                EmployeeDTO.class,
+                "setEmail",
+                String.class);
+
+Use ReflectionUtils to:
+
+ReflectionUtils.findField()
+ReflectionUtils.findMethod()
+ReflectionUtils.setField()
+ReflectionUtils.invokeMethod()
+ReflectionUtils.makeAccessible()
+
+Rule of Thumb:
+
+Get ALL fields      -> Java Reflection API
+Get ALL methods     -> Java Reflection API
+Get ALL constructors-> Java Reflection API
+
+Find ONE field      -> ReflectionUtils
+Find ONE method     -> ReflectionUtils
+Set field value     -> ReflectionUtils
+Invoke method       -> ReflectionUtils
+
+Interview Note:
+
+ReflectionUtils is a helper utility built on top of the Java Reflection API. It simplifies common reflection tasks but does not replace Java Reflection completely. For obtaining all fields, methods, or constructors, use Java Reflection APIs such as getDeclaredFields() and getDeclaredMethods(). For finding and manipulating specific fields and methods, use ReflectionUtils.
+
+
+========================
+
+No. ReflectionUtils does NOT have:
+
+getDeclaredConstructor()
+
+or
+
+findConstructor()
+
+methods.
+
+To work with constructors, you must use the Java Reflection API directly.
+
+Example:
+
+Constructor<?> constructor =
+        EmployeeDTO.class.getDeclaredConstructor();
+
+Object object =
+        constructor.newInstance();
+
+or simply:
+
+Object object =
+        EmployeeDTO.class
+                   .getDeclaredConstructor()
+                   .newInstance();
+
+Rule of Thumb:
+
+Fields:
+getDeclaredFields()      -> Java Reflection API
+findField()              -> ReflectionUtils
+
+Methods:
+getDeclaredMethods()     -> Java Reflection API
+findMethod()             -> ReflectionUtils
+invokeMethod()           -> ReflectionUtils
+
+Constructors:
+getDeclaredConstructors() -> Java Reflection API
+getDeclaredConstructor()  -> Java Reflection API
+newInstance()             -> Java Reflection API
+
+ReflectionUtils does not provide constructor helper methods.
+
+Interview Note:
+
+ReflectionUtils mainly simplifies working with Fields and Methods. For Constructors, Spring expects you to use the standard Java Reflection API such as getDeclaredConstructor(), getDeclaredConstructors(), and newInstance().

@@ -1,0 +1,69 @@
+
+VVVVVVIMP: Repository class returns Optional<EmployeeEntity> and not Employee Entity.
+
+           we should either catch it and say like employeeRepository.findById(ID).orElse(null);
+		   
+		                                         or Optional<EmployeeEntity> empop=employeeRepository.findById(ID);
+												 
+												 
+			once we have an object of type	Optional, we can't directly run modelmapper.map on it.
+            
+            Solution: Optional class offers various methods like map,orElse ,OrElsethrow using which we can handle the optional class objcect.			
+												 
+			we have a very important method in Optional called orElse . we are able to use orElse on an object which is of type optional
+			
+			
+            we also have an important method in optional called map.
+            DONT GET CONFUSED FOR THIS MAP METHOD WITH MODELMAPPER.MAP METHOD
+			THIS MAP METHOD SAYS 
+			
+			Optional<EmployeeEntity> opentity =employeeRepository.findById(1L)
+			
+			 return opentity.map(opentity01->modelmapper.map(opentity01 ,EmployeeDTO.class))
+			 
+			 THIS SAYS if you find an object called opentity01 insidee opentity, then run modelmapper operation on it
+			YOU CAN ALSO SAY 
+			if you find an object called openentity01 inside openentity, then you can do something else also.
+			
+			
+			
+			eg:
+			return opentity.map(opentity01->ResponseEntity.ok(opentity01))
+			if you find an object called openentity01 inside openentity, then you send ResponseEntity.ok(opentity01)
+			
+			
+			WE NEED TO DO ALL THIS CIRCUS IF WE ARE HANDLING OPTIONAL OBJECTS.
+			IF WE HANDLE OPTIONAL HERE ITSELF WITH SINGLE LINE LIKE BELOW
+			employeeRepository.findById(ID).orElse(null); then we dont need to use any of the below logic
+			THIS PROBLEM IS THERE ONLY FOR FINDBYID METHOD. not for save or geall delete methods of the JPA repository
+			
+			
+			
+SAMPLE CODE:
+
+@GetMapping(path = "/getEmployeeByID1/{EmployeeID}")
+    public ResponseEntity<EmployeeDTO> getEmployeeByID1(@PathVariable(name = "EmployeeID") Long eID) {
+
+        Optional<EmployeeDTO> employeeDTO =employeeService.getEmployeebyIDwithoutorElse(eID);
+        return employeeDTO.map(employeeDTO1->ResponseEntity.ok(employeeDTO1)).orElse(ResponseEntity.notFound().build());
+        
+
+    }
+
+public Optional<EmployeeDTO> getEmployeebyIDwithoutorElse(Long ID){
+
+        Optional<EmployeeEntity> employeeEntity=   employeeRepository.findById(ID);
+
+
+       // employeeEntity.map // this is the map from Optional class
+
+        // return modmapper.map(employeeEntity, EmployeeDTO.class); we cant run this directly. so we need to use map methof of optional and map it to something
+        //dont get confused with map method of optional and map method of modmapper
+
+         return employeeEntity.map(employeeEntity1 -> modmapper.map(employeeEntity1, EmployeeDTO.class));
+
+
+    }	
+			
+			
+

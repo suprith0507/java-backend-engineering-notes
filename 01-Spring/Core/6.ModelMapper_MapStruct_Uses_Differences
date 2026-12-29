@@ -1,0 +1,294 @@
+SPRING BOOT NOTES - MODELMAPPER vs MAPSTRUCT
+WHAT ARE THEY?
+Both ModelMapper and MapStruct are object mapping libraries used to convert one Java object into another.
+Most common usage:
+Entity ↔ DTO
+Example:
+EmployeeEntity
+      ↓
+EmployeeDTO
+Without libraries:
+EmployeeDTO dto = new EmployeeDTO();
+dto.setId(employee.getId());
+dto.setName(employee.getName());
+dto.setEmail(employee.getEmail());
+For many fields and many DTOs, this becomes repetitive.
+ModelMapper and MapStruct automate this mapping.
+============================================================================
+WHAT IS MODELMAPPER?
+ModelMapper is a reflection-based object mapping library.
+Package:
+import org.modelmapper.ModelMapper;
+Dependency:
+<dependency>
+    <groupId>org.modelmapper</groupId>
+    <artifactId>modelmapper</artifactId>
+    <version>3.2.4</version>
+</dependency>
+Example:
+EmployeeDTO dto =
+        modelMapper.map(employee,
+                        EmployeeDTO.class);
+----------------------------------------------------------------------------
+HOW MODELMAPPER WORKS
+Entity:
+public class EmployeeEntity {
+    private Long id;
+    private String name;
+    private String email;
+}
+DTO:
+public class EmployeeDTO {
+    private Long id;
+    private String name;
+    private String email;
+}
+Code:
+EmployeeDTO dto =
+        modelMapper.map(employee,
+                        EmployeeDTO.class);
+Internally ModelMapper uses Reflection.
+It scans:
+EmployeeEntity
+---------------
+id
+name
+email
+EmployeeDTO
+---------------
+id
+name
+email
+Field names match.
+ModelMapper automatically copies values.
+Result:
+employee.getId()
+        ↓
+dto.setId()
+employee.getName()
+        ↓
+dto.setName()
+employee.getEmail()
+        ↓
+dto.setEmail()
+============================================================================
+SPRING CONFIGURATION FOR MODELMAPPER
+@Configuration
+public class AppConfigs {
+    @Bean
+    public ModelMapper modelMapper() {
+        return new ModelMapper();
+    }
+}
+Inject:
+@Autowired
+private ModelMapper modelMapper;
+Usage:
+EmployeeDTO dto =
+        modelMapper.map(employee,
+                        EmployeeDTO.class);
+============================================================================
+LIST MAPPING USING MODELMAPPER
+public List<EmployeeDTO> getAllEmployees() {
+    return employeeRepository.findAll()
+            .stream()
+            .map(employee ->
+                modelMapper.map(employee,
+                        EmployeeDTO.class))
+            .toList();
+}
+Flow:
+List<EmployeeEntity>
+           ↓
+EmployeeEntity
+           ↓
+EmployeeDTO
+           ↓
+List<EmployeeDTO>
+============================================================================
+ADVANTAGES OF MODELMAPPER
+✓ Very easy to use
+✓ Minimal code
+✓ Works automatically
+✓ Beginner friendly
+✓ Good for small projects
+============================================================================
+DISADVANTAGES OF MODELMAPPER
+✗ Reflection based
+✗ Slower
+✗ Errors detected only at runtime
+✗ More memory usage
+✗ Performance decreases for large applications
+============================================================================
+WHAT IS MAPSTRUCT?
+MapStruct is a compile-time code generation library.
+Instead of using reflection at runtime, MapStruct generates Java mapping code during compilation.
+Package:
+import org.mapstruct.Mapper;
+MapStruct generates implementation classes automatically.
+============================================================================
+MAPSTRUCT DEPENDENCIES
+<dependency>
+    <groupId>org.mapstruct</groupId>
+    <artifactId>mapstruct</artifactId>
+    <version>1.6.3</version>
+</dependency>
+<dependency>
+    <groupId>org.mapstruct</groupId>
+    <artifactId>mapstruct-processor</artifactId>
+    <version>1.6.3</version>
+    <scope>provided</scope>
+</dependency>
+============================================================================
+MAPSTRUCT EXAMPLE
+@Mapper(componentModel = "spring")
+public interface EmployeeMapper {
+    EmployeeDTO toDTO(EmployeeEntity employee);
+    EmployeeEntity toEntity(EmployeeDTO employeeDTO);
+}
+No implementation required.
+MapStruct generates:
+EmployeeMapperImpl.java
+automatically during compilation.
+Generated code will look similar to:
+public EmployeeDTO toDTO(EmployeeEntity employee) {
+    EmployeeDTO dto = new EmployeeDTO();
+    dto.setId(employee.getId());
+    dto.setName(employee.getName());
+    dto.setEmail(employee.getEmail());
+    return dto;
+}
+============================================================================
+USING MAPSTRUCT
+Inject:
+@Autowired
+private EmployeeMapper employeeMapper;
+Usage:
+EmployeeDTO dto =
+        employeeMapper.toDTO(employee);
+Entity:
+EmployeeEntity employee =
+        employeeMapper.toEntity(dto);
+============================================================================
+LIST MAPPING USING MAPSTRUCT
+@Mapper(componentModel = "spring")
+public interface EmployeeMapper {
+    EmployeeDTO toDTO(EmployeeEntity employee);
+    List<EmployeeDTO> toDTOList(
+            List<EmployeeEntity> employees);
+}
+Usage:
+List<EmployeeDTO> dtos =
+        employeeMapper.toDTOList(
+                employeeEntities);
+MapStruct automatically maps every element.
+============================================================================
+CUSTOM FIELD MAPPING
+Entity:
+public class EmployeeEntity {
+    private String firstName;
+    private String lastName;
+}
+DTO:
+public class EmployeeDTO {
+    private String fullName;
+}
+MapStruct:
+@Mapper(componentModel = "spring")
+public interface EmployeeMapper {
+    @Mapping(
+        target = "fullName",
+        expression = "java(employee.getFirstName() + \" \" + employee.getLastName())"
+    )
+    EmployeeDTO toDTO(EmployeeEntity employee);
+}
+============================================================================
+HOW MAPSTRUCT WORKS INTERNALLY
+Application Compile
+         ↓
+MapStruct Processor Runs
+         ↓
+Generates Java Mapping Code
+         ↓
+Compiler Compiles Generated Code
+         ↓
+Application Starts
+         ↓
+Direct Method Calls
+No Reflection Used.
+============================================================================
+HOW MODELMAPPER WORKS INTERNALLY
+Application Starts
+         ↓
+modelMapper.map(...)
+         ↓
+Reflection
+         ↓
+Inspect Fields
+         ↓
+Match Fields
+         ↓
+Copy Values
+Happens During Runtime.
+============================================================================
+MODELMAPPER vs MAPSTRUCT
+ModelMapper
+• Reflection based
+• Runtime mapping
+• Easy setup
+• Easy learning curve
+• Slower
+• Errors found at runtime
+• More memory usage
+• Less code to write
+• Best for learning and small projects
+MapStruct
+• Compile-time code generation
+• No reflection
+• Faster
+• Better performance
+• Type-safe
+• Errors found during compilation
+• Production friendly
+• Industry preferred
+• Best for enterprise applications
+============================================================================
+WHICH ONE IS BETTER?
+For Production Applications:
+✅ MapStruct
+Reasons:
+• Much faster
+• No reflection
+• Better performance
+• Compile-time validation
+• More maintainable
+• Industry standard in modern Spring Boot projects
+For Learning and Small Projects:
+✅ ModelMapper
+Reasons:
+• Easier to understand
+• Minimal setup
+• Less code
+============================================================================
+WHICH ONE SHOULD YOU USE?
+As a Spring Boot learner:
+1. Learn manual mapping first.
+2. Learn ModelMapper.
+3. Learn MapStruct.
+4. Use MapStruct in real projects.
+Learning Path:
+Manual Mapping
+      ↓
+ModelMapper
+      ↓
+MapStruct
+      ↓
+Enterprise Applications
+============================================================================
+INTERVIEW ANSWER
+ModelMapper and MapStruct are object mapping frameworks used to convert Entities to DTOs and vice versa.
+ModelMapper uses reflection and performs mapping at runtime. It is easy to use but slower and errors are detected only at runtime.
+MapStruct generates mapping code during compilation. It does not use reflection, offers better performance, compile-time validation, and is the preferred choice for production-grade Spring Boot applications.
+Best Practice:
+Small Projects / Learning → ModelMapper
+Enterprise Applications / Production → MapStruct

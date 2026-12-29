@@ -1,0 +1,610 @@
+SPRING BOOT EXCEPTION HANDLING COMPLETE NOTES
+
+Exception Handling is the mechanism used to handle runtime errors gracefully and return meaningful responses to the client instead of exposing Java stack traces or generic server errors.
+
+WHY DO WE NEED EXCEPTION HANDLING?
+
+Without exception handling, when an error occurs in the application, Spring Boot returns a generic response such as:
+
+{
+  "timestamp":"...",
+  "status":500,
+  "error":"Internal Server Error"
+}
+
+This response does not clearly explain what went wrong. A better approach is to return a meaningful response such as:
+
+{
+  "message":"Employee not found with id 100",
+  "status":404
+}
+
+Exception handling helps provide user-friendly error messages, proper HTTP status codes, centralized error management, cleaner code, and better API design.
+
+EXCEPTION FLOW IN SPRING BOOT
+
+Client
+↓
+Controller
+↓
+Service
+↓
+Repository
+
+If an exception occurs:
+
+Repository
+↓ throws exception
+Service
+↓ propagates exception
+Controller
+↓ propagates exception
+DispatcherServlet
+↓
+Exception Handler
+↓
+Response returned to client
+
+Spring automatically propagates exceptions from lower layers to higher layers until a suitable exception handler catches them.
+
+DEFAULT EXCEPTION HANDLING IN SPRING BOOT
+
+Example:
+
+@GetMapping("/test")
+public String test() {
+    int result = 10 / 0;
+    return "Hello";
+}
+
+This throws:
+
+ArithmeticException
+
+Spring Boot automatically returns:
+
+{
+  "timestamp":"...",
+  "status":500,
+  "error":"Internal Server Error"
+}
+
+This default behavior works but is generally not suitable for enterprise applications.
+
+TRADITIONAL TRY-CATCH APPROACH
+
+Example:
+
+@GetMapping("/{id}")
+public EmployeeDTO getEmployee(@PathVariable Long id) {
+    try {
+        return employeeService.getEmployee(id);
+    } catch(Exception ex) {
+        return null;
+    }
+}
+
+Problems:
+1. Repeated code in every method.
+2. Difficult maintenance.
+3. Violates DRY (Don't Repeat Yourself) principle.
+4. Makes controller code cluttered.
+5. Difficult to standardize error responses.
+
+Because of these drawbacks, Spring provides centralized exception handling.
+
+CUSTOM EXCEPTIONS
+
+Instead of throwing generic RuntimeException, create your own custom exception.
+
+Example:
+
+public class EmployeeNotFoundException extends RuntimeException {
+
+    public EmployeeNotFoundException(String message) {
+        super(message);
+    }
+}
+
+Usage:
+
+Employee employee = employeeRepository.findById(id)
+        .orElseThrow(() ->
+                new EmployeeNotFoundException(
+                        "Employee not found with id " + id));
+
+Advantages:
+1. Clear business meaning.
+2. Easy to handle separately.
+3. Better readability.
+4. Better API responses.
+
+@ExceptionHandler
+
+@ExceptionHandler handles exceptions raised inside a particular controller.
+
+Example:
+
+@RestController
+public class EmployeeController {
+
+    @ExceptionHandler(EmployeeNotFoundException.class)
+    public ResponseEntity<String> handleException(
+            EmployeeNotFoundException ex) {
+
+        return new ResponseEntity<>(
+                ex.getMessage(),
+                HttpStatus.NOT_FOUND);
+    }
+}
+
+If EmployeeNotFoundException occurs:
+
+throw new EmployeeNotFoundException("Employee not found");
+
+Response:
+
+Employee not found
+
+Status Code:
+
+404 NOT FOUND
+
+Limitation:
+This handler only works for that specific controller.
+
+@ControllerAdvice
+
+@ControllerAdvice provides centralized exception handling for all controllers.
+
+Example:
+
+@ControllerAdvice
+public class GlobalExceptionHandler {
+
+}
+
+Example:
+
+@ControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(EmployeeNotFoundException.class)
+    public ResponseEntity<String> handleEmployeeNotFound(
+            EmployeeNotFoundException ex) {
+
+        return new ResponseEntity<>(
+                ex.getMessage(),
+                HttpStatus.NOT_FOUND);
+    }
+}
+
+Advantages:
+1. Global exception handling.
+2. Centralized error management.
+3. Reusable across controllers.
+4. Cleaner controllers.
+
+@RestControllerAdvice
+
+Most commonly used in REST APIs.
+
+Example:
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+}
+
+@RestControllerAdvice is equivalent to:
+
+@ControllerAdvice
+@ResponseBody
+
+Since REST APIs return JSON responses, @RestControllerAdvice is preferred over @ControllerAdvice.
+
+RETURNING CUSTOM ERROR OBJECTS
+
+Instead of returning plain strings, return structured JSON.
+
+Example DTO:
+
+public class ErrorResponse {
+
+    private String message;
+    private int status;
+    private LocalDateTime timestamp;
+
+    // Constructors
+    // Getters
+    // Setters
+}
+
+Handler:
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(EmployeeNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleEmployeeNotFound(
+            EmployeeNotFoundException ex) {
+
+        ErrorResponse error =
+                new ErrorResponse(
+                        ex.getMessage(),
+                        404,
+                        LocalDateTime.now());
+
+        return new ResponseEntity<>(
+                error,
+                HttpStatus.NOT_FOUND);
+    }
+}
+
+Response:
+
+{
+  "message":"Employee not found with id 100",
+  "status":404,
+  "timestamp":"2026-11-02T10:30:00"
+}
+
+Advantages:
+1. Consistent JSON structure.
+2. Easier frontend integration.
+3. Easier debugging.
+4. Professional API design.
+
+HANDLING MULTIPLE EXCEPTIONS
+
+Example:
+
+@ExceptionHandler(ArithmeticException.class)
+public ResponseEntity<String> handleArithmetic(
+        ArithmeticException ex) {
+
+    return new ResponseEntity<>(
+            ex.getMessage(),
+            HttpStatus.BAD_REQUEST);
+}
+
+Example:
+
+@ExceptionHandler(NullPointerException.class)
+public ResponseEntity<String> handleNullPointer(
+        NullPointerException ex) {
+
+    return new ResponseEntity<>(
+            ex.getMessage(),
+            HttpStatus.BAD_REQUEST);
+}
+
+One GlobalExceptionHandler class can contain multiple exception handlers.
+
+GENERIC EXCEPTION HANDLER
+
+Catch all unhandled exceptions using:
+
+@ExceptionHandler(Exception.class)
+public ResponseEntity<String> handleGeneric(
+        Exception ex) {
+
+    return new ResponseEntity<>(
+            "Something went wrong",
+            HttpStatus.INTERNAL_SERVER_ERROR);
+}
+
+Handler Priority:
+
+EmployeeNotFoundException Handler
+↓
+ArithmeticException Handler
+↓
+Exception Handler (Fallback)
+
+Spring always chooses the most specific matching exception handler first.
+
+VALIDATION EXCEPTION HANDLING
+
+DTO:
+
+public class EmployeeDTO {
+
+    @NotBlank
+    private String name;
+
+    @Email
+    private String email;
+}
+
+Controller:
+
+@PostMapping
+public EmployeeDTO createEmployee(
+        @Valid @RequestBody EmployeeDTO dto) {
+
+    return employeeService.createEmployee(dto);
+}
+
+Invalid Request:
+
+{
+   "name":"",
+   "email":"abc"
+}
+
+Spring automatically throws:
+
+MethodArgumentNotValidException
+
+Handler:
+
+@ExceptionHandler(MethodArgumentNotValidException.class)
+public ResponseEntity<Map<String,String>> handleValidation(
+        MethodArgumentNotValidException ex) {
+
+    Map<String,String> errors = new HashMap<>();
+
+    ex.getBindingResult()
+      .getFieldErrors()
+      .forEach(error ->
+          errors.put(
+                  error.getField(),
+                  error.getDefaultMessage()));
+
+    return new ResponseEntity<>(
+            errors,
+            HttpStatus.BAD_REQUEST);
+}
+
+Response:
+
+{
+   "name":"must not be blank",
+   "email":"must be a well-formed email address"
+}
+
+This allows field-level validation messages to be returned to API consumers.
+
+ResponseStatusException
+
+Instead of creating custom exception classes, Spring provides ResponseStatusException.
+
+Example:
+
+throw new ResponseStatusException(
+        HttpStatus.NOT_FOUND,
+        "Employee not found");
+
+Response:
+
+{
+   "status":404,
+   "message":"Employee not found"
+}
+
+Advantages:
+1. Less code.
+2. Quick implementation.
+
+Disadvantages:
+1. Not suitable for large projects.
+2. Business logic and error handling become mixed.
+3. Harder to maintain.
+
+Enterprise applications generally prefer custom exceptions.
+
+COMMON EXCEPTIONS IN SPRING BOOT
+
+EntityNotFoundException
+NoSuchElementException
+IllegalArgumentException
+ArithmeticException
+NullPointerException
+MethodArgumentNotValidException
+DataIntegrityViolationException
+HttpMessageNotReadableException
+ResponseStatusException
+
+REAL PROJECT FLOW
+
+Service Layer:
+
+public EmployeeDTO getEmployee(long id) {
+
+    Employee employee =
+            employeeRepository.findById(id)
+            .orElseThrow(() ->
+                    new EmployeeNotFoundException(
+                            "Employee not found with id " + id));
+
+    return employeeMapper.toDTO(employee);
+}
+
+Custom Exception:
+
+public class EmployeeNotFoundException
+        extends RuntimeException {
+
+    public EmployeeNotFoundException(
+            String message) {
+
+        super(message);
+    }
+}
+
+Global Exception Handler:
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(
+            EmployeeNotFoundException.class)
+    public ResponseEntity<ErrorResponse>
+    handleEmployeeNotFound(
+            EmployeeNotFoundException ex) {
+
+        ErrorResponse response =
+                new ErrorResponse(
+                        ex.getMessage(),
+                        404,
+                        LocalDateTime.now());
+
+        return new ResponseEntity<>(
+                response,
+                HttpStatus.NOT_FOUND);
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ErrorResponse>
+    handleGeneric(Exception ex) {
+
+        ErrorResponse response =
+                new ErrorResponse(
+                        "Internal Server Error",
+                        500,
+                        LocalDateTime.now());
+
+        return new ResponseEntity<>(
+                response,
+                HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+}
+
+COMPLETE FLOW OF EXCEPTION HANDLING
+
+Client sends request
+→ Controller receives request
+→ Service executes business logic
+→ Repository accesses database
+→ Exception occurs
+→ Exception propagates upward
+→ DispatcherServlet catches exception
+→ Spring searches for matching @ExceptionHandler
+→ GlobalExceptionHandler processes exception
+→ ErrorResponse DTO is created
+→ ResponseEntity returns HTTP status and error body
+→ Client receives meaningful response
+
+BEST PRACTICES
+
+1. Create custom exceptions for business errors.
+2. Throw exceptions from Service layer.
+3. Use @RestControllerAdvice for global handling.
+4. Return structured ErrorResponse DTOs.
+5. Use specific exception handlers whenever possible.
+6. Keep generic Exception handler as fallback.
+7. Never expose internal stack traces to clients.
+8. Handle validation exceptions separately.
+9. Use proper HTTP status codes (404, 400, 401, 403, 500, etc.).
+10. Keep controllers clean and free from try-catch blocks.
+
+INTERVIEW ANSWER
+
+Exception Handling in Spring Boot is the process of handling runtime errors gracefully and returning meaningful responses to API consumers. Exceptions can occur in Repository, Service, or Controller layers and automatically propagate to Spring's DispatcherServlet. Spring then searches for matching @ExceptionHandler methods. For global exception handling we use @RestControllerAdvice together with @ExceptionHandler. Custom exceptions such as EmployeeNotFoundException are commonly used to represent business-specific errors. ErrorResponse DTOs are returned to provide standardized JSON responses. Validation errors are handled through MethodArgumentNotValidException and a generic Exception handler acts as a fallback. In enterprise applications, centralized exception handling using @RestControllerAdvice, custom exceptions, and structured error responses is considered the best practice.
+
+
+
+=======================================================================
+
+
+@Data and @Builder are Lombok annotations. @Data is a shortcut annotation that automatically generates getters, setters, toString(), equals(), hashCode(), and required constructors, reducing boilerplate code. Without @Data, we need to manually write getter methods, setter methods, toString(), equals(), and hashCode() methods. With @Data, Lombok generates all these methods at compile time. Internally, @Data is equivalent to combining @Getter, @Setter, @ToString, @EqualsAndHashCode, and @RequiredArgsConstructor. Therefore, when we annotate a class with @Data, we get all of these functionalities automatically.
+Example:
+@Data
+public class ErrorResponse {
+    private String message;
+    private int status;
+    private LocalDateTime timestamp;
+}
+Lombok automatically generates getters, setters, toString(), equals(), and hashCode() methods for this class.
+@Builder is a Lombok annotation that implements the Builder Design Pattern. It provides a fluent and readable way to create objects. Without Builder, object creation usually looks like this:
+ErrorResponse response = new ErrorResponse();
+response.setMessage("Employee not found");
+response.setStatus(404);
+response.setTimestamp(LocalDateTime.now());
+With Builder:
+ErrorResponse response = ErrorResponse.builder()
+        .message("Employee not found")
+        .status(404)
+        .timestamp(LocalDateTime.now())
+        .build();
+This approach is cleaner and easier to understand because every value is clearly associated with its corresponding field.
+Builder becomes even more useful when a class contains many attributes. For example:
+public class ErrorResponse {
+    private String message;
+    private int status;
+    private LocalDateTime timestamp;
+    private String path;
+    private String errorCode;
+    private String requestId;
+}
+Using constructors:
+ErrorResponse response = new ErrorResponse(
+        "Not Found",
+        404,
+        LocalDateTime.now(),
+        "/employees/100",
+        "EMP_404",
+        "REQ123");
+It is difficult to identify which value belongs to which field. Using Builder:
+ErrorResponse response = ErrorResponse.builder()
+        .message("Not Found")
+        .status(404)
+        .timestamp(LocalDateTime.now())
+        .path("/employees/100")
+        .errorCode("EMP_404")
+        .requestId("REQ123")
+        .build();
+This is more readable, maintainable, and less error-prone.
+In Spring Boot exception handling, Builder is commonly used when creating ErrorResponse objects inside a GlobalExceptionHandler.
+Example:
+@ExceptionHandler(EmployeeNotFoundException.class)
+public ResponseEntity<ErrorResponse> handleException(EmployeeNotFoundException ex) {
+    ErrorResponse response = ErrorResponse.builder()
+            .message(ex.getMessage())
+            .status(404)
+            .timestamp(LocalDateTime.now())
+            .build();
+    return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+}
+This is cleaner than creating an object and calling multiple setter methods.
+Internally, Lombok generates a builder class. When we write:
+@Builder
+public class ErrorResponse {
+    private String message;
+    private int status;
+}
+Lombok generates something similar to:
+public static ErrorResponseBuilder builder() {
+    return new ErrorResponseBuilder();
+}
+public static class ErrorResponseBuilder {
+    private String message;
+    private int status;
+    public ErrorResponseBuilder message(String message) {
+        this.message = message;
+        return this;
+    }
+    public ErrorResponseBuilder status(int status) {
+        this.status = status;
+        return this;
+    }
+    public ErrorResponse build() {
+        ErrorResponse obj = new ErrorResponse();
+        obj.message = this.message;
+        obj.status = this.status;
+        return obj;
+    }
+}
+Another advantage of Builder is that it makes object creation more explicit. With setters, it is easy to forget some fields:
+ErrorResponse response = new ErrorResponse();
+response.setMessage("Error");
+Here, status and timestamp may be forgotten. With Builder:
+ErrorResponse response = ErrorResponse.builder()
+        .message("Error")
+        .status(500)
+        .timestamp(LocalDateTime.now())
+        .build();
+The object creation process becomes more structured and easier to understand.
+INTERVIEW ANSWER:
+@Data is a Lombok annotation that automatically generates getters, setters, toString(), equals(), and hashCode() methods, reducing boilerplate code. @Builder implements the Builder Design Pattern and provides a fluent API for object creation. In Spring Boot exception handling, @Data is commonly used for ErrorResponse DTOs to avoid manually writing getters and setters, while @Builder is used to create ErrorResponse objects in a clean, readable, and maintainable way. Together they make DTO and error response classes concise, easier to maintain, and less error-prone.

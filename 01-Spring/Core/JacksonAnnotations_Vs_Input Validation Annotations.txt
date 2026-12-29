@@ -1,0 +1,918 @@
+JACKSON ANNOTATIONS vs VALIDATION ANNOTATIONS IN SPRING BOOT
+
+
+Jackson is used to convert:
+
+Java Object ➝ JSON (Serialization)
+JSON ➝ Java Object (Deserialization)
+
+Jackson annotations tell Spring how data should appear in JSON.
+
+Java Validations
+
+jakarta.validation.constraints.*
+
+
+Jackson Annotations and Validation Annotations serve completely different purposes. Jackson annotations are used during Serialization (Java Object → JSON) and Deserialization (JSON → Java Object). They control how data is represented in JSON. Validation annotations are used to validate incoming request data before business logic executes. They ensure that request data satisfies all required rules.
+
+Example:
+
+public class EmployeeDTO {
+
+    @JsonProperty("employee_name")
+    @NotBlank
+    private String name;
+
+    @JsonFormat(pattern="yyyy-MM-dd")
+    @Past
+    private LocalDate dateOfBirth;
+}
+
+Here @JsonProperty controls JSON field name while @NotBlank validates that name is not empty. @JsonFormat controls date format while @Past validates that date is in the past.
+
+REQUEST LIFECYCLE
+
+1. Request JSON reaches Controller.
+2. Jackson converts JSON into Java object.
+3. @Valid triggers validation.
+4. Validation annotations verify data.
+5. If validation fails Spring returns 400 Bad Request.
+6. If validation succeeds Controller method executes.
+
+=================================================
+MOST COMMON JACKSON ANNOTATIONS
+=================================================
+
+@JsonProperty
+
+Used to rename a field in JSON.
+
+private String name;
+
+@JsonProperty("employee_name")
+private String name;
+
+JSON:
+
+{
+  "employee_name":"John"
+}
+
+Useful when frontend and backend use different field names.
+
+-------------------------------------------------
+
+@JsonIgnore
+
+Completely excludes a field from JSON serialization and deserialization.
+
+@JsonIgnore
+private String password;
+
+JSON Output:
+
+{
+  "id":1,
+  "name":"John"
+}
+
+Password will not appear.
+
+-------------------------------------------------
+
+@JsonIgnoreProperties
+
+Ignores multiple properties.
+
+@JsonIgnoreProperties({"password","salary"})
+public class EmployeeDTO {
+}
+
+Useful when class contains fields which should never be exposed.
+
+-------------------------------------------------
+
+@JsonInclude
+
+Controls when a field should be included in JSON.
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+
+private String address;
+
+If address is null:
+
+{
+  "name":"John"
+}
+
+Address field is omitted.
+
+Common options:
+
+Include.ALWAYS
+Include.NON_NULL
+Include.NON_EMPTY
+Include.NON_DEFAULT
+
+-------------------------------------------------
+
+@JsonFormat
+
+Controls formatting for Date and Time.
+
+@JsonFormat(pattern="dd-MM-yyyy")
+private LocalDate joiningDate;
+
+Output:
+
+{
+  "joiningDate":"15-10-2025"
+}
+
+Useful for LocalDate, LocalDateTime etc.
+
+-------------------------------------------------
+
+@JsonAlias
+
+Allows multiple input names while deserializing.
+
+@JsonAlias({"empName","employeeName","name"})
+private String employeeName;
+
+All of these work:
+
+{
+ "empName":"John"
+}
+
+{
+ "employeeName":"John"
+}
+
+{
+ "name":"John"
+}
+
+Useful when supporting old API versions.
+
+-------------------------------------------------
+
+@JsonGetter
+
+Custom getter used during serialization.
+
+@JsonGetter("employee_name")
+public String getName() {
+   return name;
+}
+
+Output:
+
+{
+  "employee_name":"John"
+}
+
+-------------------------------------------------
+
+@JsonSetter
+
+Custom setter used during deserialization.
+
+@JsonSetter("employee_name")
+public void setName(String name) {
+   this.name=name;
+}
+
+-------------------------------------------------
+
+@JsonRootName
+
+Wraps JSON with root element.
+
+@JsonRootName("employee")
+
+Output:
+
+{
+   "employee":{
+      "id":1,
+      "name":"John"
+   }
+}
+
+-------------------------------------------------
+
+@JsonAutoDetect
+
+Controls visibility of fields and methods.
+
+@JsonAutoDetect(fieldVisibility = Visibility.ANY)
+
+Jackson can access private fields directly.
+
+-------------------------------------------------
+
+@JsonManagedReference
+@JsonBackReference
+
+Used to avoid infinite recursion in bidirectional relationships.
+
+Employee
+
+@OneToMany(mappedBy="employee")
+@JsonManagedReference
+private List<Address> addresses;
+
+Address
+
+@ManyToOne
+@JsonBackReference
+private Employee employee;
+
+Without these annotations application may throw StackOverflowError.
+
+-------------------------------------------------
+
+@JsonIdentityInfo
+
+Alternative for handling circular references.
+
+@JsonIdentityInfo(
+generator = ObjectIdGenerators.PropertyGenerator.class,
+property = "id"
+)
+
+Uses object id references rather than repeatedly serializing objects.
+
+-------------------------------------------------
+
+@JsonCreator
+
+Used when Jackson should use a constructor to create object.
+
+@JsonCreator
+public EmployeeDTO(
+        @JsonProperty("name") String name,
+        @JsonProperty("email") String email) {
+}
+
+Commonly used with immutable DTOs and records.
+
+-------------------------------------------------
+
+@JsonAnyGetter
+
+Used to serialize dynamic properties.
+
+private Map<String,Object> attributes;
+
+@JsonAnyGetter
+public Map<String,Object> getAttributes(){
+   return attributes;
+}
+
+-------------------------------------------------
+
+@JsonAnySetter
+
+Used to capture unknown JSON properties.
+
+@JsonAnySetter
+public void add(String key,Object value){
+   attributes.put(key,value);
+}
+
+=================================================
+INPUT VALIDATION ANNOTATIONS
+=================================================
+
+@NotNull
+
+Only checks value is not null.
+
+@NotNull
+private String name;
+
+Valid:
+
+""
+"John"
+
+Invalid:
+
+null
+
+-------------------------------------------------
+
+@NotEmpty
+
+Checks not null and not empty.
+
+@NotEmpty
+private String name;
+
+Valid:
+
+"John"
+
+Invalid:
+
+null
+""
+
+-------------------------------------------------
+
+@NotBlank
+
+Checks not null, not empty and not only spaces.
+
+@NotBlank
+private String name;
+
+Valid:
+
+"John"
+
+Invalid:
+
+null
+""
+"     "
+
+Most commonly used for String fields.
+
+-------------------------------------------------
+
+@Size
+
+Used for String, Collection, List, Set etc.
+
+@Size(min=3,max=20)
+private String name;
+
+Valid:
+
+"John"
+
+Invalid:
+
+"AB"
+"ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+-------------------------------------------------
+
+@Email
+
+Validates email format.
+
+@Email
+private String email;
+
+Valid:
+
+abc@gmail.com
+
+Invalid:
+
+abc
+abc@
+
+-------------------------------------------------
+
+@Pattern
+
+Used for regular expression validation.
+
+@Pattern(regexp="^[A-Z]{3}[0-9]{4}$")
+private String employeeCode;
+
+Valid:
+
+ABC1234
+
+Invalid:
+
+abc1234
+
+-------------------------------------------------
+
+@Min
+
+Minimum numeric value.
+
+@Min(18)
+private Integer age;
+
+Valid:
+
+18
+20
+
+Invalid:
+
+17
+
+-------------------------------------------------
+
+@Max
+
+Maximum numeric value.
+
+@Max(60)
+private Integer age;
+
+Valid:
+
+55
+
+Invalid:
+
+61
+
+-------------------------------------------------
+
+@Positive
+
+Only positive numbers.
+
+@Positive
+private Integer salary;
+
+Valid:
+
+1000
+
+Invalid:
+
+0
+-1
+
+-------------------------------------------------
+
+@PositiveOrZero
+
+Allows zero.
+
+@PositiveOrZero
+private Integer quantity;
+
+Valid:
+
+0
+10
+
+Invalid:
+
+-1
+
+-------------------------------------------------
+
+@Negative
+
+Only negative values allowed.
+
+@Negative
+private Integer balance;
+
+Valid:
+
+-10
+
+Invalid:
+
+0
+10
+
+-------------------------------------------------
+
+@NegativeOrZero
+
+Allows zero and negative numbers.
+
+-------------------------------------------------
+
+@Past
+
+Date must be in past.
+
+@Past
+private LocalDate dateOfBirth;
+
+Valid:
+
+2000-01-01
+
+Invalid:
+
+2030-01-01
+
+-------------------------------------------------
+
+@PastOrPresent
+
+Date must be past or today.
+
+-------------------------------------------------
+
+@Future
+
+Date must be in future.
+
+@Future
+private LocalDate expiryDate;
+
+-------------------------------------------------
+
+@FutureOrPresent
+
+Date must be future or today.
+
+-------------------------------------------------
+
+@AssertTrue
+
+Value must be true.
+
+@AssertTrue
+private boolean acceptedTerms;
+
+Valid:
+
+true
+
+Invalid:
+
+false
+
+-------------------------------------------------
+
+@AssertFalse
+
+Value must be false.
+
+-------------------------------------------------
+
+@Digits
+
+Controls integer and decimal digits.
+
+@Digits(integer=5,fraction=2)
+private BigDecimal salary;
+
+Valid:
+
+12345.99
+
+Invalid:
+
+123456.999
+
+-------------------------------------------------
+
+@DecimalMin
+
+For decimal values.
+
+@DecimalMin("1000.50")
+private BigDecimal salary;
+
+-------------------------------------------------
+
+@DecimalMax
+
+Maximum decimal value.
+
+@DecimalMax("100000.00")
+private BigDecimal salary;
+
+-------------------------------------------------
+
+@Valid
+
+Used to validate nested objects.
+
+public class EmployeeDTO {
+
+   @Valid
+   private AddressDTO address;
+}
+
+Without @Valid child object validations will not execute.
+
+=================================================
+COMMON INTERVIEW QUESTION
+=================================================
+
+Why do we need both Jackson and Validation?
+
+Jackson's job is only to convert JSON and Java objects. It does not care whether the data is correct. Validation's job is to verify whether the data follows business rules. Therefore both are needed. Jackson first converts JSON into DTO and then Validation annotations check whether the DTO contains valid values.
+
+SHORT INTERVIEW ANSWER
+
+Jackson annotations control how data is converted between Java objects and JSON. Examples are @JsonProperty, @JsonIgnore, @JsonFormat and @JsonInclude. Validation annotations check whether incoming data is valid before processing. Examples are @NotBlank, @Email, @Size, @Min and @Past. Jackson controls JSON representation while Validation controls data correctness.
+
+
+
+==============================
+
+DEPENDENCY FOR JACKSON ANNOTATIONS
+
+In Spring Boot, if you have:
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-web</artifactId>
+</dependency>
+
+then Jackson is already included transitively.
+
+The starter-web dependency internally brings:
+
+spring-boot-starter-json
+jackson-core
+jackson-databind
+jackson-annotations
+
+So annotations like below work automatically:
+
+@JsonProperty
+@JsonIgnore
+@JsonFormat
+@JsonInclude
+@JsonAlias
+@JsonManagedReference
+@JsonBackReference
+@JsonCreator
+
+Imports:
+
+import com.fasterxml.jackson.annotation.*;
+
+or individual imports:
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonFormat;
+
+=================================================
+
+DEPENDENCY FOR VALIDATION ANNOTATIONS
+
+Spring Boot 3.x
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-validation</artifactId>
+</dependency>
+
+This brings:
+
+jakarta.validation-api
+hibernate-validator
+
+After adding this dependency, annotations such as below become available:
+
+@NotNull
+@NotBlank
+@NotEmpty
+@Size
+@Email
+@Min
+@Max
+@Pattern
+@Past
+@Future
+@Positive
+@Negative
+
+Imports:
+
+import jakarta.validation.constraints.*;
+
+or individual imports:
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Size;
+
+=================================================
+
+MOST COMMON SPRING BOOT DEPENDENCIES
+
+For REST APIs:
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-web</artifactId>
+</dependency>
+
+For Validation:
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-validation</artifactId>
+</dependency>
+
+For JPA:
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-data-jpa</artifactId>
+</dependency>
+
+For H2:
+
+<dependency>
+    <groupId>com.h2database</groupId>
+    <artifactId>h2</artifactId>
+</dependency>
+
+=================================================
+
+IMPORTANT INTERVIEW QUESTION
+
+Do we need to add a dependency for Jackson?
+
+Usually NO.
+
+If spring-boot-starter-web is present, Jackson is automatically available because Spring Boot uses Jackson as the default JSON parser.
+
+Do we need to add a dependency for Validation?
+
+YES.
+
+To use @Valid, @NotBlank, @Email, @Size etc., add:
+
+spring-boot-starter-validation
+
+=================================================
+
+COMPLETE EXAMPLE
+
+DTO:
+
+public class EmployeeDTO {
+
+    @NotBlank
+    private String name;
+
+    @Email
+    private String email;
+
+    @JsonProperty("employee_age")
+    @Min(18)
+    private Integer age;
+}
+
+Controller:
+
+@PostMapping("/employees")
+public EmployeeDTO createEmployee(
+        @Valid @RequestBody EmployeeDTO employeeDTO) {    // @valid here enables input validation annotations to kick start
+    return employeeDTO;
+}
+
+Request:
+
+{
+    "name":"John",
+    "email":"john@gmail.com",
+    "employee_age":25
+}
+
+Flow:
+
+1. Jackson uses @JsonProperty to map employee_age → age.
+2. @Valid triggers Bean Validation.
+3. @NotBlank, @Email and @Min are checked.
+4. If validations fail → 400 Bad Request.
+5. If validations pass → Controller method executes.
+
+SHORT NOTES
+
+spring-boot-starter-web ⇒ Gives Jackson support automatically.
+spring-boot-starter-validation ⇒ Gives Bean Validation support.
+Jackson annotations package ⇒ com.fasterxml.jackson.annotation.*
+Validation annotations package ⇒ jakarta.validation.constraints.*
+@Valid comes from ⇒ jakarta.validation.Valid
+Jackson controls JSON mapping.
+Validation controls data correctness.
+
+
+
+
+=========================
+
+
+HV000030 ERROR
+
+Error:
+
+HV000030: No validator could be found for constraint 'Size' validating type 'Integer'
+
+Cause:
+
+@Size works only on:
+- String
+- List
+- Set
+- Collection
+- Array
+- Map
+
+Wrong:
+
+@Size(min = 18, max = 60)
+private Integer age;
+
+Correct:
+
+@Min(18)
+@Max(60)
+private Integer age;
+
+Quick Rule:
+
+@Size → Length/Count validation (String, List, Collection)
+@Min/@Max → Numeric value validation (Integer, Long, Double, BigDecimal)
+@NotBlank → String validation
+@NotEmpty → String/Collection validation
+@NotNull → Any object validation
+@Positive → Number must be > 0
+@PositiveOrZero → Number must be >= 0
+
+Recommended age field:
+
+@NotNull
+@Min(18)
+@Max(60)
+private Integer age;
+
+=======================================================
+
+
+HV000030 ERROR
+
+Error:
+
+No validator could be found for constraint 'Pattern' validating type 'LocalDate'
+
+Cause:
+
+@Pattern works only on String fields.
+
+Wrong:
+
+@Pattern(regexp = "^\\d{4}-\\d{2}-\\d{2}$")
+private LocalDate dateOfJoining;
+
+Reason:
+
+@Pattern validates text using Regular Expressions.
+LocalDate is a Date object, not a String.
+
+-------------------------------------------------
+
+Wrong:
+
+@Pattern(regexp = "^\\d{4}-\\d{2}-\\d{2}$")
+private LocalDate dateOfJoining;
+
+-------------------------------------------------
+
+Correct:
+
+@JsonFormat(pattern = "yyyy-MM-dd")
+@PastOrPresent
+private LocalDate dateOfJoining;
+
+-------------------------------------------------
+
+If field is String, @Pattern can be used:
+
+@Pattern(
+    regexp = "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+)
+private String dateOfJoining;
+
+-------------------------------------------------
+
+Quick Rule:
+
+@Pattern → String only
+@Size → String, List, Set, Collection, Array
+@Min/@Max → Integer, Long, Double, BigDecimal
+@Positive/@Negative → Numeric fields
+@Past/@PastOrPresent → LocalDate, LocalDateTime, Date
+@Future/@FutureOrPresent → LocalDate, LocalDateTime, Date
+
+-------------------------------------------------
+
+Recommended for dateOfJoining:
+
+@NotNull
+@JsonFormat(pattern = "yyyy-MM-dd")
+@PastOrPresent(message = "Date of joining cannot be in future")
+private LocalDate dateOfJoining;

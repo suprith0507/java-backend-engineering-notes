@@ -1,0 +1,173 @@
+Rest controller annotation will make sure that the mappings defined inside a controller are rest in nature.
+Rest controller is extending from Controller and Response Body
+Response body takes care of converting the data from XML/JSON to Java Object
+Response Body Annotation need not be defined seperately if we use @Restcontroller Annotation
+Request Body and Reponse Body Annotation need to be defined seperately if we use just @controller annotation
+
+@Restcontroller is a short hand notation of @controller and @ResponseBody meaning all the methods inside the controller returns JSON /XML directly to the responsebody
+
+
+
+
+You can use the @RequestMapping annotation to map requests to controllers methods. It has various attributes to match by URL, HTTP method, request parameters, headers, and media types.
+
+@Getmapping if we add on a method it means that it will accept HTTP GET Requests.
+
+
+@Getmapping(path="/getSecretMessage")
+public String getMyMessage(){
+return "Secret Message"
+}
+
+Spring Boot Application:
+========================
+@SpringBootApplication annotation contains @componentscan annotation. This will scan all the components and tell the dispatcher servlet that what are all the mappings present and when to invoke which controller.
+
+DTO is data transfer object. It is a simple java object created from the input data received to the controller and it is passed to the service layer. It is never passed to the persistence layer.
+
+@RequestMapping we need to use on the top of the controller class. This is for mapping the URL at the controller level.
+
+Example:
+@RestController
+@RequestMapping(path="/MessageController")
+public   class ControllersDemo {
+    @GetMapping(path="/GetMessage")
+    public String sendMessage(){return "SecretMessage";}
+
+
+    
+
+}
+
+@GetMapping : we use this inside a method in a controller to make it a GET Method. we can make a method Get and do put post delete operations logic inside it. It is our choice. But it is convention to use Get only for read calls.
+
+Post we use for insert by convention.
+Put we use for whole data update.
+delete we use for delete operation.
+Patch we use for updating a portion of the data where as put is for complete data update.
+These are just conventions. you can do whatever crud operation you want , inside a method.
+If we map a method to Get, it doesnt mean we need to do always select operation. we can do anything inside a method.
+
+
+Get Method has two ways of passing parameters
+
+http://cvfgeohub.nat.bt.com/123
+
+PathParam: The above one is an example of Path Param. We pass the parameter along with the URL
+
+http://cvfgeohub.nat.bt.com/123?name=suprith
+
+Requestparams:The above one is an example for requestparams.
+
+
+--------------------------------------------------------------------------------
+@GetMapping(path="/getMessage/{MessageID})
+public String getMessage(@PathVariable String MessageID)
+{
+  return "Hello Boss";
+}
+
+Here the pathparam MessageID is mandatory . If you dont pass MessageID in the URL , you will get 404 resource not found.
+Also, {MessageID} and the parameter in the method @PathVariable MessageID, both the spellings should be exactly same. Otherwise ,you will get a compilation error.
+--------------------------------------------------------------------------------
+@GetMapping(path="/getMessage/{MessageID})
+public String getMessage(@PathVariable String mID)
+{
+  return "Hello Boss";
+}
+java: cannot find symbol
+  symbol:   class Pathvariable
+  location: class com.company.firstspringproject.Controller.ControllersDemo
+
+--------------------------------------------------------------------------------
+@GetMapping(path="/GetMessage2/{MessageID}")
+    public String sendMessage2(@Pathvariable(required=false)  String MessageID  )
+    {return MessageID;} 
+
+	// required=false doesn't work here. when you have pathvaraible in the path it cant be made optional
+	
+	
+--------------------------------------------------------------------------------
+If you want to use some other name for the method local parameter we can do like below
+
+ @GetMapping(path="/GetMessage3/{MessageID}")
+    public String sendMessage3(@PathVariable(name="MessageID")  String mID)
+    {return mID;}
+	
+-------------------------------------------------------------------------------------
+
+
+We can have methods with same paths but with different http method types.
+
+For example, we can have one more same method like below. As long as each method is resolving to a unique combination, it is allowed.
+
+ @GetMapping(path="/GetMessage4/{MessageID}")
+    public String getMessage4()
+    {
+        return "Hello Boss";
+    }
+
+    @PostMapping(path="/getMessage/{MessageID}")
+    public String getMessage5()
+    {
+        return "Hello Boss";
+    }
+	
+	
+Here method names should be Different. otherwise it will give error.getMessage4 and getMessage5 Observe.
+====================================================	
+
+Example for RequestParam
+http://cvfgeohub.nat.bt.com/123?employeename=suprith
+
+@GetMapping(path="/GetMessage6/{MessageID}")
+    public String sendMessage6(@PathVariable(name="MessageID")  String mID,@RequestParam  String employeename)
+    {return mID+employeename;}
+	
+	
+	
+	
+Here also same rules, in the URL it is called employeename so we should write @RequestParam employeename
+If we want to use someother variable instead of employeename then
+
+@GetMapping(path="/GetMessage7/{MessageID}")
+    public String sendMessage7(@RequestParam(name="employeename")  String ename)
+    {return mID+ename;}
+	
+	
+	
+if we want to make the URLParams optional then we can use 
+
+@GetMapping(path="/GetMessage8/{MessageID}")
+    public String sendMessage8(@RequestParam(name="employeename",required=false)  String ename)
+    {return ename;}
+	
+	REMEMEBER WE CANT USE OPTIONAL=TRUE WITH @PathVariable
+	
+@PathVariable @RequestParam we use with SpringBootApplication and Restcontroller
+@PathParam	we use with JSPs. not with Spring boot get methods
+--------------------------------------------------------------------------------------------------------	
+	
+@PostMapping:
+==============
+
+we use @RequestBody annotation here to capture the input coming from the user through the post method call.
+
+@PostMapping(path="/saveMessage)
+public String saveMessage(@RequestBody inp)
+{
+  return "Hello Boss"+inp;
+}
+
+
+The same rules hold good for Deletemapping, putMapping and patchMapping.
+
+
+Important point to note here is that we are returning Java objects as reponse from the controller. But in front end we are seeing JSON response. 
+
+This conversion is automatically done by JACKSON library. HTTP Message converter module (shown in the MVC architecture )
+performs this conversion and there is no need of any view module incase of spring boot MVC architecure with Restcontroller.
+we dont even have to use Responsebody annotation. It is inbuilt inside Restcontroller and is taken care .
+
+
+

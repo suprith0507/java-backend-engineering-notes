@@ -1,0 +1,253 @@
+Git : Git is a version control system that stores the history of all the file changes happening in a repo.
+GitHub: Github works on top of Git.
+
+Install git from Internet
+
+open any terminal in the system.( eg visual studio/STS/IntelliJ/Command prompt) and u can use git from there.
+You can make changes in any code in any file ( starting from a simple text file to any code file) and u can manage it on git
+
+git --version to show the git version
+
+git config --global user.name "Suprith Buddharthy"   // to set what is our name and email.This will be used later to see who made the changes on any given repo
+git config --global user.email "buddharthysuprith91@gmail.com"
+
+
+git config --global user.email  // to show ur emailid
+git config --global user.name  // to show ur emailid
+
+or simply git config user.email
+          git config user.name
+
+
+Other way to change username and email:
+--------------------------------------
+
+git config --global --edit  // this will open VIM editor and insert to edit and :wq to save and :q! to quit without changes
+
+mkdir to make a folder
+cd to change directory
+
+Repository is a project which can be managed and tracked using git.
+
+===============================
+to make a folder a git repo, we need to run the command git init
+PS C:\Users\buddh\Downloads\firstspringproject> git init
+Reinitialized existing Git repository in C:/Users/buddh/Downloads/firstspringproject/.git/
+
+
+=============
+
+
+git status  // this shows the changes done on the current repo
+========
+
+
+
+untracked files: Those files who are not tracked on git or not part of the git repo
+git add filename // to add the file to the staging area
+git restore --staged <file>..." to unstage file from the staging area and put back to working directory
+git commit -m "Initial commit" to commit the file to the git repo  // if we ignore -m then it open VIM editor
+git log to show the commits done previously
+
+untracked files------------------->staged files---->commmit--->part of the git repo
+WORKING DIRECTORY-------> RUN git add---->Moves to staging area--->RUN git commit--->Moves to git repository
+
+
+=====
+
+git log----------------------------------------------- q and press enter to comeout .otherwise it keeps printing same log
+commit c475c6095137b7f89dd13a0a150f6d34c89601a8 (HEAD -> master)
+Author: Suprith Buddharthy <buddharthysuprith91@gmail.com>
+Date:   Sun Oct 25 22:40:23 2026 +0000
+
+    Initial commit
+
+commit 9c9c5dfd795a393e8af48183622cbd8430887bfc
+Author: Suprith Buddharthy <buddharthysuprith91@gmail.com>
+Date:   Tue Oct 13 01:23:27 2026 +0100
+
+    git config --global user.email "buddharthysuprith91@gmail.com"
+====================
+
+clear //to clear the screen
+
+===========
+
+
+if we modify any file do git status then it shows that it is modified and not added. so it shows as untracked file. This file will not be part of staging area and if you run commit this file wont get commited to the repo
+Only those files which are part of the staging area will be elgible for commit.
+
+If you have one file in untracked section(modified/created but not added to staging area through git add command) then it wont be elgible for git commit. 
+
+
+=================
+
+
+run some commit and then run git log
+
+
+PS C:\Users\buddh\Downloads\firstspringproject> git commit -m "Second Commit"
+[master 67c73e3] Second Commit
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+PS C:\Users\buddh\Downloads\firstspringproject> git log
+commit 67c73e3607d9bc113e6f4438e1b154dab4a40be9 (HEAD -> master)  /// HEAD IS A POINTER AND IT POINTS TO THE LATEST COMMIT 
+Author: Suprith Buddharthy <buddharthysuprith91@gmail.com>
+Date:   Sun Oct 25 22:51:49 2026 +0000
+
+    Second Commit
+
+commit c475c6095137b7f89dd13a0a150f6d34c89601a8
+Author: Suprith Buddharthy <buddharthysuprith91@gmail.com>
+Date:   Sun Oct 25 22:40:23 2026 +0000
+
+    Initial commit
+
+commit 9c9c5dfd795a393e8af48183622cbd8430887bfc
+Author: Suprith Buddharthy <buddharthysuprith91@gmail.com>
+Date:   Tue Oct 13 01:23:27 2026 +0100
+
+    git config --global user.email "buddharthysuprith91@gmail.com"
+:
+=====================================
+
+git add .   // to add all the modified files in the working directory to staging directory.
+
+=====================================	
+
+CHECKOUT COMMAND:
+-----------------
+
+git checkout command is used to move to any particular commit.
+
+git checkout 9c9c5dfd795a393e8af48183622cbd8430887bfc  // this will move the repo to commitID 9c9c5dfd795a393e8af48183622cbd8430887bfc
+
+
+
+CHECKOUT COMMAND IS  USED FOR 2 PURPOSES;
+    
+	  1.TO MOVE TO ANYCOMMIT WITHIN A BRANCH  git checkout commitID
+      2.TO MOVE TO ANY BRANCH . git checkout branchname
+
+
+
+Case1:
+If we are at a particular commit within a branch
+If we want to create a branch from this commit, then we need to to be in that commit first using
+git checkout commitID
+then run git branch dev1  // this creates a branch called dev1 from the commitID 123
+          git branch // if you git branch without any name then it creates a name on its own
+
+Case2:
+we will be at master branch first.
+If we want to create a branch from this master branch, then we need to be in master branch using
+git checkout master
+then run git branch dev   // this creates a branch called dev from the master branch
+
+
+
+eg: git checkout master 
+    git log   //shows all the commits in the master branch
+	
+	git checkout dev1
+	git log   //shows all the commits within the branch dev1. this dev1 branch is not created from another branch. it is created from another commit.
+	
+	
+	
+	
+BRANCHING:
+===========
+
+
+There will be one default branch called Master
+
+we can create our own branches from this Master.
+
+we can then merge the branches into any target branch
+
+
+
+eg: git checkout master  // to switch to master branch
+    git branch Development  // this creates a branch called Development Branch from master as we ran this command after running the commmand git checkout master.
+
+
+  git checkout Development
+  git branch Story1branch  // this creates a branch called Stroy1Branch1 from Development branch
+  git checkout -b Story1branch  // this will also creaet story1Branch and parallely it will switch to Stroy1 branch
+  git status //shows all the changes on the branch Story1branch
+  git add file1
+  git commit file1
+  
+  git checkout Development
+  git status  // this doesnt show any changes made on the branch Story1branch. it only shows the status of Development branch
+  
+  
+  TO MERGE Story1branch into Development:
+  
+  git checkout Development
+  git merge Story1branch  // this will add all the changes of Story1branch into Development branch
+  git status // this shows the changes done on Development branch as we are in dev branch now
+  git log // shows the merge and commit changes on Development
+  
+  git checkout master
+  git log  // this doesnt show any changes done on Development branch or Story1 branch
+  git merge Development  // this will add all the changes of Development branch into Master branch
+  git log // shows the merge and commit changes done on Master branch
+  
+  
+  
+  
+  Master--->Dev---->StoryBranch
+  Merge StoryBranch--->Dev
+  Merge Dev---->Master
+
+ 
+
+
+======================
+
+GIT IGNORE
+
+ any filename added into .gitignore file will be ignored from git tracking
+
+ create a file called .gitignore and add all the files you want to skip from git tracking.
+ Any changes made on the files added in .gitignore will not be added into unstaged area also. it doesnt show area also
+
+you add gitgnore also in .gitignore file. it will stop showing gitignore file also from git tracking.
+
+
+
+
+==========================================================================================
+
+
+
+GIT HUB:  // this is a repo where we can push our code and store it and manage it. This is similar to our gitlab.
+--------
+
+we can create public private repos in github.
+Go to GitHUB your account and create a repo there.
+
+
+To link this repo to your local git 
+
+git remote -v  // this shows the remote git URL
+git remote remove origin  // to remove any old remote origins
+git remote add origin https://github.com/suprith0507/FirstSpringProject1.git
+git branch -M main
+git push -u origin main  // pushes the code from the main branch the remoterepo by name origin.
+git push -u myorigin Development // pushes the code from my Development Branch into the remoterepo by name Myorigin
+
+ 
+ 
+FORK AND OPEN SOURCE CONTRIBUTION:
+==================================
+Go to ur account, search for remote person and his repos.
+You can take any one remote person gitHUB repo URL and fork it . It will create a copy of his code in your github Repo.
+you can then clone this forked copy into your local computer using
+
+git clone myforkedRepoURl
+
+we can make changes onthis forkedrepo and push it back to this myforkedRepoURl.
+ we then make a pull request to the actual sourccode which we copied from other person.
+
+It will trigger a requestor to the original person who owned that repo. if he accepts that then his repo will be updated. 
