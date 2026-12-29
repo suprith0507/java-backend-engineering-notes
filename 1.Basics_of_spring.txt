@@ -1,0 +1,31 @@
+in simple term is a Java object that is instantiated by Spring, configured by Spring, and managed throughout its lifecycle by Spring. So it's basically a Java object which is managed by Spring Boot. Even if you're thinking about a Netflix level scale, it also has a lot of Java objects which are helping it to create the whole application. Well, those objects in term of Spring Boot are called Beans. So basically, Beans are nothing but Java objects which are managed by Spring Boot. For example, in our code what we can do is we can create a normal class. For example, here I'm going to create a new Java class, let's call it PaymentService. 
+And suppose in here I'm going to create a method public
+
+and in here I am going to do sout. So suppose this is my method and I want to call this method in another class like this. So in traditional Java application what we do is we open the main method right here. We first create the object of this class so we can do PaymentService, PaymentServiceObject
+
+it goes to new payment service like this and now we have an instance or we can call object of this particular class and now we can just call this method right we can call the pay method and if I just click on this particular button you can click here or click here or even click here right all these three buttons will run this application run the same method and you would see a paying is getting printed over here right so basically I was able to call this method this is not what we mean by Beans and Dependency Injection. In Beans and Dependency Injection we don't actually create the objects like this we actually leave the responsibility of creation of objects on Spring Boot right basically beans are the Java object that are managed and created by Spring only so we don't create object like this we simply you know call this method like that but here we know if we run this application as you can see we are already getting the compile time error it says that initialize variable like this right so if I just do null here even then I'm going to get an error which is what we know which is a normal null pointer exception right as you can see we are getting a null pointer exception this is not allowed so somehow we have to pass in an object of this payment service that we want to use here right so for that we have the concept of Dependency Injection and Beans. Dependency Injection is something that we'll cover later in the next lecture these two things are tightly coupled so both things go hand in hand basically what will happen is that via Dependency Injection the Bean that is being managed by Spring Boot framework will be injected here only right because it is needed here so it will be injected here so Bean is something that will be injected via Dependency Injection framework I hope that part is making sense now so to create
+
+
+
+So, in traditional Java, you create an instance like this:
+
+java
+PaymentService paymentServiceObject = new PaymentService();
+paymentServiceObject.pay();
+You’re manually creating the object and calling the method. All good, but that’s not how it works with Spring Beans.
+
+With Spring:
+
+Instead of manually creating objects, you just mark the class with @Component.
+
+Spring does the heavy lifting and manages the object’s lifecycle.
+
+For example, if you have a PaymentService class marked with @Component, you don’t call new PaymentService() yourself.
+
+What happens instead?
+
+Spring’s IoC (Inversion of Control) container takes over and creates that bean for you.
+
+You simply use @Autowired to inject it wherever you need it, and Spring makes sure it’s available.
+
+This means you’re no longer responsible for object creation; Spring handles it. Just call the methods and let Spring do the wiring!
